@@ -63,6 +63,8 @@ export const BUILT_IN_PRESETS: Preset[] = [
     // Wider spacing, shorter lines, warm background, dyslexia-friendly font.
     typography: { ...base, font: 'dyslexic', fontSize: 19, lineHeight: 1.9, width: 620, theme: 'sepia', letterSpacing: 0.02, wordSpacing: 0.12 },
   },
+  // Word anchors stay off by default everywhere else; this preset turns them on.
+  { id: 'bionic', name: 'Bionic reading', builtIn: true, typography: { ...base, font: 'sans', fontSize: 19, lineHeight: 1.7, width: 660, anchors: true } },
   { id: 'focus', name: 'Focus', builtIn: true, typography: { ...base, font: 'hyperlegible', fontSize: 21, lineHeight: 1.75, width: 640, focus: true } },
   { id: 'large', name: 'Large print', builtIn: true, typography: { ...base, fontSize: 26, lineHeight: 1.75, width: 760, theme: 'sepia' } },
 ];

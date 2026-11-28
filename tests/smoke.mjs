@@ -315,6 +315,20 @@ try {
   check(optErrors.length === 0 && optKey === 'sk-ant-test', `options page shows the saved key (${optErrors.join('; ')})`);
   await opts.close();
 
+  // Bionic reading preset turns word anchors on in one click.
+  await send({ type: 'lucid:close' });
+  const bio = await send({ type: 'lucid:applyPreset', presetId: 'bionic' });
+  const bioState = await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const a = root.querySelector('.lucid-body p .lucid-anchor');
+    return { on: root.querySelector('.lucid-scroller').classList.contains('lucid-anchors-on'), weight: a && getComputedStyle(a).fontWeight };
+  });
+  check(bio.presetId === 'bionic' && bioState.on && bioState.weight === '700', `Bionic reading preset turns word anchors on (${JSON.stringify(bioState)})`);
+  await send({ type: 'lucid:applyPreset', presetId: 'classic' });
+  const classicOff = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').classList.contains('lucid-anchors-on'));
+  check(!classicOff, 'other presets keep word anchors off');
+  await send({ type: 'lucid:close' });
+
   // --- Part 6: hostile pages ---
   const page2 = await ctx.newPage();
   const url2 = url + 'hostile.html';
@@ -360,7 +374,7 @@ try {
   await popup.goto(`chrome-extension://${new URL(sw.url()).host}/popup.html`);
   await popup.waitForTimeout(300);
   const items = await popup.$$eval('#presets li', (els) => els.length);
-  check(errors.length === 0 && items >= 5, `popup lists presets (${items}) with no errors ${errors.join('; ')}`);
+  check(errors.length === 0 && items >= 8, `popup lists presets (${items}) with no errors ${errors.join('; ')}`);
 } finally {
   await ctx.close();
   server.close();

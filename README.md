@@ -51,7 +51,7 @@ Providers are pluggable: see `src/background/providers/`.
 - **Tweak:** click **Aa** in the reader for font, size, line height, width, letter and word spacing, and theme. Changes show live and apply to this page only until you save.
 - **Save:** **Save as new** stores your tweaks as a preset. **Update** overwrites one of your own presets (built-ins stay fixed). **Make default** sets the preset every site opens with.
 - **Per site:** tick **Always use … on this site** in the Aa panel, or pick a preset under the site's name in the popup.
-- **Built-ins:** Classic, Night, Compact, Dyslexia (OpenDyslexic, wider spacing, warm background), Focus (Atkinson Hyperlegible with paragraph focus on), Large print.
+- **Built-ins:** Classic, Night, Compact, Dyslexia (OpenDyslexic, wider spacing, warm background), Bionic reading (word anchors on), Focus (Atkinson Hyperlegible with paragraph focus on), Large print.
 - **Auto-open:** in the popup, tick **Open reader automatically** for a site. Chrome asks for permission to run on that site only.
 
 ## Develop
