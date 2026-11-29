@@ -1,6 +1,8 @@
 import type { AiAction, ExplainEvent, ExplainRequest } from '../shared/explain';
 import { h } from './dom';
 import { Highlights } from './highlights';
+import { createSpeaker, SpeakError, type Speaker } from './speaker';
+import { RATES, saveVoiceSettings } from '../shared/voices';
 
 const MAX_SELECTION = 6000;
 const MAX_CONTEXT = 3000;
@@ -20,6 +22,7 @@ export class SelectionTools {
   private pending: { text: string; range: Range } | null = null;
   private speaking: HTMLElement | null = null;
   private reading: HTMLElement | null = null; // block being read aloud
+  private speaker: Speaker | null = null;
   private toastTimer = 0;
   readonly highlights: Highlights;
 
@@ -184,7 +187,8 @@ export class SelectionTools {
     this.toast(ok ? 'Copied as quote' : 'Couldn\'t copy');
   }
 
-  // Reads from the selection onward: the rest of its block, then each block after it.
+  // Reads from the selection onward: the rest of its block, then each block after it,
+  // with the chosen voice (or the best one this browser has).
   readAloud(from: Range | undefined = this.pending?.range): void {
     if (!from) return;
     const queue = this.readingQueue(from);
@@ -192,33 +196,51 @@ export class SelectionTools {
     this.stopReading();
     this.clearSelection();
     const label = h('span', {}, 'Reading aloud…');
+    const speed = h('select', { class: 'lucid-speed', 'aria-label': 'Speed', title: 'Speed' }) as HTMLSelectElement;
+    for (const r of RATES) speed.append(h('option', { value: String(r) }, `${r}×`));
     const toast = h('div', { class: 'lucid-toast lucid-speaking', role: 'status' },
-      label,
+      label, speed,
+      h('button', { type: 'button', title: 'Choose a voice', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Voice'),
       h('button', { type: 'button', onclick: () => this.stopReading() }, 'Stop'),
     );
     toast.dataset.queue = String(queue.length);
     this.speaking = toast;
     this.scroller.append(toast);
-    speechSynthesis.cancel();
+    this.markReading(queue[0].block);
 
-    let i = 0;
-    const next = () => {
-      if (this.speaking !== toast) return;
-      if (i >= queue.length) { this.stopReading(); return; }
-      const { text, block } = queue[i++];
-      this.markReading(block);
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = document.documentElement.lang || navigator.language;
-      u.onend = next;
-      u.onerror = (ev) => {
-        if (this.speaking !== toast || ev.error === 'canceled' || ev.error === 'interrupted') return;
-        // Say why instead of silently vanishing (e.g. no voices installed).
-        label.textContent = `Couldn't read aloud (${ev.error}).`;
-        window.setTimeout(() => { if (this.speaking === toast) this.stopReading(); }, 4000);
-      };
-      speechSynthesis.speak(u);
-    };
-    next();
+    const lang = document.documentElement.lang || navigator.language;
+    void (async () => {
+      let speaker: Speaker;
+      try { speaker = await createSpeaker(lang); } catch (err) { label.textContent = (err as Error).message; return; }
+      if (this.speaking !== toast) { speaker.stop(); return; }
+      this.speaker = speaker;
+      label.textContent = `Reading aloud · ${speaker.label}`;
+      toast.dataset.voice = speaker.label;
+      speed.value = String(RATES.includes(speaker.rate) ? speaker.rate : 1);
+      speed.addEventListener('change', () => {
+        const rate = Number(speed.value);
+        speaker.setRate(rate);
+        void saveVoiceSettings({ rate });
+      });
+      for (let i = 0; i < queue.length; i++) {
+        if (this.speaking !== toast) return;
+        this.markReading(queue[i].block);
+        try {
+          await speaker.speak(queue[i].text, queue[i + 1]?.text);
+        } catch (err) {
+          if (this.speaking !== toast) return;
+          // Say why instead of silently vanishing (no voices, bad key, ...).
+          label.textContent = (err as Error).message;
+          if (err instanceof SpeakError && err.needsKey) {
+            label.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open options'));
+          }
+          speaker.stop();
+          window.setTimeout(() => { if (this.speaking === toast) this.stopReading(); }, 6000);
+          return;
+        }
+      }
+      if (this.speaking === toast) this.stopReading();
+    })();
   }
 
   private readingQueue(from: Range): { text: string; block: HTMLElement | null }[] {
@@ -252,6 +274,8 @@ export class SelectionTools {
   }
 
   stopReading(): void {
+    this.speaker?.stop();
+    this.speaker = null;
     if (this.speaking) {
       speechSynthesis.cancel();
       this.speaking.remove();

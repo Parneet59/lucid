@@ -92,6 +92,7 @@ mark.lucid-hl-flash { outline: 3px solid var(--link); }
   background: var(--fg); color: var(--bg); font: 13px system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.25);
 }
 .lucid-toast button { font: inherit; cursor: pointer; }
+.lucid-toast select { font: inherit; }
 
 /* Explain selection */
 .lucid-selbar {

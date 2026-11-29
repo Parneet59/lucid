@@ -28,6 +28,7 @@ const options = {
     content: 'src/content/entry.ts',
     popup: 'src/popup/index.ts',
     options: 'src/options/index.ts',
+    offscreen: 'src/offscreen/index.ts',
   },
   outdir: 'dist',
   bundle: true,

@@ -10,7 +10,8 @@
     .row { display: flex; gap: 8px; margin-top: 16px; }
     button { font: inherit; padding: 6px 14px; cursor: pointer; }
     .note { color: #666; font-size: 13px; }
-    #status { margin-top: 12px; min-height: 1.2em; }
+    #status, #voice-status, #tts-status { margin-top: 12px; min-height: 1.2em; }
+    h3 { font-size: 14px; margin-top: 24px; }
     .ok { color: #1a7f37; } .err { color: #b00020; }
   </style>
 </head>
@@ -36,6 +37,31 @@
     <button id="clear" type="button">Remove key</button>
   </div>
   <div id="status"></div>
+
+  <h2>Read aloud</h2>
+  <p class="note">Automatic picks the best voice this browser has for your language (Edge's Natural voices, then Chrome's Google voices, then the rest). Premium voices appear once you add a key below.</p>
+  <label for="voice">Voice</label>
+  <select id="voice"></select>
+  <label for="rate">Speed</label>
+  <select id="rate"></select>
+  <div class="row">
+    <button id="preview" type="button">Preview</button>
+  </div>
+  <div id="voice-status"></div>
+
+  <h3>Premium voices (your own key)</h3>
+  <p class="note">Keys are stored in this browser's extension storage, unencrypted, and are sent only to that provider. You pay the provider for usage. Lucid asks Chrome for permission to reach the provider when you save a key.</p>
+  <div class="tts-key" data-provider="elevenlabs">
+    <label for="key-elevenlabs">ElevenLabs API key <a target="_blank" rel="noopener" href="https://elevenlabs.io/app/settings/api-keys">get one</a></label>
+    <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…" />
+    <div class="row"><button type="button" class="tts-save">Save</button><button type="button" class="tts-remove">Remove</button></div>
+  </div>
+  <div class="tts-key" data-provider="openai">
+    <label for="key-openai">OpenAI API key <a target="_blank" rel="noopener" href="https://platform.openai.com/api-keys">get one</a></label>
+    <input id="key-openai" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" />
+    <div class="row"><button type="button" class="tts-save">Save</button><button type="button" class="tts-remove">Remove</button></div>
+  </div>
+  <div id="tts-status"></div>
 
   <h2>Translate</h2>
   <label for="lang">Translate selected text into</label>
