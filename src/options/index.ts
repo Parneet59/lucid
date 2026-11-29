@@ -1,3 +1,4 @@
+import { initVoices } from './voices';
 import { LANGUAGES, PROVIDERS, loadExplainConfig, loadTranslateTo, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -68,3 +69,4 @@ async function initLang(): Promise<void> {
 
 init();
 initLang();
+void initVoices();

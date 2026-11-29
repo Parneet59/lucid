@@ -3,6 +3,7 @@ import { syncAutoOpenScripts } from '../shared/autoopen';
 import { onSettingsChanged } from '../shared/settings';
 import { loadExplainConfig, loadTranslateTo, type ExplainEvent, type ExplainRequest } from '../shared/explain';
 import { getProvider } from './providers';
+import { elevenLabsVoices, handleOffscreenEvent, handleTtsPort, synth } from './tts';
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (tab?.id === undefined) return;
@@ -20,7 +21,22 @@ onSettingsChanged(() => void syncAutoOpenScripts());
 
 // ---------- Explain selection ----------
 
+const fromExtensionPage = (sender: chrome.runtime.MessageSender) => !!sender.url?.startsWith(chrome.runtime.getURL(''));
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type === 'lucid:ttsEvent' && fromExtensionPage(sender)) {
+    handleOffscreenEvent(msg);
+    return;
+  }
+  // Options page: preview a premium voice, list ElevenLabs voices.
+  if (msg?.type === 'lucid:ttsSynth' && fromExtensionPage(sender)) {
+    synth(msg.voice, msg.text).then((a) => sendResponse({ ok: true, ...a }), (err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+  if (msg?.type === 'lucid:ttsVoices' && fromExtensionPage(sender)) {
+    elevenLabsVoices().then((voices) => sendResponse({ ok: true, voices }), (err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
   if (msg?.type === 'lucid:openOptions') {
     chrome.runtime.openOptionsPage();
     sendResponse({ ok: true });
@@ -38,6 +54,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 // One port per explanation; the content script disconnects to cancel.
 chrome.runtime.onConnect.addListener((port) => {
+  if (port.name === 'lucid-tts') { handleTtsPort(port); return; }
   if (port.name !== 'lucid-explain') return;
   const abort = new AbortController();
   let closed = false;

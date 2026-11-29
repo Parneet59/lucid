@@ -38,11 +38,19 @@ Select text in reading view and a toolbar appears (the keys work while text is s
 | Ask | a | Type any question about the selection. |
 | Translate | t | Into the language set in Options (defaults to your browser language). |
 | Highlight | h | Saved per article and restored when you come back. Click a highlight to add or edit a note, read aloud from it, or remove it. |
-| Read aloud | r | Browser voice, starting at the selection and continuing through the article. The current paragraph is tinted; Stop or Esc ends it. |
+| Read aloud | r | Starts at the selection and continues through the article, paragraph by paragraph. The current paragraph is tinted; the toast shows the voice and a speed control; Stop or Esc ends it. |
 | More → Summarize | | Key points as bullets. |
 | More → Copy as quote | | Copies “text” — Title, link. |
 
 Explain, Simplify, Ask, Translate and Summarize use your own API key (below). Highlight, Read aloud and Copy as quote work without one. The toolbar is in reading view only for now.
+
+### Read-aloud voices
+
+Options → **Read aloud** has the voice picker, speed and a Preview button.
+
+- **Automatic** (the default) picks the best voice this browser has for your language: Edge's online *Natural* voices first, then Chrome's *Google* voices, then enhanced OS voices, then the rest.
+- The list shows the best voices first, then every other voice the browser offers, grouped by language.
+- **Premium voices** with your own key: add an **ElevenLabs** or **OpenAI** key under Read aloud and their voices appear in the picker (ElevenLabs lists the voices in your account; OpenAI uses `gpt-4o-mini-tts`). Chrome asks for permission to reach that provider when you save the key. Audio is fetched one paragraph ahead so reading doesn't pause, and plays from an offscreen extension page. Each paragraph read is billed to your key.
 
 ### AI actions (bring your own API key)
 

@@ -6,6 +6,8 @@ import http from 'node:http';
 import { readFileSync, writeFileSync, mkdtempSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import * as esbuild from 'esbuild';
 
 // The real extension relies on activeTab (granted by a click), which a headless
 // test can't produce, so the test copy also gets host access.
@@ -33,6 +35,35 @@ let failed = false;
 const check = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${msg}`); if (!cond) failed = true; };
 
 try {
+  // --- Voice ranking (pure functions) ---
+  {
+    const out = path.join(mkdtempSync(path.join(tmpdir(), 'lucid-voices-')), 'voices.mjs');
+    await esbuild.build({ entryPoints: ['src/shared/voices.ts'], bundle: true, format: 'esm', outfile: out, logLevel: 'silent' });
+    const V = await import(pathToFileURL(out).href);
+    const mk = (name, lang, localService = true, isDefault = false) => ({ name, lang, voiceURI: name, localService, default: isDefault });
+    const edge = [
+      mk('Microsoft David - English (United States)', 'en-US', true, true),
+      mk('Microsoft Zira - English (United States)', 'en-US'),
+      mk('Microsoft Aria Online (Natural) - English (United States)', 'en-US', false),
+      mk('Microsoft Denise Online (Natural) - French (France)', 'fr-FR', false),
+      mk('Microsoft Sonia Online (Natural) - English (United Kingdom)', 'en-GB', false),
+    ];
+    const chrome = [
+      mk('Samantha', 'en-US', true, true),
+      mk('Google Deutsch', 'de-DE', false),
+      mk('Google UK English Female', 'en-GB', false),
+      mk('Google US English', 'en-US', false),
+      mk('Alex', 'en-US'),
+    ];
+    check(V.bestVoice(edge, 'en-US').name.startsWith('Microsoft Aria Online (Natural)'), 'Edge: best English voice is a Natural voice');
+    check(V.bestVoice(edge, 'fr-FR').name.includes('Denise'), 'Edge: French page gets the French Natural voice');
+    check(V.bestVoice(chrome, 'en-US').name === 'Google US English', 'Chrome: best English voice is a Google voice');
+    check(V.bestVoice(chrome, 'en-GB').name === 'Google UK English Female', 'Chrome: exact accent preferred within the same tier');
+    check(V.bestVoice([mk('Alex', 'en-US'), mk('Samantha', 'en-US', true, true)], 'en-US').name === 'Samantha', 'no premium voices: falls back to the OS default');
+    const chunks = V.chunkText('One. Two is longer. ' + 'Word '.repeat(80) + 'end.', 120);
+    check(chunks.length > 2 && chunks.every((c) => c.length <= 121), `long text is spoken in short pieces (${chunks.map((c) => c.length).join(',')})`);
+  }
+
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
   const page = await ctx.newPage();
   if (process.env.DEBUG) page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('[console]', m.text()); });
@@ -464,6 +495,105 @@ try {
   const speak2 = await shadow(() => !!document.getElementById('lucid-reader-host')?.shadowRoot.querySelector('.lucid-speaking'));
   const readerStill = !!(await page.$('#lucid-reader-host'));
   check(speak1 && !speak2 && readerStill, `r reads aloud with a Stop control; Esc stops it first (${speak1}, ${speak2})`);
+
+  // --- Premium voices (APIs mocked) ---
+  const wav = (() => {
+    const rate = 8000, n = 1600; // 0.2 s of silence
+    const b = Buffer.alloc(44 + n * 2);
+    b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVE', 8); b.write('fmt ', 12);
+    b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24);
+    b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+    return b;
+  })();
+  const ttsCalls = [];
+  let openaiStatus = 200;
+  await ctx.route('https://api.openai.com/**', async (route) => {
+    ttsCalls.push({ provider: 'openai', auth: route.request().headers().authorization, body: route.request().postDataJSON() });
+    if (openaiStatus !== 200) return route.fulfill({ status: openaiStatus, contentType: 'application/json', body: JSON.stringify({ error: { message: 'Incorrect API key' } }) });
+    await route.fulfill({ status: 200, contentType: 'audio/wav', body: wav });
+  });
+  await ctx.route('https://api.elevenlabs.io/**', async (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname === '/v1/voices') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ voices: [{ voice_id: 'el123', name: 'Rachel', category: 'premade' }] }) });
+    }
+    ttsCalls.push({ provider: 'elevenlabs', key: route.request().headers()['xi-api-key'], path: u.pathname, body: route.request().postDataJSON() });
+    await route.fulfill({ status: 200, contentType: 'audio/wav', body: wav });
+  });
+
+  const vopts = await ctx.newPage();
+  const vErrors = [];
+  vopts.on('pageerror', (e) => vErrors.push(e.message));
+  await vopts.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
+  await vopts.waitForTimeout(1800); // voices load
+  const firstVoice = await vopts.$eval('#voice', (s) => s.options[0].textContent);
+  check(/^Automatic/.test(firstVoice) && vErrors.length === 0, `voice picker starts with Automatic (${firstVoice})`);
+  await vopts.fill('#key-openai', 'sk-openai-test');
+  await vopts.click('.tts-key[data-provider="openai"] .tts-save');
+  await vopts.fill('#key-elevenlabs', 'sk_eleven_test');
+  await vopts.click('.tts-key[data-provider="elevenlabs"] .tts-save');
+  await vopts.waitForTimeout(500);
+  const groups = await vopts.$$eval('#voice optgroup', (gs) => gs.map((g) => `${g.label}: ${[...g.children].map((o) => o.value).join(' ')}`));
+  const hasOpenAI = groups.some((g) => g.startsWith('OpenAI (your key)') && g.includes('openai:nova'));
+  const hasEleven = groups.some((g) => g.startsWith('ElevenLabs (your key)') && g.includes('elevenlabs:el123|Rachel'));
+  check(hasOpenAI && hasEleven, `premium voices appear once keys are saved (${groups.filter((g) => /key/.test(g)).map((g) => g.split(':')[0]).join(', ')})`);
+  await vopts.selectOption('#voice', 'openai:nova');
+  await vopts.selectOption('#rate', '1.25');
+  await vopts.waitForTimeout(200);
+  const savedVoice = await sw.evaluate(async () => (await chrome.storage.local.get('voice')).voice);
+  check(savedVoice?.voice === 'openai:nova' && savedVoice.rate === 1.25, `picker saves the voice and speed (${JSON.stringify(savedVoice)})`);
+  ttsCalls.length = 0;
+  await vopts.click('#preview');
+  await vopts.waitForTimeout(500);
+  const previewStatus = await vopts.textContent('#voice-status');
+  check(ttsCalls[0]?.body.voice === 'nova' && /Playing Nova/.test(previewStatus), `Preview plays the premium voice (${previewStatus})`);
+  await vopts.close();
+
+  // Read aloud with the OpenAI voice: paragraph by paragraph, next one fetched ahead.
+  ttsCalls.length = 0;
+  await selectP(5, 0, 40);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('r');
+  await page.waitForTimeout(1500);
+  const premium = await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const t = root.querySelector('.lucid-speaking');
+    const blocks = [...root.querySelectorAll('.lucid-body p')];
+    return { voice: t?.dataset.voice, label: t?.textContent, speed: t?.querySelector('.lucid-speed')?.value, reading: blocks.findIndex((b) => b.classList.contains('lucid-reading')) };
+  });
+  check(ttsCalls[0]?.auth === 'Bearer sk-openai-test' && ttsCalls[0].body.model === 'gpt-4o-mini-tts' && ttsCalls[0].body.voice === 'nova' && /^Paragraph 6/.test(ttsCalls[0].body.input),
+    `premium voice reads the selection's paragraph with the user's key (${ttsCalls[0]?.body.input.slice(0, 20)})`);
+  check(premium.voice === 'Nova' && premium.speed === '1.25', `toast shows the voice and speed (${JSON.stringify({ v: premium.voice, s: premium.speed })})`);
+  check(ttsCalls.length >= 3 && premium.reading > 5, `it moves on paragraph by paragraph, fetching ahead (${ttsCalls.length} requests, now on paragraph ${premium.reading + 1})`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  const afterStop = ttsCalls.length;
+  await page.waitForTimeout(800);
+  check(ttsCalls.length <= afterStop + 1 && !(await shadow(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-speaking'))), 'Esc stops premium reading');
+
+  // A rejected key says so in the toast.
+  openaiStatus = 401;
+  await sw.evaluate(() => chrome.storage.local.set({ voice: { voice: 'openai:onyx', rate: 1 } }));
+  await selectP(5, 0, 40);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('r');
+  await page.waitForTimeout(800);
+  const badKey = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-speaking')?.textContent ?? '');
+  check(/OpenAI rejected the API key/.test(badKey) && /Open options/.test(badKey), `bad key: explains what to fix (${badKey})`);
+  await page.keyboard.press('Escape');
+  openaiStatus = 200;
+
+  // ElevenLabs voice uses its own endpoint and key.
+  ttsCalls.length = 0;
+  await sw.evaluate(() => chrome.storage.local.set({ voice: { voice: 'elevenlabs:el123|Rachel', rate: 1 } }));
+  await selectP(5, 0, 40);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('r');
+  await page.waitForTimeout(800);
+  check(ttsCalls[0]?.provider === 'elevenlabs' && ttsCalls[0].key === 'sk_eleven_test' && ttsCalls[0].path === '/v1/text-to-speech/el123' && ttsCalls[0].body.model_id === 'eleven_multilingual_v2',
+    `ElevenLabs voice calls ElevenLabs with the user's key (${ttsCalls[0]?.path})`);
+  await page.keyboard.press('Escape');
+  await sw.evaluate(() => chrome.storage.local.remove(['voice', 'ttsKeys']));
 
   // Options page loads.
   const opts = await ctx.newPage();
