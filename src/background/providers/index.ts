@@ -1,4 +1,4 @@
-import type { ExplainConfig, ExplainRequest, ProviderId } from '../../shared/explain';
+import type { AiAction, ExplainConfig, ExplainRequest, ProviderId } from '../../shared/explain';
 import { anthropicProvider } from './anthropic';
 
 // A provider streams an explanation. Add OpenAI, Gemini, a local model, etc.
@@ -15,14 +15,44 @@ const providers: Record<ProviderId, Provider> = {
 
 export const getProvider = (id: ProviderId): Provider => providers[id] ?? anthropicProvider;
 
-export const SYSTEM_PROMPT = `You help someone understand a passage while they read an article.
-They selected some text and want it explained in plain language.
+const COMMON = `You help someone while they read an article. They selected some text.
+Use the surrounding context only to understand the selection. No headings, no preamble, no restating the request.`;
 
-- If the selection is a word, name, or term: say what it means here, in this article's context.
-- If it is a phrase or sentence: say what it means in simpler words, and why it matters to the point being made.
-- Use the surrounding paragraph for context. Do not summarise the whole article.
-- Be brief: two to four short sentences. No headings, no preamble, no restating the question.
-- If the meaning is genuinely unclear from the text, say so and give the most likely reading.`;
+export const SYSTEM_PROMPTS: Record<AiAction, string> = {
+  explain: `${COMMON}
+Explain the selection, adapting to what it is:
+- A single word or term: what it means here, in this article's context (not every dictionary sense).
+- A name, place, event, organisation, or reference: who or what it is, and why it matters in this article.
+- A phrase, sentence, or passage: what it means in plainer words, and how it fits the point being made.
+Two to four short sentences. If the meaning is genuinely unclear, say so and give the most likely reading.`,
+  simplify: `${COMMON}
+Rewrite the selected text in plain, easy words.
+- Short sentences, common everyday words, no jargon; explain any term you must keep in a few words.
+- Keep the same meaning and the same order of ideas. Do not add opinions or new facts.
+- Output only the rewritten text, no more than the original length.`,
+  ask: `${COMMON}
+Answer the reader's question about the selected text.
+- Use the selection and its context first. If the answer is not in the text, say so briefly, then answer from general knowledge and mark that part as general knowledge.
+- Be direct and brief: two to five sentences unless the question needs a list.`,
+  translate: `You translate text a reader selected in an article.
+- Translate the selection into the requested language. Output only the translation.
+- Keep names, numbers, and formatting. Use the context only to choose the right sense of ambiguous words.
+- If the selection is already in the requested language, say so in one short line in that language.`,
+  summarize: `${COMMON}
+Give the key points of the selected text as 2 to 5 short bullet points, each starting with "- ".
+- Keep the author's main claim and the key evidence; drop examples and asides.
+- No intro line, no conclusion line.`,
+};
+
+function instruction(req: ExplainRequest): string {
+  switch (req.action) {
+    case 'simplify': return 'Rewrite the selection in plain, easy words.';
+    case 'ask': return `Question: ${req.question ?? ''}`;
+    case 'translate': return `Translate the selection into ${req.language ?? 'English'}.`;
+    case 'summarize': return 'List the key points of the selection.';
+    default: return 'Explain the selection.';
+  }
+}
 
 export function userPrompt(req: ExplainRequest): string {
   return [
@@ -37,6 +67,6 @@ export function userPrompt(req: ExplainRequest): string {
     req.selection,
     '</selection>',
     '',
-    'Explain the selection.',
+    instruction(req),
   ].join('\n');
 }

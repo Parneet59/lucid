@@ -47,7 +47,12 @@ export async function saveExplainConfig(c: ExplainConfig | null): Promise<void> 
 }
 
 // What the content script sends over the 'lucid-explain' port.
+export type AiAction = 'explain' | 'simplify' | 'ask' | 'translate' | 'summarize';
+
 export interface ExplainRequest {
+  action: AiAction;
+  question?: string;  // ask
+  language?: string;  // translate (filled in by the background from settings)
   selection: string;
   context: string;   // surrounding paragraph(s)
   title: string;
@@ -58,3 +63,26 @@ export type ExplainEvent =
   | { type: 'text'; text: string }
   | { type: 'done' }
   | { type: 'error'; error: string; needsKey?: boolean };
+
+// Language for Translate. Stored on its own so it works without re-saving the key.
+const LANG_KEY = 'translateTo';
+
+export function defaultLanguage(): string {
+  const code = (chrome.i18n?.getUILanguage?.() ?? navigator.language ?? 'en').split('-')[0];
+  try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? 'English'; } catch { return 'English'; }
+}
+
+export async function loadTranslateTo(): Promise<string> {
+  return ((await chrome.storage.local.get(LANG_KEY))[LANG_KEY] as string | undefined) || defaultLanguage();
+}
+
+export async function saveTranslateTo(lang: string): Promise<void> {
+  await chrome.storage.local.set({ [LANG_KEY]: lang });
+}
+
+export const LANGUAGES = [
+  'English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Dutch', 'Polish', 'Russian', 'Ukrainian',
+  'Turkish', 'Arabic', 'Hebrew', 'Hindi', 'Bengali', 'Urdu', 'Tamil', 'Telugu', 'Marathi', 'Punjabi',
+  'Chinese (Simplified)', 'Chinese (Traditional)', 'Japanese', 'Korean', 'Vietnamese', 'Thai', 'Indonesian',
+  'Malay', 'Filipino', 'Swahili', 'Greek', 'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Czech', 'Romanian', 'Hungarian',
+];

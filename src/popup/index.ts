@@ -1,9 +1,16 @@
 import { sendToTab } from '../shared/inject';
-import { loadSettings, presetForHost, updateSettings, type Settings } from '../shared/settings';
+import { loadSettings, presetForHost, RULER_LIMITS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
 import { originPattern, syncAutoOpenScripts } from '../shared/autoopen';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const toggleBtn = $<HTMLButtonElement>('toggle');
+const readingView = $<HTMLInputElement>('reading-view');
+const rulerBox = $<HTMLInputElement>('ruler');
+const rulerOpts = $<HTMLElement>('ruler-opts');
+const rulerMode = $<HTMLSelectElement>('ruler-mode');
+const rulerHeight = $<HTMLInputElement>('ruler-height');
+const rulerPosition = $<HTMLInputElement>('ruler-position');
+const rulerPosRow = $<HTMLElement>('ruler-pos-row');
+const rulerDim = $<HTMLInputElement>('ruler-dim');
 const statusEl = $<HTMLDivElement>('status');
 const presetList = $<HTMLUListElement>('presets');
 const defaultSelect = $<HTMLSelectElement>('default-preset');
@@ -16,6 +23,7 @@ let settings: Settings;
 let tabId: number | undefined;
 let host = '';
 let open = false;
+let rulerOn = false;
 let activePresetId: string | undefined;
 let usable = true;
 
@@ -29,6 +37,7 @@ async function init(): Promise<void> {
       open = res.open;
       activePresetId = res.presetId;
       host = res.host ?? '';
+      rulerOn = !!res.ruler;
     } else {
       usable = false;
       statusEl.textContent = res.error;
@@ -38,8 +47,19 @@ async function init(): Promise<void> {
 }
 
 function render(): void {
-  toggleBtn.textContent = open ? 'Close reader' : 'Open reader';
-  toggleBtn.disabled = !usable;
+  readingView.checked = open;
+  readingView.disabled = !usable;
+  rulerBox.checked = rulerOn;
+  rulerBox.disabled = !usable;
+  const r = settings.ruler;
+  rulerOpts.hidden = !rulerOn;
+  rulerMode.value = r.mode;
+  Object.assign(rulerHeight, { min: RULER_LIMITS.height.min, max: RULER_LIMITS.height.max, step: RULER_LIMITS.height.step, value: r.height });
+  Object.assign(rulerPosition, { min: RULER_LIMITS.position.min, max: RULER_LIMITS.position.max, step: RULER_LIMITS.position.step, value: r.position });
+  $('ruler-height-out').textContent = `${r.height}px`;
+  $('ruler-position-out').textContent = `${r.position}%`;
+  rulerPosRow.hidden = r.mode !== 'fixed';
+  rulerDim.checked = r.dim;
 
   const current = activePresetId ?? (host ? presetForHost(settings, host).id : settings.defaultPresetId);
   presetList.replaceChildren(...settings.presets.map((p) => {
@@ -89,16 +109,33 @@ async function applyPreset(presetId: string): Promise<void> {
   render();
 }
 
-toggleBtn.addEventListener('click', async () => {
+readingView.addEventListener('change', async () => {
   if (tabId === undefined) return;
-  const res = await sendToTab(tabId, { type: 'lucid:toggle' });
-  if (!res.ok) { statusEl.textContent = res.error; return; }
+  const res = await sendToTab(tabId, { type: readingView.checked ? 'lucid:open' : 'lucid:close' });
+  if (!res.ok) { statusEl.textContent = res.error; readingView.checked = false; return; }
   open = res.open;
   activePresetId = res.presetId;
   statusEl.textContent = '';
   if (open) window.close();
   else render();
 });
+
+rulerBox.addEventListener('change', async () => {
+  if (tabId === undefined) return;
+  const res = await sendToTab(tabId, { type: 'lucid:ruler', on: rulerBox.checked });
+  if (!res.ok) { statusEl.textContent = res.error; return; }
+  rulerOn = !!res.ruler;
+  render();
+});
+
+async function setRulerOpt(patch: Partial<RulerSettings>): Promise<void> {
+  settings = await updateSettings((s) => { s.ruler = { ...s.ruler, ...patch }; });
+  render();
+}
+rulerMode.addEventListener('change', () => setRulerOpt({ mode: rulerMode.value as RulerSettings['mode'] }));
+rulerHeight.addEventListener('input', () => setRulerOpt({ height: Number(rulerHeight.value) }));
+rulerPosition.addEventListener('input', () => setRulerOpt({ position: Number(rulerPosition.value) }));
+rulerDim.addEventListener('change', () => setRulerOpt({ dim: rulerDim.checked }));
 
 defaultSelect.addEventListener('change', async () => {
   settings = await updateSettings((s) => { s.defaultPresetId = defaultSelect.value; });

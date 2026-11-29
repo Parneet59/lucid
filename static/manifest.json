@@ -20,7 +20,11 @@
   "commands": {
     "toggle-reader": {
       "suggested_key": { "default": "Alt+Shift+R" },
-      "description": "Open or close the Lucid reader"
+      "description": "Turn reading view on or off"
+    },
+    "toggle-ruler": {
+      "suggested_key": { "default": "Alt+Shift+L" },
+      "description": "Turn the reading ruler on or off"
     }
   }
 }

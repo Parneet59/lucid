@@ -19,17 +19,36 @@ After pulling new changes, run `npm run build` again and click the reload arrow 
 
 ## Use it
 
-- Open an article, click the Lucid icon, then **Open reader**. Or press **Alt+Shift+R**.
-- **Esc** or **Close reader** returns to the page where you left it.
+Lucid leaves pages alone until you turn something on.
+
+- **Reading view** strips the page down to the article. Turn it on from the popup switch or **Alt+Shift+R**; **Esc** turns it off and returns you to where you were. A site rule can turn it on automatically for that site.
+- **Reading ruler** is a soft highlighted band that guides your eye along the line. It works on any page, with or without reading view. Turn it on from the popup or **Alt+Shift+L**. It can follow your cursor or stay put while you scroll; height, position and dimming outside the band are adjustable in the popup or the Aa panel. It's on per tab; its options are remembered.
 - Lucid only runs on the tab you invoke it on. Browser pages (`chrome://`, the Web Store) are off-limits.
 
-### Explain selection (bring your own API key)
+### Selection toolbar
+
+Select text in reading view and a toolbar appears (the keys work while text is selected):
+
+| Action | Key | What it does |
+|---|---|---|
+| Explain | e | Adapts to what you selected: a word gets its meaning in this context, a name or reference gets background, a passage gets explained. |
+| Simplify | s | Rewrites the selection in plain, easy words. |
+| Ask | a | Type any question about the selection. |
+| Translate | t | Into the language set in Options (defaults to your browser language). |
+| Highlight | h | Saved per article and restored when you come back. Click a highlight to add or edit a note, read aloud from it, or remove it. |
+| Read aloud | r | Browser voice, starting at the selection and continuing through the article. The current paragraph is tinted; Stop or Esc ends it. |
+| More → Summarize | | Key points as bullets. |
+| More → Copy as quote | | Copies “text” — Title, link. |
+
+Explain, Simplify, Ask, Translate and Summarize use your own API key (below). Highlight, Read aloud and Copy as quote work without one. The toolbar is in reading view only for now.
+
+### AI actions (bring your own API key)
 
 1. Open Lucid **Options** (link at the bottom of the popup, or right-click the icon → Options).
 2. Paste an Anthropic API key from https://console.anthropic.com/settings/keys, pick a model (Claude Opus 5.5 by default; Sonnet 5.5 and Haiku 5.5 are cheaper), click **Test key**, then **Save**.
-3. In the reader, select a word, phrase or sentence and click **Explain** (or press **e**). The explanation streams into a small card; **Esc** closes it.
+3. In the reader, select text and pick an action. The answer streams into a small card; **Esc** closes it.
 
-The key lives in this browser's extension storage (unencrypted, not synced) and is sent only to Anthropic. Calls go straight from the extension to the API and are billed to your key. Each explanation sends the selection, its paragraph and the neighbouring ones, the article title and URL. If Claude declines a request, the API retries it on a fallback model automatically (server-side fallbacks).
+The key lives in this browser's extension storage (unencrypted, not synced) and is sent only to Anthropic. Calls go straight from the extension to the API and are billed to your key. Each request sends the selection, its paragraph and the neighbouring ones, the article title and URL. If Claude declines a request, the API retries it on a fallback model automatically (server-side fallbacks).
 
 Providers are pluggable: see `src/background/providers/`.
 
@@ -51,7 +70,7 @@ Providers are pluggable: see `src/background/providers/`.
 - **Tweak:** click **Aa** in the reader for font, size, line height, width, letter and word spacing, and theme. Changes show live and apply to this page only until you save.
 - **Save:** **Save as new** stores your tweaks as a preset. **Update** overwrites one of your own presets (built-ins stay fixed). **Make default** sets the preset every site opens with.
 - **Per site:** tick **Always use … on this site** in the Aa panel, or pick a preset under the site's name in the popup.
-- **Built-ins:** Classic, Night, Compact, Dyslexia (OpenDyslexic, wider spacing, warm background), Focus (Atkinson Hyperlegible with paragraph focus on), Large print.
+- **Built-ins:** Classic, Night, Compact, Dyslexia (OpenDyslexic, wider spacing, warm background), Bionic reading (word anchors on), Focus (Atkinson Hyperlegible with paragraph focus on), Large print.
 - **Auto-open:** in the popup, tick **Open reader automatically** for a site. Chrome asks for permission to run on that site only.
 
 ## Develop
@@ -71,5 +90,5 @@ Layout: `src/background` (service worker, shortcut), `src/content` (article extr
 2. Presets and typography: font, size, line height, width, theme; default preset; per-site rule
 3. Reading aids: dyslexia preset, word anchors (off by default), paragraph focus
 4. Navigation: article map, resume where you left off
-5. Explain selection with your own API key (Claude first, swappable) ← **this**
-6. Test pass on ~15 real sites
+5. Explain selection with your own API key (Claude first, swappable)
+6. Hardening and a real-site test list (`tests/SITES.md`) ← **this**

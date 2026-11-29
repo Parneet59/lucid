@@ -83,11 +83,28 @@ export const READER_CSS = `
 .lucid-toast button { font: inherit; cursor: pointer; }
 
 /* Explain selection */
-.lucid-explain-btn {
-  position: fixed; z-index: 5; font: 13px system-ui, sans-serif; padding: 5px 12px; cursor: pointer;
-  background: var(--fg); color: var(--bg); border: 0; box-shadow: 0 2px 10px rgba(0,0,0,.25);
+.lucid-selbar {
+  position: fixed; z-index: 5; display: flex; gap: 1px; background: var(--fg); box-shadow: 0 2px 10px rgba(0,0,0,.25);
 }
-.lucid-explain-btn[hidden] { display: none; }
+.lucid-selbar[hidden] { display: none; }
+.lucid-selbar button {
+  font: 13px system-ui, sans-serif; padding: 6px 10px; cursor: pointer; border: 0;
+  background: var(--fg); color: var(--bg); white-space: nowrap;
+}
+.lucid-selbar button:hover, .lucid-selbar button:focus-visible { background: var(--link); }
+mark.lucid-hl { background: #ffe58a; color: inherit; cursor: pointer; }
+mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
+.lucid-reading { background: rgba(120,170,255,.14); border-radius: 4px; }
+.lucid-more-wrap { position: relative; display: inline-block; }
+.lucid-more-menu { position: absolute; right: 0; top: 100%; margin-top: 4px; display: flex; flex-direction: column; background: var(--fg); border-radius: 8px; padding: 4px; min-width: 150px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.lucid-more-menu[hidden] { display: none; }
+.lucid-more-menu button { text-align: left; }
+.lucid-ask-form { display: flex; gap: 6px; margin: 8px 0; }
+.lucid-ask-input { flex: 1; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.lucid-ask-q { font-weight: 600; margin: 8px 0 4px; }
+.lucid-note-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); margin-top: 8px; }
+.lucid-note-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
+.lucid-scroller[data-theme="dark"] mark.lucid-hl { background: #6b5a1a; }
 .lucid-explain-card {
   position: fixed; z-index: 5; max-height: 50vh; overflow-y: auto; box-sizing: border-box; padding: 10px 14px 14px;
   background: var(--bg); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0,0,0,.22);

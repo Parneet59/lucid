@@ -1,12 +1,14 @@
 import { sendToTab } from '../shared/inject';
 import { syncAutoOpenScripts } from '../shared/autoopen';
 import { onSettingsChanged } from '../shared/settings';
-import { loadExplainConfig, type ExplainEvent, type ExplainRequest } from '../shared/explain';
+import { loadExplainConfig, loadTranslateTo, type ExplainEvent, type ExplainRequest } from '../shared/explain';
 import { getProvider } from './providers';
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
-  if (command !== 'toggle-reader' || tab?.id === undefined) return;
-  const res = await sendToTab(tab.id, { type: 'lucid:toggle' });
+  if (tab?.id === undefined) return;
+  const req = command === 'toggle-ruler' ? { type: 'lucid:ruler' as const } : command === 'toggle-reader' ? { type: 'lucid:toggle' as const } : null;
+  if (!req) return;
+  const res = await sendToTab(tab.id, req);
   if (!res.ok) console.warn('[Lucid]', res.error);
 });
 
@@ -45,9 +47,10 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener(async (req: ExplainRequest) => {
     const cfg = await loadExplainConfig();
     if (!cfg) {
-      send({ type: 'error', error: 'Add your API key in Lucid options to use Explain.', needsKey: true });
+      send({ type: 'error', error: 'Add your API key in Lucid options to use Explain, Simplify, Ask, Translate and Summarize.', needsKey: true });
       return;
     }
+    if (req.action === 'translate') req.language = await loadTranslateTo();
     const provider = getProvider(cfg.provider);
     try {
       await provider.explain(cfg, req, (text) => send({ type: 'text', text }), abort.signal);

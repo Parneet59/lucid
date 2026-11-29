@@ -27,10 +27,27 @@ export interface SiteRule {
   autoOpen?: boolean;
 }
 
+// Reading ruler: a soft band across the page. Turned on per tab; these
+// options are remembered.
+export interface RulerSettings {
+  mode: 'follow' | 'fixed'; // follow the mouse, or stay put while you scroll
+  height: number;           // band height, px
+  position: number;         // fixed mode: band centre, % of window height
+  dim: boolean;             // dim everything outside the band
+}
+
+export const RULER_LIMITS = {
+  height: { min: 16, max: 240, step: 4 },
+  position: { min: 10, max: 90, step: 1 },
+} as const;
+
+export const DEFAULT_RULER: RulerSettings = { mode: 'follow', height: 56, position: 40, dim: false };
+
 export interface Settings {
   presets: Preset[];
   defaultPresetId: string;
   siteRules: Record<string, SiteRule>; // keyed by hostname
+  ruler: RulerSettings;
 }
 
 export const FONT_STACKS: Record<FontFamily, string> = {
@@ -63,6 +80,8 @@ export const BUILT_IN_PRESETS: Preset[] = [
     // Wider spacing, shorter lines, warm background, dyslexia-friendly font.
     typography: { ...base, font: 'dyslexic', fontSize: 19, lineHeight: 1.9, width: 620, theme: 'sepia', letterSpacing: 0.02, wordSpacing: 0.12 },
   },
+  // Word anchors stay off by default everywhere else; this preset turns them on.
+  { id: 'bionic', name: 'Bionic reading', builtIn: true, typography: { ...base, font: 'sans', fontSize: 19, lineHeight: 1.7, width: 660, anchors: true } },
   { id: 'focus', name: 'Focus', builtIn: true, typography: { ...base, font: 'hyperlegible', fontSize: 21, lineHeight: 1.75, width: 640, focus: true } },
   { id: 'large', name: 'Large print', builtIn: true, typography: { ...base, fontSize: 26, lineHeight: 1.75, width: 760, theme: 'sepia' } },
 ];
@@ -71,6 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   presets: BUILT_IN_PRESETS,
   defaultPresetId: 'classic',
   siteRules: {},
+  ruler: DEFAULT_RULER,
 };
 
 const KEY = 'settings';
@@ -103,7 +123,11 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
   const presets = [...BUILT_IN_PRESETS, ...user.map((p) => ({ ...p, typography: { ...base, ...p.typography } }))];
   const ids = new Set(presets.map((p) => p.id));
   const defaultPresetId = stored?.defaultPresetId && ids.has(stored.defaultPresetId) ? stored.defaultPresetId : 'classic';
-  return { presets, defaultPresetId, siteRules: { ...(stored?.siteRules ?? {}) } };
+  return {
+    presets, defaultPresetId,
+    siteRules: { ...(stored?.siteRules ?? {}) },
+    ruler: { ...DEFAULT_RULER, ...(stored?.ruler ?? {}) },
+  };
 }
 
 export function presetById(s: Settings, id: string | undefined): Preset | undefined {

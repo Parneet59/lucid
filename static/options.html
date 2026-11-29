@@ -17,8 +17,8 @@
 <body>
   <h1>Lucid options</h1>
 
-  <h2>Explain selection</h2>
-  <p class="note">Select text in the reader and press <b>Explain</b> (or <b>e</b>). Lucid calls the AI provider directly with your own API key. You pay the provider for usage.</p>
+  <h2>AI on selected text</h2>
+  <p class="note">Select text in reading view to use <b>Explain</b> (e), <b>Simplify</b> (s), <b>Ask</b> (a), <b>Translate</b> (t) and <b>Summarize</b> (under More). Lucid calls the AI provider directly with your own API key. You pay the provider for usage.</p>
 
   <label for="provider">Provider</label>
   <select id="provider"></select>
@@ -36,6 +36,11 @@
     <button id="clear" type="button">Remove key</button>
   </div>
   <div id="status"></div>
+
+  <h2>Translate</h2>
+  <label for="lang">Translate selected text into</label>
+  <select id="lang"></select>
+  <p class="note">Saved as soon as you change it.</p>
 
   <script src="options.js"></script>
 </body>
