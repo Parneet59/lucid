@@ -37,6 +37,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     elevenLabsVoices().then((voices) => sendResponse({ ok: true, voices }), (err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
+  // Settings opened from the dock: the content script gets a one-time token for
+  // the framed settings page, so a website can't frame it on its own.
+  if (msg?.type === 'lucid:settingsToken' && sender.tab) {
+    const token = crypto.randomUUID();
+    chrome.storage.session.get('settingsTokens').then(({ settingsTokens }) => {
+      const list = [...((settingsTokens as string[] | undefined) ?? []), token].slice(-10);
+      return chrome.storage.session.set({ settingsTokens: list });
+    }).then(() => sendResponse({ token }), () => sendResponse({}));
+    return true;
+  }
+  if (msg?.type === 'lucid:checkSettingsToken' && fromExtensionPage(sender)) {
+    chrome.storage.session.get('settingsTokens').then(({ settingsTokens }) => {
+      sendResponse({ ok: ((settingsTokens as string[] | undefined) ?? []).includes(msg.token) });
+    });
+    return true;
+  }
   if (msg?.type === 'lucid:openOptions') {
     chrome.runtime.openOptionsPage();
     sendResponse({ ok: true });

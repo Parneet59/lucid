@@ -676,7 +676,7 @@ try {
     const r = d.getBoundingClientRect();
     const dot = root.querySelector('.dot').getBoundingClientRect();
     return {
-      expanded: d.classList.contains('expanded'), faded: d.classList.contains('faded'), vertical: d.classList.contains('vertical'),
+      expanded: d.classList.contains('expanded'), faded: d.classList.contains('faded'), up: d.classList.contains('up'),
       left: Math.round(r.left), right: Math.round(innerWidth - r.right), top: Math.round(r.top),
       dot: { x: dot.left + dot.width / 2, y: dot.top + dot.height / 2 },
       items: [...root.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock),
@@ -685,11 +685,11 @@ try {
   });
   await page.mouse.move(300, 300);
   let d0 = await dockState();
-  check(d0 && !d0.expanded && d0.right <= 12 && d0.vertical, `dock sits collapsed at the right edge (${JSON.stringify(d0 && { right: d0.right, expanded: d0.expanded })})`);
+  check(d0 && !d0.expanded && d0.right <= 12, `dock starts collapsed at the right (${JSON.stringify(d0 && { right: d0.right, expanded: d0.expanded })})`);
   await page.mouse.move(d0.dot.x, d0.dot.y);
   await page.waitForTimeout(100);
   let d1 = await dockState();
-  check(d1.expanded && d1.items.join(',') === 'read,preset,ruler,aa,panel,hide', `hovering expands the dock (${d1.items.join(',')})`);
+  check(d1.expanded && d1.items.join(',') === 'read,preset,ruler,aa,panel,settings,hide', `hovering expands the dock (${d1.items.join(',')})`);
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="read"]').click());
   await page.waitForTimeout(300);
   d1 = await dockState();
@@ -714,27 +714,68 @@ try {
   d1 = await dockState();
   check(!d1.expanded, 'dock collapses when the mouse leaves');
 
-  // Drag to the left edge: snaps there and remembers.
+  // Drag anywhere: it stays exactly where it's dropped (no edge snapping) and remembers.
   await page.mouse.move(d1.dot.x, d1.dot.y);
   await page.mouse.down();
-  await page.mouse.move(400, 250, { steps: 5 });
-  await page.mouse.move(20, 200, { steps: 5 });
+  await page.mouse.move(600, 300, { steps: 5 });
+  await page.mouse.move(420, 180, { steps: 5 });
   await page.mouse.up();
-  await page.mouse.move(600, 400);
+  await page.mouse.move(900, 600);
   await page.waitForTimeout(700);
   const d2 = await dockState();
   const savedDock = await sw.evaluate(async () => (await chrome.storage.local.get('dock')).dock);
-  check(d2.left <= 12 && !d2.expanded && savedDock?.edge === 'left', `dragging snaps the dock to the nearest edge and saves it (${JSON.stringify(savedDock)}, left ${d2.left})`);
-  // Bottom edge lays it out horizontally.
+  const offBy = Math.hypot(d2.dot.x - 420, d2.dot.y - 180);
+  check(offBy < 3 && !d2.expanded && Math.abs(savedDock?.x - 420) < 3 && Math.abs(savedDock?.y - 180) < 3,
+    `dock stays exactly where it's dropped and saves it (${JSON.stringify(savedDock)}, dot ${Math.round(d2.dot.x)},${Math.round(d2.dot.y)})`);
+  // Near the bottom it unfolds upward, keeping the dot in place.
   await page.mouse.move(d2.dot.x, d2.dot.y);
   await page.mouse.down();
-  await page.mouse.move(400, 500, { steps: 5 });
-  await page.mouse.move(500, 705, { steps: 5 });
+  await page.mouse.move(500, 500, { steps: 5 });
+  await page.mouse.move(640, 680, { steps: 5 });
   await page.mouse.up();
-  await page.mouse.move(600, 300);
-  await page.waitForTimeout(700);
+  await page.mouse.move(640, 680);
+  await page.waitForTimeout(500);
   const d3 = await dockState();
-  check(!d3.vertical && d3.top > 650, `dock on the bottom edge is horizontal (${JSON.stringify({ top: d3.top, vertical: d3.vertical })})`);
+  check(d3.expanded && d3.up && Math.hypot(d3.dot.x - 640, d3.dot.y - 680) < 3 && d3.top >= 0,
+    `near the bottom it unfolds upward with the dot staying put (${JSON.stringify({ up: d3.up, dot: d3.dot, top: d3.top })})`);
+  // A smaller window keeps it on screen.
+  await page.setViewportSize({ width: 600, height: 500 });
+  await page.waitForTimeout(300);
+  const d4 = await dockState();
+  check(d4.dot.x <= 600 - 12 && d4.dot.y <= 500 - 12, `dock stays on screen when the window shrinks (${Math.round(d4.dot.x)},${Math.round(d4.dot.y)})`);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.mouse.move(900, 300);
+  await page.waitForTimeout(700);
+
+  // Settings open in place from the dock, in a frame only Lucid can open.
+  await dockClick('settings');
+  await page.waitForTimeout(800);
+  const frame = page.frames().find((f) => f.url().includes('options.html?embed=1'));
+  const embedded = frame && await frame.evaluate(() => ({
+    embed: document.documentElement.classList.contains('embed'),
+    sections: [...document.querySelectorAll('h2')].map((h) => h.textContent),
+    hasKey: !!document.getElementById('key'), hasVoice: !!document.getElementById('voice'),
+  }));
+  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && ['AI on selected text', 'Read aloud', 'Translate', 'General'].every((x) => embedded.sections.includes(x)),
+    `Settings opens in the dock with AI key, voices, translate and general (${JSON.stringify(embedded?.sections)})`);
+  await frame.selectOption('#lang', 'German');
+  await frame.selectOption('#g-default', 'night');
+  await page.waitForTimeout(200);
+  const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo', 'settings']); return [x.translateTo, x.settings.defaultPresetId]; });
+  check(fromFrame[0] === 'German' && fromFrame[1] === 'night', `changes in dock settings are saved (${fromFrame.join(', ')})`);
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.defaultPresetId = 'classic'; await chrome.storage.local.set({ settings, translateTo: 'English' }); });
+  await page.screenshot({ path: 'test-results/dock-settings.png' });
+  await page.mouse.click(300, 400);
+  await page.waitForTimeout(200);
+  const settingsClosed = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.settings').hidden);
+  check(settingsClosed, 'clicking outside closes settings');
+  // A website framing the settings page itself gets nothing.
+  await page.evaluate((src) => { const f = document.createElement('iframe'); f.id = 'evil'; f.src = src; document.body.append(f); }, `chrome-extension://${new URL(sw.url()).host}/options.html?embed=1#forged`);
+  await page.waitForTimeout(800);
+  const evil = page.frames().find((f) => f.url().includes('#forged'));
+  const evilBody = evil && await evil.evaluate(() => ({ text: document.body.textContent.trim(), key: !!document.getElementById('key') }));
+  check(evilBody && !evilBody.key && /Open Lucid settings from the Lucid dock/.test(evilBody.text), `settings framed by a site without a token shows nothing (${evilBody?.text})`);
+  await page.evaluate(() => document.getElementById('evil').remove());
 
   // Fades when idle or reading, comes back on mouse move.
   await page.waitForTimeout(3300);

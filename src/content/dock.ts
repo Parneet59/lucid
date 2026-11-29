@@ -6,16 +6,15 @@ import { applyPreset, closeOverlay, currentPresetId, isOpen, isSideOpen, isTypog
 import { isRulerOn, setRuler } from './ruler';
 import { loadSettings, onSettingsChanged, presetForHost, type Settings } from '../shared/settings';
 
-// The floating dock: a dot at the screen edge. Hover to unfold its icon
-// buttons, click the dot to lock it open. Drag the dot to any edge; it glides
-// there and remembers. It fades while you read and returns when the mouse moves.
+// The floating dock: a dot you can put anywhere in the window. Hover to unfold
+// its icon buttons (downward, or upward when there's no room below), click the
+// dot to lock it open. It remembers its spot, fades while you read and returns
+// when the mouse moves.
 
-export type DockEdge = 'left' | 'right' | 'top' | 'bottom';
-interface DockPos { edge: DockEdge; offset: number } // offset: 0..1 along the edge
+interface DockPos { x: number; y: number } // centre of the dot, in px
 
 const KEY = 'dock';
 const HOST_ID = 'lucid-dock-host';
-const DEFAULT_POS: DockPos = { edge: 'right', offset: 0.5 };
 const IDLE_FADE_MS = 3000;
 const GAP = 12;
 const SIZE = 40;      // dot and buttons are SIZE x SIZE
@@ -33,11 +32,9 @@ const CSS = `
   font: 500 13px/1.2 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg);
   background: var(--surface); border: 1px solid var(--border); border-radius: 999px; box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
-  transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .4s ease;
-  will-change: transform; user-select: none;
+  transition: opacity .4s ease; user-select: none; flex-direction: column;
 }
-.dock.vertical { flex-direction: column; }
-.dock.edge-bottom, .dock.edge-right { }
+.dock.up { flex-direction: column-reverse; }
 .dock.faded { opacity: .25; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 16px 40px rgba(15,23,42,.22); }
 .dot {
@@ -57,8 +54,8 @@ const CSS = `
 .dot .badge svg { width: 9px; height: 9px; stroke-width: 2.4; }
 .dock.pinned .dot .badge { display: grid; }
 .items { display: flex; gap: ${ITEM_GAP}px; overflow: hidden; transition: max-height .26s cubic-bezier(.2,.8,.2,1), max-width .26s cubic-bezier(.2,.8,.2,1), opacity .18s ease; }
-.dock.vertical .items { flex-direction: column; max-height: 0; }
-.dock:not(.vertical) .items { max-width: 0; }
+.items { flex-direction: column; max-height: 0; }
+.dock.up .items { flex-direction: column-reverse; }
 .dock.expanded .items { opacity: 1; }
 .dock:not(.expanded) .items { opacity: 0; pointer-events: none; }
 .items button {
@@ -70,8 +67,7 @@ const CSS = `
 .items button.on { background: var(--accent-soft); color: var(--accent); }
 .items button.close { color: var(--muted); }
 .sep { flex: none; background: var(--border); }
-.dock.vertical .sep { height: 1px; margin: 2px 6px; }
-.dock:not(.vertical) .sep { width: 1px; margin: 6px 2px; }
+.sep { height: 1px; margin: 2px 6px; }
 
 .tip {
   position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; padding: 6px 10px; border-radius: 8px;
@@ -99,6 +95,23 @@ const CSS = `
 .menu button:hover, .menu button:focus-visible { background: rgba(15,23,42,.06); }
 .menu button.on { color: #4f46e5; }
 .menu button svg { width: 16px; height: 16px; }
+.settings {
+  position: fixed; left: 0; top: 0; pointer-events: auto; width: 400px; max-width: calc(100vw - 24px);
+  height: min(640px, calc(100vh - 24px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 16px;
+  background: #f6f6f8; border: 1px solid rgba(15,23,42,.1); box-shadow: 0 24px 60px rgba(15,23,42,.25);
+  font: 500 13px/1.2 ui-sans-serif, system-ui, sans-serif; color: #1f2328;
+}
+.settings[hidden] { display: none; }
+.settings header { display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 16px; border-bottom: 1px solid rgba(15,23,42,.08); background: #fff; }
+.settings header strong { flex: 1; font-size: 14px; font-weight: 600; }
+.settings header button { all: unset; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #6b7280; }
+.settings header button:hover { background: rgba(15,23,42,.06); color: #1f2328; }
+.settings iframe { flex: 1; width: 100%; border: 0; background: transparent; color-scheme: normal; }
+@media (prefers-color-scheme: dark) {
+  .settings { background: #18191c; border-color: rgba(255,255,255,.1); color: #ececf1; }
+  .settings header { background: #222327; border-color: rgba(255,255,255,.08); }
+  .settings header button:hover { background: rgba(255,255,255,.08); color: #ececf1; }
+}
 .msg {
   position: fixed; left: 0; top: 0; pointer-events: none; max-width: 260px; padding: 8px 12px; border-radius: 10px;
   background: #111827; color: #fff; font: 500 12px/1.35 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.25);
@@ -126,7 +139,9 @@ let items: HTMLElement;
 let tip: HTMLElement;
 let menu: HTMLElement;
 let msg: HTMLElement;
-let pos: DockPos = DEFAULT_POS;
+let settingsBox: HTMLElement;
+let settingsFrame: HTMLIFrameElement | null = null;
+let pos: DockPos = defaultPos();
 let settings: Settings | null = null;
 let pinned = false;
 let hovering = false;
@@ -159,7 +174,8 @@ export async function showDock(): Promise<void> {
   tip = h('div', { class: 'tip', role: 'tooltip' });
   menu = h('div', { class: 'menu', role: 'menu', hidden: true });
   msg = h('div', { class: 'msg', role: 'status', hidden: true });
-  root.append(dock, menu, tip, msg);
+  settingsBox = h('div', { class: 'settings', role: 'dialog', 'aria-label': 'Lucid settings', hidden: true });
+  root.append(dock, menu, settingsBox, tip, msg);
   // Keep the page from reacting to clicks and keys aimed at the dock.
   for (const type of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'click', 'pointerdown', 'pointerup']) {
     host.addEventListener(type, (e) => e.stopPropagation());
@@ -173,7 +189,7 @@ export async function showDock(): Promise<void> {
   };
   const leave = () => {
     hovering = false;
-    collapseTimer = window.setTimeout(() => { if (!pinned && !hovering && menu.hidden) { expand(false); hideTip(); } }, 450);
+    collapseTimer = window.setTimeout(() => { if (!pinned && !hovering && menu.hidden && settingsBox.hidden) { expand(false); hideTip(); } }, 450);
   };
   dock.addEventListener('mouseenter', enter);
   dock.addEventListener('mouseleave', leave);
@@ -188,7 +204,7 @@ export async function showDock(): Promise<void> {
   settings = await loadSettings();
   showing = false;
   render();
-  place(false);
+  place();
   addWindowListeners();
   if (wired) return;
   wired = true;
@@ -196,7 +212,8 @@ export async function showDock(): Promise<void> {
   onUiChange(() => { if (isDockShown()) render(); });
   onSettingsChanged((s) => { settings = s; if (isDockShown()) render(); });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes[KEY]?.newValue && !dragging) { pos = changes[KEY].newValue as DockPos; place(true); }
+    const v = changes[KEY]?.newValue as DockPos | undefined;
+    if (area === 'local' && v && typeof v.x === 'number' && !dragging) { pos = v; place(); }
   });
 }
 
@@ -224,24 +241,20 @@ export function raiseDock(): void {
   if (host && host.isConnected) document.documentElement.appendChild(host);
 }
 
-const onResize = () => place(false);
+const onResize = () => place();
 
 function expand(on: boolean): void {
   if (dock.classList.contains('expanded') === on) return;
   dock.classList.toggle('expanded', on);
   dot.setAttribute('aria-expanded', String(on));
   sizeItems();
-  place(true);
+  place();
   if (!on) menu.hidden = true;
 }
 
 // Animate the unfold by giving the item strip its natural length.
 function sizeItems(): void {
-  const vertical = dock.classList.contains('vertical');
-  const open = dock.classList.contains('expanded');
-  const len = open ? `${itemsLength()}px` : '0px';
-  items.style.maxHeight = vertical ? len : '';
-  items.style.maxWidth = vertical ? '' : len;
+  items.style.maxHeight = dock.classList.contains('expanded') ? `${itemsLength()}px` : '0px';
 }
 
 function itemsLength(): number {
@@ -268,6 +281,8 @@ function list(): Item[] {
       run: async () => { if (!isOpen()) await openWith(currentPreset()); toggleTypography(); } },
     { key: 'panel', name: 'Outline & notes', hint: 'M', icon: ICONS.outline, on: () => isOpen() && isSideOpen(),
       run: async () => { if (!isOpen()) await openWith(currentPreset()); toggleSide(); } },
+    { key: 'settings', name: 'Settings', hint: 'AI keys, voices, translate', icon: ICONS.settings, on: () => !settingsBox.hidden,
+      run: () => toggleSettings() },
   ];
 }
 
@@ -315,7 +330,42 @@ function renderPresetMenu(): void {
 }
 
 function onOutside(e: Event): void {
-  if (!menu.hidden && !e.composedPath().includes(host!)) menu.hidden = true;
+  if (e.composedPath().includes(host!)) return;
+  if (!menu.hidden) menu.hidden = true;
+  if (!settingsBox.hidden) { closeSettings(); collapseSoon(); }
+}
+
+function collapseSoon(): void {
+  if (!pinned && !hovering) { expand(false); hideTip(); }
+}
+
+// ---------- settings (an extension page in a frame, so keys never touch the page) ----------
+
+async function toggleSettings(): Promise<void> {
+  if (!settingsBox.hidden) { closeSettings(); return; }
+  menu.hidden = true;
+  hideTip();
+  // A one-time token proves the frame was opened by Lucid, not framed by a site.
+  const res = await chrome.runtime.sendMessage({ type: 'lucid:settingsToken' }) as { token?: string } | undefined;
+  if (!res?.token) throw new Error("Couldn't open settings.");
+  const close = h('button', { type: 'button', 'aria-label': 'Close settings', title: 'Close' });
+  close.innerHTML = ICONS.close;
+  close.addEventListener('click', () => { closeSettings(); collapseSoon(); render(); });
+  const tab = h('button', { type: 'button', 'aria-label': 'Open settings in a tab', title: 'Open in a tab' });
+  tab.innerHTML = ICONS.external;
+  tab.addEventListener('click', () => { void chrome.runtime.sendMessage({ type: 'lucid:openOptions' }); closeSettings(); render(); });
+  settingsFrame = h('iframe', { title: 'Lucid settings', src: chrome.runtime.getURL(`options.html?embed=1#${res.token}`) }) as HTMLIFrameElement;
+  settingsBox.replaceChildren(h('header', {}, h('strong', {}, 'Settings'), tab, close), settingsFrame);
+  settingsBox.hidden = false;
+  placeBeside(settingsBox, dot);
+  dock.classList.remove('faded');
+}
+
+function closeSettings(): void {
+  if (!settingsBox || settingsBox.hidden) return;
+  settingsBox.hidden = true;
+  settingsBox.replaceChildren();
+  settingsFrame = null;
 }
 
 async function openWith(presetId: string): Promise<void> {
@@ -370,18 +420,14 @@ function maybeHint(): void {
   }, 350);
 }
 
-// Puts a floating element beside an anchor, on the side away from the dock's edge.
+// Puts a floating element beside an anchor, on the side with more room.
 function placeBeside(el: HTMLElement, anchor: HTMLElement): void {
   const r = anchor.getBoundingClientRect();
   const w = el.offsetWidth, ht = el.offsetHeight;
   const W = window.innerWidth, H = window.innerHeight;
-  let x: number, y: number;
-  switch (pos.edge) {
-    case 'right': x = r.left - w - 10; y = r.top + r.height / 2 - ht / 2; break;
-    case 'left': x = r.right + 10; y = r.top + r.height / 2 - ht / 2; break;
-    case 'top': x = r.left + r.width / 2 - w / 2; y = r.bottom + 10; break;
-    default: x = r.left + r.width / 2 - w / 2; y = r.top - ht - 10;
-  }
+  const leftSide = pos.x > W / 2;
+  let x = leftSide ? r.left - w - 10 : r.right + 10;
+  let y = r.top + r.height / 2 - ht / 2;
   x = Math.max(8, Math.min(W - w - 8, x));
   y = Math.max(8, Math.min(H - ht - 8, y));
   el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
@@ -389,57 +435,62 @@ function placeBeside(el: HTMLElement, anchor: HTMLElement): void {
 
 // ---------- position ----------
 
-let x = 0, y = 0;
+const DOT = SIZE - 2 * PAD;       // dot diameter
+const HALF = DOT / 2 + PAD + 1;   // dot centre to the dock's outer edge (incl. border)
 
-function setXY(nx: number, ny: number): void {
-  x = nx; y = ny;
-  dock.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+function defaultPos(): DockPos {
+  return { x: window.innerWidth - GAP - HALF, y: window.innerHeight / 2 };
 }
 
-function place(animate: boolean): void {
-  if (!host) return;
-  const vertical = pos.edge === 'left' || pos.edge === 'right';
-  dock.classList.toggle('vertical', vertical);
-  for (const e of ['left', 'right', 'top', 'bottom']) dock.classList.toggle(`edge-${e}`, pos.edge === e);
-  if (!animate) dock.style.transition = 'none';
-  sizeItems();
+// Keep the whole dot on screen (e.g. after the window shrinks).
+function clampPos(p: DockPos): DockPos {
   const W = window.innerWidth, H = window.innerHeight;
-  // The dot stays where it was dropped and the buttons unfold after it, so the
-  // dot never moves out from under the mouse. Clamp using the unfolded length.
-  const across = SIZE;
-  const along = SIZE + itemsLength();
-  const half = SIZE / 2;
-  const clamp = (v: number, max: number) => Math.max(GAP, Math.min(max - GAP, v));
-  let nx: number, ny: number;
-  if (vertical) {
-    ny = clamp(pos.offset * H - half, H - along);
-    nx = pos.edge === 'left' ? GAP : W - across - GAP;
-    // Don't sit on top of the side panel.
-    if (pos.edge === 'right' && isOpen() && isSideOpen()) nx = W - 12 - Math.min(320, W - 24) - 10 - across;
-  } else {
-    nx = clamp(pos.offset * W - half, W - along);
-    ny = pos.edge === 'top' ? GAP : H - across - GAP;
-  }
-  setXY(nx, ny);
-  if (!animate) { void dock.offsetWidth; dock.style.transition = ''; }
-  if (!msg.hidden) placeBeside(msg, dock);
+  return {
+    x: Math.max(GAP + HALF, Math.min(W - GAP - HALF, p.x)),
+    y: Math.max(GAP + HALF, Math.min(H - GAP - HALF, p.y)),
+  };
+}
+
+function place(): void {
+  if (!host) return;
+  const H = window.innerHeight;
+  const c = clampPos(pos);
+  sizeItems();
+  // Unfold downward, or upward when there isn't room below. The dot itself
+  // never moves: the dock is anchored at the dot's top (down) or bottom (up).
+  const need = itemsLength() + GAP;
+  const below = H - (c.y + HALF), above = c.y - HALF;
+  const up = below < need && above > below;
+  dock.classList.toggle('up', up);
+  dock.style.left = `${Math.round(c.x - HALF)}px`;
+  if (up) { dock.style.top = 'auto'; dock.style.bottom = `${Math.round(H - c.y - HALF)}px`; }
+  else { dock.style.bottom = 'auto'; dock.style.top = `${Math.round(c.y - HALF)}px`; }
+  if (!msg.hidden) placeBeside(msg, dot);
+  if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, dot);
 }
 
 async function loadPos(): Promise<DockPos> {
-  const p = (await chrome.storage.local.get(KEY))[KEY] as DockPos | undefined;
-  return p && ['left', 'right', 'top', 'bottom'].includes(p.edge) ? p : DEFAULT_POS;
+  const p = (await chrome.storage.local.get(KEY))[KEY] as (Partial<DockPos> & { edge?: string; offset?: number }) | undefined;
+  if (p && typeof p.x === 'number' && typeof p.y === 'number') return { x: p.x, y: p.y };
+  if (p?.edge) {
+    // Saved by the earlier edge-snapping dock: start from the same spot.
+    const W = window.innerWidth, H = window.innerHeight, o = p.offset ?? 0.5;
+    const e = GAP + HALF;
+    return p.edge === 'left' ? { x: e, y: o * H } : p.edge === 'right' ? { x: W - e, y: o * H }
+      : p.edge === 'top' ? { x: o * W, y: e } : { x: o * W, y: H - e };
+  }
+  return defaultPos();
 }
 
-// Click the dot = lock open / unlock. Drag it = move the dock with the pointer;
-// on release it glides to the nearest edge.
+// Click the dot = lock open / unlock. Drag it = move the dock anywhere; it stays where you drop it.
 function dragBehaviour(): void {
   let start: { px: number; py: number; x: number; y: number } | null = null;
   let moved = false;
   let frame = 0;
-  let last = { x: 0, y: 0 };
   dot.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    start = { px: e.clientX, py: e.clientY, x, y };
+    const c = clampPos(pos);
+    start = { px: e.clientX, py: e.clientY, x: c.x, y: c.y };
     moved = false;
     try { dot.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
   });
@@ -452,23 +503,23 @@ function dragBehaviour(): void {
       dragging = true;
       hideTip();
       menu.hidden = true;
+      closeSettings();
       dock.classList.add('dragging');
       expand(false);
     }
-    last = { x: start.x + dx, y: start.y + dy };
-    if (!frame) frame = requestAnimationFrame(() => { frame = 0; setXY(last.x, last.y); });
+    pos = clampPos({ x: start.x + dx, y: start.y + dy });
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; place(); });
   });
-  const end = (e: PointerEvent) => {
+  const end = () => {
     if (!start) return;
     start = null;
     if (!moved) return;
     cancelAnimationFrame(frame);
     frame = 0;
     dock.classList.remove('dragging');
-    pos = snap(e.clientX, e.clientY);
-    place(true);
+    place();
     void chrome.storage.local.set({ [KEY]: pos });
-    window.setTimeout(() => { dragging = false; }, 50);
+    window.setTimeout(() => { dragging = false; if (hovering) expand(true); }, 50);
   };
   dot.addEventListener('pointerup', end);
   dot.addEventListener('pointercancel', end);
@@ -481,18 +532,10 @@ function dragBehaviour(): void {
   });
 }
 
-export function snap(px: number, py: number): DockPos {
-  const W = window.innerWidth, H = window.innerHeight;
-  const d = { left: px, right: W - px, top: py, bottom: H - py };
-  const edge = (Object.keys(d) as DockEdge[]).reduce((a, b) => (d[b] < d[a] ? b : a));
-  const offset = edge === 'left' || edge === 'right' ? py / H : px / W;
-  return { edge, offset: Math.max(0, Math.min(1, offset)) };
-}
-
 // ---------- fade while reading ----------
 
 function fade(): void {
-  if (hovering || pinned || !host || !menu.hidden) return;
+  if (hovering || pinned || !host || !menu.hidden || !settingsBox.hidden) return;
   dock.classList.add('faded');
 }
 

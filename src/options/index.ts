@@ -1,4 +1,5 @@
 import { initVoices } from './voices';
+import { initGeneral } from './general';
 import { LANGUAGES, PROVIDERS, loadExplainConfig, loadTranslateTo, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -67,6 +68,21 @@ async function initLang(): Promise<void> {
   sel.addEventListener('change', () => void saveTranslateTo(sel.value));
 }
 
-init();
-initLang();
-void initVoices();
+// Embedded in the dock (options.html?embed=1#token): only when Lucid opened it.
+async function main(): Promise<void> {
+  if (new URLSearchParams(location.search).has('embed')) {
+    document.documentElement.classList.add('embed');
+    const token = location.hash.slice(1);
+    const res = token ? await chrome.runtime.sendMessage({ type: 'lucid:checkSettingsToken', token }) : null;
+    if (!res?.ok) {
+      document.body.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Open Lucid settings from the Lucid dock or the extension menu.' }));
+      return;
+    }
+  }
+  void init();
+  void initLang();
+  void initVoices();
+  void initGeneral();
+}
+
+void main();

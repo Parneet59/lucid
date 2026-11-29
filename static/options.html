@@ -31,6 +31,21 @@
     .tts-key { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 2px 16px 16px; margin: 12px 0; }
     #status, #voice-status, #tts-status { margin-top: 12px; min-height: 1.2em; font-size: 13px; }
     .ok { color: #16a34a; } .err { color: #dc2626; }
+    #general-status { margin-top: 12px; min-height: 1.2em; font-size: 13px; }
+    input[type=range] { padding: 0; accent-color: var(--accent); border: 0; box-shadow: none !important; }
+    output { color: var(--muted); font-weight: 400; margin-left: 6px; }
+    label.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 500; margin: 16px 0; }
+    label.switch input { appearance: none; -webkit-appearance: none; width: 36px; height: 21px; padding: 0; flex: none; border-radius: 999px; cursor: pointer;
+      background: var(--border); position: relative; border: 0; transition: background .18s ease; }
+    label.switch input::after { content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 16px; height: 16px; border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
+    label.switch input:checked { background: var(--accent); }
+    label.switch input:checked::after { transform: translateX(15px); }
+    /* Compact layout inside the dock's settings frame */
+    .embed body { padding: 4px 16px 32px; max-width: none; background: transparent; }
+    .embed h1 { display: none; }
+    .embed h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 4px; }
+    .embed h3 { font-size: 13px; }
   </style>
 </head>
 <body>
@@ -86,6 +101,18 @@
   <select id="lang"></select>
   <p class="note">Saved as soon as you change it.</p>
 
+  <h2>General</h2>
+  <label for="g-default">Default preset</label>
+  <select id="g-default"></select>
+  <label for="g-guide-mode">Line guide moves</label>
+  <select id="g-guide-mode"><option value="follow">With cursor</option><option value="fixed">Stays put</option></select>
+  <label for="g-guide-height">Line guide height <output id="g-guide-height-out"></output></label>
+  <input type="range" id="g-guide-height" />
+  <label class="switch"><span>Dim outside the line guide</span> <input type="checkbox" id="g-guide-dim" /></label>
+  <label class="switch"><span>Show the dock on every site</span> <input type="checkbox" id="g-dock-everywhere" /></label>
+  <div id="general-status"></div>
+
   <script src="options.js"></script>
+
 </body>
 </html>
