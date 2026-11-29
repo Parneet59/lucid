@@ -1,7 +1,7 @@
 import { uiChanged } from './events';
 import { DEFAULT_RULER, loadSettings, onSettingsChanged, type RulerSettings } from '../shared/settings';
 
-// Reading ruler: a soft highlighted band across the window. It sits in its own
+// Line guide (the reading ruler): a soft highlighted band across the window. It sits in its own
 // shadow host above everything (the page and the reading view) and ignores the
 // mouse, so it never gets in the way of clicks or selection.
 
@@ -10,16 +10,22 @@ let band: HTMLElement | null = null;
 let opts: RulerSettings = DEFAULT_RULER;
 let mouseY = window.innerHeight * 0.4;
 let listening = false;
+// Eased following: the band glides toward its target once per frame, so it
+// moves with the cursor without stepping or lagging behind.
+let currentY: number | null = null;
+let targetY = 0;
+let raf = 0;
+const EASE = 0.42; // share of the remaining distance covered each frame
 
 const CSS = `
 :host { all: initial; }
 .band {
-  position: fixed; left: 0; right: 0; pointer-events: none;
+  position: fixed; left: 0; right: 0; top: 0; pointer-events: none; will-change: transform;
   /* soft edges, like a highlighter swipe */
   background: linear-gradient(to bottom,
     rgba(255, 240, 120, 0) 0%, rgba(255, 240, 120, .55) 22%,
     rgba(255, 240, 120, .55) 78%, rgba(255, 240, 120, 0) 100%);
-  transition: top .06s linear;
+  transition: height .15s ease;
 }
 .band.dim { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .28); }
 `;
@@ -34,6 +40,9 @@ export async function setRuler(on: boolean): Promise<void> {
     host?.remove();
     host = null;
     band = null;
+    cancelAnimationFrame(raf);
+    raf = 0;
+    currentY = null;
     window.removeEventListener('mousemove', onMove, true);
     window.removeEventListener('resize', place);
     uiChanged();
@@ -76,6 +85,26 @@ function place(): void {
   if (!band) return;
   const centre = opts.mode === 'follow' ? mouseY : (window.innerHeight * opts.position) / 100;
   band.style.height = `${opts.height}px`;
-  band.style.top = `${Math.round(centre - opts.height / 2)}px`;
   band.classList.toggle('dim', opts.dim);
+  targetY = centre - opts.height / 2;
+  // First show, or a fixed band: jump straight there.
+  if (currentY === null || opts.mode === 'fixed') {
+    currentY = targetY;
+    apply();
+    return;
+  }
+  if (!raf) raf = requestAnimationFrame(step);
+}
+
+function step(): void {
+  raf = 0;
+  if (currentY === null) return;
+  const d = targetY - currentY;
+  currentY = Math.abs(d) < 0.5 ? targetY : currentY + d * EASE;
+  apply();
+  if (currentY !== targetY) raf = requestAnimationFrame(step);
+}
+
+function apply(): void {
+  if (band && currentY !== null) band.style.transform = `translate3d(0, ${currentY.toFixed(1)}px, 0)`;
 }

@@ -44,7 +44,7 @@
       "suggested_key": {
         "default": "Alt+Shift+L"
       },
-      "description": "Turn the reading ruler on or off"
+      "description": "Turn the line guide on or off"
     }
   }
 }
