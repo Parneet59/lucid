@@ -13,21 +13,21 @@ export interface ControlsState {
   host: string;
 }
 
-// Builds the toolbar (preset picker, Aa) and the typography panel.
-// `apply` pushes typography to the page; `rerender` rebuilds this UI.
+// Builds the typography (Aa) panel, opened from the dock.
+// `apply` pushes typography to the page; `refresh` rebuilds this UI.
 export function buildControls(
   state: ControlsState,
   apply: (t: Typography) => void,
-  onClose: () => void,
-  map: { toggle: () => void; isOpen: () => boolean },
-): { bar: HTMLElement; panel: HTMLElement; refresh: () => void } {
-  const bar = h('div', { class: 'lucid-bar' });
-  const panel = h('div', { class: 'lucid-panel', hidden: true });
+): { panel: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void } {
+  const panel = h('div', { class: 'lucid-panel', hidden: true, role: 'dialog', 'aria-label': 'Text settings' });
 
   const refresh = () => {
-    bar.replaceChildren(...toolbar());
-    panel.replaceChildren(...panelContents());
+    panel.replaceChildren(h('div', { class: 'lucid-panel-head' },
+      h('strong', {}, `Text settings · ${preset().name}${modified() ? ' (modified)' : ''}`),
+      h('button', { type: 'button', class: 'lucid-panel-close', 'aria-label': 'Close', onclick: () => { panel.hidden = true; onHide?.(); } }, '×'),
+    ), ...panelContents());
   };
+  let onHide: (() => void) | undefined;
 
   const preset = () => presetById(state.settings, state.presetId) ?? state.settings.presets[0];
   const modified = () => !sameTypography(preset().typography, state.typography);
@@ -46,28 +46,6 @@ export function buildControls(
     apply(state.typography);
     refresh();
   };
-
-  function toolbar(): Node[] {
-    const select = h('select', {
-      class: 'lucid-preset', title: 'Preset',
-      onchange: (e: Event) => choosePreset((e.target as HTMLSelectElement).value),
-    });
-    for (const p of state.settings.presets) {
-      const label = p.name + (p.id === state.presetId && modified() ? ' (modified)' : '');
-      select.append(h('option', { value: p.id, selected: p.id === state.presetId }, label));
-    }
-    const aa = h('button', {
-      type: 'button', class: 'lucid-aa', title: 'Typography',
-      'aria-expanded': String(!panel.hidden),
-      onclick: () => { panel.hidden = !panel.hidden; refresh(); },
-    }, 'Aa');
-    const mapBtn = h('button', {
-      type: 'button', class: 'lucid-map-btn', title: 'Article map (m)', 'aria-expanded': String(map.isOpen()),
-      onclick: () => { map.toggle(); refresh(); },
-    }, 'Map');
-    const close = h('button', { type: 'button', class: 'lucid-close', onclick: onClose }, 'Reading view off (Esc)');
-    return [select, aa, mapBtn, h('span', { class: 'lucid-spacer' }), close];
-  }
 
   function slider(label: string, key: 'fontSize' | 'lineHeight' | 'width' | 'letterSpacing' | 'wordSpacing', fmt: (v: number) => string): HTMLElement {
     const lim = LIMITS[key];
@@ -254,7 +232,7 @@ export function buildControls(
   }
 
   refresh();
-  return { bar, panel, refresh };
+  return { panel, refresh, setOnHide: (fn: () => void) => { onHide = fn; } };
 }
 
 export function typographyVars(t: Typography): string {

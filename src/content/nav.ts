@@ -13,7 +13,7 @@ export class ArticleMap {
   constructor(private scroller: HTMLElement, body: HTMLElement, title: string) {
     this.headings = [...body.querySelectorAll<HTMLElement>('h2, h3, h4')].filter((el) => (el.textContent ?? '').trim());
     this.progress = h('div', { class: 'lucid-progress' }, h('div', { class: 'lucid-progress-fill' }));
-    this.el = h('nav', { class: 'lucid-map', hidden: true, 'aria-label': 'Article map' });
+    this.el = h('nav', { class: 'lucid-map', 'aria-label': 'Article map' });
 
     const list = h('ol');
     const top = this.item(title, 2, () => this.scroller.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -34,12 +34,6 @@ export class ArticleMap {
     this.update();
   }
 
-  toggle(force?: boolean): void {
-    this.el.hidden = force === undefined ? !this.el.hidden : !force;
-  }
-
-  isOpen(): boolean { return !this.el.hidden; }
-
   private item(text: string, level: number, go: () => void): HTMLElement {
     return h('li', { class: `lucid-map-l${level}` }, h('button', { type: 'button', onclick: go }, text));
   }
@@ -54,7 +48,7 @@ export class ArticleMap {
     this.raf = requestAnimationFrame(() => { this.raf = 0; this.update(); });
   }
 
-  private update(): void {
+  update(): void {
     const s = this.scroller;
     const max = Math.max(1, s.scrollHeight - s.clientHeight);
     const pct = Math.min(100, Math.round((s.scrollTop / max) * 100));

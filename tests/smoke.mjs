@@ -35,6 +35,7 @@ const check = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${msg}`); 
 try {
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
   const page = await ctx.newPage();
+  if (process.env.DEBUG) page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('[console]', m.text()); });
   await page.goto(url);
 
   const toggle = () => sw.evaluate(async (pageUrl) => {
@@ -76,6 +77,8 @@ try {
     return chrome.tabs.sendMessage(tab.id, msg);
   }, [url, msg]);
   const shadow = (fn, arg) => page.evaluate(fn, arg);
+  // Click a dock control (works whether the dock is collapsed or expanded).
+  const dockClick = (key) => page.evaluate((key) => document.getElementById('lucid-dock-host').shadowRoot.querySelector(`[data-dock="${key}"]`).click(), key);
   const readerVars = () => shadow(() => {
     const sc = document.getElementById('lucid-reader-host')?.shadowRoot?.querySelector('.lucid-scroller');
     return sc ? { style: sc.getAttribute('style'), theme: sc.dataset.theme } : null;
@@ -90,13 +93,13 @@ try {
 
   // Open the Aa panel, change size, save as a new preset.
   await shadow(() => {
+    document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
     const root = document.getElementById('lucid-reader-host').shadowRoot;
-    root.querySelector('.lucid-aa').click();
     const r = root.querySelector('input[data-key="fontSize"]');
     r.value = '31'; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));
   });
   v = await readerVars();
-  const label = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-preset option:checked').textContent);
+  const label = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-panel-head strong').textContent);
   check(v.style.includes('--lucid-size: 31px') && label.includes('(modified)'), `slider changes size and marks preset modified (${label})`);
   await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
@@ -129,7 +132,7 @@ try {
   check(def.presetId === 'compact', 'default preset used when no site rule');
   await send({ type: 'lucid:close' });
 
-  // Auto-open: rule + permission registers auto.js; a reload opens the reader.
+  // Auto-open: rule + permission registers content.js; a reload opens the reader.
   await sw.evaluate(async () => {
     const { settings } = await chrome.storage.local.get('settings');
     settings.siteRules = { localhost: { autoOpen: true } };
@@ -157,7 +160,7 @@ try {
   const setAid = (key, on) => shadow(([key, on]) => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const panel = root.querySelector('.lucid-panel');
-    if (panel.hidden) root.querySelector('.lucid-aa').click();
+    if (panel.hidden) document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
     const box = root.querySelector(`input[data-key="${key}"]`);
     if (box.checked !== on) box.click();
   }, [key, on]);
@@ -191,7 +194,7 @@ try {
   });
   const f1 = await focusState();
   // close the panel so j/k reach the reader
-  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-aa').click());
+  await dockClick('aa');
   await page.keyboard.press('j'); await page.keyboard.press('j'); await page.keyboard.press('j');
   await page.waitForTimeout(700);
   const f2 = await focusState();
@@ -211,9 +214,9 @@ try {
   const mapInfo = await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const nav = root.querySelector('.lucid-map');
-    return { open: !nav.hidden, items: [...nav.querySelectorAll('li')].map((l) => l.textContent) };
+    return { open: !root.querySelector('.lucid-side').hidden && nav.isConnected, items: [...nav.querySelectorAll('li')].map((l) => l.textContent) };
   });
-  check(mapInfo.open && mapInfo.items.includes('The problem') && mapInfo.items.includes('The fix'), `m opens article map (${mapInfo.items.join(' | ')})`);
+  check(mapInfo.open && mapInfo.items.includes('The problem') && mapInfo.items.includes('The fix'), `m opens the side panel with the article map (${mapInfo.items.join(' | ')})`);
   await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-map button')].find((b) => b.textContent === 'The fix').click());
   await page.waitForTimeout(900);
   const jumped = await shadow(() => {
@@ -419,6 +422,14 @@ try {
     return { title: m.title, cls: m.classList.contains('lucid-hl-note') };
   });
   const storedNote = await sw.evaluate(async () => Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat()[0]?.note);
+  await page.keyboard.press('m');
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [data-tab="highlights"]').click());
+  const sideHl = await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    return { tab: root.querySelector('.lucid-side [data-tab="highlights"]').textContent, items: [...root.querySelectorAll('.lucid-hl-list li')].map((li) => li.textContent) };
+  });
+  check(sideHl.tab === 'Highlights (1)' && /Reading on the web is full/.test(sideHl.items[0] ?? '') && /Key claim/.test(sideHl.items[0] ?? ''), `side panel lists highlights with notes (${JSON.stringify(sideHl)})`);
+  await page.keyboard.press('m');
   check(markBar.includes('Add note') && noted.title === 'Key claim' && noted.cls && storedNote === 'Key claim', `a highlight can carry a note (${JSON.stringify(noted)}, ${storedNote})`);
   await shadow(() => {
     const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('mark.lucid-hl');
@@ -512,10 +523,10 @@ try {
   check(b2 && Math.abs(b2.top - 310) <= 2 && b2.height === 100 && b2.dim, `fixed ruler stays put at its position, with new height and dimming (${JSON.stringify(b2)})`);
   await send({ type: 'lucid:open' });
   const order = await page.evaluate(() => [...document.documentElement.children].map((e) => e.id).filter(Boolean).join(','));
-  check(/lucid-reader-host,lucid-ruler-host$/.test(order), `ruler sits above reading view (${order})`);
+  check(/lucid-reader-host,lucid-dock-host,lucid-ruler-host$/.test(order), `dock sits above reading view, ruler above both (${order})`);
   const panelRuler = await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
-    if (root.querySelector('.lucid-panel').hidden) root.querySelector('.lucid-aa').click();
+    if (root.querySelector('.lucid-panel').hidden) document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
     return { on: root.querySelector('.lucid-ruler-toggle').checked, pos: !!root.querySelector('input[data-ruler="position"]') };
   });
   check(panelRuler.on && panelRuler.pos, 'Aa panel shows the ruler and its options');
@@ -524,6 +535,95 @@ try {
   await page.waitForTimeout(150);
   check(!(await page.$('#lucid-ruler-host')), 'ruler turns off from the Aa panel');
   await send({ type: 'lucid:close' });
+
+  // --- Dock ---
+  await send({ type: 'lucid:close' });
+  await sw.evaluate(() => chrome.storage.local.remove('dock'));
+  const dockState = () => page.evaluate(() => {
+    const root = document.getElementById('lucid-dock-host')?.shadowRoot;
+    const d = root?.querySelector('.dock');
+    if (!d) return null;
+    const r = d.getBoundingClientRect();
+    const dot = root.querySelector('.dot').getBoundingClientRect();
+    return {
+      expanded: d.classList.contains('expanded'), faded: d.classList.contains('faded'), vertical: d.classList.contains('vertical'),
+      left: Math.round(r.left), right: Math.round(innerWidth - r.right), top: Math.round(r.top),
+      dot: { x: dot.left + dot.width / 2, y: dot.top + dot.height / 2 },
+      items: [...root.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock),
+      on: [...root.querySelectorAll('.items button.on')].map((b) => b.dataset.dock),
+    };
+  });
+  await page.mouse.move(300, 300);
+  let d0 = await dockState();
+  check(d0 && !d0.expanded && d0.right <= 12 && d0.vertical, `dock sits collapsed at the right edge (${JSON.stringify(d0 && { right: d0.right, expanded: d0.expanded })})`);
+  await page.mouse.move(d0.dot.x, d0.dot.y);
+  await page.waitForTimeout(100);
+  let d1 = await dockState();
+  check(d1.expanded && d1.items.join(',') === 'read,preset,ruler,aa,panel,hide', `hovering expands the dock (${d1.items.join(',')})`);
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="read"]').click());
+  await page.waitForTimeout(300);
+  d1 = await dockState();
+  check(!!(await page.$('#lucid-reader-host')) && d1.on.includes('read'), `dock turns reading view on (${d1.on.join(',')})`);
+  await dockClick('panel');
+  const sideOpen = await shadow(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side').hidden);
+  d1 = await dockState();
+  check(sideOpen && d1.on.includes('panel'), 'dock opens the side panel');
+  await dockClick('ruler');
+  await page.waitForTimeout(150);
+  d1 = await dockState();
+  check(!!(await page.$('#lucid-ruler-host')) && d1.on.includes('ruler'), 'dock turns the ruler on');
+  await dockClick('ruler');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Escape');
+  const sideAfterEsc = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side').hidden);
+  await page.keyboard.press('Escape');
+  d1 = await dockState();
+  check(sideAfterEsc && !(await page.$('#lucid-reader-host')) && d1 && !d1.on.includes('read'), 'Esc closes the panel, then reading view; the dock stays and updates');
+  await page.mouse.move(600, 400);
+  await page.waitForTimeout(700);
+  d1 = await dockState();
+  check(!d1.expanded, 'dock collapses when the mouse leaves');
+
+  // Drag to the left edge: snaps there and remembers.
+  await page.mouse.move(d1.dot.x, d1.dot.y);
+  await page.mouse.down();
+  await page.mouse.move(400, 250, { steps: 5 });
+  await page.mouse.move(20, 200, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.move(600, 400);
+  await page.waitForTimeout(700);
+  const d2 = await dockState();
+  const savedDock = await sw.evaluate(async () => (await chrome.storage.local.get('dock')).dock);
+  check(d2.left <= 12 && !d2.expanded && savedDock?.edge === 'left', `dragging snaps the dock to the nearest edge and saves it (${JSON.stringify(savedDock)}, left ${d2.left})`);
+  // Bottom edge lays it out horizontally.
+  await page.mouse.move(d2.dot.x, d2.dot.y);
+  await page.mouse.down();
+  await page.mouse.move(400, 500, { steps: 5 });
+  await page.mouse.move(500, 705, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.move(600, 300);
+  await page.waitForTimeout(700);
+  const d3 = await dockState();
+  check(!d3.vertical && d3.top > 650, `dock on the bottom edge is horizontal (${JSON.stringify({ top: d3.top, vertical: d3.vertical })})`);
+
+  // Fades when idle or reading, comes back on mouse move.
+  await page.waitForTimeout(3300);
+  const fadedIdle = (await dockState()).faded;
+  await page.mouse.move(620, 320);
+  const back = !(await dockState()).faded;
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(50);
+  const fadedScroll = (await dockState()).faded;
+  check(fadedIdle && back && fadedScroll, `dock fades while reading and returns on mouse move (${fadedIdle}, ${back}, ${fadedScroll})`);
+
+  // × hides it for this page; using Lucid again brings it back.
+  await dockClick('hide');
+  const hidden = !(await page.$('#lucid-dock-host'));
+  await send({ type: 'lucid:status' });
+  await page.waitForTimeout(100);
+  check(hidden && !!(await page.$('#lucid-dock-host')), 'dock can be hidden and comes back when Lucid is used again');
+  await page.screenshot({ path: 'test-results/dock.png' });
+  await sw.evaluate(() => chrome.storage.local.remove('dock'));
 
   // --- Part 6: hostile pages ---
   const page2 = await ctx.newPage();
@@ -569,9 +669,9 @@ try {
   popup.on('pageerror', (e) => errors.push(e.message));
   await popup.goto(`chrome-extension://${new URL(sw.url()).host}/popup.html`);
   await popup.waitForTimeout(300);
-  const items = await popup.$$eval('#presets li', (els) => els.length);
-  const toggles = await popup.$$eval('#reading-view, #ruler', (els) => els.length);
-  check(toggles === 2, 'popup has Reading view and Reading ruler switches');
+  const items = await popup.$$eval('#default-preset option', (els) => els.length);
+  const settingsUi = await popup.$$eval('#ruler-mode, #dock-everywhere, #auto-open, #site-preset', (els) => els.length);
+  check(settingsUi === 4, 'popup holds settings: site rules, ruler options, dock');
   check(errors.length === 0 && items >= 8, `popup lists presets (${items}) with no errors ${errors.join('; ')}`);
 } finally {
   await ctx.close();

@@ -1,3 +1,4 @@
+import { uiChanged } from './events';
 import { DEFAULT_RULER, loadSettings, onSettingsChanged, type RulerSettings } from '../shared/settings';
 
 // Reading ruler: a soft highlighted band across the window. It sits in its own
@@ -35,6 +36,7 @@ export async function setRuler(on: boolean): Promise<void> {
     band = null;
     window.removeEventListener('mousemove', onMove, true);
     window.removeEventListener('resize', place);
+    uiChanged();
     return;
   }
   opts = (await loadSettings()).ruler;
@@ -57,6 +59,7 @@ export async function setRuler(on: boolean): Promise<void> {
     onSettingsChanged((s) => { opts = s.ruler; place(); });
   }
   place();
+  uiChanged();
 }
 
 // The reading view is appended after the ruler; keep the ruler on top.

@@ -1,58 +1,42 @@
 import { sendToTab } from '../shared/inject';
-import { loadSettings, presetForHost, RULER_LIMITS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
-import { originPattern, syncAutoOpenScripts } from '../shared/autoopen';
+import { loadSettings, RULER_LIMITS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
+import { ALL_SITES, isDockEverywhere, originPattern, setDockEverywhere, syncAutoOpenScripts } from '../shared/autoopen';
+
+// The popup is for settings and site rules. Opening it also brings up the
+// on-page dock (by injecting Lucid into the tab), which holds the quick controls.
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const readingView = $<HTMLInputElement>('reading-view');
-const rulerBox = $<HTMLInputElement>('ruler');
-const rulerOpts = $<HTMLElement>('ruler-opts');
+const statusEl = $<HTMLDivElement>('status');
+const dockHint = $<HTMLElement>('dock-hint');
 const rulerMode = $<HTMLSelectElement>('ruler-mode');
 const rulerHeight = $<HTMLInputElement>('ruler-height');
 const rulerPosition = $<HTMLInputElement>('ruler-position');
 const rulerPosRow = $<HTMLElement>('ruler-pos-row');
 const rulerDim = $<HTMLInputElement>('ruler-dim');
-const statusEl = $<HTMLDivElement>('status');
-const presetList = $<HTMLUListElement>('presets');
 const defaultSelect = $<HTMLSelectElement>('default-preset');
 const siteSection = $<HTMLElement>('site-section');
 const siteTitle = $<HTMLElement>('site-title');
 const sitePreset = $<HTMLSelectElement>('site-preset');
 const autoOpen = $<HTMLInputElement>('auto-open');
+const dockEverywhere = $<HTMLInputElement>('dock-everywhere');
 
 let settings: Settings;
-let tabId: number | undefined;
 let host = '';
-let open = false;
-let rulerOn = false;
-let activePresetId: string | undefined;
-let usable = true;
 
 async function init(): Promise<void> {
   settings = await loadSettings();
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  tabId = tab?.id;
-  if (tabId !== undefined) {
-    const res = await sendToTab(tabId, { type: 'lucid:status' });
-    if (res.ok) {
-      open = res.open;
-      activePresetId = res.presetId;
-      host = res.host ?? '';
-      rulerOn = !!res.ruler;
-    } else {
-      usable = false;
-      statusEl.textContent = res.error;
-    }
+  if (tab?.id !== undefined) {
+    const res = await sendToTab(tab.id, { type: 'lucid:status' });
+    if (res.ok) host = res.host ?? '';
+    else { dockHint.hidden = true; statusEl.textContent = res.error; }
   }
+  dockEverywhere.checked = await isDockEverywhere();
   render();
 }
 
 function render(): void {
-  readingView.checked = open;
-  readingView.disabled = !usable;
-  rulerBox.checked = rulerOn;
-  rulerBox.disabled = !usable;
   const r = settings.ruler;
-  rulerOpts.hidden = !rulerOn;
   rulerMode.value = r.mode;
   Object.assign(rulerHeight, { min: RULER_LIMITS.height.min, max: RULER_LIMITS.height.max, step: RULER_LIMITS.height.step, value: r.height });
   Object.assign(rulerPosition, { min: RULER_LIMITS.position.min, max: RULER_LIMITS.position.max, step: RULER_LIMITS.position.step, value: r.position });
@@ -61,28 +45,9 @@ function render(): void {
   rulerPosRow.hidden = r.mode !== 'fixed';
   rulerDim.checked = r.dim;
 
-  const current = activePresetId ?? (host ? presetForHost(settings, host).id : settings.defaultPresetId);
-  presetList.replaceChildren(...settings.presets.map((p) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.disabled = !usable;
-    btn.className = p.id === current ? 'on' : '';
-    btn.textContent = p.name;
-    if (p.id === settings.defaultPresetId) {
-      const tag = document.createElement('span');
-      tag.className = 'tag';
-      tag.textContent = 'default';
-      btn.append(tag);
-    }
-    btn.addEventListener('click', () => applyPreset(p.id));
-    const li = document.createElement('li');
-    li.append(btn);
-    return li;
-  }));
-
   fillSelect(defaultSelect, settings.defaultPresetId, false);
 
-  siteSection.hidden = !usable || !host;
+  siteSection.hidden = !host;
   if (host) {
     siteTitle.textContent = host;
     const rule = settings.siteRules[host];
@@ -97,36 +62,6 @@ function fillSelect(sel: HTMLSelectElement, value: string, withNone: boolean): v
   for (const p of settings.presets) sel.append(new Option(p.name, p.id));
   sel.value = value;
 }
-
-// One click: switch the open reader to this preset, or open it with this preset.
-async function applyPreset(presetId: string): Promise<void> {
-  if (tabId === undefined) return;
-  const res = await sendToTab(tabId, { type: 'lucid:applyPreset', presetId });
-  if (!res.ok) { statusEl.textContent = res.error; return; }
-  open = res.open;
-  activePresetId = res.presetId;
-  statusEl.textContent = '';
-  render();
-}
-
-readingView.addEventListener('change', async () => {
-  if (tabId === undefined) return;
-  const res = await sendToTab(tabId, { type: readingView.checked ? 'lucid:open' : 'lucid:close' });
-  if (!res.ok) { statusEl.textContent = res.error; readingView.checked = false; return; }
-  open = res.open;
-  activePresetId = res.presetId;
-  statusEl.textContent = '';
-  if (open) window.close();
-  else render();
-});
-
-rulerBox.addEventListener('change', async () => {
-  if (tabId === undefined) return;
-  const res = await sendToTab(tabId, { type: 'lucid:ruler', on: rulerBox.checked });
-  if (!res.ok) { statusEl.textContent = res.error; return; }
-  rulerOn = !!res.ruler;
-  render();
-});
 
 async function setRulerOpt(patch: Partial<RulerSettings>): Promise<void> {
   settings = await updateSettings((s) => { s.ruler = { ...s.ruler, ...patch }; });
@@ -167,9 +102,21 @@ autoOpen.addEventListener('change', async () => {
     if (on) rule.autoOpen = true; else delete rule.autoOpen;
     if (!rule.presetId && !rule.autoOpen) delete s.siteRules[host];
   });
-  if (!on) await chrome.permissions.remove({ origins: [originPattern(host)] }).catch(() => {});
+  if (!on && !dockEverywhere.checked) await chrome.permissions.remove({ origins: [originPattern(host)] }).catch(() => {});
   await syncAutoOpenScripts();
   render();
+});
+
+dockEverywhere.addEventListener('change', async () => {
+  const on = dockEverywhere.checked;
+  if (on && !(await chrome.permissions.request({ origins: [ALL_SITES] }))) {
+    dockEverywhere.checked = false;
+    statusEl.textContent = 'Permission declined, so the dock only shows where you use Lucid.';
+    return;
+  }
+  await setDockEverywhere(on);
+  if (!on) await chrome.permissions.remove({ origins: [ALL_SITES] }).catch(() => {});
+  statusEl.textContent = '';
 });
 
 init();

@@ -6,7 +6,7 @@ export function originPattern(host: string): string {
   return `*://${host}/*`;
 }
 
-// Registers auto.js for every site with auto-open on whose permission we hold.
+// Registers content.js (which auto-opens per the site rule) for every site with auto-open on whose permission we hold.
 export async function syncAutoOpenScripts(): Promise<void> {
   const settings = await loadSettings();
   const wanted: string[] = [];
@@ -19,7 +19,26 @@ export async function syncAutoOpenScripts(): Promise<void> {
   if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] });
   if (wanted.length) {
     await chrome.scripting.registerContentScripts([
-      { id: SCRIPT_ID, matches: wanted, js: ['auto.js'], runAt: 'document_idle' },
+      { id: SCRIPT_ID, matches: wanted, js: ['content.js'], runAt: 'document_idle' },
     ]);
+  }
+}
+
+// "Show the dock on every site": runs content.js everywhere (needs all-sites permission).
+const DOCK_ID = 'lucid-dock-everywhere';
+export const ALL_SITES = '*://*/*';
+
+export async function isDockEverywhere(): Promise<boolean> {
+  return (await chrome.scripting.getRegisteredContentScripts({ ids: [DOCK_ID] })).length > 0;
+}
+
+export async function setDockEverywhere(on: boolean): Promise<void> {
+  if ((await isDockEverywhere()) === on) return;
+  if (on) {
+    await chrome.scripting.registerContentScripts([
+      { id: DOCK_ID, matches: [ALL_SITES], js: ['content.js'], runAt: 'document_idle', allFrames: false },
+    ]);
+  } else {
+    await chrome.scripting.unregisterContentScripts({ ids: [DOCK_ID] });
   }
 }

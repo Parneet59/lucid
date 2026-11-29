@@ -9,21 +9,17 @@ export const READER_CSS = `
 .lucid-scroller[data-theme="sepia"] { --bg: #f4ecd8; --fg: #3b2f1e; --muted: #7a6a52; --line: #e0d3b5; --link: #8a4b0f; --code: #ebe0c6; }
 .lucid-scroller[data-theme="dark"]  { --bg: #18191b; --fg: #dcdcdc; --muted: #9a9a9a; --line: #2e3033; --link: #8ab4f8; --code: #25272a; }
 
-.lucid-bar {
-  position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; align-items: center;
-  padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--line);
-  font: 14px system-ui, sans-serif; color: var(--fg);
-}
-.lucid-spacer { flex: 1; }
-.lucid-bar button, .lucid-bar select, .lucid-panel button, .lucid-panel input[type=text] {
+.lucid-panel button, .lucid-panel input[type=text] {
   font: inherit; padding: 4px 10px; cursor: pointer;
 }
 .lucid-panel {
-  position: fixed; top: 48px; left: 16px; z-index: 3; width: 340px; max-height: calc(100vh - 64px); overflow-y: auto;
+  position: fixed; top: 16px; left: 16px; z-index: 3; width: 340px; max-height: calc(100vh - 32px); overflow-y: auto;
   padding: 12px 14px; background: var(--bg); color: var(--fg); border: 1px solid var(--line);
   box-shadow: 0 6px 24px rgba(0,0,0,.18); font: 13px system-ui, sans-serif;
 }
 .lucid-panel[hidden] { display: none; }
+.lucid-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.lucid-panel .lucid-panel-close { all: unset; cursor: pointer; font-size: 18px; padding: 0 6px; }
 .lucid-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 .lucid-row > span:first-child { width: 96px; flex: none; }
 .lucid-row input[type=range] { flex: 1; }
@@ -57,14 +53,9 @@ export const READER_CSS = `
 .lucid-body a { color: var(--link); }
 
 /* Progress + article map */
-.lucid-progress { position: sticky; top: 45px; z-index: 2; height: 3px; background: var(--line); }
+.lucid-progress { position: sticky; top: 0; z-index: 2; height: 3px; background: var(--line); }
 .lucid-progress-fill { height: 100%; width: 0; background: var(--link); }
-.lucid-map {
-  position: fixed; top: 56px; right: 16px; z-index: 3; width: 280px; max-height: calc(100vh - 72px); overflow-y: auto;
-  padding: 10px 12px; background: var(--bg); color: var(--fg); border: 1px solid var(--line);
-  box-shadow: 0 6px 24px rgba(0,0,0,.18); font: 13px/1.35 system-ui, sans-serif;
-}
-.lucid-map[hidden] { display: none; }
+.lucid-map { font: 13px/1.35 system-ui, sans-serif; }
 .lucid-map-head { display: flex; justify-content: space-between; margin-bottom: 6px; }
 .lucid-map-pct { color: var(--muted); }
 .lucid-map ol { list-style: none; margin: 0; padding: 0; }
@@ -73,6 +64,26 @@ export const READER_CSS = `
 .lucid-map li.on > button { border-left-color: var(--link); font-weight: 600; }
 .lucid-map-l3 button { padding-left: 18px; }
 .lucid-map-l4 button { padding-left: 30px; font-size: 12px; }
+
+/* Side panel: contents + highlights */
+.lucid-side {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 4; width: min(320px, 90vw); box-sizing: border-box;
+  display: flex; flex-direction: column; background: var(--bg); color: var(--fg); border-left: 1px solid var(--line);
+  box-shadow: -6px 0 24px rgba(0,0,0,.12); font: 13px/1.4 system-ui, sans-serif;
+}
+.lucid-side[hidden] { display: none; }
+.lucid-side-head { display: flex; align-items: center; gap: 4px; padding: 10px 10px 6px 12px; border-bottom: 1px solid var(--line); }
+.lucid-side-tabs { display: flex; gap: 4px; flex: 1; }
+.lucid-side-tabs button, .lucid-side-close { all: unset; cursor: pointer; padding: 5px 10px; border-radius: 999px; }
+.lucid-side-tabs button.on { background: var(--fg); color: var(--bg); }
+.lucid-side-close { font-size: 18px; line-height: 1; padding: 2px 8px; }
+.lucid-side-content { flex: 1; overflow-y: auto; padding: 10px 12px; }
+.lucid-hl-list { list-style: none; margin: 0; padding: 0; }
+.lucid-hl-list button { all: unset; display: block; box-sizing: border-box; width: 100%; padding: 8px; margin-bottom: 6px; cursor: pointer; border-left: 3px solid #e6c34a; background: var(--code); }
+.lucid-hl-list button:hover, .lucid-hl-list button:focus-visible { outline: 1px solid var(--link); }
+.lucid-hl-quote { display: block; }
+.lucid-hl-note-text { display: block; margin-top: 4px; color: var(--muted); font-style: italic; }
+mark.lucid-hl-flash { outline: 3px solid var(--link); }
 
 /* Resume toast */
 .lucid-toast {
