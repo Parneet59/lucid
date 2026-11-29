@@ -288,6 +288,95 @@ try {
   const fresh = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').scrollTop);
   check(fresh < 5, `"Start from the top" forgets the position (${fresh})`);
 
+  // --- Selection toolbar shows for every way of selecting (real mouse and keys) ---
+  {
+    const barState = () => page.evaluate(() => {
+      const r = document.getElementById('lucid-reader-host').shadowRoot;
+      const b = r.querySelector('.lucid-selbar');
+      const rc = b.getBoundingClientRect();
+      return { shown: !b.hidden && rc.width > 0, onScreen: rc.top >= 0 && rc.bottom <= innerHeight, sel: r.getSelection().toString().length };
+    });
+    const clear = () => page.evaluate(() => {
+      const r = document.getElementById('lucid-reader-host').shadowRoot;
+      r.getSelection().removeAllRanges();
+      r.querySelector('.lucid-selbar').hidden = true;
+    });
+    const para = (last) => page.evaluate((last) => {
+      const ps = document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-body p');
+      const p = last ? ps[ps.length - 1] : ps[1];
+      p.scrollIntoView({ block: 'center' });
+      const r = p.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, b: r.bottom };
+    }, last);
+    await page.mouse.click(4, 400);
+    await clear();
+    let r = await para(false);
+    await page.mouse.move(r.x + 2, r.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.w + 60, r.b + 12, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    let b = await barState();
+    check(b.shown && b.sel > 100, `toolbar shows when a drag ends past the paragraph, in the margin (${JSON.stringify(b)})`);
+    await clear();
+    await page.mouse.click(r.x + 30, r.y + 8, { clickCount: 3 });
+    await page.waitForTimeout(150);
+    b = await barState();
+    check(b.shown, `toolbar shows for a triple-clicked paragraph (${JSON.stringify(b)})`);
+    await clear();
+    r = await para(true);
+    await page.mouse.click(r.x + 10, r.y + 6, { clickCount: 3 });
+    await page.waitForTimeout(150);
+    b = await barState();
+    check(b.shown, `toolbar shows for the last paragraph triple-clicked (${JSON.stringify(b)})`);
+    await clear();
+    // A selection that runs from the last paragraph out past the article body.
+    await page.evaluate(() => {
+      const root = document.getElementById('lucid-reader-host').shadowRoot;
+      const ps = root.querySelectorAll('.lucid-body p');
+      const last = ps[ps.length - 1];
+      const scroller = root.querySelector('.lucid-scroller');
+      root.getSelection().setBaseAndExtent(last.firstChild, 0, scroller, scroller.childNodes.length);
+      scroller.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true }));
+    });
+    await page.waitForTimeout(150);
+    b = await barState();
+    check(b.shown, `toolbar shows when the selection runs past the end of the article (${JSON.stringify(b)})`);
+    await clear();
+    // Keyboard selection.
+    r = await para(false);
+    await page.mouse.click(r.x + 30, r.y + 8, { clickCount: 2 });
+    await page.waitForTimeout(100);
+    const word = (await barState()).sel;
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.up('Shift');
+    await page.waitForTimeout(400);
+    b = await barState();
+    check(b.shown && b.sel > word, `toolbar follows a selection extended with Shift+arrow keys (${JSON.stringify(b)})`);
+    await clear();
+    // Very long selection taller than the window: bar still shows, on screen.
+    await page.evaluate(() => {
+      const root = document.getElementById('lucid-reader-host').shadowRoot;
+      const body = root.querySelector('.lucid-body');
+      const extra = document.createElement('p');
+      extra.className = 'lucid-test-long';
+      extra.textContent = 'Long text for the selection test. '.repeat(260);
+      body.append(extra);
+      extra.scrollIntoView({ block: 'end' });
+      const range = document.createRange();
+      range.selectNodeContents(body);
+      const sel = root.getSelection();
+      sel.removeAllRanges(); sel.addRange(range);
+      body.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, composed: true, key: 'Shift' }));
+    });
+    await page.waitForTimeout(150);
+    b = await barState();
+    check(b.shown && b.onScreen && b.sel > 6000, `toolbar shows, on screen, for a very long selection (${JSON.stringify(b)})`);
+    await clear();
+    await page.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-test-long')?.remove());
+  }
+
   // --- Part 5: explain selection (API mocked) ---
   const selectAndExplain = async () => {
     await shadow(() => {

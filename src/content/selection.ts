@@ -33,13 +33,36 @@ export class SelectionTools {
     this.bar.addEventListener('mousedown', (e) => e.preventDefault());
     scroller.append(this.bar);
 
+    // Listen on the whole reader, not just the article text: a drag or a
+    // triple-click often ends in the margin or just past the paragraph.
     // composedPath() is empty once dispatch ends, so read the target now.
+    const article = body.parentElement ?? body;
     const check = (e: Event) => {
-      const target = e.type === 'mouseup' ? (e.composedPath()[0] as Element | undefined) : undefined;
-      window.setTimeout(() => this.onSelection(target), 0);
+      const target = e.composedPath()[0] as Element | undefined;
+      // Clicks and typing in the toolbar, cards and panels aren't selections.
+      if (target && target !== scroller && !article.contains(target)) return;
+      window.setTimeout(() => this.onSelection(e.type === 'mouseup' ? target : undefined), 0);
     };
-    body.addEventListener('mouseup', check);
-    body.addEventListener('keyup', check);
+    scroller.addEventListener('mouseup', check);
+    scroller.addEventListener('keyup', check);
+    // Catch-all for selections made without a mouseup or keyup we see
+    // (keyboard focus outside the reader, Select All, context menu).
+    let mouseDown = false;
+    let settle = 0;
+    scroller.addEventListener('mousedown', () => { mouseDown = true; });
+    window.addEventListener('mouseup', () => { mouseDown = false; }, true);
+    document.addEventListener('selectionchange', () => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => {
+        if (mouseDown || !this.body.isConnected) return;
+        const active = this.root.activeElement;
+        if (active && /^(INPUT|TEXTAREA)$/.test(active.tagName)) return;
+        const live = this.currentRange();
+        // Only react when the selection differs from what the toolbar shows.
+        const same = live && this.pending && live.toString() === this.pending.range.toString();
+        if (!same && (live || this.pending)) this.onSelection();
+      }, 250);
+    });
     scroller.addEventListener('scroll', () => this.placeBar(), { passive: true });
   }
 
@@ -86,7 +109,7 @@ export class SelectionTools {
     const c = this.openCard(action, AI_LABEL[action]);
     if (!c) return;
     if (question) c.answer.before(h('p', { class: 'lucid-ask-q' }, question));
-    this.stream({ action, question, selection: c.text, context: contextFor(c.range, this.body), title: this.title, url: location.href }, c.answer);
+    this.stream({ action, question, selection: clip(c.text), context: contextFor(c.range, this.body), title: this.title, url: location.href }, c.answer);
   }
 
   // Ask: a question box in the card, answered about the selection.
@@ -100,7 +123,7 @@ export class SelectionTools {
       const q = input.value.trim();
       if (!q) return;
       form.replaceWith(h('p', { class: 'lucid-ask-q' }, q));
-      this.stream({ action: 'ask', question: q, selection: c.text, context: contextFor(c.range, this.body), title: this.title, url: location.href }, c.answer);
+      this.stream({ action: 'ask', question: q, selection: clip(c.text), context: contextFor(c.range, this.body), title: this.title, url: location.href }, c.answer);
     });
     c.answer.before(form);
     input.focus();
@@ -321,12 +344,27 @@ export class SelectionTools {
     this.bar.hidden = true;
   }
 
-  private onSelection(target?: Element): void {
+  // The selection, trimmed to the article text. A triple-click or a drag
+  // past the last paragraph can end outside the article body; the part
+  // inside still counts.
+  private currentRange(): Range | null {
     const sel = this.selection();
-    const text = sel?.toString().replace(/\s+/g, ' ').trim() ?? '';
-    const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
+    const range = sel.getRangeAt(0).cloneRange();
+    if (this.body.contains(range.commonAncestorContainer)) return range;
+    if (!range.intersectsNode(this.body)) return null;
+    const whole = document.createRange();
+    whole.selectNodeContents(this.body);
+    if (range.compareBoundaryPoints(Range.START_TO_START, whole) < 0) range.setStart(whole.startContainer, whole.startOffset);
+    if (range.compareBoundaryPoints(Range.END_TO_END, whole) > 0) range.setEnd(whole.endContainer, whole.endOffset);
+    return range;
+  }
 
-    if (!text || !range || !this.body.contains(range.commonAncestorContainer)) {
+  private onSelection(target?: Element): void {
+    const range = this.currentRange();
+    const text = range?.toString().replace(/\s+/g, ' ').trim() ?? '';
+
+    if (!text || !range) {
       this.pending = null;
       // A click on an existing highlight offers to remove it.
       const mark = target?.closest?.('mark.lucid-hl') as HTMLElement | null | undefined;
@@ -334,12 +372,7 @@ export class SelectionTools {
       else this.hideBar();
       return;
     }
-    if (text.length > MAX_SELECTION) {
-      this.pending = null;
-      this.hideBar();
-      return;
-    }
-    this.pending = { text, range: range.cloneRange() };
+    this.pending = { text, range };
     this.showSelectionBar();
   }
 
@@ -394,7 +427,12 @@ export class SelectionTools {
     const r = rect ?? (this.pending ? this.pending.range.getBoundingClientRect() : null);
     if (!r) return;
     const w = this.bar.offsetWidth || 320;
-    this.bar.style.top = `${Math.max(56, r.top - 44)}px`;
+    // Above the selection; below it if there's no room; and always on screen,
+    // even when the selection is taller than the window.
+    let top = r.top - 44;
+    if (top < 56) top = r.bottom + 8 < window.innerHeight - 48 && r.top >= 0 ? r.bottom + 8 : 56;
+    top = Math.min(top, window.innerHeight - 52);
+    this.bar.style.top = `${Math.max(8, top)}px`;
     this.bar.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
   }
 
@@ -406,6 +444,11 @@ export class SelectionTools {
     if (below + 220 < window.innerHeight) el.style.top = `${below}px`;
     else el.style.bottom = `${Math.max(12, window.innerHeight - r.top + gap)}px`;
   }
+}
+
+// Very long selections still get the toolbar; AI actions get the first part.
+function clip(text: string): string {
+  return text.length > MAX_SELECTION ? text.slice(0, MAX_SELECTION) + '…' : text;
 }
 
 // The block holding the selection, plus its neighbours, as plain text.
