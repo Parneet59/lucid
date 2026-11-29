@@ -2,7 +2,7 @@ import { h } from './dom';
 import type { ArticleMap } from './nav';
 import type { Highlights } from './highlights';
 
-// Side panel, opened on demand from the dock (or m): the article map and this
+// "Outline & notes" side panel, opened from the dock (or m): the article outline and this
 // article's highlights and notes. It overlays the right edge and takes no space
 // while closed.
 export class SidePanel {
@@ -15,10 +15,10 @@ export class SidePanel {
     map.el.hidden = false;
     this.tabs = h('div', { class: 'lucid-side-tabs', role: 'tablist' });
     this.content = h('div', { class: 'lucid-side-content' });
-    this.el = h('aside', { class: 'lucid-side', hidden: true, 'aria-label': 'Contents and highlights' },
+    this.el = h('aside', { class: 'lucid-side', hidden: true, 'aria-label': 'Outline and notes' },
       h('div', { class: 'lucid-side-head' },
         this.tabs,
-        h('button', { type: 'button', class: 'lucid-side-close', 'aria-label': 'Close panel', onclick: () => this.toggle(false) }, '×'),
+        h('button', { type: 'button', class: 'lucid-side-close lucid-x', 'aria-label': 'Close panel', onclick: () => this.toggle(false) }, '×'),
       ),
       this.content,
     );
@@ -47,7 +47,7 @@ export class SidePanel {
       type: 'button', role: 'tab', 'data-tab': id, class: this.tab === id ? 'on' : '', 'aria-selected': String(this.tab === id),
       onclick: () => { this.tab = id; this.render(); },
     }, label);
-    this.tabs.replaceChildren(tabBtn('contents', 'Contents'), tabBtn('highlights', n ? `Highlights (${n})` : 'Highlights'));
+    this.tabs.replaceChildren(tabBtn('contents', 'Outline'), tabBtn('highlights', n ? `Highlights (${n})` : 'Highlights'));
     this.content.replaceChildren(this.tab === 'contents' ? this.map.el : this.highlightList());
   }
 

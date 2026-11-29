@@ -1,40 +1,91 @@
-// Deliberately plain. Visual polish comes after the test version works.
+// Reader styles. One set of UI tokens per theme keeps every control
+// (text settings, side panel, selection toolbar, cards, toasts) consistent.
 export const READER_CSS = `
 :host { all: initial; }
 .lucid-scroller {
   --bg: #fbfaf7; --fg: #1d1d1f; --muted: #6b6b6b; --line: #e5e2da; --link: #1a5fb4; --code: #f0eee8;
+  --ui-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ui-surface: #ffffff; --ui-fg: #1f2328; --ui-muted: #6b7280; --ui-border: rgba(15,23,42,.09);
+  --ui-hover: rgba(15,23,42,.05); --ui-soft: #f4f4f6; --accent: #4f46e5; --accent-soft: rgba(79,70,229,.12);
+  --ui-shadow: 0 18px 44px rgba(15,23,42,.14), 0 2px 6px rgba(15,23,42,.06);
+  --bar: #111827; --bar-fg: #f9fafb; --bar-hover: rgba(255,255,255,.12);
   position: fixed; inset: 0; overflow-y: auto; outline: none;
   background: var(--bg); color: var(--fg);
 }
-.lucid-scroller[data-theme="sepia"] { --bg: #f4ecd8; --fg: #3b2f1e; --muted: #7a6a52; --line: #e0d3b5; --link: #8a4b0f; --code: #ebe0c6; }
-.lucid-scroller[data-theme="dark"]  { --bg: #18191b; --fg: #dcdcdc; --muted: #9a9a9a; --line: #2e3033; --link: #8ab4f8; --code: #25272a; }
-
-.lucid-panel button, .lucid-panel input[type=text] {
-  font: inherit; padding: 4px 10px; cursor: pointer;
+.lucid-scroller[data-theme="sepia"] {
+  --bg: #f4ecd8; --fg: #3b2f1e; --muted: #7a6a52; --line: #e0d3b5; --link: #8a4b0f; --code: #ebe0c6;
+  --ui-surface: #fbf6ea; --ui-fg: #3b2f1e; --ui-muted: #7a6a52; --ui-border: rgba(59,47,30,.12);
+  --ui-hover: rgba(59,47,30,.06); --ui-soft: #f1e8d3; --accent: #9a5b13; --accent-soft: rgba(154,91,19,.13);
 }
+.lucid-scroller[data-theme="dark"] {
+  --bg: #18191b; --fg: #dcdcdc; --muted: #9a9a9a; --line: #2e3033; --link: #8ab4f8; --code: #25272a;
+  --ui-surface: #222327; --ui-fg: #ececf1; --ui-muted: #9ca3af; --ui-border: rgba(255,255,255,.1);
+  --ui-hover: rgba(255,255,255,.07); --ui-soft: #2b2c31; --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.16);
+  --ui-shadow: 0 18px 44px rgba(0,0,0,.5); --bar: #2d2e33; --bar-fg: #f4f4f5;
+}
+
+/* ---------- shared UI bits ---------- */
+.lucid-ui-btn, .lucid-panel button:not(.lucid-x), .lucid-explain-card button:not(.lucid-x), .lucid-toast button {
+  font: 500 13px/1 var(--ui-font); padding: 8px 12px; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-fg);
+  transition: background .15s ease, border-color .15s ease;
+}
+.lucid-panel button:hover:not(:disabled), .lucid-explain-card button:not(.lucid-x):hover { background: var(--ui-hover); }
+.lucid-panel button.lucid-x { border: 0; background: transparent; padding: 0; width: 28px; height: 28px; border-radius: 50%; font-size: 18px; }
+.lucid-panel button:disabled { opacity: .45; cursor: default; }
+.lucid-x {
+  all: unset; box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  cursor: pointer; color: var(--ui-muted); font: 400 18px/1 var(--ui-font); transition: background .15s ease;
+}
+.lucid-x:hover, .lucid-x:focus-visible { background: var(--ui-hover); color: var(--ui-fg); }
+.lucid-input, .lucid-panel input[type=text], .lucid-panel select, .lucid-ask-input, .lucid-note-input {
+  font: 14px/1.3 var(--ui-font); padding: 8px 10px; border-radius: 9px; border: 1px solid var(--ui-border);
+  background: var(--ui-surface); color: var(--ui-fg); outline: none; transition: border-color .15s ease, box-shadow .15s ease;
+}
+.lucid-input:focus, .lucid-panel input[type=text]:focus, .lucid-panel select:focus, .lucid-ask-input:focus, .lucid-note-input:focus {
+  border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+}
+@keyframes lucid-pop { from { opacity: 0; transform: translateY(4px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* ---------- text settings (Aa) ---------- */
 .lucid-panel {
   position: fixed; top: 16px; left: 16px; z-index: 3; width: 340px; max-height: calc(100vh - 32px); overflow-y: auto;
-  padding: 12px 14px; background: var(--bg); color: var(--fg); border: 1px solid var(--line);
-  box-shadow: 0 6px 24px rgba(0,0,0,.18); font: 13px system-ui, sans-serif;
+  box-sizing: border-box; padding: 14px 16px 16px; border-radius: 16px;
+  background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border); box-shadow: var(--ui-shadow);
+  font: 13px/1.35 var(--ui-font); animation: lucid-pop .16s ease;
 }
 .lucid-panel[hidden] { display: none; }
-.lucid-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-.lucid-panel .lucid-panel-close { all: unset; cursor: pointer; font-size: 18px; padding: 0 6px; }
-.lucid-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-.lucid-row > span:first-child { width: 96px; flex: none; }
-.lucid-row input[type=range] { flex: 1; }
-.lucid-row output { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
-.lucid-choices { display: flex; gap: 4px; }
-.lucid-choices button.on { font-weight: 700; outline: 2px solid var(--link); }
+.lucid-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.lucid-panel-head strong { font-size: 14px; font-weight: 600; }
+.lucid-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.lucid-row > span:first-child { width: 96px; flex: none; color: var(--ui-muted); }
+.lucid-row input[type=range] { flex: 1; accent-color: var(--accent); }
+.lucid-row output { width: 48px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ui-muted); }
+.lucid-row select { flex: 1; min-width: 0; }
+.lucid-choices { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--ui-soft); flex: 1; }
+.lucid-panel .lucid-choices button { flex: 1; border: 0; background: transparent; padding: 6px 8px; border-radius: 8px; color: var(--ui-muted); }
+.lucid-panel .lucid-choices button.on { background: var(--ui-surface); color: var(--ui-fg); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
 .lucid-actions { flex-wrap: wrap; }
 .lucid-actions .lucid-name { flex: 1; min-width: 0; }
-.lucid-check > span:last-child { width: auto; }
-.lucid-row select { flex: 1; font: inherit; padding: 3px; }
 .lucid-check { cursor: pointer; }
-.lucid-note { color: var(--muted); margin: 8px 0 0; }
-.lucid-danger { color: #b00020; }
-.lucid-panel hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+.lucid-check > span:last-child { width: auto; }
+/* Checkboxes as switches */
+.lucid-panel input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; width: 34px; height: 20px; margin: 0; flex: none; border-radius: 999px; cursor: pointer;
+  background: var(--ui-border); position: relative; transition: background .18s ease;
+}
+.lucid-panel input[type=checkbox]::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease;
+}
+.lucid-panel input[type=checkbox]:checked { background: var(--accent); }
+.lucid-panel input[type=checkbox]:checked::after { transform: translateX(14px); }
+.lucid-panel input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lucid-note { color: var(--ui-muted); margin: 8px 0 0; }
+.lucid-panel .lucid-danger { color: #dc2626; }
+.lucid-panel hr { border: 0; border-top: 1px solid var(--ui-border); margin: 14px 0; }
 
+/* ---------- article ---------- */
 .lucid-article {
   max-width: var(--lucid-width, 680px); margin: 0 auto; padding: 32px 20px 45vh;
   font-family: var(--lucid-font); font-size: var(--lucid-size, 20px); line-height: var(--lucid-lh, 1.6);
@@ -52,82 +103,115 @@ export const READER_CSS = `
 .lucid-body td, .lucid-body th { border: 1px solid var(--line); padding: 4px 8px; }
 .lucid-body a { color: var(--link); }
 
-/* Progress + article map */
-.lucid-progress { position: sticky; top: 0; z-index: 2; height: 3px; background: var(--line); }
-.lucid-progress-fill { height: 100%; width: 0; background: var(--link); }
-.lucid-map { font: 13px/1.35 system-ui, sans-serif; }
-.lucid-map-head { display: flex; justify-content: space-between; margin-bottom: 6px; }
-.lucid-map-pct { color: var(--muted); }
+
+/* ---------- progress + outline ---------- */
+.lucid-progress { position: sticky; top: 0; z-index: 2; height: 3px; background: transparent; }
+.lucid-progress-fill { height: 100%; width: 0; background: var(--accent); border-radius: 0 3px 3px 0; transition: width .2s ease; }
+.lucid-map { font: 13px/1.4 var(--ui-font); }
+.lucid-map-head { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 4px 8px; }
+.lucid-map-head strong { font-weight: 600; }
+.lucid-map-pct { color: var(--ui-muted); font-size: 12px; }
 .lucid-map ol { list-style: none; margin: 0; padding: 0; }
-.lucid-map button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 4px 6px; cursor: pointer; border-left: 3px solid transparent; }
-.lucid-map button:hover, .lucid-map button:focus-visible { background: var(--code); }
-.lucid-map li.on > button { border-left-color: var(--link); font-weight: 600; }
-.lucid-map-l3 button { padding-left: 18px; }
-.lucid-map-l4 button { padding-left: 30px; font-size: 12px; }
-
-/* Side panel: contents + highlights */
-.lucid-side {
-  position: fixed; top: 0; right: 0; bottom: 0; z-index: 4; width: min(320px, 90vw); box-sizing: border-box;
-  display: flex; flex-direction: column; background: var(--bg); color: var(--fg); border-left: 1px solid var(--line);
-  box-shadow: -6px 0 24px rgba(0,0,0,.12); font: 13px/1.4 system-ui, sans-serif;
+.lucid-map button {
+  all: unset; display: block; width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px; cursor: pointer;
+  position: relative; transition: background .15s ease;
 }
-.lucid-side[hidden] { display: none; }
-.lucid-side-head { display: flex; align-items: center; gap: 4px; padding: 10px 10px 6px 12px; border-bottom: 1px solid var(--line); }
-.lucid-side-tabs { display: flex; gap: 4px; flex: 1; }
-.lucid-side-tabs button, .lucid-side-close { all: unset; cursor: pointer; padding: 5px 10px; border-radius: 999px; }
-.lucid-side-tabs button.on { background: var(--fg); color: var(--bg); }
-.lucid-side-close { font-size: 18px; line-height: 1; padding: 2px 8px; }
-.lucid-side-content { flex: 1; overflow-y: auto; padding: 10px 12px; }
-.lucid-hl-list { list-style: none; margin: 0; padding: 0; }
-.lucid-hl-list button { all: unset; display: block; box-sizing: border-box; width: 100%; padding: 8px; margin-bottom: 6px; cursor: pointer; border-left: 3px solid #e6c34a; background: var(--code); }
-.lucid-hl-list button:hover, .lucid-hl-list button:focus-visible { outline: 1px solid var(--link); }
-.lucid-hl-quote { display: block; }
-.lucid-hl-note-text { display: block; margin-top: 4px; color: var(--muted); font-style: italic; }
-mark.lucid-hl-flash { outline: 3px solid var(--link); }
+.lucid-map button:hover, .lucid-map button:focus-visible { background: var(--ui-hover); }
+.lucid-map li.on > button { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.lucid-map-l3 button { padding-left: 22px; }
+.lucid-map-l4 button { padding-left: 34px; font-size: 12px; }
 
-/* Resume toast */
+/* ---------- side panel: outline & notes ---------- */
+.lucid-side {
+  position: fixed; top: 12px; right: 12px; bottom: 12px; z-index: 4; width: min(320px, calc(100vw - 24px)); box-sizing: border-box;
+  display: flex; flex-direction: column; border-radius: 18px; overflow: hidden;
+  background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border); box-shadow: var(--ui-shadow);
+  font: 13px/1.4 var(--ui-font); animation: lucid-slide .2s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes lucid-slide { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+.lucid-side[hidden] { display: none; }
+.lucid-side-head { display: flex; align-items: center; gap: 6px; padding: 12px 10px 10px 12px; }
+.lucid-side-tabs { display: flex; gap: 2px; flex: 1; padding: 3px; border-radius: 10px; background: var(--ui-soft); }
+.lucid-side-tabs button {
+  all: unset; flex: 1; text-align: center; cursor: pointer; padding: 6px 8px; border-radius: 8px; color: var(--ui-muted); font-weight: 500;
+}
+.lucid-side-tabs button.on { background: var(--ui-surface); color: var(--ui-fg); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+.lucid-side-content { flex: 1; overflow-y: auto; padding: 4px 10px 14px; }
+.lucid-hl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lucid-hl-list button {
+  all: unset; display: block; box-sizing: border-box; width: 100%; padding: 10px 12px; cursor: pointer; border-radius: 10px;
+  background: var(--ui-soft); border-left: 3px solid #f5c84c; transition: background .15s ease;
+}
+.lucid-hl-list button:hover, .lucid-hl-list button:focus-visible { background: var(--ui-hover); }
+.lucid-hl-quote { display: block; }
+.lucid-hl-note-text { display: block; margin-top: 6px; color: var(--ui-muted); font-size: 12px; }
+.lucid-hl-note-text::before { content: "✎ "; }
+.lucid-hl-empty { padding: 8px 4px; }
+mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* ---------- toasts ---------- */
 .lucid-toast {
   position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 4;
-  display: flex; gap: 10px; align-items: center; padding: 8px 12px;
-  background: var(--fg); color: var(--bg); font: 13px system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.25);
+  display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 16px; border-radius: 999px; max-width: calc(100vw - 32px);
+  background: var(--bar); color: var(--bar-fg); font: 500 13px/1.3 var(--ui-font); box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  animation: lucid-toast .2s ease;
 }
-.lucid-toast button { font: inherit; cursor: pointer; }
-.lucid-toast select { font: inherit; }
+@keyframes lucid-toast { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.lucid-toast-msg { padding-right: 16px; }
+.lucid-toast button, .lucid-toast select {
+  font: 500 12px/1 var(--ui-font); padding: 7px 11px; border-radius: 999px; cursor: pointer;
+  border: 0; background: var(--bar-hover); color: var(--bar-fg);
+}
+.lucid-toast button:hover, .lucid-toast select:hover { background: rgba(255,255,255,.2); }
+.lucid-toast select option { color: #111; }
 
-/* Explain selection */
+/* ---------- selection toolbar ---------- */
 .lucid-selbar {
-  position: fixed; z-index: 5; display: flex; gap: 1px; background: var(--fg); box-shadow: 0 2px 10px rgba(0,0,0,.25);
+  position: fixed; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px;
+  background: var(--bar); box-shadow: 0 10px 28px rgba(0,0,0,.24); font: 500 13px/1 var(--ui-font);
+  animation: lucid-pop .14s ease;
 }
 .lucid-selbar[hidden] { display: none; }
 .lucid-selbar button {
-  font: 13px system-ui, sans-serif; padding: 6px 10px; cursor: pointer; border: 0;
-  background: var(--fg); color: var(--bg); white-space: nowrap;
+  font: inherit; padding: 8px 10px; cursor: pointer; border: 0; border-radius: 8px;
+  background: transparent; color: var(--bar-fg); white-space: nowrap; transition: background .12s ease;
 }
-.lucid-selbar button:hover, .lucid-selbar button:focus-visible { background: var(--link); }
-mark.lucid-hl { background: #ffe58a; color: inherit; cursor: pointer; }
-mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
-.lucid-reading { background: rgba(120,170,255,.14); border-radius: 4px; }
+.lucid-selbar button:hover, .lucid-selbar button:focus-visible { background: var(--bar-hover); outline: none; }
+.lucid-selbar > button:nth-child(4) { margin-right: 4px; position: relative; }
+.lucid-selbar > button:nth-child(4)::after { content: ""; position: absolute; right: -4px; top: 7px; bottom: 7px; width: 1px; background: rgba(255,255,255,.16); }
 .lucid-more-wrap { position: relative; display: inline-block; }
-.lucid-more-menu { position: absolute; right: 0; top: 100%; margin-top: 4px; display: flex; flex-direction: column; background: var(--fg); border-radius: 8px; padding: 4px; min-width: 150px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.lucid-more-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); display: flex; flex-direction: column; gap: 2px; padding: 4px;
+  min-width: 170px; border-radius: 12px; background: var(--bar); box-shadow: 0 10px 28px rgba(0,0,0,.24); animation: lucid-pop .12s ease;
+}
 .lucid-more-menu[hidden] { display: none; }
 .lucid-more-menu button { text-align: left; }
-.lucid-ask-form { display: flex; gap: 6px; margin: 8px 0; }
-.lucid-ask-input { flex: 1; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
-.lucid-ask-q { font-weight: 600; margin: 8px 0 4px; }
-.lucid-note-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); margin-top: 8px; }
-.lucid-note-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
+mark.lucid-hl { background: #ffe58a; color: inherit; cursor: pointer; border-radius: 2px; }
 .lucid-scroller[data-theme="dark"] mark.lucid-hl { background: #6b5a1a; }
+mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
+.lucid-reading { background: var(--accent-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--accent-soft); transition: background .3s ease; }
+
+/* ---------- AI cards ---------- */
 .lucid-explain-card {
-  position: fixed; z-index: 5; max-height: 50vh; overflow-y: auto; box-sizing: border-box; padding: 10px 14px 14px;
-  background: var(--bg); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0,0,0,.22);
-  font: 14px/1.5 system-ui, sans-serif;
+  position: fixed; z-index: 5; max-height: 50vh; overflow-y: auto; box-sizing: border-box; padding: 12px 16px 16px; border-radius: 16px;
+  background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border); box-shadow: var(--ui-shadow);
+  font: 14px/1.55 var(--ui-font); animation: lucid-pop .16s ease;
 }
 .lucid-explain-head { display: flex; justify-content: space-between; align-items: center; }
-.lucid-explain-head button { all: unset; cursor: pointer; font-size: 18px; padding: 0 4px; }
-.lucid-explain-quote { margin: 6px 0 10px; padding-left: 8px; border-left: 3px solid var(--line); color: var(--muted); font-style: italic; }
+.lucid-explain-head strong { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--accent); }
+.lucid-explain-quote {
+  margin: 6px 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--ui-soft); color: var(--ui-muted);
+  font-size: 13px; border-left: 3px solid var(--accent);
+}
 .lucid-explain-text { white-space: pre-wrap; }
-.lucid-muted { color: var(--muted); }
-.lucid-error { color: #b00020; }
+.lucid-muted { color: var(--ui-muted); }
+.lucid-error { color: #dc2626; }
+.lucid-ask-form { display: flex; gap: 8px; margin: 8px 0; }
+.lucid-ask-input { flex: 1; min-width: 0; }
+.lucid-ask-form button[type=submit], .lucid-note-save { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; }
+.lucid-ask-q { font-weight: 600; margin: 8px 0 6px; }
+.lucid-note-input { width: 100%; box-sizing: border-box; margin-top: 8px; resize: vertical; }
+.lucid-note-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
 
 /* Word anchors: wrapped once, styled only while on. */
 .lucid-anchor { font-weight: inherit; }

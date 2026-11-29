@@ -24,7 +24,7 @@ export function buildControls(
   const refresh = () => {
     panel.replaceChildren(h('div', { class: 'lucid-panel-head' },
       h('strong', {}, `Text settings · ${preset().name}${modified() ? ' (modified)' : ''}`),
-      h('button', { type: 'button', class: 'lucid-panel-close', 'aria-label': 'Close', onclick: () => { panel.hidden = true; onHide?.(); } }, '×'),
+      h('button', { type: 'button', class: 'lucid-panel-close lucid-x', 'aria-label': 'Close', onclick: () => { panel.hidden = true; onHide?.(); } }, '×'),
     ), ...panelContents());
   };
   let onHide: (() => void) | undefined;
@@ -106,7 +106,7 @@ export function buildControls(
     const on = isRulerOn();
     const rows: Node[] = [
       h('label', { class: 'lucid-row lucid-check', title: 'A soft band that guides your eye along the line. Alt+Shift+L' },
-        h('span', {}, 'Reading ruler'),
+        h('span', {}, 'Line guide'),
         h('input', {
           type: 'checkbox', checked: on, class: 'lucid-ruler-toggle',
           onchange: async (e: Event) => { await setRuler((e.target as HTMLInputElement).checked); refresh(); },
@@ -115,10 +115,10 @@ export function buildControls(
     ];
     if (!on) return rows;
     rows.push(
-      choice<RulerSettings['mode']>('Ruler moves', r.mode, [['follow', 'With cursor'], ['fixed', 'Stays put']], (mode) => void setOpt({ mode })),
-      rulerSlider('Ruler height', 'height', r.height, (v) => `${v}px`, setOpt),
+      choice<RulerSettings['mode']>('Guide moves', r.mode, [['follow', 'With cursor'], ['fixed', 'Stays put']], (mode) => void setOpt({ mode })),
+      rulerSlider('Guide height', 'height', r.height, (v) => `${v}px`, setOpt),
     );
-    if (r.mode === 'fixed') rows.push(rulerSlider('Ruler position', 'position', r.position, (v) => `${v}%`, setOpt));
+    if (r.mode === 'fixed') rows.push(rulerSlider('Guide position', 'position', r.position, (v) => `${v}%`, setOpt));
     rows.push(h('label', { class: 'lucid-row lucid-check' },
       h('span', {}, 'Dim outside'),
       h('input', { type: 'checkbox', checked: r.dim, onchange: (e: Event) => void setOpt({ dim: (e.target as HTMLInputElement).checked }) }),

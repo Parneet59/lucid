@@ -26,7 +26,7 @@ export class ArticleMap {
       this.items.push(li);
     }
     this.el.append(
-      h('div', { class: 'lucid-map-head' }, h('strong', {}, 'Article map'), h('span', { class: 'lucid-map-pct' })),
+      h('div', { class: 'lucid-map-head' }, h('strong', {}, 'Outline'), h('span', { class: 'lucid-map-pct' })),
       this.headings.length ? list : h('p', { class: 'lucid-note' }, 'No sections in this article.'),
     );
 
