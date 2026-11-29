@@ -668,7 +668,7 @@ try {
 
   // --- Dock ---
   await send({ type: 'lucid:close' });
-  await sw.evaluate(() => chrome.storage.local.remove('dock'));
+  await sw.evaluate(() => chrome.storage.local.remove(['dock', 'dockExpanded']));
   const dockState = () => page.evaluate(() => {
     const root = document.getElementById('lucid-dock-host')?.shadowRoot;
     const d = root?.querySelector('.dock');
@@ -687,9 +687,15 @@ try {
   let d0 = await dockState();
   check(d0 && !d0.expanded && d0.right <= 12, `dock starts collapsed at the right (${JSON.stringify(d0 && { right: d0.right, expanded: d0.expanded })})`);
   await page.mouse.move(d0.dot.x, d0.dot.y);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(150);
+  const hoverOnly = await dockState();
+  const dotTip = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.tip').textContent);
+  await page.mouse.click(d0.dot.x, d0.dot.y);
+  await page.waitForTimeout(150);
   let d1 = await dockState();
-  check(d1.expanded && d1.items.join(',') === 'read,preset,ruler,aa,panel,settings,hide', `hovering expands the dock (${d1.items.join(',')})`);
+  const dotTip2 = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.tip').textContent);
+  check(!hoverOnly.expanded && /^Expand toolbar/.test(dotTip), `hovering alone doesn't expand; the dot says "Expand toolbar" (${dotTip})`);
+  check(d1.expanded && /^Collapse toolbar/.test(dotTip2) && d1.items.join(',') === 'read,preset,ruler,aa,panel,settings,hide', `clicking the dot expands the toolbar (${d1.items.join(',')})`);
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="read"]').click());
   await page.waitForTimeout(300);
   d1 = await dockState();
@@ -712,7 +718,13 @@ try {
   await page.mouse.move(600, 400);
   await page.waitForTimeout(700);
   d1 = await dockState();
-  check(!d1.expanded, 'dock collapses when the mouse leaves');
+  const dockStayed = d1.expanded;
+  await page.mouse.click(d1.dot.x, d1.dot.y);
+  await page.waitForTimeout(150);
+  d1 = await dockState();
+  const savedExpanded = await sw.evaluate(async () => (await chrome.storage.local.get('dockExpanded')).dockExpanded);
+  check(dockStayed && !d1.expanded && savedExpanded === false, 'it stays expanded when the mouse leaves; clicking the dot collapses it (remembered)');
+  await page.mouse.move(600, 400);
 
   // Drag anywhere: it stays exactly where it's dropped (no edge snapping) and remembers.
   await page.mouse.move(d1.dot.x, d1.dot.y);
@@ -733,7 +745,7 @@ try {
   await page.mouse.move(500, 500, { steps: 5 });
   await page.mouse.move(640, 680, { steps: 5 });
   await page.mouse.up();
-  await page.mouse.move(640, 680);
+  await page.mouse.click(640, 680);
   await page.waitForTimeout(500);
   const d3 = await dockState();
   check(d3.expanded && d3.up && Math.hypot(d3.dot.x - 640, d3.dot.y - 680) < 3 && d3.top >= 0,
@@ -793,6 +805,8 @@ try {
   await send({ type: 'lucid:status' });
   await page.waitForTimeout(100);
   check(hidden && !!(await page.$('#lucid-dock-host')), 'dock can be hidden and comes back when Lucid is used again');
+  const reExpanded = (await dockState()).expanded;
+  check(reExpanded, 'it comes back in the expanded state it was left in');
   await page.screenshot({ path: 'test-results/dock.png' });
   await sw.evaluate(() => chrome.storage.local.remove('dock'));
 

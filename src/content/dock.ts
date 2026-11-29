@@ -6,14 +6,15 @@ import { applyPreset, closeOverlay, currentPresetId, isOpen, isSideOpen, isTypog
 import { isRulerOn, setRuler } from './ruler';
 import { loadSettings, onSettingsChanged, presetForHost, type Settings } from '../shared/settings';
 
-// The floating dock: a dot you can put anywhere in the window. Hover to unfold
-// its icon buttons (downward, or upward when there's no room below), click the
-// dot to lock it open. It remembers its spot, fades while you read and returns
+// The floating dock: a dot you can put anywhere in the window. Click the dot to
+// expand or collapse the toolbar (downward, or upward when there's no room
+// below); it remembers which. It remembers its spot, fades while you read and returns
 // when the mouse moves.
 
 interface DockPos { x: number; y: number } // centre of the dot, in px
 
 const KEY = 'dock';
+const EXPANDED_KEY = 'dockExpanded';
 const HOST_ID = 'lucid-dock-host';
 const IDLE_FADE_MS = 3000;
 const GAP = 12;
@@ -47,12 +48,6 @@ const CSS = `
 .dot:hover { transform: scale(1.06); }
 .dot:active { cursor: grabbing; }
 .dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.dot .badge {
-  position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 50%;
-  display: none; place-items: center; background: var(--fg); color: var(--surface);
-}
-.dot .badge svg { width: 9px; height: 9px; stroke-width: 2.4; }
-.dock.pinned .dot .badge { display: grid; }
 .items { display: flex; gap: ${ITEM_GAP}px; overflow: hidden; transition: max-height .26s cubic-bezier(.2,.8,.2,1), max-width .26s cubic-bezier(.2,.8,.2,1), opacity .18s ease; }
 .items { flex-direction: column; max-height: 0; }
 .dock.up .items { flex-direction: column-reverse; }
@@ -77,8 +72,6 @@ const CSS = `
 }
 .tip.show { opacity: 1; }
 .tip .key { color: #9ca3af; margin-left: 6px; }
-.tip.hint { background: #4f46e5; }
-.tip.hint .key { color: rgba(255,255,255,.75); }
 
 .menu {
   position: fixed; left: 0; top: 0; pointer-events: auto; min-width: 200px; padding: 6px; border-radius: 14px;
@@ -143,14 +136,11 @@ let settingsBox: HTMLElement;
 let settingsFrame: HTMLIFrameElement | null = null;
 let pos: DockPos = defaultPos();
 let settings: Settings | null = null;
-let pinned = false;
+let expanded = false;
 let hovering = false;
 let dragging = false;
-let collapseTimer = 0;
 let idleTimer = 0;
 let msgTimer = 0;
-let hintTimer = 0;
-let hintShown = false;
 let wired = false;
 let showing = false;
 
@@ -168,7 +158,7 @@ export async function showDock(): Promise<void> {
   root.append(Object.assign(document.createElement('style'), { textContent: CSS }));
 
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
-  dot.innerHTML = `<span>L</span><span class="badge">${ICONS.lock}</span>`;
+  dot.innerHTML = '<span>L</span>';
   items = h('div', { class: 'items', role: 'toolbar', 'aria-label': 'Lucid' });
   dock = h('div', { class: 'dock' }, dot, items);
   tip = h('div', { class: 'tip', role: 'tooltip' });
@@ -181,29 +171,23 @@ export async function showDock(): Promise<void> {
     host.addEventListener(type, (e) => e.stopPropagation());
   }
 
-  const enter = () => {
-    hovering = true;
-    window.clearTimeout(collapseTimer);
-    unfade();
-    if (!dragging && !dock.classList.contains('expanded')) { expand(true); maybeHint(); }
-  };
-  const leave = () => {
-    hovering = false;
-    collapseTimer = window.setTimeout(() => { if (!pinned && !hovering && menu.hidden && settingsBox.hidden) { expand(false); hideTip(); } }, 450);
-  };
+  const enter = () => { hovering = true; unfade(); };
+  const leave = () => { hovering = false; };
   dock.addEventListener('mouseenter', enter);
   dock.addEventListener('mouseleave', leave);
   menu.addEventListener('mouseenter', enter);
   menu.addEventListener('mouseleave', leave);
-  dot.addEventListener('mouseenter', () => { if (!dragging) showTip(dot, pinned ? 'Click to unlock' : 'Click to lock open', 'drag to move', !pinned && !hintShown); });
+  dot.addEventListener('mouseenter', () => { if (!dragging) dotTip(); });
   dot.addEventListener('mouseleave', () => hideTip());
   dragBehaviour();
 
   document.documentElement.appendChild(host);
   pos = await loadPos();
+  expanded = !!(await chrome.storage.local.get(EXPANDED_KEY))[EXPANDED_KEY];
   settings = await loadSettings();
   showing = false;
   render();
+  expand(expanded);
   place();
   addWindowListeners();
   if (wired) return;
@@ -305,7 +289,6 @@ function render(): void {
   hide.addEventListener('mouseenter', () => showTip(hide, 'Hide on this page'));
   hide.addEventListener('mouseleave', () => hideTip());
   items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
-  dock.classList.toggle('pinned', pinned);
   if (!menu.hidden) renderPresetMenu();
   sizeItems();
 }
@@ -332,11 +315,7 @@ function renderPresetMenu(): void {
 function onOutside(e: Event): void {
   if (e.composedPath().includes(host!)) return;
   if (!menu.hidden) menu.hidden = true;
-  if (!settingsBox.hidden) { closeSettings(); collapseSoon(); }
-}
-
-function collapseSoon(): void {
-  if (!pinned && !hovering) { expand(false); hideTip(); }
+  if (!settingsBox.hidden) { closeSettings(); render(); }
 }
 
 // ---------- settings (an extension page in a frame, so keys never touch the page) ----------
@@ -350,7 +329,7 @@ async function toggleSettings(): Promise<void> {
   if (!res?.token) throw new Error("Couldn't open settings.");
   const close = h('button', { type: 'button', 'aria-label': 'Close settings', title: 'Close' });
   close.innerHTML = ICONS.close;
-  close.addEventListener('click', () => { closeSettings(); collapseSoon(); render(); });
+  close.addEventListener('click', () => { closeSettings(); render(); });
   const tab = h('button', { type: 'button', 'aria-label': 'Open settings in a tab', title: 'Open in a tab' });
   tab.innerHTML = ICONS.external;
   tab.addEventListener('click', () => { void chrome.runtime.sendMessage({ type: 'lucid:openOptions' }); closeSettings(); render(); });
@@ -396,10 +375,9 @@ function say(text: string): void {
 
 // ---------- tooltips ----------
 
-function showTip(anchor: HTMLElement, text: string, hint?: string, accent = false): void {
+function showTip(anchor: HTMLElement, text: string, hint?: string): void {
   if (dragging) return;
   tip.replaceChildren(text, ...(hint ? [h('span', { class: 'key' }, hint)] : []));
-  tip.classList.toggle('hint', accent);
   placeBeside(tip, anchor);
   tip.classList.add('show');
 }
@@ -408,16 +386,8 @@ function hideTip(): void {
   tip.classList.remove('show');
 }
 
-// First unfold by hover: point out that a click keeps it open.
-function maybeHint(): void {
-  if (pinned || hintShown) return;
-  window.clearTimeout(hintTimer);
-  hintTimer = window.setTimeout(() => {
-    if (!dock.classList.contains('expanded') || pinned || dragging || tip.classList.contains('show')) return;
-    showTip(dot, 'Click to lock open', 'drag to move', true);
-    hintShown = true;
-    window.setTimeout(() => { if (tip.classList.contains('hint')) hideTip(); }, 2200);
-  }, 350);
+function dotTip(): void {
+  showTip(dot, expanded ? 'Collapse toolbar' : 'Expand toolbar', 'drag to move');
 }
 
 // Puts a floating element beside an anchor, on the side with more room.
@@ -519,23 +489,24 @@ function dragBehaviour(): void {
     dock.classList.remove('dragging');
     place();
     void chrome.storage.local.set({ [KEY]: pos });
-    window.setTimeout(() => { dragging = false; if (hovering) expand(true); }, 50);
+    expand(expanded); // back to how it was before the drag
+    window.setTimeout(() => { dragging = false; }, 50);
   };
   dot.addEventListener('pointerup', end);
   dot.addEventListener('pointercancel', end);
   dot.addEventListener('click', (e) => {
     if (moved) { moved = false; e.preventDefault(); return; }
-    pinned = !pinned;
-    dock.classList.toggle('pinned', pinned);
-    expand(pinned || hovering);
-    showTip(dot, pinned ? 'Locked open' : 'Unlocked', pinned ? 'click to unlock' : undefined);
+    expanded = !expanded;
+    expand(expanded);
+    void chrome.storage.local.set({ [EXPANDED_KEY]: expanded });
+    dotTip();
   });
 }
 
 // ---------- fade while reading ----------
 
 function fade(): void {
-  if (hovering || pinned || !host || !menu.hidden || !settingsBox.hidden) return;
+  if (hovering || !host || !menu.hidden || !settingsBox.hidden) return;
   dock.classList.add('faded');
 }
 
