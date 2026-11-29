@@ -329,6 +329,53 @@ try {
   check(!classicOff, 'other presets keep word anchors off');
   await send({ type: 'lucid:close' });
 
+  // --- Reading ruler ---
+  await send({ type: 'lucid:close' });
+  await sw.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    settings.ruler = { mode: 'follow', height: 56, position: 40, dim: false };
+    settings.siteRules = {};
+    await chrome.storage.local.set({ settings });
+  });
+  await page.waitForTimeout(300); // auto-open rule from earlier is gone
+  const band = () => page.evaluate(() => {
+    const b = document.getElementById('lucid-ruler-host')?.shadowRoot.querySelector('.band');
+    if (!b) return null;
+    const r = b.getBoundingClientRect();
+    return { top: Math.round(r.top), height: Math.round(r.height), dim: b.classList.contains('dim') };
+  });
+  const ru1 = await send({ type: 'lucid:ruler', on: true });
+  await page.mouse.move(400, 300);
+  await page.waitForTimeout(150);
+  const b1 = await band();
+  check(ru1.ruler && !ru1.open && b1 && Math.abs(b1.top - 272) <= 2 && b1.height === 56, `ruler works on the normal page and follows the cursor (${JSON.stringify(b1)})`);
+  const clickThrough = await page.evaluate(() => document.elementFromPoint(400, 300)?.id !== 'lucid-ruler-host');
+  check(clickThrough, 'ruler never blocks clicks or selection');
+  await sw.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    settings.ruler = { mode: 'fixed', height: 100, position: 50, dim: true };
+    await chrome.storage.local.set({ settings });
+  });
+  await page.waitForTimeout(200);
+  await page.mouse.move(400, 100);
+  await page.waitForTimeout(150);
+  const b2 = await band();
+  check(b2 && Math.abs(b2.top - 310) <= 2 && b2.height === 100 && b2.dim, `fixed ruler stays put at its position, with new height and dimming (${JSON.stringify(b2)})`);
+  await send({ type: 'lucid:open' });
+  const order = await page.evaluate(() => [...document.documentElement.children].map((e) => e.id).filter(Boolean).join(','));
+  check(/lucid-reader-host,lucid-ruler-host$/.test(order), `ruler sits above reading view (${order})`);
+  const panelRuler = await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    if (root.querySelector('.lucid-panel').hidden) root.querySelector('.lucid-aa').click();
+    return { on: root.querySelector('.lucid-ruler-toggle').checked, pos: !!root.querySelector('input[data-ruler="position"]') };
+  });
+  check(panelRuler.on && panelRuler.pos, 'Aa panel shows the ruler and its options');
+  await page.screenshot({ path: 'test-results/ruler.png' });
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ruler-toggle').click());
+  await page.waitForTimeout(150);
+  check(!(await page.$('#lucid-ruler-host')), 'ruler turns off from the Aa panel');
+  await send({ type: 'lucid:close' });
+
   // --- Part 6: hostile pages ---
   const page2 = await ctx.newPage();
   const url2 = url + 'hostile.html';
@@ -374,6 +421,8 @@ try {
   await popup.goto(`chrome-extension://${new URL(sw.url()).host}/popup.html`);
   await popup.waitForTimeout(300);
   const items = await popup.$$eval('#presets li', (els) => els.length);
+  const toggles = await popup.$$eval('#reading-view, #ruler', (els) => els.length);
+  check(toggles === 2, 'popup has Reading view and Reading ruler switches');
   check(errors.length === 0 && items >= 8, `popup lists presets (${items}) with no errors ${errors.join('; ')}`);
 } finally {
   await ctx.close();

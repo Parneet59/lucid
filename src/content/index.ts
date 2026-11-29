@@ -1,6 +1,7 @@
 import type { LucidRequest, LucidResponse } from '../shared/messages';
 import { extractArticle } from './extract';
 import { applyPreset, closeOverlay, currentPresetId, isOpen, openOverlay } from './overlay';
+import { isRulerOn, setRuler } from './ruler';
 
 declare global {
   interface Window { __lucidLoaded?: boolean }
@@ -18,7 +19,9 @@ export function install(): boolean {
   return true;
 }
 
-const status = (): LucidResponse => ({ ok: true, open: isOpen(), presetId: currentPresetId(), host: location.hostname });
+const status = (): LucidResponse => ({
+  ok: true, open: isOpen(), presetId: currentPresetId(), host: location.hostname, ruler: isRulerOn(),
+});
 
 async function handle(req: LucidRequest): Promise<LucidResponse> {
   try {
@@ -36,6 +39,9 @@ async function handle(req: LucidRequest): Promise<LucidResponse> {
           return status();
         }
         return open(req.presetId);
+      case 'lucid:ruler':
+        await setRuler(req.on ?? !isRulerOn());
+        return status();
       case 'lucid:applyPreset':
         if (isOpen()) applyPreset(req.presetId);
         else return open(req.presetId);

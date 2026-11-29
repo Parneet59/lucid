@@ -7,7 +7,12 @@
     body { font: 13px system-ui, sans-serif; width: 270px; margin: 12px; }
     h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #777; margin: 14px 0 6px; }
     button, select { font: inherit; }
-    #toggle { width: 100%; padding: 8px; cursor: pointer; }
+    .switch { padding: 6px 0; font-size: 14px; }
+    .switch .key { margin-left: auto; color: #999; font-size: 11px; }
+    #ruler-opts { margin: 0 0 6px 22px; }
+    #ruler-opts[hidden], #ruler-pos-row[hidden] { display: none; }
+    input[type=range] { flex: 1; }
+    output { width: 40px; text-align: right; color: #666; }
     #status { margin-top: 6px; color: #b00020; min-height: 1em; }
     #presets { list-style: none; padding: 0; margin: 0; }
     #presets button { width: 100%; text-align: left; padding: 5px 8px; margin: 2px 0; cursor: pointer; }
@@ -21,20 +26,27 @@
 </head>
 <body>
   <strong>Lucid</strong>
-  <p><button id="toggle" type="button">Open reader</button></p>
+  <label class="switch"><input type="checkbox" id="reading-view" /> <b>Reading view</b> <span class="key">Alt+Shift+R</span></label>
+  <label class="switch"><input type="checkbox" id="ruler" /> <b>Reading ruler</b> <span class="key">Alt+Shift+L</span></label>
+  <div id="ruler-opts" hidden>
+    <label>Moves <select id="ruler-mode"><option value="follow">With cursor</option><option value="fixed">Stays put</option></select></label>
+    <label>Height <input type="range" id="ruler-height" /> <output id="ruler-height-out"></output></label>
+    <label id="ruler-pos-row">Position <input type="range" id="ruler-position" /> <output id="ruler-position-out"></output></label>
+    <label><input type="checkbox" id="ruler-dim" /> Dim outside the ruler</label>
+  </div>
   <div id="status"></div>
 
-  <h2>Presets</h2>
+  <h2>Reading view presets</h2>
   <ul id="presets"></ul>
   <label>Default <select id="default-preset"></select></label>
 
   <section id="site-section" hidden>
     <h2 id="site-title">This site</h2>
     <label>Preset <select id="site-preset"></select></label>
-    <label><input type="checkbox" id="auto-open" /> Open reader automatically</label>
+    <label><input type="checkbox" id="auto-open" /> Turn reading view on automatically</label>
   </section>
 
-  <div class="hint">Shortcut: Alt+Shift+R. Edit presets with Aa inside the reader. <a href="#" id="options">Options</a></div>
+  <div class="hint">Reading view is off until you turn it on. Edit presets with Aa inside reading view. <a href="#" id="options">Options</a></div>
   <script src="popup.js"></script>
 </body>
 </html>

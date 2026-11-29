@@ -5,8 +5,10 @@ import { loadExplainConfig, type ExplainEvent, type ExplainRequest } from '../sh
 import { getProvider } from './providers';
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
-  if (command !== 'toggle-reader' || tab?.id === undefined) return;
-  const res = await sendToTab(tab.id, { type: 'lucid:toggle' });
+  if (tab?.id === undefined) return;
+  const req = command === 'toggle-ruler' ? { type: 'lucid:ruler' as const } : command === 'toggle-reader' ? { type: 'lucid:toggle' as const } : null;
+  if (!req) return;
+  const res = await sendToTab(tab.id, req);
   if (!res.ok) console.warn('[Lucid]', res.error);
 });
 

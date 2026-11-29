@@ -5,6 +5,7 @@ import { addWordAnchors, ParagraphFocus } from './aids';
 import { ensureFonts } from './fonts';
 import { ArticleMap, ResumeTracker } from './nav';
 import { h } from './dom';
+import { raiseRuler } from './ruler';
 import { Explainer } from './explain';
 import { loadSettings, onSettingsChanged, presetById, presetForHost, type Typography } from '../shared/settings';
 
@@ -62,6 +63,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   applyStyle(scroller, body, state.typography);
 
   document.documentElement.appendChild(host);
+  raiseRuler();
   document.documentElement.style.overflow = 'hidden';
   // Window capture runs before the page's own shortcut handlers.
   window.addEventListener('keydown', onKeyDown, true);

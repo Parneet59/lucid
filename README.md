@@ -19,8 +19,10 @@ After pulling new changes, run `npm run build` again and click the reload arrow 
 
 ## Use it
 
-- Open an article, click the Lucid icon, then **Open reader**. Or press **Alt+Shift+R**.
-- **Esc** or **Close reader** returns to the page where you left it.
+Lucid leaves pages alone until you turn something on.
+
+- **Reading view** strips the page down to the article. Turn it on from the popup switch or **Alt+Shift+R**; **Esc** turns it off and returns you to where you were. A site rule can turn it on automatically for that site.
+- **Reading ruler** is a soft highlighted band that guides your eye along the line. It works on any page, with or without reading view. Turn it on from the popup or **Alt+Shift+L**. It can follow your cursor or stay put while you scroll; height, position and dimming outside the band are adjustable in the popup or the Aa panel. It's on per tab; its options are remembered.
 - Lucid only runs on the tab you invoke it on. Browser pages (`chrome://`, the Web Store) are off-limits.
 
 ### Explain selection (bring your own API key)

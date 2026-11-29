@@ -3,6 +3,8 @@ import {
   type FontFamily, type Settings, type Theme, type Typography,
 } from '../shared/settings';
 import { h } from './dom';
+import { isRulerOn, setRuler } from './ruler';
+import { RULER_LIMITS, type RulerSettings } from '../shared/settings';
 
 export interface ControlsState {
   settings: Settings;
@@ -63,7 +65,7 @@ export function buildControls(
       type: 'button', class: 'lucid-map-btn', title: 'Article map (m)', 'aria-expanded': String(map.isOpen()),
       onclick: () => { map.toggle(); refresh(); },
     }, 'Map');
-    const close = h('button', { type: 'button', class: 'lucid-close', onclick: onClose }, 'Close (Esc)');
+    const close = h('button', { type: 'button', class: 'lucid-close', onclick: onClose }, 'Reading view off (Esc)');
     return [select, aa, mapBtn, h('span', { class: 'lucid-spacer' }), close];
   }
 
@@ -116,6 +118,53 @@ export function buildControls(
     );
   }
 
+  // Reading ruler: on/off per tab (also Alt+Shift+L), options remembered.
+  function rulerControls(): Node[] {
+    const r = state.settings.ruler;
+    const setOpt = async (patch: Partial<RulerSettings>) => {
+      state.settings = await updateSettings((s) => { s.ruler = { ...s.ruler, ...patch }; });
+      refresh();
+    };
+    const on = isRulerOn();
+    const rows: Node[] = [
+      h('label', { class: 'lucid-row lucid-check', title: 'A soft band that guides your eye along the line. Alt+Shift+L' },
+        h('span', {}, 'Reading ruler'),
+        h('input', {
+          type: 'checkbox', checked: on, class: 'lucid-ruler-toggle',
+          onchange: async (e: Event) => { await setRuler((e.target as HTMLInputElement).checked); refresh(); },
+        }),
+      ),
+    ];
+    if (!on) return rows;
+    rows.push(
+      choice<RulerSettings['mode']>('Ruler moves', r.mode, [['follow', 'With cursor'], ['fixed', 'Stays put']], (mode) => void setOpt({ mode })),
+      rulerSlider('Ruler height', 'height', r.height, (v) => `${v}px`, setOpt),
+    );
+    if (r.mode === 'fixed') rows.push(rulerSlider('Ruler position', 'position', r.position, (v) => `${v}%`, setOpt));
+    rows.push(h('label', { class: 'lucid-row lucid-check' },
+      h('span', {}, 'Dim outside'),
+      h('input', { type: 'checkbox', checked: r.dim, onchange: (e: Event) => void setOpt({ dim: (e.target as HTMLInputElement).checked }) }),
+    ));
+    return rows;
+  }
+
+  function rulerSlider(label: string, key: 'height' | 'position', value: number, fmt: (v: number) => string,
+    setOpt: (p: Partial<RulerSettings>) => Promise<void>): HTMLElement {
+    const lim = RULER_LIMITS[key];
+    const out = h('output', {}, fmt(value));
+    const input = h('input', {
+      type: 'range', min: String(lim.min), max: String(lim.max), step: String(lim.step), value: String(value), 'data-ruler': key,
+      // Save while dragging so the band resizes live; refresh only at the end.
+      oninput: (e: Event) => {
+        const v = Number((e.target as HTMLInputElement).value);
+        out.textContent = fmt(v);
+        void updateSettings((s) => { s.ruler = { ...s.ruler, [key]: v }; }).then((s) => { state.settings = s; });
+      },
+      onchange: () => void setOpt({}),
+    });
+    return h('label', { class: 'lucid-row' }, h('span', {}, label), input, out);
+  }
+
   function panelContents(): Node[] {
     const t = state.typography;
     const p = preset();
@@ -133,6 +182,7 @@ export function buildControls(
       choice<Theme>('Theme', t.theme, [['light', 'Light'], ['sepia', 'Sepia'], ['dark', 'Dark']], (theme) => setTypo({ theme })),
       toggle('Word anchors', 'anchors', 'Bolds the start of each word to guide your eye.'),
       toggle('Paragraph focus', 'focus', 'Dims everything except the paragraph you’re reading. j / k to step.'),
+      ...rulerControls(),
       h('hr'),
       h('div', { class: 'lucid-row lucid-actions' },
         h('button', {
