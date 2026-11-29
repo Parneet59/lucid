@@ -1,4 +1,4 @@
-import { PROVIDERS, loadExplainConfig, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
+import { LANGUAGES, PROVIDERS, loadExplainConfig, loadTranslateTo, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const providerSel = $<HTMLSelectElement>('provider');
@@ -57,4 +57,14 @@ $('clear').addEventListener('click', async () => {
   status('Key removed.');
 });
 
+async function initLang(): Promise<void> {
+  const sel = $<HTMLSelectElement>('lang');
+  const cur = await loadTranslateTo();
+  const list = LANGUAGES.includes(cur) ? LANGUAGES : [cur, ...LANGUAGES];
+  sel.replaceChildren(...list.map((l) => new Option(l, l)));
+  sel.value = cur;
+  sel.addEventListener('change', () => void saveTranslateTo(sel.value));
+}
+
 init();
+initLang();

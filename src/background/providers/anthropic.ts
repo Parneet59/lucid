@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Provider } from './index';
-import { SYSTEM_PROMPT, userPrompt } from './index';
+import { SYSTEM_PROMPTS, userPrompt } from './index';
 
 function client(apiKey: string): Anthropic {
   // The user supplies their own key and it never leaves their browser except
@@ -19,7 +19,7 @@ export const anthropicProvider: Provider = {
         // If the model declines, retry on a suitable fallback model server-side.
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
-        system: SYSTEM_PROMPT,
+        system: SYSTEM_PROMPTS[req.action] ?? SYSTEM_PROMPTS.explain,
         messages: [{ role: 'user', content: userPrompt(req) }],
       },
       { signal },

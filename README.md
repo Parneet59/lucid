@@ -25,13 +25,30 @@ Lucid leaves pages alone until you turn something on.
 - **Reading ruler** is a soft highlighted band that guides your eye along the line. It works on any page, with or without reading view. Turn it on from the popup or **Alt+Shift+L**. It can follow your cursor or stay put while you scroll; height, position and dimming outside the band are adjustable in the popup or the Aa panel. It's on per tab; its options are remembered.
 - Lucid only runs on the tab you invoke it on. Browser pages (`chrome://`, the Web Store) are off-limits.
 
-### Explain selection (bring your own API key)
+### Selection toolbar
+
+Select text in reading view and a toolbar appears (the keys work while text is selected):
+
+| Action | Key | What it does |
+|---|---|---|
+| Explain | e | Adapts to what you selected: a word gets its meaning in this context, a name or reference gets background, a passage gets explained. |
+| Simplify | s | Rewrites the selection in plain, easy words. |
+| Ask | a | Type any question about the selection. |
+| Translate | t | Into the language set in Options (defaults to your browser language). |
+| Highlight | h | Saved per article and restored when you come back. Click a highlight to add or edit a note, read aloud from it, or remove it. |
+| Read aloud | r | Browser voice, starting at the selection and continuing through the article. The current paragraph is tinted; Stop or Esc ends it. |
+| More → Summarize | | Key points as bullets. |
+| More → Copy as quote | | Copies “text” — Title, link. |
+
+Explain, Simplify, Ask, Translate and Summarize use your own API key (below). Highlight, Read aloud and Copy as quote work without one. The toolbar is in reading view only for now.
+
+### AI actions (bring your own API key)
 
 1. Open Lucid **Options** (link at the bottom of the popup, or right-click the icon → Options).
 2. Paste an Anthropic API key from https://console.anthropic.com/settings/keys, pick a model (Claude Opus 5.5 by default; Sonnet 5.5 and Haiku 5.5 are cheaper), click **Test key**, then **Save**.
-3. In the reader, select a word, phrase or sentence and click **Explain** (or press **e**). The explanation streams into a small card; **Esc** closes it.
+3. In the reader, select text and pick an action. The answer streams into a small card; **Esc** closes it.
 
-The key lives in this browser's extension storage (unencrypted, not synced) and is sent only to Anthropic. Calls go straight from the extension to the API and are billed to your key. Each explanation sends the selection, its paragraph and the neighbouring ones, the article title and URL. If Claude declines a request, the API retries it on a fallback model automatically (server-side fallbacks).
+The key lives in this browser's extension storage (unencrypted, not synced) and is sent only to Anthropic. Calls go straight from the extension to the API and are billed to your key. Each request sends the selection, its paragraph and the neighbouring ones, the article title and URL. If Claude declines a request, the API retries it on a fallback model automatically (server-side fallbacks).
 
 Providers are pluggable: see `src/background/providers/`.
 

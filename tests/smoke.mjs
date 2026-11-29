@@ -182,7 +182,7 @@ try {
   check(offWeight === '400', 'anchors off un-bolds');
 
   await setAid('focus', true);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(400); // let the dimming transition finish
   const focusState = () => shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const blocks = [...root.querySelectorAll('.lucid-block')];
@@ -269,14 +269,19 @@ try {
       p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     });
     await page.waitForTimeout(100);
-    const btnVisible = await shadow(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-btn').hidden);
+    const btnVisible = await shadow(() => {
+      const bar = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar');
+      const main = [...bar.querySelectorAll(':scope > button, :scope > .lucid-more-wrap > button')].map((b) => b.textContent).join('|');
+      const more = [...bar.querySelectorAll('.lucid-more-menu button')].map((b) => b.textContent).join('|');
+      return !bar.hidden && main === 'Explain|Simplify|Ask|Translate|Highlight|Read aloud|More ▾' && more === 'Summarize|Copy as quote';
+    });
     await page.keyboard.press('e');
     await page.waitForTimeout(800);
     return { btnVisible, card: await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card')?.textContent ?? null) };
   };
 
   const noKey = await selectAndExplain();
-  check(noKey.btnVisible, 'selecting text shows the Explain button');
+  check(noKey.btnVisible, 'selecting text shows the toolbar (Explain, Simplify, Ask, Translate, Highlight, Read aloud, More: Summarize, Copy as quote)');
   check(/Add your API key/.test(noKey.card ?? '') && /Open options/.test(noKey.card), `no key: explains how to add one (${noKey.card})`);
   await page.keyboard.press('Escape');
   const stillOpen = await page.$('#lucid-reader-host');
@@ -304,6 +309,150 @@ try {
   check(/web is full of distractions/.test(apiRequest?.body.messages[0].content ?? '') && /<selection>/.test(apiRequest.body.messages[0].content), 'sends the selection with its paragraph as context');
   await page.screenshot({ path: 'test-results/reader-explain.png' });
   await page.keyboard.press('Escape');
+
+  // Each action uses its own prompt.
+  const selectP = (i, from, to) => shadow(([i, from, to]) => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    root.querySelector('.lucid-toast')?.remove();
+    const p = root.querySelectorAll('.lucid-body p')[i];
+    const range = document.createRange();
+    range.setStart(p.firstChild, from); range.setEnd(p.firstChild, to);
+    const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  }, [i, from, to]);
+  const cardState = () => shadow(() => {
+    const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
+    return c && { action: c.dataset.action, title: c.querySelector('strong').textContent, text: c.querySelector('.lucid-explain-text')?.textContent ?? '' };
+  });
+  const runAction = async (key) => {
+    await selectP(2, 0, 60);
+    await page.waitForTimeout(100);
+    await page.keyboard.press(key);
+    await page.waitForTimeout(800);
+    const card = await cardState();
+    await page.keyboard.press('Escape');
+    return card;
+  };
+  check(/name, place, event/.test(apiRequest.body.system) && /in this article's context/.test(apiRequest.body.system), 'Explain adapts to words, names and passages');
+  const simp = await runAction('s');
+  check(simp?.action === 'simplify' && /plain, easy words/.test(apiRequest.body.system) && simp.text.length > 0, `s simplifies the selection (${simp?.title})`);
+  await sw.evaluate(() => chrome.storage.local.set({ translateTo: 'French' }));
+  const tr = await runAction('t');
+  check(tr?.action === 'translate' && /into French/.test(apiRequest.body.messages[0].content), `t translates into the language from Options (${tr?.title})`);
+
+  // Ask: a question box in the card.
+  await selectP(2, 0, 60);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('a');
+  await page.waitForTimeout(100);
+  await page.keyboard.type('Why does this matter?');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(800);
+  const askCard = await shadow(() => {
+    const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
+    return c && { action: c.dataset.action, q: c.querySelector('.lucid-ask-q')?.textContent, text: c.querySelector('.lucid-explain-text').textContent };
+  });
+  check(askCard?.action === 'ask' && askCard.q === 'Why does this matter?' && /Question: Why does this matter\?/.test(apiRequest.body.messages[0].content) && askCard.text.length > 0, `a asks a typed question (${JSON.stringify(askCard)})`);
+  const readerAfterTyping = !!(await page.$('#lucid-reader-host'));
+  check(readerAfterTyping, 'typing a question does not trigger reader shortcuts');
+  await page.keyboard.press('Escape');
+
+  // More menu: Summarize, Copy as quote.
+  await selectP(2, 0, 60);
+  await page.waitForTimeout(100);
+  await shadow(() => {
+    const bar = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar');
+    bar.querySelector('[data-action="more"]').click();
+  });
+  await page.screenshot({ path: 'test-results/selbar-more.png' });
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar [data-action="summarize"]').click());
+  await page.waitForTimeout(800);
+  const sum = await cardState();
+  check(sum?.action === 'summarize' && /bullet points/.test(apiRequest.body.system) && sum.text.length > 0, `More > Summarize gives key points (${sum?.title})`);
+  await page.keyboard.press('Escape');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+  await selectP(2, 0, 30);
+  await page.waitForTimeout(100);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar [data-action="copy-as-quote"]').click());
+  await page.waitForTimeout(300);
+  const copied = await page.evaluate(() => navigator.clipboard.readText().catch((e) => 'ERR ' + e.message));
+  const copyToast = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-toast-msg')?.textContent);
+  check(/^“.+”\n— .+, http/.test(copied) && copyToast === 'Copied as quote', `Copy as quote adds the title and link (${JSON.stringify(copied)})`);
+
+  // Highlight: saved, restored on reopen, removable.
+  await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const p = root.querySelectorAll('.lucid-body p')[3];
+    const range = document.createRange();
+    range.setStart(p.firstChild, 13); range.setEnd(p.firstChild, 40);
+    const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.waitForTimeout(100);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar [data-action="highlight"]').click());
+  await page.waitForTimeout(300);
+  const marked = () => shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('mark.lucid-hl')].map((m) => m.textContent).join(''));
+  const hl1 = await marked();
+  check(hl1.trim() === 'Reading on the web is full', `highlight wraps the selection (${hl1})`);
+  await send({ type: 'lucid:close' });
+  await send({ type: 'lucid:open' });
+  await page.waitForTimeout(400);
+  const hl2 = await marked();
+  check(hl2.trim() === 'Reading on the web is full', `highlight is restored on reopen (${hl2})`);
+  await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    root.querySelector('.lucid-toast')?.remove();
+    const m = root.querySelector('mark.lucid-hl');
+    m.scrollIntoView();
+    m.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true }));
+  });
+  await page.waitForTimeout(100);
+  const markBar = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-selbar:not([hidden]) button')].map((b) => b.textContent));
+  // Add a note to the highlight.
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar [data-action="note"]').click());
+  await page.waitForTimeout(100);
+  await page.keyboard.type('Key claim');
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-note-save').click());
+  await page.waitForTimeout(300);
+  const noted = await shadow(() => {
+    const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('mark.lucid-hl');
+    return { title: m.title, cls: m.classList.contains('lucid-hl-note') };
+  });
+  const storedNote = await sw.evaluate(async () => Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat()[0]?.note);
+  check(markBar.includes('Add note') && noted.title === 'Key claim' && noted.cls && storedNote === 'Key claim', `a highlight can carry a note (${JSON.stringify(noted)}, ${storedNote})`);
+  await shadow(() => {
+    const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('mark.lucid-hl');
+    m.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true }));
+  });
+  await page.waitForTimeout(100);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar [data-action="remove-highlight"]').click());
+  await page.waitForTimeout(300);
+  const storedHl = await sw.evaluate(async () => (await chrome.storage.local.get('highlights')).highlights ?? {});
+  check(markBar.includes('Remove highlight') && (await marked()) === '' && Object.keys(storedHl).length === 0, `clicking a highlight offers Remove, which deletes it (${markBar.join('|')})`);
+
+  // Read aloud: shows a Stop control, which stops speech.
+  await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const p = root.querySelectorAll('.lucid-body p')[3];
+    const range = document.createRange();
+    range.setStart(p.firstChild, 0); range.setEnd(p.firstChild, 60);
+    const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.waitForTimeout(100);
+  await page.keyboard.press('r');
+  const speak1 = await shadow(() => !!document.getElementById('lucid-reader-host')?.shadowRoot.querySelector('.lucid-speaking'));
+  const reading = await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const p = root.querySelectorAll('.lucid-body p')[3];
+    const t = root.querySelector('.lucid-speaking');
+    return { queue: Number(t?.dataset.queue), marked: p.classList.contains('lucid-reading') };
+  });
+  check(reading.marked && reading.queue > 1, `read aloud starts at the selection's paragraph and continues through the article (${JSON.stringify(reading)})`);
+  await page.keyboard.press('Escape');
+  const speak2 = await shadow(() => !!document.getElementById('lucid-reader-host')?.shadowRoot.querySelector('.lucid-speaking'));
+  const readerStill = !!(await page.$('#lucid-reader-host'));
+  check(speak1 && !speak2 && readerStill, `r reads aloud with a Stop control; Esc stops it first (${speak1}, ${speak2})`);
 
   // Options page loads.
   const opts = await ctx.newPage();

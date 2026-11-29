@@ -6,7 +6,7 @@ import { ensureFonts } from './fonts';
 import { ArticleMap, ResumeTracker } from './nav';
 import { h } from './dom';
 import { raiseRuler } from './ruler';
-import { Explainer } from './explain';
+import { SelectionTools } from './selection';
 import { loadSettings, onSettingsChanged, presetById, presetForHost, type Typography } from '../shared/settings';
 
 const HOST_ID = 'lucid-reader-host';
@@ -20,7 +20,7 @@ let listening = false;
 let focus: ParagraphFocus | null = null;
 let map: ArticleMap | null = null;
 let resume: ResumeTracker | null = null;
-let explainer: Explainer | null = null;
+let tools: SelectionTools | null = null;
 
 export function isOpen(): boolean {
   return host !== null && host.isConnected;
@@ -75,7 +75,8 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   scroller.focus({ preventScroll: true });
   window.addEventListener('pagehide', onPageHide);
 
-  explainer = new Explainer(root, scroller, body, article.title);
+  tools = new SelectionTools(root, scroller, body, article.title);
+  void tools.highlights.restore();
   resume = new ResumeTracker(scroller, body);
   const r = resume;
   // Wait a frame so fonts/layout settle before measuring.
@@ -117,8 +118,8 @@ export function closeOverlay(): void {
   resume?.saveNow();
   resume = null;
   map = null;
-  explainer?.destroy();
-  explainer = null;
+  tools?.destroy();
+  tools = null;
   window.removeEventListener('pagehide', onPageHide);
   host.remove();
   host = null;
@@ -187,17 +188,17 @@ function onKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.stopPropagation();
     // Esc closes the innermost thing first.
-    if (explainer?.hasCard()) explainer.closeCard();
+    if (tools?.hasCard()) tools.closeCard();
+    else if (tools?.isSpeaking()) tools.stopReading();
     else closeOverlay();
     return;
   }
   // j / k step through paragraphs while paragraph focus is on.
   const typing = (e.composedPath()[0] as HTMLElement)?.matches?.('input, textarea, select, [contenteditable]');
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'e' && explainer?.hasSelection()) {
+  if (tools?.hasSelection() && tools.handleKey(e.key)) {
     e.preventDefault();
     e.stopPropagation();
-    explainer.explain();
     return;
   }
   if (e.key === 'm' && map) {
