@@ -7,6 +7,9 @@ import { ArticleMap, ResumeTracker } from './nav';
 import { h } from './dom';
 import { raiseRuler } from './ruler';
 import { SelectionTools } from './selection';
+import { SidePanel } from './sidepanel';
+import { uiChanged } from './events';
+import { raiseDock } from './dock';
 import { loadSettings, onSettingsChanged, presetById, presetForHost, type Typography } from '../shared/settings';
 
 const HOST_ID = 'lucid-reader-host';
@@ -21,6 +24,8 @@ let focus: ParagraphFocus | null = null;
 let map: ArticleMap | null = null;
 let resume: ResumeTracker | null = null;
 let tools: SelectionTools | null = null;
+let side: SidePanel | null = null;
+let panelEl: HTMLElement | null = null;
 
 export function isOpen(): boolean {
   return host !== null && host.isConnected;
@@ -52,17 +57,22 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   focus = new ParagraphFocus(scroller, body);
 
   map = new ArticleMap(scroller, body, article.title);
-  const m = map;
-  const { bar, panel, refresh } = buildControls(state, (t) => applyStyle(scroller, body, t), closeOverlay, {
-    toggle: () => m.toggle(), isOpen: () => m.isOpen(),
-  });
+  // The dock replaces the old top bar; only the Aa panel from controls is used.
+  const { panel, refresh, setOnHide } = buildControls(state, (t) => applyStyle(scroller, body, t));
+  setOnHide(() => uiChanged());
   refreshControls = refresh;
+  panelEl = panel;
 
-  scroller.append(bar, map.progress, panel, map.el, articleEl);
+  scroller.append(map.progress, panel, articleEl);
   root.appendChild(scroller);
   applyStyle(scroller, body, state.typography);
 
+  tools = new SelectionTools(root, scroller, body, article.title);
+  side = new SidePanel(scroller, map, tools.highlights, () => uiChanged());
+  scroller.append(side.el);
+
   document.documentElement.appendChild(host);
+  raiseDock();
   raiseRuler();
   document.documentElement.style.overflow = 'hidden';
   // Window capture runs before the page's own shortcut handlers.
@@ -75,7 +85,6 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   scroller.focus({ preventScroll: true });
   window.addEventListener('pagehide', onPageHide);
 
-  tools = new SelectionTools(root, scroller, body, article.title);
   void tools.highlights.restore();
   resume = new ResumeTracker(scroller, body);
   const r = resume;
@@ -94,6 +103,21 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
       refreshControls?.();
     });
   }
+  uiChanged();
+}
+
+export function isTypographyOpen(): boolean { return !!panelEl && !panelEl.hidden; }
+export function isSideOpen(): boolean { return !!side?.isOpen(); }
+
+export function toggleTypography(force?: boolean): void {
+  if (!panelEl) return;
+  panelEl.hidden = force === undefined ? !panelEl.hidden : !force;
+  refreshControls?.();
+  uiChanged();
+}
+
+export function toggleSide(force?: boolean): void {
+  side?.toggle(force);
 }
 
 // Switch preset from outside the overlay (popup one-click apply).
@@ -106,6 +130,7 @@ export function applyPreset(presetId: string): boolean {
   const scroller = host!.shadowRoot!.querySelector('.lucid-scroller') as HTMLElement;
   applyStyle(scroller, scroller.querySelector('.lucid-body') as HTMLElement, state.typography);
   refreshControls?.();
+  uiChanged();
   return true;
 }
 
@@ -118,6 +143,8 @@ export function closeOverlay(): void {
   resume?.saveNow();
   resume = null;
   map = null;
+  side = null;
+  panelEl = null;
   tools?.destroy();
   tools = null;
   window.removeEventListener('pagehide', onPageHide);
@@ -129,6 +156,7 @@ export function closeOverlay(): void {
   document.documentElement.style.overflow = savedOverflow;
   window.removeEventListener('keydown', onKeyDown, true);
   window.scrollTo(0, savedScrollY);
+  uiChanged();
 }
 
 function renderArticle(article: Article): HTMLElement {
@@ -190,6 +218,8 @@ function onKeyDown(e: KeyboardEvent): void {
     // Esc closes the innermost thing first.
     if (tools?.hasCard()) tools.closeCard();
     else if (tools?.isSpeaking()) tools.stopReading();
+    else if (isTypographyOpen()) toggleTypography(false);
+    else if (isSideOpen()) toggleSide(false);
     else closeOverlay();
     return;
   }
@@ -201,11 +231,10 @@ function onKeyDown(e: KeyboardEvent): void {
     e.stopPropagation();
     return;
   }
-  if (e.key === 'm' && map) {
+  if (e.key === 'm' && side) {
     e.preventDefault();
     e.stopPropagation();
-    map.toggle();
-    refreshControls?.();
+    side.toggle();
     return;
   }
   if (!focus?.isEnabled()) return;

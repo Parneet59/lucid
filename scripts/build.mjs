@@ -26,7 +26,6 @@ const options = {
   entryPoints: {
     background: 'src/background/index.ts',
     content: 'src/content/entry.ts',
-    auto: 'src/content/auto.ts',
     popup: 'src/popup/index.ts',
     options: 'src/options/index.ts',
   },

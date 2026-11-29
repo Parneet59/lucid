@@ -4,41 +4,24 @@
   <meta charset="utf-8" />
   <title>Lucid</title>
   <style>
-    body { font: 13px system-ui, sans-serif; width: 270px; margin: 12px; }
-    h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #777; margin: 14px 0 6px; }
+    body { font: 13px system-ui, sans-serif; width: 280px; margin: 12px; }
+    h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #777; margin: 16px 0 6px; }
     button, select { font: inherit; }
-    .switch { padding: 6px 0; font-size: 14px; }
-    .switch .key { margin-left: auto; color: #999; font-size: 11px; }
-    #ruler-opts { margin: 0 0 6px 22px; }
-    #ruler-opts[hidden], #ruler-pos-row[hidden] { display: none; }
+    label { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+    select { flex: 1; }
     input[type=range] { flex: 1; }
     output { width: 40px; text-align: right; color: #666; }
     #status { margin-top: 6px; color: #b00020; min-height: 1em; }
-    #presets { list-style: none; padding: 0; margin: 0; }
-    #presets button { width: 100%; text-align: left; padding: 5px 8px; margin: 2px 0; cursor: pointer; }
-    #presets button.on { font-weight: 700; outline: 2px solid #1a5fb4; }
-    #presets .tag { color: #888; font-weight: 400; float: right; }
-    label { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
-    select { flex: 1; }
-    .hint { color: #888; font-size: 12px; margin-top: 12px; }
-    #site-section[hidden] { display: none; }
+    #ruler-pos-row[hidden], #site-section[hidden] { display: none; }
+    .hint { color: #888; font-size: 12px; margin: 4px 0; }
+    .keys { color: #888; font-size: 12px; line-height: 1.6; margin-top: 14px; }
+    kbd { font: 11px ui-monospace, monospace; border: 1px solid #ccc; border-radius: 3px; padding: 0 3px; }
   </style>
 </head>
 <body>
-  <strong>Lucid</strong>
-  <label class="switch"><input type="checkbox" id="reading-view" /> <b>Reading view</b> <span class="key">Alt+Shift+R</span></label>
-  <label class="switch"><input type="checkbox" id="ruler" /> <b>Reading ruler</b> <span class="key">Alt+Shift+L</span></label>
-  <div id="ruler-opts" hidden>
-    <label>Moves <select id="ruler-mode"><option value="follow">With cursor</option><option value="fixed">Stays put</option></select></label>
-    <label>Height <input type="range" id="ruler-height" /> <output id="ruler-height-out"></output></label>
-    <label id="ruler-pos-row">Position <input type="range" id="ruler-position" /> <output id="ruler-position-out"></output></label>
-    <label><input type="checkbox" id="ruler-dim" /> Dim outside the ruler</label>
-  </div>
+  <strong>Lucid settings</strong>
+  <p class="hint" id="dock-hint">The dock on this page holds reading view, presets, the ruler, Aa and the panel.</p>
   <div id="status"></div>
-
-  <h2>Reading view presets</h2>
-  <ul id="presets"></ul>
-  <label>Default <select id="default-preset"></select></label>
 
   <section id="site-section" hidden>
     <h2 id="site-title">This site</h2>
@@ -46,7 +29,24 @@
     <label><input type="checkbox" id="auto-open" /> Turn reading view on automatically</label>
   </section>
 
-  <div class="hint">Reading view is off until you turn it on. Edit presets with Aa inside reading view. <a href="#" id="options">Options</a></div>
+  <h2>Presets</h2>
+  <label>Default <select id="default-preset"></select></label>
+  <p class="hint">Edit and save presets with Aa in reading view.</p>
+
+  <h2>Reading ruler</h2>
+  <label>Moves <select id="ruler-mode"><option value="follow">With cursor</option><option value="fixed">Stays put</option></select></label>
+  <label>Height <input type="range" id="ruler-height" /> <output id="ruler-height-out"></output></label>
+  <label id="ruler-pos-row">Position <input type="range" id="ruler-position" /> <output id="ruler-position-out"></output></label>
+  <label><input type="checkbox" id="ruler-dim" /> Dim outside the ruler</label>
+
+  <h2>Dock</h2>
+  <label><input type="checkbox" id="dock-everywhere" /> Show the dock on every site</label>
+  <p class="hint">Off: the dock appears once you use Lucid on a tab (this popup or a shortcut). Drag it to any edge.</p>
+
+  <div class="keys">
+    <kbd>Alt+Shift+R</kbd> reading view · <kbd>Alt+Shift+L</kbd> ruler<br />
+    <a href="#" id="options">AI key and translate language</a>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>

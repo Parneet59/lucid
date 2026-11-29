@@ -21,8 +21,10 @@ After pulling new changes, run `npm run build` again and click the reload arrow 
 
 Lucid leaves pages alone until you turn something on.
 
-- **Reading view** strips the page down to the article. Turn it on from the popup switch or **Alt+Shift+R**; **Esc** turns it off and returns you to where you were. A site rule can turn it on automatically for that site.
-- **Reading ruler** is a soft highlighted band that guides your eye along the line. It works on any page, with or without reading view. Turn it on from the popup or **Alt+Shift+L**. It can follow your cursor or stay put while you scroll; height, position and dimming outside the band are adjustable in the popup or the Aa panel. It's on per tab; its options are remembered.
+- **The dock** is Lucid's main control: a small dot at the edge of the page. Hover it (or click to pin it open) for **Reading view**, the **preset** picker, **Ruler**, **Aa** (text settings) and **Panel** (contents and highlights). Drag the dot to any edge; it snaps there and remembers. It fades while you read and comes back when you move the mouse. **×** hides it on this page. It appears once you use Lucid on a tab (the toolbar icon or a shortcut), or on every site if you turn that on in the popup.
+- **The popup** (toolbar icon) is for settings: this site's preset and auto-open rule, the default preset, ruler options, and whether the dock shows on every site.
+- **Reading view** strips the page down to the article. Turn it on from the dock or **Alt+Shift+R**; **Esc** turns it off and returns you to where you were. A site rule can turn it on automatically for that site.
+- **Reading ruler** is a soft highlighted band that guides your eye along the line. It works on any page, with or without reading view. Turn it on from the dock or **Alt+Shift+L**. It can follow your cursor or stay put while you scroll; height, position and dimming outside the band are adjustable in the popup or the Aa panel. It's on per tab; its options are remembered.
 - Lucid only runs on the tab you invoke it on. Browser pages (`chrome://`, the Web Store) are off-limits.
 
 ### Selection toolbar
@@ -54,7 +56,7 @@ Providers are pluggable: see `src/background/providers/`.
 
 ### Navigation
 
-- **Map** (or **m**) opens the article map: every section heading, the one you're in highlighted, and how far through you are. Click a heading to jump.
+- **Panel** in the dock (or **m**) opens a side panel with two tabs. **Contents** is the article map: every section heading, the one you're in highlighted, and how far through you are; click a heading to jump. **Highlights** lists this article's highlights and notes in reading order; click one to jump to it. **Esc** closes the panel.
 - A thin progress bar under the top bar shows how far you've read.
 - **Resume:** Lucid remembers where you were in each article on this computer. Reopen it and you land back there, with a **Start from the top** option.
 
@@ -66,12 +68,12 @@ Providers are pluggable: see `src/background/providers/`.
 
 ### Presets
 
-- **One click:** the popup lists your presets. Clicking one opens the reader with it, or restyles the reader if it's already open. The preset picker in the reader's top bar does the same.
-- **Tweak:** click **Aa** in the reader for font, size, line height, width, letter and word spacing, and theme. Changes show live and apply to this page only until you save.
+- **One click:** the preset picker in the dock opens reading view with that preset, or restyles it if it's already open.
+- **Tweak:** click **Aa** in the dock for font, size, line height, width, letter and word spacing, and theme. Changes show live and apply to this page only until you save.
 - **Save:** **Save as new** stores your tweaks as a preset. **Update** overwrites one of your own presets (built-ins stay fixed). **Make default** sets the preset every site opens with.
 - **Per site:** tick **Always use … on this site** in the Aa panel, or pick a preset under the site's name in the popup.
 - **Built-ins:** Classic, Night, Compact, Dyslexia (OpenDyslexic, wider spacing, warm background), Bionic reading (word anchors on), Focus (Atkinson Hyperlegible with paragraph focus on), Large print.
-- **Auto-open:** in the popup, tick **Open reader automatically** for a site. Chrome asks for permission to run on that site only.
+- **Auto-open:** in the popup, tick **Turn reading view on automatically** for a site. Chrome asks for permission to run on that site only.
 
 ## Develop
 

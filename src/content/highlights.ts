@@ -3,7 +3,7 @@ import { articleKey } from './nav';
 // Highlights are saved per article as quotes with a little leading context,
 // then found again in the reader's text on reopen. Stored locally only.
 
-interface SavedHighlight {
+export interface SavedHighlight {
   id: string;
   quote: string;
   prefix: string; // up to 32 chars before the quote, to pick the right occurrence
@@ -83,6 +83,7 @@ function prefixOf(body: HTMLElement, range: Range): string {
 export class Highlights {
   private key = articleKey();
   private list: SavedHighlight[] = [];
+  onChange: (() => void) | null = null;
 
   constructor(private body: HTMLElement) {}
 
@@ -93,6 +94,7 @@ export class Highlights {
       const r = findQuote(this.body, h.quote, h.prefix);
       if (r) { wrapRange(r, h.id, h.note); found++; }
     }
+    this.onChange?.();
     return found;
   }
 
@@ -103,6 +105,7 @@ export class Highlights {
     wrapRange(range, h.id);
     this.list.push(h);
     await saveFor(this.key, this.list);
+    this.onChange?.();
     return h.id;
   }
 
@@ -118,6 +121,7 @@ export class Highlights {
       mark.classList.toggle('lucid-hl-note', !!clean);
     }
     await saveFor(this.key, this.list);
+    this.onChange?.();
   }
 
   marks(id: string): HTMLElement[] {
@@ -132,7 +136,15 @@ export class Highlights {
     }
     this.list = this.list.filter((h) => h.id !== id);
     await saveFor(this.key, this.list);
+    this.onChange?.();
   }
 
   count(): number { return this.list.length; }
+
+  // In reading order (where they appear in the article), not creation order.
+  all(): SavedHighlight[] {
+    const order = new Map<string, number>();
+    this.body.querySelectorAll<HTMLElement>('mark.lucid-hl').forEach((m, i) => { if (!order.has(m.dataset.hl!)) order.set(m.dataset.hl!, i); });
+    return [...this.list].sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
+  }
 }

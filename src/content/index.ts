@@ -2,16 +2,18 @@ import type { LucidRequest, LucidResponse } from '../shared/messages';
 import { extractArticle } from './extract';
 import { applyPreset, closeOverlay, currentPresetId, isOpen, openOverlay } from './overlay';
 import { isRulerOn, setRuler } from './ruler';
+import { showDock } from './dock';
 
 declare global {
   interface Window { __lucidLoaded?: boolean }
 }
 
-// executeScript can run this more than once per page (and auto.js may have
+// executeScript can run this more than once per page (and a registered copy may have
 // loaded it already); only wire up once.
 export function install(): boolean {
   if (window.__lucidLoaded) return false;
   window.__lucidLoaded = true;
+  void showDock();
   chrome.runtime.onMessage.addListener((req: LucidRequest, _sender, sendResponse) => {
     handle(req).then(sendResponse);
     return true; // async response
@@ -24,6 +26,9 @@ const status = (): LucidResponse => ({
 });
 
 async function handle(req: LucidRequest): Promise<LucidResponse> {
+  // Any request from the popup or a shortcut means the user is using Lucid here,
+  // so bring the dock back if it was hidden.
+  void showDock();
   try {
     switch (req.type) {
       case 'lucid:status':
