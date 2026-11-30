@@ -1,6 +1,6 @@
 import type { AiAction, ExplainEvent, ExplainRequest } from '../shared/explain';
 import { h } from './dom';
-import { Highlights } from './highlights';
+import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { ICONS } from './icons';
@@ -15,10 +15,26 @@ const AI_LABEL: Record<AiAction, string> = {
   explain: 'Explain', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Key points',
 };
 
-// The toolbar that appears over selected text in the reader.
+// Where the toolbar lives: reading view (a shadow root with its own
+// scroller), or the original page (selections in the document, UI in a
+// shadow host of its own).
+export interface ToolsSetup<S extends MarkStore = MarkStore> {
+  selRoot: ShadowRoot | Document;   // where the selection is
+  ui: HTMLElement;                  // where the toolbar, cards and toasts go
+  events: HTMLElement | Document;   // mouseup / keyup come from here
+  body: HTMLElement;                // the article text
+  title: string;
+  highlights: S;
+  isOwnUi: (target: Element) => boolean; // clicks in Lucid's own UI aren't selections
+  scrollTop: () => number;
+  scrollTarget: HTMLElement | Window;
+  active?: () => boolean;           // false: ignore selections (e.g. reading view is over the page)
+}
+
+// The toolbar that appears over selected text, in reading view and on the page.
 // Main: Explain, Simplify, Ask, Translate (AI, your key), Highlight (local), Read aloud (browser voice).
 // More: Summarize, Copy as quote.
-export class SelectionTools {
+export class SelectionTools<S extends MarkStore = MarkStore> {
   private bar: HTMLElement;
   private card: HTMLElement | null = null;
   private port: chrome.runtime.Port | null = null;
@@ -27,51 +43,75 @@ export class SelectionTools {
   private reading: HTMLElement | null = null; // block being read aloud
   private speaker: Speaker | null = null;
   private toastTimer = 0;
-  readonly highlights: Highlights;
+  readonly highlights: S;
+  private root: ShadowRoot | Document;
+  private ui: HTMLElement;
+  private body: HTMLElement;
+  private title: string;
+  private cleanup: (() => void)[] = [];
 
-  constructor(private root: ShadowRoot, private scroller: HTMLElement, private body: HTMLElement, private title: string) {
-    this.highlights = new Highlights(body);
+  // Reading view: (shadow root, scroller, article body, title).
+  static forReader(root: ShadowRoot, scroller: HTMLElement, body: HTMLElement, title: string): SelectionTools<Highlights> {
+    const article = body.parentElement ?? body;
+    return new SelectionTools({
+      selRoot: root, ui: scroller, events: scroller, body, title, highlights: new Highlights(body),
+      isOwnUi: (t) => t !== scroller && !article.contains(t),
+      scrollTop: () => scroller.scrollTop, scrollTarget: scroller,
+    });
+  }
+
+  constructor(private setup: ToolsSetup<S>) {
+    this.root = setup.selRoot;
+    this.ui = setup.ui;
+    this.body = setup.body;
+    this.title = setup.title;
+    this.highlights = setup.highlights;
     this.bar = h('div', { class: 'lucid-selbar', role: 'toolbar', 'aria-label': 'Selection tools', hidden: true });
     // Keep the selection when pressing toolbar buttons.
     this.bar.addEventListener('mousedown', (e) => e.preventDefault());
-    scroller.append(this.bar);
+    this.ui.append(this.bar);
 
-    // Listen on the whole reader, not just the article text: a drag or a
+    // Listen on the whole reader (or page), not just the article text: a drag or a
     // triple-click often ends in the margin or just past the paragraph.
     // composedPath() is empty once dispatch ends, so read the target now.
-    const article = body.parentElement ?? body;
+    const on = <K extends string>(t: EventTarget, type: K, fn: (e: Event) => void, opts?: AddEventListenerOptions | boolean) => {
+      t.addEventListener(type, fn, opts);
+      this.cleanup.push(() => t.removeEventListener(type, fn, opts));
+    };
     const check = (e: Event) => {
       const target = e.composedPath()[0] as Element | undefined;
       // Clicks and typing in the toolbar, cards and panels aren't selections.
-      if (target && target !== scroller && !article.contains(target)) return;
-      window.setTimeout(() => this.onSelection(e.type === 'mouseup' ? target : undefined), 0);
+      if (target && setup.isOwnUi(target)) return;
+      const pt = e instanceof MouseEvent ? { x: e.clientX, y: e.clientY } : undefined;
+      window.setTimeout(() => this.onSelection(e.type === 'mouseup' ? target : undefined, pt), 0);
     };
-    scroller.addEventListener('mouseup', check);
-    scroller.addEventListener('keyup', check);
+    on(setup.events, 'mouseup', check);
+    on(setup.events, 'keyup', check);
     // Catch-all for selections made without a mouseup or keyup we see
     // (keyboard focus outside the reader, Select All, context menu).
     let mouseDown = false;
     let settle = 0;
-    scroller.addEventListener('mousedown', () => { mouseDown = true; });
-    window.addEventListener('mouseup', () => { mouseDown = false; }, true);
-    document.addEventListener('selectionchange', () => {
+    on(setup.events, 'mousedown', () => { mouseDown = true; });
+    on(window, 'mouseup', () => { mouseDown = false; }, true);
+    on(document, 'selectionchange', () => {
       window.clearTimeout(settle);
       settle = window.setTimeout(() => {
         if (mouseDown || !this.body.isConnected) return;
         const active = this.root.activeElement;
-        if (active && /^(INPUT|TEXTAREA)$/.test(active.tagName)) return;
+        if (active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || (active as HTMLElement).isContentEditable)) return;
         const live = this.currentRange();
         // Only react when the selection differs from what the toolbar shows.
         const same = live && this.pending && live.toString() === this.pending.range.toString();
         if (!same && (live || this.pending)) this.onSelection();
       }, 250);
     });
-    scroller.addEventListener('scroll', () => this.placeBar(), { passive: true });
+    on(setup.scrollTarget, 'scroll', () => this.placeBar(), { passive: true });
   }
 
   hasCard(): boolean { return this.card !== null; }
   isSpeaking(): boolean { return this.speaking !== null; }
   hasSelection(): boolean { return this.pending !== null; }
+  barShown(): boolean { return !this.bar.hidden; }
 
   // Esc: put the selection toolbar away (and drop the selection) if it's up.
   dismissBar(): boolean {
@@ -117,7 +157,7 @@ export class SelectionTools {
     );
     card.dataset.action = action;
     this.card = card;
-    this.scroller.append(card);
+    this.ui.append(card);
     this.positionNear(card, range.getBoundingClientRect(), 8);
     return { card, answer, text, range };
   }
@@ -177,16 +217,15 @@ export class SelectionTools {
     if (!this.pending) return;
     const range = this.pending.range;
     const existing = this.highlights.idCovering(range);
-    if (existing) { const m = this.highlights.marks(existing)[0]; if (m) this.showMarkBar(m, true); return; }
+    if (existing) { this.showMarkBar(existing, true); return; }
     this.clearSelection();
     const id = await this.highlights.add(range);
     // Offer the note right away; ignoring the bar keeps a plain highlight.
-    const mark = id ? this.highlights.marks(id)[0] : undefined;
-    if (mark) this.showMarkBar(mark);
+    if (id) this.showMarkBar(id);
   }
 
   editNote(id: string): void {
-    const mark = this.highlights.marks(id)[0];
+    const mark = this.highlights.rangeOf(id);
     if (!mark) return;
     this.closeCard();
     this.hideBar();
@@ -206,7 +245,7 @@ export class SelectionTools {
     });
     card.dataset.action = 'note';
     this.card = card;
-    this.scroller.append(card);
+    this.ui.append(card);
     this.positionNear(card, mark.getBoundingClientRect(), 8);
     area.focus();
   }
@@ -243,7 +282,7 @@ export class SelectionTools {
     const blocks = this.allBlocks();
     const top = 80;
     let i = blocks.findIndex((b) => b.getBoundingClientRect().bottom > top);
-    if (i < 0 || this.scroller.scrollTop < 120) i = 0;
+    if (i < 0 || this.setup.scrollTop() < 120) i = 0;
     const queue = blocks.slice(i).map((b) => ({ text: (b.textContent ?? '').replace(/\s+/g, ' ').trim(), block: b as HTMLElement | null })).filter((q) => q.text);
     if (queue.length) this.startPlayer(queue);
   }
@@ -302,7 +341,7 @@ export class SelectionTools {
     toast.dataset.queue = String(queue.length);
     this.speaking = toast;
     this.playerUi = { label, count, toggle, speed };
-    this.scroller.append(toast);
+    this.ui.append(toast);
     void loadVoiceSettings().then((v) => { speed.value = String(RATES.includes(v.rate) ? v.rate : 1); });
     this.runPlayer();
   }
@@ -433,9 +472,9 @@ export class SelectionTools {
   }
 
   private toast(msg: string): void {
-    this.scroller.querySelector('.lucid-toast-msg')?.remove();
+    this.ui.querySelector('.lucid-toast-msg')?.remove();
     const t = h('div', { class: 'lucid-toast lucid-toast-msg', role: 'status' }, msg);
-    this.scroller.append(t);
+    this.ui.append(t);
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => t.remove(), 2000);
   }
@@ -450,6 +489,9 @@ export class SelectionTools {
   destroy(): void {
     this.closeCard();
     this.stopReading();
+    for (const fn of this.cleanup) fn();
+    this.cleanup = [];
+    this.bar.remove();
   }
 
   private selection(): Selection | null {
@@ -476,7 +518,11 @@ export class SelectionTools {
     const sel = this.selection();
     if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
     const range = sel.getRangeAt(0).cloneRange();
-    if (this.body.contains(range.commonAncestorContainer)) return range;
+    const common = range.commonAncestorContainer;
+    const el = common instanceof Element ? common : common.parentElement;
+    // Typing in a form field or editor isn't reading.
+    if (el?.closest('input, textarea, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]')) return null;
+    if (this.body.contains(common)) return range;
     if (!range.intersectsNode(this.body)) return null;
     const whole = document.createRange();
     whole.selectNodeContents(this.body);
@@ -485,15 +531,16 @@ export class SelectionTools {
     return range;
   }
 
-  private onSelection(target?: Element): void {
+  private onSelection(target?: Element, pt?: { x: number; y: number }): void {
+    if (this.setup.active && !this.setup.active()) { this.pending = null; this.hideBar(); return; }
     const range = this.currentRange();
     const text = range?.toString().replace(/\s+/g, ' ').trim() ?? '';
 
     if (!text || !range) {
       this.pending = null;
-      // A click on an existing highlight offers to remove it.
-      const mark = target?.closest?.('mark.lucid-hl') as HTMLElement | null | undefined;
-      if (mark) this.showMarkBar(mark);
+      // A click on an existing highlight offers its actions.
+      const id = target ? this.highlights.idAt(target, pt?.x ?? -1, pt?.y ?? -1) : null;
+      if (id) this.showMarkBar(id);
       else this.hideBar();
       return;
     }
@@ -501,8 +548,7 @@ export class SelectionTools {
     // Selecting text that's already highlighted: offer that highlight's
     // actions (color, note, remove), not Highlight again.
     const hid = this.highlights.idCovering(range);
-    const mark = hid ? this.highlights.marks(hid)[0] : null;
-    if (mark) this.showMarkBar(mark, true);
+    if (hid && this.highlights.rangeOf(hid)) this.showMarkBar(hid, true);
     else this.showSelectionBar();
   }
 
@@ -542,16 +588,17 @@ export class SelectionTools {
 
   // Actions for an existing highlight: color, note, read aloud, remove
   // (and Explain, when it was reached by selecting its text).
-  private showMarkBar(mark: HTMLElement, selected = false): void {
-    const id = mark.dataset.hl!;
+  private showMarkBar(id: string, selected = false): void {
+    const whole = this.highlights.rangeOf(id);
+    if (!whole) return;
     const hasNote = !!this.highlights.noteFor(id);
-    const range = document.createRange();
-    range.selectNodeContents(this.highlights.marks(id)[0] ?? mark);
+    const range = whole.cloneRange();
+    range.collapse(true);
     const current = this.highlights.colorOf(id);
     const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight color' }, ...TINTS.map((t) => {
       const b = h('button', {
         type: 'button', role: 'radio', class: `lucid-sw${t.id === current ? ' on' : ''}`, 'data-color': t.id, title: t.name, 'aria-label': t.name, 'aria-checked': String(t.id === current),
-        onclick: () => { void this.highlights.setColor(id, t.id).then(() => this.showMarkBar(this.highlights.marks(id)[0] ?? mark, selected)); },
+        onclick: () => { void this.highlights.setColor(id, t.id).then(() => this.showMarkBar(id, selected)); },
       });
       b.style.setProperty('--c', t.rgb);
       return b;
@@ -566,7 +613,7 @@ export class SelectionTools {
     this.bar.dataset.mode = 'mark';
     this.bar.dataset.hl = id;
     this.bar.hidden = false;
-    this.placeBar(mark.getBoundingClientRect());
+    this.placeBar(whole.getBoundingClientRect());
   }
 
   private placeBar(rect?: DOMRect): void {

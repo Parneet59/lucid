@@ -615,11 +615,12 @@ try {
   });
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-hl-list [data-act="save-note"]').click());
   await page.waitForTimeout(300);
-  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-hl-list .lucid-hl-sw[data-color="blue"]').click());
-  await page.waitForTimeout(300);
-  const sideEdit = await sw.evaluate(async () => { const h = Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat()[0]; return { note: h?.note, color: h?.color }; });
-  const sideMarkColor = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('mark.lucid-hl').dataset.color);
-  check(sideEdit.note === 'Key claim, edited' && sideEdit.color === 'blue' && sideMarkColor === 'blue', `side panel edits a highlight's note and color (${JSON.stringify(sideEdit)}, mark ${sideMarkColor})`);
+  const sideEdit = await sw.evaluate(async () => { const h = Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat()[0]; return { note: h?.note }; });
+  const sideButtons = await shadow(() => ({
+    swatches: document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-hl-list [data-color]').length,
+    acts: [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-hl-list .lucid-hl-act')].map((b) => b.textContent),
+  }));
+  check(sideEdit.note === 'Key claim, edited' && sideButtons.swatches === 0 && sideButtons.acts.join() === 'Edit note,Remove', `side panel edits a highlight's note; just Edit note and Remove, no color dots (${JSON.stringify({ ...sideEdit, ...sideButtons })})`);
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [data-tab="outline"], .lucid-side [data-tab="map"]')?.click());
   // Selecting already-highlighted text offers Remove/note/color, not a second highlight.
   await shadow(() => {
@@ -1048,6 +1049,74 @@ try {
   const ppClosed = !(await page.$('#lucid-page-panel-host'));
   check(ppLeft === 0 && ppClosed, `Remove works on the page; the dock button closes the panel (${ppLeft} left)`);
   await sw.evaluate(() => chrome.storage.local.set({ pagePanelMode: {} }));
+
+  // The selection toolbar works on the page itself too.
+  const pageBar = () => page.evaluate(() => {
+    const bar = document.getElementById('lucid-page-tools-host')?.shadowRoot.querySelector('.lucid-selbar');
+    return bar && { hidden: bar.hidden, mode: bar.dataset.mode, actions: [...bar.querySelectorAll('button')].map((b) => b.dataset.action || b.dataset.color) };
+  });
+  const selectOnPage = () => page.evaluate(() => {
+    const p = [...document.querySelectorAll('p')].find((x) => x.textContent.startsWith('Paragraph 2.'));
+    p.scrollIntoView({ block: 'center' });
+    const range = document.createRange();
+    range.setStart(p.firstChild, 13); range.setEnd(p.firstChild, 39);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    const r = range.getBoundingClientRect();
+    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: r.left + 5, clientY: r.top + 5 }));
+    return { x: r.left + 5, y: r.top + r.height / 2 };
+  });
+  await page.waitForTimeout(200);
+  const spot = await selectOnPage();
+  await page.waitForTimeout(150);
+  const pb1 = await pageBar();
+  check(pb1 && !pb1.hidden && pb1.mode === 'selection' && ['explain', 'simplify', 'ask', 'translate', 'highlight', 'read-aloud', 'more'].every((x) => pb1.actions.includes(x)),
+    `selection toolbar shows on the page itself, with all its actions (${JSON.stringify(pb1)})`);
+  await page.screenshot({ path: 'test-results/page-selbar.png' });
+  await page.keyboard.press('e');
+  await page.waitForTimeout(600);
+  const pageCard = await page.evaluate(() => document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-explain-card .lucid-explain-text')?.textContent ?? '');
+  check(pageCard.length > 5 && !/Thinking/.test(pageCard), `Explain works on the page (${pageCard.slice(0, 40)})`);
+  await page.keyboard.press('Escape');
+  await selectOnPage();
+  await page.waitForTimeout(150);
+  await page.evaluate(() => document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-selbar [data-action="highlight"]').click());
+  await page.waitForTimeout(300);
+  const pageSaved = await sw.evaluate(async () => Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat());
+  const pagePainted = await page.evaluate(() => [...CSS.highlights.keys()]);
+  check(pageSaved.length === 1 && pageSaved[0].quote === 'Reading on the web is full' && pagePainted.length === 1,
+    `Highlight on the page is saved and painted, without changing the page (${JSON.stringify(pageSaved.map((x) => x.quote))}, ${pagePainted}, marks in page: ${await page.evaluate(() => document.querySelectorAll('mark').length)})`);
+  // Clicking it offers its actions.
+  await page.evaluate(() => getSelection().removeAllRanges());
+  await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: x, clientY: y })), spot);
+  await page.waitForTimeout(150);
+  const pb2 = await pageBar();
+  check(pb2 && !pb2.hidden && pb2.mode === 'mark' && pb2.actions.includes('remove-highlight') && pb2.actions.includes('note'), `clicking a highlight on the page offers color, note and Remove (${JSON.stringify(pb2)})`);
+  // It's in Outline & notes, and in reading view.
+  await dockClick('panel');
+  await page.waitForTimeout(300);
+  const ppTabs = await page.evaluate(() => [...document.getElementById('lucid-page-panel-host').shadowRoot.querySelectorAll('[data-tab]')].map((t) => t.textContent));
+  await dockClick('panel');
+  await send({ type: 'lucid:open' });
+  await page.waitForTimeout(400);
+  const inReader = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('mark.lucid-hl')].map((m) => m.textContent).join(''));
+  await send({ type: 'lucid:close' });
+  await page.waitForTimeout(200);
+  check(ppTabs.includes('Highlights (1)') && inReader.trim() === 'Reading on the web is full', `page highlights show in the side panel and in reading view (${ppTabs}, "${inReader}")`);
+  await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: x, clientY: y })), spot);
+  await page.waitForTimeout(150);
+  await page.evaluate(() => document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-selbar [data-action="remove-highlight"]').click());
+  await page.waitForTimeout(300);
+  const pageLeft = await sw.evaluate(async () => Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat().length);
+  check(pageLeft === 0 && (await page.evaluate(() => CSS.highlights.size)) === 0, 'Remove works on the page');
+  // Typing in a form field doesn't bring it up.
+  await page.evaluate(() => {
+    const ta = document.createElement('textarea'); ta.id = 'typing'; ta.value = 'some words typed here'; document.body.append(ta);
+    ta.focus(); ta.select(); ta.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.waitForTimeout(400);
+  const pb3 = await pageBar();
+  check(pb3.hidden, 'selecting text in a form field doesn\'t show it');
+  await page.evaluate(() => document.getElementById('typing').remove());
   await page.mouse.move(600, 400);
   await page.waitForTimeout(700);
   d1 = await dockState();

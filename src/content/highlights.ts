@@ -33,6 +33,17 @@ export interface HighlightStore {
   onChange: (() => void) | null;
 }
 
+// What the selection toolbar needs from a store: reading view wraps <mark>s,
+// the original page paints ranges without touching the page's HTML.
+export interface MarkStore extends HighlightStore {
+  add(range: Range, color?: TintColor): Promise<string | null>;
+  idCovering(range: Range): string | null;
+  colorOf(id: string): TintColor;
+  rangeOf(id: string): Range | null;
+  // The highlight under a click (no text selected).
+  idAt(target: Element | undefined, x: number, y: number): string | null;
+}
+
 export async function loadHighlightsFor(key: string): Promise<SavedHighlight[]> {
   return (await loadAll())[key] ?? [];
 }
@@ -53,7 +64,45 @@ async function saveFor(key: string, list: SavedHighlight[]): Promise<void> {
   await chrome.storage.local.set({ [KEY]: all });
 }
 
-function textNodes(root: Node): Text[] {
+// Finds a quote in text, ignoring differences in whitespace (the page and
+// reading view lay out the same words with different spaces and line breaks).
+// With a prefix, prefers the occurrence after it.
+export function findLoose(root: Node, quote: string, prefix = '', skip = 'script, style, noscript, [id^="lucid-"]'): Range | null {
+  const want = quote.replace(/\s+/g, ' ').trim();
+  if (!want) return null;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement?.closest(skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  let text = '';
+  const map: { node: Text; off: number }[] = [];
+  let lastSpace = true;
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    const v = node.nodeValue ?? '';
+    for (let i = 0; i < v.length; i++) {
+      const space = /\s/.test(v[i]);
+      if (space && lastSpace) continue;
+      text += space ? ' ' : v[i];
+      map.push({ node, off: i });
+      lastSpace = space;
+    }
+  }
+  const pre = prefix.replace(/\s+/g, ' ').trim();
+  let at = -1;
+  if (pre) {
+    const i = text.indexOf(pre + ' ' + want), j = i < 0 ? text.indexOf(pre + want) : -1;
+    if (i >= 0) at = i + pre.length + 1; else if (j >= 0) at = j + pre.length;
+  }
+  if (at < 0) at = text.indexOf(want);
+  if (at < 0) return null;
+  const a = map[at], b = map[at + want.length - 1];
+  const r = document.createRange();
+  r.setStart(a.node, a.off);
+  r.setEnd(b.node, b.off + 1);
+  return r;
+}
+
+export function textNodes(root: Node): Text[] {
   const out: Text[] = [];
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   while (w.nextNode()) out.push(w.currentNode as Text);
@@ -104,14 +153,14 @@ export function findQuote(body: HTMLElement, quote: string, prefix: string): Ran
   return null;
 }
 
-function prefixOf(body: HTMLElement, range: Range): string {
+export function prefixOf(body: Node, range: Range): string {
   const pre = document.createRange();
   pre.setStart(body, 0);
   pre.setEnd(range.startContainer, range.startOffset);
   return pre.toString().slice(-PREFIX_LEN);
 }
 
-export class Highlights implements HighlightStore {
+export class Highlights implements MarkStore {
   private key = articleKey();
   private list: SavedHighlight[] = [];
   onChange: (() => void) | null = null;
@@ -122,7 +171,8 @@ export class Highlights implements HighlightStore {
     this.list = (await loadAll())[this.key] ?? [];
     let found = 0;
     for (const h of this.list) {
-      const r = findQuote(this.body, h.quote, h.prefix);
+      // Made on the page, the quote's spacing can differ: fall back to a loose match.
+      const r = findQuote(this.body, h.quote, h.prefix) ?? findLoose(this.body, h.quote, h.prefix);
       if (r) { wrapRange(r, h.id, h.note, h.color); found++; }
     }
     this.onChange?.();
@@ -182,6 +232,19 @@ export class Highlights implements HighlightStore {
       id = mark.dataset.hl!;
     }
     return id;
+  }
+
+  rangeOf(id: string): Range | null {
+    const m = this.marks(id);
+    if (!m.length) return null;
+    const r = document.createRange();
+    r.setStartBefore(m[0]);
+    r.setEndAfter(m[m.length - 1]);
+    return r;
+  }
+
+  idAt(target: Element | undefined): string | null {
+    return target?.closest?.<HTMLElement>('mark.lucid-hl')?.dataset.hl ?? null;
   }
 
   marks(id: string): HTMLElement[] {

@@ -47,7 +47,7 @@ Select text in reading view and a toolbar appears (the keys work while text is s
 | More → Summarize | | Key points as bullets. |
 | More → Copy as quote | | Copies “text” — Title, link. |
 
-Explain, Simplify, Ask, Translate and Summarize use your own API key (below). Highlight, Read aloud and Copy as quote work without one. The toolbar is in reading view only for now.
+Explain, Simplify, Ask, Translate and Summarize use your own API key (below). Highlight, Read aloud and Copy as quote work without one. The toolbar works in reading view and on the original page (wherever Lucid is running on the tab). On the page, highlights are painted over the text without changing the site's HTML, and they're the same highlights as in reading view: make one in either place and it shows in both, and in Outline & notes. Selecting text in a form field or editor doesn't bring the toolbar up, and its shortcut keys only apply while it's showing.
 
 ### Read-aloud voices
 
@@ -69,7 +69,7 @@ Providers are pluggable: see `src/background/providers/`.
 
 ### Navigation
 
-- **Outline & notes** is a panel on the left of reading view, open by default (the text shifts right on wide windows so nothing is covered). It has two tabs. **Outline** is the article map: every section heading, the one you're in highlighted, and how far through you are; click a heading to jump. **Highlights** lists this article's highlights and notes in reading order; click one to jump, or change its color, add or edit its note, or remove it right there. Collapse it with **‹**, **m** or the dock; a slim handle on the left brings it back, and Lucid remembers which you prefer.
+- **Outline & notes** is a panel on the left of reading view, open by default (the text shifts right on wide windows so nothing is covered). It has two tabs. **Outline** is the article map: every section heading, the one you're in highlighted, and how far through you are; click a heading to jump. **Highlights** lists this article's highlights and notes in reading order; click one to jump, or add or edit its note, or remove it right there (change its color from the selection toolbar). Collapse it with **‹**, **m** or the dock; a slim handle on the left brings it back, and Lucid remembers which you prefer.
 - **On the original page**, the dock's Outline & notes button opens the same panel without reading view. By default it moves the page over to make room so it never covers the text; if a site's layout doesn't like that, switch it to float over the page from the panel's footer (remembered per site). Highlights made in reading view are shown on the page too, painted without changing the site's own code.
 - A thin progress bar under the top bar shows how far you've read.
 - **Where you paused:** Lucid remembers the paragraph you were reading in each article on this computer, in reading view and on the page itself. Reopen reading view and you land back there: the paragraph gets a brief tint and a mark beside it, the outline shows **Paused here**, and **Start from the top** forgets it. Come back to the page itself and a small prompt says where you paused, with **Continue reading** to jump there. On the page this works wherever Lucid is running: on every site if **Show the dock on every site** is on, otherwise once you've used Lucid on that tab.

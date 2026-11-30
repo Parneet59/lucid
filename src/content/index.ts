@@ -4,6 +4,7 @@ import { applyPreset, closeOverlay, currentPresetId, isOpen, openOverlay, readin
 import { isRulerOn, setRuler } from './ruler';
 import { hideDock, isDockShown, showDock } from './dock';
 import { startPageResume } from './pause';
+import { startPageTools } from './pagetools';
 
 declare global {
   interface Window { __lucidLoaded?: boolean }
@@ -16,6 +17,7 @@ export function install(): boolean {
   window.__lucidLoaded = true;
   void showDock();
   startPageResume();
+  void startPageTools();
   chrome.runtime.onMessage.addListener((req: LucidRequest, _sender, sendResponse) => {
     handle(req).then(sendResponse);
     return true; // async response

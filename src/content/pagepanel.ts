@@ -6,12 +6,10 @@
 // Highlights are painted with the CSS Custom Highlight API, so the page's
 // own HTML is never changed.
 import { h } from './dom';
-import { articleKey } from './nav';
 import { highlightList, HL_LIST_CSS } from './hllist';
-import { loadHighlightsFor, saveHighlightsFor, saveHlColor, type HighlightStore, type SavedHighlight } from './highlights';
+import { articleRoot, pageHighlights, type PageHighlights } from './pagehl';
 import { ICONS } from './icons';
 import { uiChanged } from './events';
-import { TINTS, type TintColor } from '../shared/settings';
 
 const HOST_ID = 'lucid-page-panel-host';
 const WIDTH = 300;
@@ -67,7 +65,7 @@ let mode: Mode = 'push';
 let saved: { margin: string; width: string; transition: string } | null = null;
 let headings: HTMLElement[] = [];
 let store: PageHighlights | null = null;
-let sheet: CSSStyleSheet | null = null;
+let offStore: (() => void) | null = null;
 let raf = 0;
 
 export function isPagePanelOpen(): boolean {
@@ -95,10 +93,8 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
   document.documentElement.appendChild(host);
 
   headings = findHeadings();
-  store = new PageHighlights();
-  store.onChange = () => { paint(); render(); };
-  await store.load();
-  paint();
+  store = await pageHighlights();
+  offStore = store.subscribe(() => render());
   applyMode();
   render();
   window.addEventListener('scroll', onScroll, { passive: true });
@@ -110,7 +106,8 @@ export function closePagePanel(): void {
   host.remove();
   host = null;
   unpush();
-  clearPaint();
+  offStore?.();
+  offStore = null;
   window.removeEventListener('scroll', onScroll);
   uiChanged();
 }
@@ -153,10 +150,6 @@ function unpush(): void {
 
 // ---------- outline ----------
 
-function articleRoot(): HTMLElement {
-  return document.querySelector<HTMLElement>('article') ?? document.querySelector<HTMLElement>('main, [role="main"]') ?? document.body;
-}
-
 function findHeadings(): HTMLElement[] {
   return [...articleRoot().querySelectorAll<HTMLElement>('h1, h2, h3, h4')].filter((el) =>
     (el.textContent ?? '').trim() && el.getClientRects().length > 0 && !el.closest('nav, aside, footer, #lucid-dock-host'));
@@ -184,107 +177,7 @@ function onScroll(): void {
   });
 }
 
-// ---------- highlights (saved in reading view), painted without touching the page ----------
-
-class PageHighlights implements HighlightStore {
-  private key = articleKey();
-  private list: SavedHighlight[] = [];
-  onChange: (() => void) | null = null;
-  ranges = new Map<string, Range>();
-
-  async load(): Promise<void> {
-    this.list = await loadHighlightsFor(this.key);
-    const root = articleRoot();
-    this.ranges.clear();
-    for (const hl of this.list) {
-      const r = findLoose(root, hl.quote);
-      if (r) this.ranges.set(hl.id, r);
-    }
-  }
-
-  all(): SavedHighlight[] {
-    const pos = (id: string) => this.ranges.get(id)?.getBoundingClientRect().top ?? 1e9;
-    return [...this.list].sort((a, b) => pos(a.id) - pos(b.id));
-  }
-  count(): number { return this.list.length; }
-  noteFor(id: string): string { return this.list.find((x) => x.id === id)?.note ?? ''; }
-
-  private async save(): Promise<void> {
-    await saveHighlightsFor(this.key, this.list);
-    this.onChange?.();
-  }
-  async setNote(id: string, note: string): Promise<void> {
-    const x = this.list.find((y) => y.id === id);
-    if (!x) return;
-    if (note.trim()) x.note = note.trim(); else delete x.note;
-    await this.save();
-  }
-  async setColor(id: string, color: TintColor): Promise<void> {
-    const x = this.list.find((y) => y.id === id);
-    if (!x) return;
-    x.color = color;
-    await saveHlColor(color);
-    await this.save();
-  }
-  async remove(id: string): Promise<void> {
-    this.list = this.list.filter((y) => y.id !== id);
-    this.ranges.delete(id);
-    await this.save();
-  }
-}
-
-// Finds a quote in the page's text, ignoring differences in whitespace.
-function findLoose(root: Node, quote: string): Range | null {
-  const want = quote.replace(/\s+/g, ' ').trim();
-  if (!want) return null;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.parentElement?.closest('script, style, noscript, #lucid-dock-host') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
-  });
-  let text = '';
-  const map: { node: Text; off: number }[] = [];
-  let lastSpace = true;
-  while (walker.nextNode()) {
-    const node = walker.currentNode as Text;
-    const v = node.nodeValue ?? '';
-    for (let i = 0; i < v.length; i++) {
-      const space = /\s/.test(v[i]);
-      if (space && lastSpace) continue;
-      text += space ? ' ' : v[i];
-      map.push({ node, off: i });
-      lastSpace = space;
-    }
-  }
-  const at = text.indexOf(want);
-  if (at < 0) return null;
-  const a = map[at], b = map[at + want.length - 1];
-  const r = document.createRange();
-  r.setStart(a.node, a.off);
-  r.setEnd(b.node, b.off + 1);
-  return r;
-}
-
-type HighlightRegistry = { set(name: string, h: unknown): void; delete(name: string): void };
-const registry = (): HighlightRegistry | null => (globalThis as unknown as { CSS?: { highlights?: HighlightRegistry } }).CSS?.highlights ?? null;
-
-function paint(): void {
-  const reg = registry();
-  const Ctor = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
-  if (!reg || !Ctor || !store) return;
-  if (!sheet) {
-    sheet = new CSSStyleSheet();
-    sheet.replaceSync(TINTS.map((t) => `::highlight(lucid-${t.id}) { background-color: rgba(${t.rgb}, .5); }`).join('\n'));
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-  }
-  for (const t of TINTS) {
-    const ranges = store.all().filter((x) => (x.color ?? 'yellow') === t.id).map((x) => store!.ranges.get(x.id)).filter((r): r is Range => !!r);
-    if (ranges.length) reg.set(`lucid-${t.id}`, new Ctor(...ranges)); else reg.delete(`lucid-${t.id}`);
-  }
-}
-
-function clearPaint(): void {
-  const reg = registry();
-  if (reg) for (const t of TINTS) reg.delete(`lucid-${t.id}`);
-}
+// ---------- highlights: the page's shared store (pagehl.ts) ----------
 
 function jumpTo(id: string): void {
   const r = store?.ranges.get(id);
@@ -304,6 +197,6 @@ function render(): void {
   tabsEl.replaceChildren(tabBtn('contents', 'Outline'), tabBtn('highlights', n ? `Highlights (${n})` : 'Highlights'));
   content.replaceChildren(tab === 'contents'
     ? outline()
-    : highlightList(store, jumpTo, 'No highlights for this article yet. Highlight text in reading view and it shows here too.'));
+    : highlightList(store, jumpTo, 'No highlights yet. Select text on the page (or in reading view) and press Highlight.'));
   if (tab === 'contents') onScroll();
 }

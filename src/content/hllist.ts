@@ -1,9 +1,10 @@
 import { h } from './dom';
 import type { HighlightStore } from './highlights';
-import { TINTS, tintRgb } from '../shared/settings';
+import { tintRgb } from '../shared/settings';
 
 // The highlights list in "Outline & notes": each quote jumps to its place,
-// with its note, and buttons to change colour, add or edit the note, or remove it.
+// with its note, and buttons to add or edit the note, or remove it.
+// (Colour is changed from the selection toolbar.)
 export function highlightList(store: HighlightStore, jump: (id: string) => void, emptyText: string): HTMLElement {
   const list = store.all();
   if (!list.length) return h('p', { class: 'lucid-note lucid-hl-empty' }, emptyText);
@@ -17,15 +18,6 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
       item.note ? h('span', { class: 'lucid-hl-note-text' }, item.note) : null,
     );
     const actions = h('div', { class: 'lucid-hl-actions' },
-      h('span', { class: 'lucid-hl-colors', role: 'radiogroup', 'aria-label': 'Color' }, ...TINTS.map((t) => {
-        const b = h('button', {
-          type: 'button', role: 'radio', class: `lucid-hl-sw${t.id === (item.color ?? 'yellow') ? ' on' : ''}`, 'data-color': t.id,
-          'aria-label': t.name, title: t.name, 'aria-checked': String(t.id === (item.color ?? 'yellow')),
-          onclick: () => void store.setColor(item.id, t.id),
-        });
-        b.style.setProperty('--c', t.rgb);
-        return b;
-      })),
       h('button', { type: 'button', class: 'lucid-hl-act', 'data-act': 'note', onclick: () => editNote() }, item.note ? 'Edit note' : 'Add note'),
       h('button', { type: 'button', class: 'lucid-hl-act', 'data-act': 'remove', onclick: () => void store.remove(item.id) }, 'Remove'),
     );
@@ -58,10 +50,7 @@ export const HL_LIST_CSS = `
 .lucid-hl-quote { display: block; }
 .lucid-hl-note-text { display: block; margin-top: 6px; color: var(--ui-muted); font-size: 12px; }
 .lucid-hl-note-text::before { content: "✎ "; }
-.lucid-hl-actions { display: flex; align-items: center; gap: 4px; padding: 4px 8px 8px; flex-wrap: wrap; }
-.lucid-hl-colors { display: inline-flex; gap: 4px; margin-right: auto; }
-.lucid-hl-sw { all: unset; width: 14px; height: 14px; border-radius: 50%; cursor: pointer; background: rgb(var(--c)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
-.lucid-hl-sw.on { box-shadow: 0 0 0 2px var(--ui-surface), 0 0 0 3.5px var(--accent); }
+.lucid-hl-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 4px 8px 8px; flex-wrap: wrap; }
 .lucid-hl-act { all: unset; cursor: pointer; padding: 3px 7px; border-radius: 6px; font-size: 12px; color: var(--ui-muted); }
 .lucid-hl-act:hover { background: var(--ui-hover); color: var(--ui-fg); }
 .lucid-hl-act[data-act="remove"]:hover { color: #dc2626; }

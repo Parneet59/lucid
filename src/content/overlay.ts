@@ -9,6 +9,9 @@ import { closePagePanel } from './pagepanel';
 import { h } from './dom';
 import { raiseRuler } from './ruler';
 import { SelectionTools } from './selection';
+import type { Highlights } from './highlights';
+import { reloadPageHighlights } from './pagehl';
+import { pageTools } from './pagetools';
 import { SidePanel } from './sidepanel';
 import { HL_LIST_CSS } from './hllist';
 import { onUiChange, uiChanged } from './events';
@@ -28,7 +31,7 @@ let listening = false;
 let focus: ParagraphFocus | null = null;
 let map: ArticleMap | null = null;
 let resume: ResumeTracker | null = null;
-let tools: SelectionTools | null = null;
+let tools: SelectionTools<Highlights> | null = null;
 let side: SidePanel | null = null;
 let panelEl: HTMLElement | null = null;
 let columnWatch: ResizeObserver | null = null;
@@ -76,7 +79,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   root.appendChild(scroller);
   applyStyle(scroller, body, state.typography);
 
-  tools = new SelectionTools(root, scroller, body, article.title);
+  tools = SelectionTools.forReader(root, scroller, body, article.title);
   // Click an image or diagram to see it full size.
   body.addEventListener('click', (e) => {
     const img = (e.target as Element).closest?.('img');
@@ -102,6 +105,8 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   document.documentElement.appendChild(host);
   raiseDock();
   void showRail(); // only when the dock is turned off
+  pageTools()?.dismissBar();
+  pageTools()?.closeCard();
   columnWatch = new ResizeObserver(() => railFollow());
   columnWatch.observe(articleEl);
   raiseRuler();
@@ -250,6 +255,7 @@ export function closeOverlay(): void {
   window.removeEventListener('keydown', onKeyDown, true);
   readerClosed();
   readerGone();
+  void reloadPageHighlights(); // reading view may have changed them
   columnWatch?.disconnect();
   columnWatch = null;
   window.scrollTo(0, savedScrollY);
