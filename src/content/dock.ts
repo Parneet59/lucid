@@ -9,8 +9,8 @@ import { LIMITS, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LI
 import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
 
 // The floating dock: a dot you can put anywhere in the window. Click the dot to
-// expand or collapse the toolbar (downward, or upward when there's no room
-// below); it remembers which. It remembers its spot, fades while you read and returns
+// expand or collapse the toolbar. It stands up near the sides and lies flat near
+// the top or bottom edge, unfolding away from the edge; it remembers which. It remembers its spot, fades while you read and returns
 // when the mouse moves.
 
 interface DockPos { x: number; y: number } // centre of the dot, in px
@@ -38,6 +38,9 @@ const CSS = `
   transition: opacity .4s ease; user-select: none; flex-direction: column;
 }
 .dock.up { flex-direction: column-reverse; }
+/* Near the top or bottom edge the dock lies flat and unfolds sideways. */
+.dock.h { flex-direction: row; }
+.dock.h.left { flex-direction: row-reverse; }
 .dock.faded { opacity: .25; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 16px 40px rgba(15,23,42,.22); }
 .dot {
@@ -70,6 +73,9 @@ const CSS = `
 .items { display: flex; gap: ${ITEM_GAP}px; overflow: hidden; transition: max-height .26s cubic-bezier(.2,.8,.2,1), max-width .26s cubic-bezier(.2,.8,.2,1), opacity .18s ease; }
 .items { flex-direction: column; max-height: 0; }
 .dock.up .items { flex-direction: column-reverse; }
+.dock.h .items { flex-direction: row; max-height: none; }
+.dock.h.left .items { flex-direction: row-reverse; }
+.dock.h .sep { width: 1px; height: auto; margin: 6px 2px; }
 .dock.expanded .items { opacity: 1; }
 .dock:not(.expanded) .items { opacity: 0; pointer-events: none; }
 .tool { position: relative; flex: none; width: ${SIZE - 2 * PAD}px; height: ${SIZE - 2 * PAD}px; }
@@ -322,7 +328,10 @@ function expand(on: boolean): void {
 
 // Animate the unfold by giving the item strip its natural length.
 function sizeItems(): void {
-  items.style.maxHeight = dock.classList.contains('expanded') ? `${itemsLength()}px` : '0px';
+  const len = dock.classList.contains('expanded') ? `${itemsLength()}px` : '0px';
+  const flat = dock.classList.contains('h');
+  items.style.maxHeight = flat ? '' : len;
+  items.style.maxWidth = flat ? len : '';
 }
 
 function itemsLength(): number {
@@ -524,6 +533,7 @@ function renderTextMini(): void {
   const tweak = (patch: Parameters<typeof tweakTypography>[0]) => { tweakTypography(patch); renderTextMini(); };
   const all = h('button', { type: 'button', class: 'link' }, 'All text settings');
   all.addEventListener('click', () => { closeMenu(); toggleTypography(true); render(); });
+  all.title = 'Opens beside the dock';
   menu.replaceChildren(
     h('div', { class: 'title' }, 'Text · this page'),
     row('Size', step('size', `${t.fontSize}px`, () => tweak({ fontSize: clamp(t.fontSize - 1, LIMITS.fontSize) }), () => tweak({ fontSize: clamp(t.fontSize + 1, LIMITS.fontSize) }))),
@@ -637,16 +647,40 @@ function dotTip(): void {
 }
 
 // Puts a floating element beside an anchor, on the side with more room.
+// A flat dock (top or bottom edge) puts things above or below it instead.
 function placeBeside(el: HTMLElement, anchor: HTMLElement): void {
-  const r = anchor.getBoundingClientRect();
-  const w = el.offsetWidth, ht = el.offsetHeight;
+  const { x, y } = besideRect(anchor.getBoundingClientRect(), el.offsetWidth, el.offsetHeight, isFlat());
+  el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+}
+
+export function isFlat(): boolean {
+  return !!dock && dock.classList.contains('h');
+}
+
+// Where a box of w x ht goes beside anchor r, on the side facing the middle of the window.
+export function besideRect(r: DOMRect, w: number, ht: number, flat: boolean): { x: number; y: number } {
   const W = window.innerWidth, H = window.innerHeight;
-  const leftSide = pos.x > W / 2;
-  let x = leftSide ? r.left - w - 10 : r.right + 10;
-  let y = r.top + r.height / 2 - ht / 2;
+  let x: number, y: number;
+  if (flat) {
+    const above = r.top + r.height / 2 > H / 2;
+    y = above ? r.top - ht - 10 : r.bottom + 10;
+    x = r.left + r.width / 2 - w / 2;
+  } else {
+    const leftSide = r.left + r.width / 2 > W / 2;
+    x = leftSide ? r.left - w - 10 : r.right + 10;
+    y = r.top + r.height / 2 - ht / 2;
+  }
   x = Math.max(8, Math.min(W - w - 8, x));
   y = Math.max(8, Math.min(H - ht - 8, y));
-  el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
+// Where the dock's Text button is (for the full text panel to sit beside it).
+export function dockAnchor(key: string): DOMRect | null {
+  if (!isDockShown()) return null;
+  const b = items.querySelector<HTMLElement>(`[data-dock="${key}"]`);
+  const r = b && dock.classList.contains('expanded') ? b.getBoundingClientRect() : dot.getBoundingClientRect();
+  return r.width ? r : null;
 }
 
 // ---------- position ----------
@@ -669,18 +703,33 @@ function clampPos(p: DockPos): DockPos {
 
 function place(): void {
   if (!host) return;
-  const H = window.innerHeight;
+  const W = window.innerWidth, H = window.innerHeight;
   const c = clampPos(pos);
+  // Lie flat near the top or bottom edge, stand up near the sides.
+  const flat = Math.min(c.y, H - c.y) < Math.min(c.x, W - c.x);
+  dock.classList.toggle('h', flat);
   sizeItems();
-  // Unfold downward, or upward when there isn't room below. The dot itself
-  // never moves: the dock is anchored at the dot's top (down) or bottom (up).
+  // Unfold away from the nearest edge in that direction. The dot itself never
+  // moves: the dock is anchored at the dot's near side.
   const need = itemsLength() + GAP;
-  const below = H - (c.y + HALF), above = c.y - HALF;
-  const up = below < need && above > below;
-  dock.classList.toggle('up', up);
-  dock.style.left = `${Math.round(c.x - HALF)}px`;
-  if (up) { dock.style.top = 'auto'; dock.style.bottom = `${Math.round(H - c.y - HALF)}px`; }
-  else { dock.style.bottom = 'auto'; dock.style.top = `${Math.round(c.y - HALF)}px`; }
+  const s = dock.style;
+  if (flat) {
+    const right = W - (c.x + HALF), left = c.x - HALF;
+    const rev = right < need && left > right;
+    dock.classList.toggle('left', rev);
+    dock.classList.remove('up');
+    s.top = `${Math.round(c.y - HALF)}px`; s.bottom = 'auto';
+    if (rev) { s.left = 'auto'; s.right = `${Math.round(W - c.x - HALF)}px`; }
+    else { s.right = 'auto'; s.left = `${Math.round(c.x - HALF)}px`; }
+  } else {
+    const below = H - (c.y + HALF), above = c.y - HALF;
+    const up = below < need && above > below;
+    dock.classList.toggle('up', up);
+    dock.classList.remove('left');
+    s.right = 'auto'; s.left = `${Math.round(c.x - HALF)}px`;
+    if (up) { s.top = 'auto'; s.bottom = `${Math.round(H - c.y - HALF)}px`; }
+    else { s.bottom = 'auto'; s.top = `${Math.round(c.y - HALF)}px`; }
+  }
   if (!msg.hidden) placeBeside(msg, dot);
   if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, dot);
 }
@@ -720,6 +769,7 @@ function dragBehaviour(): void {
       hideTip();
       closeMenu();
       closeSettings();
+      if (isTypographyOpen()) toggleTypography(false);
       dock.classList.add('dragging');
       expand(false);
     }

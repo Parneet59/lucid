@@ -55,6 +55,7 @@ export const READER_CSS = `
   font: 13px/1.35 var(--ui-font); animation: lucid-pop .16s ease;
 }
 .lucid-panel[hidden] { display: none; }
+.lucid-panel.lucid-panel-docked { animation: lucid-pop .16s ease; max-height: calc(100vh - 16px); }
 .lucid-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .lucid-panel-head strong { font-size: 14px; font-weight: 600; }
 .lucid-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }

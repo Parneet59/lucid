@@ -781,7 +781,8 @@ try {
       return {
         shown: !!t, state: t?.dataset.state, count: t?.querySelector('.lucid-pcount')?.textContent ?? '',
         reading: root.querySelector('.lucid-reading')?.textContent.slice(0, 12) ?? null,
-        btn: root.querySelector('.lucid-act[data-act="listen"]')?.textContent,
+        btn: document.getElementById('lucid-dock-host')?.shadowRoot.querySelector('[data-dock="listen"]')?.getAttribute('aria-label'),
+        underHeadline: !!root.querySelector('.lucid-act[data-act="listen"]'),
         controls: t ? [...t.querySelectorAll('[data-act]')].map((b) => b.dataset.act).join(',') : '', speed: !!t?.querySelector('.lucid-speed'),
       };
     });
@@ -789,12 +790,12 @@ try {
     await shadow(() => {
       const root = document.getElementById('lucid-reader-host').shadowRoot;
       root.querySelector('.lucid-scroller').scrollTop = 0;
-      root.querySelector('.lucid-act[data-act="listen"]').click();
     });
+    await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="listen"]').click());
     await page.waitForTimeout(300);
     const l1 = await player();
-    check(l1.shown && l1.state === 'playing' && l1.btn === 'Pause' && l1.controls === 'prev,toggle,next,stop' && l1.speed && /^ · [12] of \d+/.test(l1.count),
-      `Listen reads the whole article from the top with a player (${JSON.stringify(l1)})`);
+    check(l1.shown && l1.state === 'playing' && l1.btn === 'Pause reading aloud' && !l1.underHeadline && l1.controls === 'prev,toggle,next,stop' && l1.speed && /^ · [12] of \d+/.test(l1.count),
+      `Listen (on the dock only) reads the whole article from the top with a player (${JSON.stringify(l1)})`);
     await page.waitForTimeout(1200);
     const l2 = await player();
     check(parseInt(l2.count.slice(3)) > 1, `it moves through the article, highlighting each paragraph (${l2.count}, "${l2.reading}")`);
@@ -804,7 +805,7 @@ try {
     const callsAtPause = ttsCalls.length;
     const l3 = await player();
     await page.waitForTimeout(800);
-    check(l3.state === 'paused' && l3.btn === 'Resume' && ttsCalls.length <= callsAtPause + 1, `pause stops it and the button says Resume (${l3.state}, ${l3.btn})`);
+    check(l3.state === 'paused' && l3.btn === 'Resume reading aloud' && ttsCalls.length <= callsAtPause + 1, `pause stops it and the button says Resume (${l3.state}, ${l3.btn})`);
     await pclick('next');
     await page.waitForTimeout(100);
     const l4 = await player();
@@ -816,7 +817,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(100);
     const l6 = await player();
-    check(!l6.shown && l6.btn === 'Listen', 'Esc stops listening');
+    check(!l6.shown && l6.btn === 'Listen to the article', 'Esc stops listening');
   }
 
   // A rejected key says so in the toast.
@@ -1035,8 +1036,52 @@ try {
   await page.mouse.click(640, 680);
   await page.waitForTimeout(500);
   const d3 = await dockState();
-  check(d3.expanded && d3.up && Math.hypot(d3.dot.x - 640, d3.dot.y - 680) < 3 && d3.top >= 0,
-    `near the bottom it unfolds upward with the dot staying put (${JSON.stringify({ up: d3.up, dot: d3.dot, top: d3.top })})`);
+  const flat3 = await page.evaluate(() => {
+    const d = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock');
+    const r = d.getBoundingClientRect();
+    return { h: d.classList.contains('h'), w: Math.round(r.width), ht: Math.round(r.height), right: Math.round(r.right) };
+  });
+  check(d3.expanded && flat3.h && flat3.w > flat3.ht * 4 && flat3.right <= 1280 && Math.hypot(d3.dot.x - 640, d3.dot.y - 680) < 3,
+    `near the bottom edge the dock lies flat and unfolds sideways, dot staying put (${JSON.stringify(flat3)})`);
+  await page.screenshot({ path: 'test-results/dock-flat.png', clip: { x: 300, y: 560, width: 980, height: 160 } });
+  // In the bottom-right corner it unfolds to the left.
+  await page.mouse.move(640, 680);
+  await page.mouse.down();
+  await page.mouse.move(900, 690, { steps: 5 });
+  await page.mouse.move(1200, 690, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const flatLeft = await page.evaluate(() => {
+    const d = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock');
+    const r = d.getBoundingClientRect();
+    return { h: d.classList.contains('h'), left: d.classList.contains('left'), x: Math.round(r.left), right: Math.round(r.right), expanded: d.classList.contains('expanded') };
+  });
+  check(flatLeft.h && flatLeft.left && flatLeft.x >= 0 && flatLeft.right <= 1280, `near a corner it unfolds the way there's room (${JSON.stringify(flatLeft)})`);
+  // Its panels open above it.
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="preset"]').click());
+  await page.waitForTimeout(200);
+  const menuAbove = await page.evaluate(() => {
+    const root = document.getElementById('lucid-dock-host').shadowRoot;
+    return { menu: Math.round(root.querySelector('.menu').getBoundingClientRect().bottom), dock: Math.round(root.querySelector('.dock').getBoundingClientRect().top) };
+  });
+  check(menuAbove.menu <= menuAbove.dock, `a flat dock opens its menus above it (${JSON.stringify(menuAbove)})`);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(300, 300);
+  // Near the right edge it stands up again.
+  await page.mouse.move(1200, 690);
+  await page.mouse.down();
+  await page.mouse.move(1240, 500, { steps: 5 });
+  await page.mouse.move(1250, 360, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const upright = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock').classList.contains('h'));
+  check(!upright, 'near the side it stands upright again');
+  await page.mouse.move(1250, 360);
+  await page.mouse.down();
+  await page.mouse.move(800, 600, { steps: 5 });
+  await page.mouse.move(640, 680, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
   // A smaller window keeps it on screen.
   await page.setViewportSize({ width: 600, height: 500 });
   await page.waitForTimeout(300);
@@ -1351,6 +1396,19 @@ try {
     await pc.waitForTimeout(150);
     const size1 = await pc.evaluate(() => getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body p')).fontSize);
     check(/Open reading view/.test(textMini) && parseFloat(size1) === parseFloat(size0) + 2, `Text panel: opens reading view, then size +/- works (${size0} -> ${size1})`);
+
+    // "All text settings" opens the full panel beside the dock, not in a far corner.
+    await dockEval(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu .link')].find((b) => b.textContent === 'All text settings').click());
+    await pc.waitForTimeout(250);
+    const fullText = await pc.evaluate(() => {
+      const p = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-panel');
+      const pr = p.getBoundingClientRect();
+      const dr = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock').getBoundingClientRect();
+      return { open: !p.hidden, gap: Math.round(Math.min(Math.abs(dr.left - pr.right), Math.abs(pr.left - dr.right), Math.abs(dr.top - pr.bottom), Math.abs(pr.top - dr.bottom))), overlaps: !(pr.right <= dr.left || pr.left >= dr.right || pr.bottom <= dr.top || pr.top >= dr.bottom), left: Math.round(pr.left) };
+    });
+    check(fullText.open && fullText.gap <= 14 && !fullText.overlaps && fullText.left > 40, `All text settings opens attached beside the dock (${JSON.stringify(fullText)})`);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click());
+    await pc.waitForTimeout(150);
 
     // Listen panel: speed is saved for read aloud.
     await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.dock.hidden = []; await chrome.storage.local.set({ settings }); });

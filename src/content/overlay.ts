@@ -14,7 +14,7 @@ import { HL_LIST_CSS } from './hllist';
 import { onUiChange, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { ICONS } from './icons';
-import { raiseDock } from './dock';
+import { besideRect, dockAnchor, isFlat, raiseDock } from './dock';
 import { loadSettings, onSettingsChanged, presetById, presetForHost, type Typography } from '../shared/settings';
 
 const HOST_ID = 'lucid-reader-host';
@@ -83,22 +83,17 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     e.preventDefault();
     openLightbox(scroller, img);
   });
-  // Listen and Key points, under the headline.
-  const t = tools;
+  // Key points, under the headline. (Listen lives on the dock, next to the player.)
   keyPoints = new KeyPoints(scroller, body, article.title);
   const kp = keyPoints;
-  const listenBtn = h('button', { type: 'button', class: 'lucid-act', 'data-act': 'listen', onclick: () => toggleListen() });
   const kpBtn = h('button', { type: 'button', class: 'lucid-act', 'data-act': 'keypoints', onclick: () => { kp.toggle(); syncActs(); } });
   kpBtn.innerHTML = `${ICONS.spark}<span>Key points</span>`;
   const syncActs = () => {
-    const st = t.playerState();
-    listenBtn.innerHTML = `${st === 'playing' ? ICONS.pause : ICONS.listen}<span>${st === 'playing' ? 'Pause' : st === 'paused' ? 'Resume' : 'Listen'}</span>`;
-    listenBtn.classList.toggle('on', !!st);
     kpBtn.classList.toggle('on', kp.isOpen());
   };
   syncActs();
   offUi = onUiChange(syncActs);
-  body.before(h('div', { class: 'lucid-acts' }, listenBtn, kpBtn), kp.el);
+  body.before(h('div', { class: 'lucid-acts' }, kpBtn), kp.el);
   side = new SidePanel(scroller, map, tools.highlights, () => uiChanged());
   scroller.append(side.el, side.handle);
   void side.restore();
@@ -183,8 +178,20 @@ export function isSideOpen(): boolean { return !!side?.isOpen(); }
 export function toggleTypography(force?: boolean): void {
   if (!panelEl) return;
   panelEl.hidden = force === undefined ? !panelEl.hidden : !force;
+  if (!panelEl.hidden) placeTypography(panelEl);
   refreshControls?.();
   uiChanged();
+}
+
+// The full text panel sits beside the dock's Text button, on the side away
+// from the screen edge, so it reads as part of the dock.
+function placeTypography(el: HTMLElement): void {
+  const r = dockAnchor('aa');
+  if (!r) { el.style.left = ''; el.style.top = ''; el.classList.remove('lucid-panel-docked'); return; }
+  const { x, y } = besideRect(r, el.offsetWidth, el.offsetHeight, isFlat());
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  el.classList.add('lucid-panel-docked');
 }
 
 export function toggleSide(force?: boolean): void {
