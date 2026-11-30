@@ -70,7 +70,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   map = new ArticleMap(scroller, body, article.title);
   map.setMinutes(Number(articleEl.querySelector<HTMLElement>('.lucid-time')?.dataset.minutes) || 0);
   // The dock replaces the old top bar; only the Aa panel from controls is used.
-  const { panel, refresh, setOnHide } = buildControls(state, (t) => applyStyle(scroller, body, t));
+  const { panel, refresh, setOnHide } = buildControls(state, (t) => { applyStyle(scroller, body, t); uiChanged(); });
   setOnHide(() => uiChanged());
   refreshControls = refresh;
   panelEl = panel;
@@ -203,7 +203,21 @@ function placeTypography(el: HTMLElement): void {
   el.classList.add('lucid-panel-docked');
 }
 
-// The text column on screen (the rail sits just right of it).
+// Room at the top for the header bar (reading view with the dock off).
+export function setHeaderSpace(on: boolean): void {
+  host?.shadowRoot?.querySelector('.lucid-scroller')?.classList.toggle('lucid-has-header', on);
+}
+
+// The reader's colours for the header bar, so it matches the theme.
+export function readerPalette(): { bg: string; fg: string; line: string; ring: string; accent: string; accentSoft: string } | null {
+  const sc = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller');
+  if (!sc) return null;
+  const cs = getComputedStyle(sc);
+  const v = (n: string) => cs.getPropertyValue(n).trim();
+  return { bg: v('--bg'), fg: v('--fg'), line: v('--line'), ring: v('--ui-border').replace(/[\d.]+\)$/, '.22)'), accent: v('--accent'), accentSoft: v('--accent-soft') };
+}
+
+// The text column on screen (the header lines up with it).
 export function readingColumn(): DOMRect | null {
   const el = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-article');
   const r = el?.getBoundingClientRect();

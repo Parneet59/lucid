@@ -2,7 +2,7 @@ import { h } from './dom';
 import { onUiChange } from './events';
 import { ICONS } from './icons';
 import { extractArticle } from './extract';
-import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, readingColumn, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { isRulerOn, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { LIMITS, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
@@ -23,7 +23,7 @@ const GAP = 12;
 const SIZE = 50;      // dot and buttons are SIZE x SIZE
 const PAD = 6;
 const ITEM_GAP = 4;
-const RAIL_TOP = 10;  // the rail's distance from the top of the window
+const HEADER = 60;   // height of the reading-view header bar
 
 const CSS = `
 :host { all: initial; }
@@ -43,15 +43,29 @@ const CSS = `
 .dock.h { flex-direction: row; }
 .dock.h.left { flex-direction: row-reverse; }
 .dock.faded { opacity: .25; }
-/* The rail: slimmer, sits in the reading margin, nearly vanishes while you read. */
-.dock.rail { padding: 4px; gap: 2px; transition: opacity .5s ease; }
-.dock.rail.faded { opacity: .06; }
-.dock.rail .dot { width: 28px; height: 28px; margin: auto 4px auto 2px; font-size: 12px; cursor: pointer; }
-.dock.rail .dot span { font-size: 13px; }
-.dock.rail .items { gap: 2px; }
-.dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
-.dock.rail .items button svg { width: 18px; height: 18px; }
-.dock.rail .tool > button.more { width: 14px; height: 14px; right: -3px; bottom: -3px; }
+/* Reading view with the dock off: a header bar across the top, in the
+   reader's own colours. Logo and name on the left, tools on the right. */
+.brand { display: none; }
+.dock.rail {
+  left: 0 !important; right: 0 !important; top: 0 !important; bottom: auto !important; height: ${HEADER}px;
+  padding: 0 var(--pad-r, 24px) 0 var(--pad-l, 24px); gap: 10px; align-items: center; border-radius: 0;
+  border: 0; border-bottom: 1px solid var(--border); box-shadow: none;
+  background: var(--bar-bg, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
+  transition: opacity .8s ease;
+}
+.dock.rail.faded { opacity: .35; }
+.dock.rail .dot { width: 30px; height: 30px; cursor: pointer; font-size: 13px; box-shadow: none; }
+.dock.rail .dot span { font-size: 14px; }
+.dock.rail .brand { display: block; font: 650 16px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -.01em; color: var(--fg); margin-right: auto; }
+.dock.rail .items { gap: 10px; overflow: visible; }
+.dock.rail .tool, .dock.rail .items button { width: 40px; height: 40px; }
+.dock.rail .items button { border: 1.5px solid var(--ring, var(--border)); color: var(--fg); }
+.dock.rail .items button:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.dock.rail .items button.on { border-color: var(--accent); }
+.dock.rail .items button svg { width: 19px; height: 19px; }
+.dock.rail .sep { display: none; }
+.dock.rail .tool > button.more { width: 16px; height: 16px; right: -4px; bottom: -4px; border: 0; }
+.dock.rail .items button.close { margin-left: 6px; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 16px 40px rgba(15,23,42,.22); }
 .dot {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD + 0}px; height: ${SIZE - 2 * PAD + 0}px; flex: none; border-radius: 50%;
@@ -248,12 +262,13 @@ export async function showDock(announce = false): Promise<void> {
   if (announce || pendingHello) { pendingHello = false; announceDock(); }
 }
 
-// Reading view with the dock turned off: a slim toolbar of the same tools at the
-// top, over the text column. It fades while you read and comes back when you
-// move the mouse or scroll up.
+// Reading view with the dock turned off: a header bar across the top with the
+// same tools, in the reader's colours. It fades gently while you read and comes
+// back when you move the mouse or scroll up.
 export async function showRail(): Promise<void> {
   if (isUp() || showing || document.getElementById(HOST_ID)) return;
   await build(true);
+  setHeaderSpace(true);
 }
 
 // The text column moved or changed width.
@@ -269,6 +284,8 @@ export function readerGone(): void {
 function setRail(on: boolean): void {
   rail = on;
   dock.classList.toggle('rail', on);
+  setHeaderSpace(on);
+  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--fg', '--border', '--ring', '--accent', '--accent-soft']) dock.style.removeProperty(v);
   closeMenu();
   closeSettings();
   hideTip();
@@ -291,7 +308,7 @@ async function build(asRail: boolean): Promise<void> {
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
   dot.innerHTML = '<span>L</span>';
   items = h('div', { class: 'items', role: 'toolbar', 'aria-label': 'Lucid' });
-  dock = h('div', { class: asRail ? 'dock rail' : 'dock' }, dot, items);
+  dock = h('div', { class: asRail ? 'dock rail' : 'dock' }, dot, h('span', { class: 'brand' }, 'Lucid'), items);
   tip = h('div', { class: 'tip', role: 'tooltip' });
   menu = h('div', { class: 'menu', role: 'menu', hidden: true });
   msg = h('div', { class: 'msg', role: 'status', hidden: true });
@@ -366,6 +383,7 @@ export function hideDock(): void {
 }
 
 function removeHost(): void {
+  if (rail) setHeaderSpace(false);
   rail = false;
   host?.remove();
   host = null;
@@ -474,10 +492,10 @@ function render(): void {
     more.addEventListener('mouseleave', () => hideTip());
     return h('div', { class: 'tool' }, b, more);
   });
-  const hideLabel = rail ? 'Hide the rail until you leave reading view' : 'Hide on this page';
+  const hideLabel = rail ? 'Close reading view' : 'Hide on this page';
   const hide = h('button', { type: 'button', 'data-dock': 'hide', 'aria-label': hideLabel, class: 'close' });
   hide.innerHTML = ICONS.close;
-  hide.addEventListener('click', () => { if (rail) removeHost(); else hideDock(); });
+  hide.addEventListener('click', () => { if (rail) closeOverlay(); else hideDock(); });
   hide.addEventListener('mouseenter', () => showTip(hide, hideLabel));
   hide.addEventListener('mouseleave', () => hideTip());
   items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
@@ -712,7 +730,7 @@ function hideTip(): void {
 }
 
 function dotTip(): void {
-  if (rail) { showTip(dot, 'Bring back the dock'); return; }
+  if (rail) { showTip(dot, 'Use the floating dock instead'); return; }
   showTip(dot, expanded ? 'Collapse toolbar' : 'Expand toolbar', 'drag to move');
 }
 
@@ -805,17 +823,23 @@ function place(): void {
   if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, dot);
 }
 
-// A slim toolbar pinned at the top, centred over the text column.
+// The header spans the window; its contents line up with the text column.
 function placeRail(W: number, _H: number): void {
   dock.classList.remove('left', 'up');
   dock.classList.add('h');
-  const w = dock.offsetWidth || 360;
   const col = readingColumn();
-  const centre = col ? col.left + col.width / 2 : W / 2;
-  const s = dock.style;
-  s.right = 'auto'; s.bottom = 'auto';
-  s.left = `${Math.round(Math.max(GAP, Math.min(W - GAP - w, centre - w / 2)))}px`;
-  s.top = `${RAIL_TOP}px`;
+  const pad = (n: number) => `${Math.round(Math.max(16, n))}px`;
+  dock.style.setProperty('--pad-l', pad(col ? col.left + 20 : 24));
+  dock.style.setProperty('--pad-r', pad(col ? W - col.right + 20 : 24));
+  const c = readerPalette();
+  if (c) {
+    dock.style.setProperty('--bar-bg', c.bg);
+    dock.style.setProperty('--fg', c.fg);
+    dock.style.setProperty('--border', c.line);
+    dock.style.setProperty('--ring', c.ring);
+    dock.style.setProperty('--accent', c.accent);
+    dock.style.setProperty('--accent-soft', c.accentSoft);
+  }
   if (!msg.hidden) placeBeside(msg, dot);
   if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, dot);
 }

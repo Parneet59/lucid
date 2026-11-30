@@ -169,6 +169,11 @@ export const READER_CSS = `
   background: var(--ui-surface); color: var(--ui-muted); box-shadow: var(--ui-shadow);
 }
 .lucid-side-handle:hover { color: var(--accent); }
+/* Header bar at the top (reading view with the dock off). */
+.lucid-has-header .lucid-article { padding-top: 92px; }
+.lucid-has-header .lucid-progress { top: 60px; }
+.lucid-has-header .lucid-side { top: 72px; }
+.lucid-has-header .lucid-panel:not(.lucid-panel-docked) { top: 72px; }
 .lucid-side-handle[hidden] { display: none; }
 .lucid-side-close { font-size: 20px !important; }
 .lucid-side[hidden] { display: none; }

@@ -973,18 +973,25 @@ try {
     return {
       rail: d.classList.contains('rail'), faded: d.classList.contains('faded'), w: Math.round(r.width),
       flat: d.classList.contains('h'), ht: Math.round(r.height), top: Math.round(r.top), menuTop: Math.round(host.shadowRoot.querySelector('.menu').getBoundingClientRect().top), bottom: Math.round(r.bottom),
-      centre: Math.round(r.left + r.width / 2), colCentre: Math.round(col.left + col.width / 2),
+      centre: Math.round(r.left + r.width / 2), colCentre: Math.round(col.left + col.width / 2), vw: innerWidth,
+      brand: d.querySelector('.brand') && getComputedStyle(d.querySelector('.brand')).display !== 'none' ? d.querySelector('.brand').textContent : null,
+      bg: getComputedStyle(d).backgroundColor, readerBg: getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller')).backgroundColor,
+      buttonBorder: getComputedStyle(d.querySelector('.items [data-dock="read"]')).borderTopWidth,
+      articleTop: Math.round(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-title').getBoundingClientRect().top),
+      closeLabel: d.querySelector('[data-dock="hide"]').getAttribute('aria-label'),
       items: [...d.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock),
     };
   });
   const rl = await railInfo();
-  check(rl?.rail && rl.flat && rl.ht <= 50 && rl.top <= 12 && Math.abs(rl.centre - rl.colCentre) < 3
-    && rl.items.join(',') === dockTools.join(','), `dock off in reading view: a slim toolbar with the same tools, at the top over the text (${JSON.stringify(rl)})`);
+  check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht <= 64 && rl.brand === 'Lucid' && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
+    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close reading view',
+    `dock off in reading view: a header bar with the logo, the same tools as round buttons, and close (${JSON.stringify(rl)})`);
+  await page.screenshot({ path: 'test-results/reader-header.png' });
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })));
   await page.waitForTimeout(150);
   const railMini = await page.evaluate(() => { const m = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu'); return !m.hidden && m.querySelector('.title')?.textContent; });
   const rlm = await railInfo();
-  check(railMini === "Line guide" && rlm.menuTop >= rlm.bottom, `tool panels open below the toolbar (${railMini}, ${JSON.stringify(rlm)})`);
+  check(railMini === "Line guide" && rlm.menuTop >= rlm.bottom, `tool panels open below the header (${railMini}, ${JSON.stringify(rlm)})`);
   await page.mouse.click(200, 650);
   await page.mouse.move(200, 400);
   await page.mouse.wheel(0, 300);
@@ -998,12 +1005,21 @@ try {
   await page.mouse.move(260, 420);
   await page.waitForTimeout(100);
   const railBack = await railInfo();
-  check(railFaded.faded && !railUp.faded && !railBack.faded, `the toolbar fades while you read and comes back when you scroll up or move the mouse (${JSON.stringify([railFaded, railUp, railBack].map((x) => x && [x.rail, x.faded, x.top]))})`);
+  check(railFaded.faded && !railUp.faded && !railBack.faded, `the header fades while you read and comes back when you scroll up or move the mouse (${JSON.stringify([railFaded, railUp, railBack].map((x) => x && [x.rail, x.faded, x.top]))})`);
   await page.screenshot({ path: 'test-results/reader-toolbar.png' });
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dot').click());
   await page.waitForTimeout(300);
   const dockAgain = await railInfo();
-  check(dockAgain && !dockAgain.rail, 'the toolbar\'s dot brings the dock back');
+  check(dockAgain && !dockAgain.rail, 'the header\'s logo brings the dock back');
+  // Its × closes reading view (and the header with it).
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="hide"]').click());
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="hide"]').click());
+  await page.waitForTimeout(300);
+  const afterClose = { reader: !!(await page.$('#lucid-reader-host')), header: !!(await page.$('#lucid-dock-host')) };
+  check(!afterClose.reader && !afterClose.header, `the header's × closes reading view (${JSON.stringify(afterClose)})`);
+  await send({ type: 'lucid:open' });
+  await page.waitForTimeout(800);
   await page.mouse.move(600, 400);
   await dockClick('ruler');
   await page.waitForTimeout(150);
