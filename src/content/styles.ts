@@ -92,7 +92,25 @@ export const READER_CSS = `
   letter-spacing: var(--lucid-ls, 0); word-spacing: var(--lucid-ws, 0);
 }
 .lucid-title { font-size: 2em; line-height: 1.2; margin: 0 0 8px; }
-.lucid-meta { color: var(--muted); font-size: 0.8em; margin: 0 0 32px; font-family: system-ui, sans-serif; }
+.lucid-info { margin: 0 0 32px; font: 14px/1.5 var(--ui-font); color: var(--muted); }
+.lucid-info p { margin: 0; }
+.lucid-meta { color: var(--fg); opacity: .8; }
+.lucid-by { font-weight: 600; }
+.lucid-stats { margin-top: 4px !important; font-size: 13px; }
+.lucid-time { color: var(--accent); font-weight: 600; }
+.lucid-sep { margin: 0 .45em; opacity: .6; }
+.lucid-body figure { margin: 1.8em 0; text-align: center; }
+.lucid-body figure img, .lucid-body > div img, .lucid-body p > img { border-radius: 6px; }
+.lucid-body img { cursor: zoom-in; display: block; margin: 1.2em auto; }
+.lucid-body figure img { margin: 0 auto; }
+.lucid-body figcaption { margin-top: .6em; font: 13px/1.45 var(--ui-font); color: var(--muted); text-align: center; }
+.lucid-lightbox {
+  position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 24px; background: rgba(10,10,14,.88); cursor: zoom-out; animation: lucid-pop .14s ease;
+}
+.lucid-lightbox img { max-width: 100%; max-height: calc(100% - 60px); object-fit: contain; border-radius: 6px; background: #fff; }
+.lucid-lightbox p { margin: 0; max-width: 720px; color: #e5e7eb; font: 13px/1.45 var(--ui-font); text-align: center; }
+.lucid-lightbox a { color: #c7d2fe; }
 .lucid-body img, .lucid-body video, .lucid-body svg, .lucid-body iframe { max-width: 100%; height: auto; }
 .lucid-body figure { margin: 1.5em 0; }
 .lucid-body figcaption { font-size: 0.8em; color: var(--muted); }

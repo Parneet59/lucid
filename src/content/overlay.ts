@@ -58,6 +58,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   focus = new ParagraphFocus(scroller, body);
 
   map = new ArticleMap(scroller, body, article.title);
+  map.setMinutes(Number(articleEl.querySelector<HTMLElement>('.lucid-time')?.dataset.minutes) || 0);
   // The dock replaces the old top bar; only the Aa panel from controls is used.
   const { panel, refresh, setOnHide } = buildControls(state, (t) => applyStyle(scroller, body, t));
   setOnHide(() => uiChanged());
@@ -69,6 +70,13 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   applyStyle(scroller, body, state.typography);
 
   tools = new SelectionTools(root, scroller, body, article.title);
+  // Click an image or diagram to see it full size.
+  body.addEventListener('click', (e) => {
+    const img = (e.target as Element).closest?.('img');
+    if (!img || !(img instanceof HTMLImageElement)) return;
+    e.preventDefault();
+    openLightbox(scroller, img);
+  });
   side = new SidePanel(scroller, map, tools.highlights, () => uiChanged());
   scroller.append(side.el);
 
@@ -179,22 +187,48 @@ function renderArticle(article: Article): HTMLElement {
   h1.textContent = article.title;
   articleEl.appendChild(h1);
 
-  const meta = [article.byline, article.siteName].filter(Boolean).join(' · ');
-  if (meta) {
-    const p = document.createElement('p');
-    p.className = 'lucid-meta';
-    p.textContent = meta;
-    articleEl.appendChild(p);
-  }
-
   const body = document.createElement('div');
   body.className = 'lucid-body';
   // Readability output: scripts, styles and event handlers are already stripped.
   body.innerHTML = article.contentHtml;
   hardenLinks(body);
   dropDuplicateTitle(body, article.title);
+  articleEl.appendChild(articleInfo(article, body));
   articleEl.appendChild(body);
   return articleEl;
+}
+
+// Reading time: ~230 words a minute, plus a little for each figure.
+export function readingMinutes(words: number, figures: number): number {
+  return Math.max(1, Math.round(words / 230 + (figures * 10) / 60));
+}
+
+// The info under the headline: who and where, when, and how long it takes.
+function articleInfo(article: Article, body: HTMLElement): HTMLElement {
+  const site = article.siteName || location.hostname.replace(/^www\./, '');
+  const by = article.byline && !site.toLowerCase().includes(article.byline.toLowerCase()) ? `By ${article.byline}` : null;
+  const date = article.published
+    ? article.published.toLocaleDateString(article.lang || undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+    : null;
+  const figures = body.querySelectorAll('img, svg, video').length;
+  const mins = readingMinutes(article.words, figures);
+  const sep = () => h('span', { class: 'lucid-sep', 'aria-hidden': 'true' }, '·');
+  const join = (parts: (HTMLElement | null)[]) => parts.filter((x): x is HTMLElement => !!x).flatMap((x, i) => (i ? [sep(), x] : [x]));
+
+  const who = join([
+    by ? h('span', { class: 'lucid-by' }, by) : null,
+    h('span', { class: 'lucid-site' }, site),
+    date ? h('time', { datetime: article.published!.toISOString() }, date) : null,
+  ]);
+  const stats = join([
+    h('span', { class: 'lucid-time', 'data-minutes': String(mins) }, `${mins} min read`),
+    h('span', {}, `${article.words.toLocaleString()} words`),
+    figures ? h('span', {}, `${figures} ${figures === 1 ? 'image' : 'images'}`) : null,
+  ]);
+  return h('div', { class: 'lucid-info' },
+    h('p', { class: 'lucid-meta' }, ...who),
+    h('p', { class: 'lucid-stats' }, ...stats),
+  );
 }
 
 function applyStyle(scroller: HTMLElement, body: HTMLElement, t: Typography): void {
@@ -223,9 +257,27 @@ function showResumeToast(scroller: HTMLElement, pct: number, r: ResumeTracker, u
   window.setTimeout(() => toast.remove(), 8000);
 }
 
+function openLightbox(scroller: HTMLElement, img: HTMLImageElement): void {
+  closeLightbox();
+  const src = img.currentSrc || img.src;
+  const caption = img.closest('figure')?.querySelector('figcaption')?.textContent?.trim() || img.alt;
+  const box = h('div', { class: 'lucid-lightbox', role: 'dialog', 'aria-label': 'Image', onclick: (e: Event) => { if ((e.target as Element).tagName !== 'A') closeLightbox(); } },
+    h('img', { src, alt: img.alt }),
+    h('p', {}, ...(caption ? [caption, ' · '] : []), h('a', { href: src, target: '_blank', rel: 'noopener noreferrer' }, 'Open original')),
+  );
+  scroller.append(box);
+}
+
+function closeLightbox(): boolean {
+  const box = host?.shadowRoot?.querySelector('.lucid-lightbox');
+  box?.remove();
+  return !!box;
+}
+
 function onKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.stopPropagation();
+    if (closeLightbox()) return;
     // Esc closes the innermost thing first.
     if (tools?.hasCard()) tools.closeCard();
     else if (tools?.isSpeaking()) tools.stopReading();

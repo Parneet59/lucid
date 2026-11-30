@@ -9,6 +9,7 @@ export class ArticleMap {
   private headings: HTMLElement[];
   private items: HTMLElement[] = [];
   private raf = 0;
+  private minutes = 0;
 
   constructor(private scroller: HTMLElement, body: HTMLElement, title: string) {
     this.headings = [...body.querySelectorAll<HTMLElement>('h2, h3, h4')].filter((el) => (el.textContent ?? '').trim());
@@ -35,6 +36,12 @@ export class ArticleMap {
   }
 
   // "Paused here" next to the section where you stopped last time.
+  // Total reading time, for "min left" in the outline and under the headline.
+  setMinutes(m: number): void {
+    this.minutes = m;
+    this.update();
+  }
+
   markPaused(el: HTMLElement, pct: number): void {
     this.clearPaused();
     const btn = h('button', {
@@ -72,7 +79,10 @@ export class ArticleMap {
     const pct = Math.min(100, Math.round((s.scrollTop / max) * 100));
     (this.progress.firstChild as HTMLElement).style.width = `${pct}%`;
     const pctEl = this.el.querySelector('.lucid-map-pct');
-    if (pctEl) pctEl.textContent = `${pct}% read`;
+    const left = Math.ceil(this.minutes * (1 - pct / 100));
+    if (pctEl) pctEl.textContent = this.minutes && pct < 100 && pct > 0 ? `${pct}% · ${left} min left` : `${pct}% read`;
+    const time = s.querySelector<HTMLElement>('.lucid-time');
+    if (time && this.minutes) time.textContent = pct < 2 ? `${this.minutes} min read` : pct >= 98 ? 'Finished' : `${left} min left`;
 
     // Current section = last heading above the top third of the screen.
     const line = s.getBoundingClientRect().top + s.clientHeight / 3;

@@ -21,7 +21,7 @@ const server = http.createServer((req, res) => {
   const file = req.url === '/' ? 'article.html' : req.url.slice(1);
   let data;
   try { data = readFileSync(path.join('tests/fixtures', file)); } catch { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { 'content-type': 'text/html' });
+  res.writeHead(200, { 'content-type': file.endsWith('.svg') ? 'image/svg+xml' : 'text/html' });
   res.end(data);
 }).listen(0);
 const url = `http://localhost:${server.address().port}/`;
@@ -940,6 +940,59 @@ try {
   const na = await sendTo(url + 'nonarticle.html', { type: 'lucid:open' });
   check(!na.ok && /Couldn't find an article/.test(na.error) && !(await page3.$('#lucid-reader-host')), `non-article page gives a clear message (${na.error})`);
   await page3.close();
+
+  // --- Article images and the info line ---
+  {
+    const iurl = url + 'images.html';
+    const p6 = await ctx.newPage();
+    await p6.setViewportSize({ width: 1100, height: 800 });
+    await p6.goto(iurl);
+    await p6.waitForLoadState('load');
+    const opened = await sendTo(iurl, { type: 'lucid:open' });
+    await p6.waitForTimeout(500);
+    const got = await p6.evaluate(() => {
+      const root = document.getElementById('lucid-reader-host').shadowRoot;
+      const body = root.querySelector('.lucid-body');
+      const order = [...body.querySelectorAll('img, p')].map((el) => el.tagName === 'IMG'
+        ? (el.getAttribute('src') ?? '').split('/').pop()
+        : (el.textContent.match(/^Paragraph (\d+)/)?.[1] ? 'p' + el.textContent.match(/^Paragraph (\d+)/)[1] : null)).filter(Boolean);
+      return {
+        order,
+        captions: [...body.querySelectorAll('figcaption')].map((f) => f.textContent),
+        meta: root.querySelector('.lucid-meta')?.textContent ?? '',
+        stats: root.querySelector('.lucid-stats')?.textContent ?? '',
+        loaded: [...body.querySelectorAll('img')].every((i) => i.complete),
+      };
+    });
+    const imgs = got.order.filter((x) => x.endsWith('.svg'));
+    const want = ['hero.svg', 'diagram1.svg', 'diagram2.svg', 'lazy-diagram.svg', 'pic.svg'];
+    const junk = ['avatar.svg', 'pixel.svg', 'ad.svg', 'icon.svg'];
+    check(opened.ok && want.every((w) => imgs.includes(w)), `reading view keeps the article's images, diagrams, lazy and <picture> images (${imgs.join(', ')})`);
+    check(!junk.some((j) => imgs.includes(j)), `ads, avatars, icons and tracking pixels are left out (${imgs.join(', ')})`);
+    const at = (x) => got.order.indexOf(x);
+    check(at('hero.svg') < at('p1') && at('p2') < at('diagram1.svg') && at('diagram1.svg') < at('diagram2.svg') && at('diagram2.svg') < at('p3') && at('p4') < at('lazy-diagram.svg') && at('lazy-diagram.svg') < at('p5'),
+      `images stay where they were in the text (${got.order.join(' ')})`);
+    check(got.captions.includes('The lead image caption.'), `figure captions are kept (${got.captions.join(' | ')})`);
+    check(/By Jane Writer/.test(got.meta) && /Example Science/.test(got.meta) && /2026/.test(got.meta), `info line shows author, site and date (${got.meta})`);
+    check(/^\d+ min read\s*·\s*[\d,]+ words\s*·\s*5 images$/.test(got.stats), `info line shows reading time, words and images (${got.stats})`);
+    await p6.screenshot({ path: 'test-results/reader-images.png' });
+    await p6.evaluate(() => {
+      const sc = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller');
+      sc.scrollTop = (sc.scrollHeight - sc.clientHeight) / 2;
+    });
+    await p6.waitForTimeout(300);
+    const left = await p6.evaluate(() => {
+      const root = document.getElementById('lucid-reader-host').shadowRoot;
+      return [root.querySelector('.lucid-time').textContent, root.querySelector('.lucid-map-pct').textContent];
+    });
+    check(/min left|Finished/.test(left[0]) && /min left/.test(left[1]), `reading time counts down as you read (${left.join(' / ')})`);
+    await p6.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body img[src$="diagram1.svg"]').click());
+    const box = await p6.evaluate(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-lightbox img'));
+    await p6.keyboard.press('Escape');
+    const after = await p6.evaluate(() => ({ box: !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-lightbox'), reader: !!document.getElementById('lucid-reader-host') }));
+    check(box && !after.box && after.reader, 'clicking an image shows it full size; Esc closes just that');
+    await p6.close();
+  }
 
   // --- Where you paused, on the page itself (outside reading view) ---
   {
