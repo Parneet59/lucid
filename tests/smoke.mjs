@@ -959,6 +959,51 @@ try {
   const sideOpen = await sideIsOpen();
   d1 = await dockState();
   check(sideMid !== sideBefore && dMid.on.includes('panel') === sideMid && sideOpen && d1.on.includes('panel'), 'dock opens and collapses the side panel');
+  // Dock turned off in reading view: a slim rail of the same tools beside the text column.
+  const dockTools = d1.items;
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="hide"]').click());
+  await page.waitForTimeout(400);
+  const railInfo = () => page.evaluate(() => {
+    const host = document.getElementById('lucid-dock-host');
+    const d = host?.shadowRoot.querySelector('.dock');
+    if (!d) return null;
+    const r = d.getBoundingClientRect();
+    const col = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-article').getBoundingClientRect();
+    return {
+      rail: d.classList.contains('rail'), faded: d.classList.contains('faded'), w: Math.round(r.width),
+      flat: d.classList.contains('h'), ht: Math.round(r.height), top: Math.round(r.top), menuTop: Math.round(host.shadowRoot.querySelector('.menu').getBoundingClientRect().top), bottom: Math.round(r.bottom),
+      centre: Math.round(r.left + r.width / 2), colCentre: Math.round(col.left + col.width / 2),
+      items: [...d.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock),
+    };
+  });
+  const rl = await railInfo();
+  check(rl?.rail && rl.flat && rl.ht <= 50 && rl.top <= 12 && Math.abs(rl.centre - rl.colCentre) < 3
+    && rl.items.join(',') === dockTools.join(','), `dock off in reading view: a slim toolbar with the same tools, at the top over the text (${JSON.stringify(rl)})`);
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })));
+  await page.waitForTimeout(150);
+  const railMini = await page.evaluate(() => { const m = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu'); return !m.hidden && m.querySelector('.title')?.textContent; });
+  const rlm = await railInfo();
+  check(railMini === "Line guide" && rlm.menuTop >= rlm.bottom, `tool panels open below the toolbar (${railMini}, ${JSON.stringify(rlm)})`);
+  await page.mouse.click(200, 650);
+  await page.mouse.move(200, 400);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(500);
+  const railFaded = await railInfo();
+  await page.mouse.wheel(0, -120);
+  await page.waitForTimeout(100);
+  const railUp = await railInfo();
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(300);
+  await page.mouse.move(260, 420);
+  await page.waitForTimeout(100);
+  const railBack = await railInfo();
+  check(railFaded.faded && !railUp.faded && !railBack.faded, `the toolbar fades while you read and comes back when you scroll up or move the mouse (${JSON.stringify([railFaded, railUp, railBack].map((x) => x && [x.rail, x.faded, x.top]))})`);
+  await page.screenshot({ path: 'test-results/reader-toolbar.png' });
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dot').click());
+  await page.waitForTimeout(300);
+  const dockAgain = await railInfo();
+  check(dockAgain && !dockAgain.rail, 'the toolbar\'s dot brings the dock back');
+  await page.mouse.move(600, 400);
   await dockClick('ruler');
   await page.waitForTimeout(150);
   d1 = await dockState();

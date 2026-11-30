@@ -14,7 +14,7 @@ import { HL_LIST_CSS } from './hllist';
 import { onUiChange, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { ICONS } from './icons';
-import { besideRect, dockAnchor, isFlat, raiseDock } from './dock';
+import { besideRect, dockAnchor, isFlat, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, presetForHost, type Typography } from '../shared/settings';
 
 const HOST_ID = 'lucid-reader-host';
@@ -31,6 +31,7 @@ let resume: ResumeTracker | null = null;
 let tools: SelectionTools | null = null;
 let side: SidePanel | null = null;
 let panelEl: HTMLElement | null = null;
+let columnWatch: ResizeObserver | null = null;
 let keyPoints: KeyPoints | null = null;
 let offUi: (() => void) | null = null;
 
@@ -100,6 +101,9 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
 
   document.documentElement.appendChild(host);
   raiseDock();
+  void showRail(); // only when the dock is turned off
+  columnWatch = new ResizeObserver(() => railFollow());
+  columnWatch.observe(articleEl);
   raiseRuler();
   document.documentElement.style.overflow = 'hidden';
   // Window capture runs before the page's own shortcut handlers.
@@ -194,6 +198,13 @@ function placeTypography(el: HTMLElement): void {
   el.classList.add('lucid-panel-docked');
 }
 
+// The text column on screen (the rail sits just right of it).
+export function readingColumn(): DOMRect | null {
+  const el = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-article');
+  const r = el?.getBoundingClientRect();
+  return r && r.width ? r : null;
+}
+
 export function toggleSide(force?: boolean): void {
   side?.toggle(force);
 }
@@ -238,6 +249,9 @@ export function closeOverlay(): void {
   document.documentElement.style.overflow = savedOverflow;
   window.removeEventListener('keydown', onKeyDown, true);
   readerClosed();
+  readerGone();
+  columnWatch?.disconnect();
+  columnWatch = null;
   window.scrollTo(0, savedScrollY);
   uiChanged();
 }

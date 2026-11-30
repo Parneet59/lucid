@@ -2,7 +2,7 @@ import { h } from './dom';
 import { onUiChange } from './events';
 import { ICONS } from './icons';
 import { extractArticle } from './extract';
-import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, readingColumn, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { isRulerOn, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { LIMITS, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
@@ -23,6 +23,7 @@ const GAP = 12;
 const SIZE = 50;      // dot and buttons are SIZE x SIZE
 const PAD = 6;
 const ITEM_GAP = 4;
+const RAIL_TOP = 10;  // the rail's distance from the top of the window
 
 const CSS = `
 :host { all: initial; }
@@ -42,6 +43,15 @@ const CSS = `
 .dock.h { flex-direction: row; }
 .dock.h.left { flex-direction: row-reverse; }
 .dock.faded { opacity: .25; }
+/* The rail: slimmer, sits in the reading margin, nearly vanishes while you read. */
+.dock.rail { padding: 4px; gap: 2px; transition: opacity .5s ease; }
+.dock.rail.faded { opacity: .06; }
+.dock.rail .dot { width: 28px; height: 28px; margin: auto 4px auto 2px; font-size: 12px; cursor: pointer; }
+.dock.rail .dot span { font-size: 13px; }
+.dock.rail .items { gap: 2px; }
+.dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
+.dock.rail .items button svg { width: 18px; height: 18px; }
+.dock.rail .tool > button.more { width: 14px; height: 14px; right: -3px; bottom: -3px; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 16px 40px rgba(15,23,42,.22); }
 .dot {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD + 0}px; height: ${SIZE - 2 * PAD + 0}px; flex: none; border-radius: 50%;
@@ -210,19 +220,68 @@ let idleTimer = 0;
 let msgTimer = 0;
 let wired = false;
 let showing = false;
+let rail = false;
+
+// The host is up: either the floating dock or, in reading view with the dock
+// turned off, the slim rail.
+function isUp(): boolean {
+  return host !== null && host.isConnected;
+}
 
 export function isDockShown(): boolean {
-  return host !== null && host.isConnected;
+  return isUp() && !rail;
+}
+
+export function isRailShown(): boolean {
+  return isUp() && rail;
 }
 
 // announce: the user just asked for Lucid (toolbar icon, shortcut), so the dock
 // pops in with a glow, and says hello the first time on a page.
 export async function showDock(announce = false): Promise<void> {
-  if (isDockShown() || showing || document.getElementById(HOST_ID)) {
+  if (isUp() && rail) { setRail(false); if (announce) announceDock(); return; }
+  if (isUp() || showing || document.getElementById(HOST_ID)) {
     if (announce) { if (showing) pendingHello = true; else announceDock(); }
     return;
   }
+  await build(false);
+  if (announce || pendingHello) { pendingHello = false; announceDock(); }
+}
+
+// Reading view with the dock turned off: a slim toolbar of the same tools at the
+// top, over the text column. It fades while you read and comes back when you
+// move the mouse or scroll up.
+export async function showRail(): Promise<void> {
+  if (isUp() || showing || document.getElementById(HOST_ID)) return;
+  await build(true);
+}
+
+// The text column moved or changed width.
+export function railFollow(): void {
+  if (isUp() && rail) place();
+}
+
+// Reading view closed: the rail goes with it (the dock stays off).
+export function readerGone(): void {
+  if (isUp() && rail) removeHost();
+}
+
+function setRail(on: boolean): void {
+  rail = on;
+  dock.classList.toggle('rail', on);
+  closeMenu();
+  closeSettings();
+  hideTip();
+  render();
+  expand(on ? true : expanded);
+  if (on) dock.style.removeProperty('right');
+  place();
+  if (on) armIdle();
+}
+
+async function build(asRail: boolean): Promise<void> {
   showing = true;
+  rail = asRail;
   host = document.createElement('div');
   host.id = HOST_ID;
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
@@ -232,7 +291,7 @@ export async function showDock(announce = false): Promise<void> {
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
   dot.innerHTML = '<span>L</span>';
   items = h('div', { class: 'items', role: 'toolbar', 'aria-label': 'Lucid' });
-  dock = h('div', { class: 'dock' }, dot, items);
+  dock = h('div', { class: asRail ? 'dock rail' : 'dock' }, dot, items);
   tip = h('div', { class: 'tip', role: 'tooltip' });
   menu = h('div', { class: 'menu', role: 'menu', hidden: true });
   msg = h('div', { class: 'msg', role: 'status', hidden: true });
@@ -260,15 +319,15 @@ export async function showDock(announce = false): Promise<void> {
   settings = await loadSettings();
   showing = false;
   render();
-  expand(expanded);
+  expand(rail || expanded);
   place();
   addWindowListeners();
-  if (announce || pendingHello) { pendingHello = false; announceDock(); }
   if (wired) return;
   wired = true;
 
-  onUiChange(() => { if (isDockShown()) render(); });
-  onSettingsChanged((s) => { settings = s; if (isDockShown()) render(); });
+  // The rail follows the text column (side panel, width changes).
+  onUiChange(() => { if (isUp()) { render(); if (rail) { place(); window.setTimeout(place, 260); } } });
+  onSettingsChanged((s) => { settings = s; if (isUp()) render(); });
   chrome.storage.onChanged.addListener((changes, area) => {
     const v = changes[KEY]?.newValue as DockPos | undefined;
     if (area === 'local' && v && typeof v.x === 'number' && !dragging) { pos = v; place(); }
@@ -300,7 +359,14 @@ function addWindowListeners(): void {
   armIdle();
 }
 
+// Turning the dock off in reading view leaves the slim rail there instead.
 export function hideDock(): void {
+  if (isUp() && !rail && isOpen()) { setRail(true); return; }
+  removeHost();
+}
+
+function removeHost(): void {
+  rail = false;
   host?.remove();
   host = null;
   window.removeEventListener('resize', onResize);
@@ -318,6 +384,7 @@ export function raiseDock(): void {
 const onResize = () => place();
 
 function expand(on: boolean): void {
+  if (rail) on = true; // the rail is always open
   if (dock.classList.contains('expanded') === on) return;
   dock.classList.toggle('expanded', on);
   dot.setAttribute('aria-expanded', String(on));
@@ -328,6 +395,7 @@ function expand(on: boolean): void {
 
 // Animate the unfold by giving the item strip its natural length.
 function sizeItems(): void {
+  if (rail) { items.style.maxHeight = 'none'; items.style.maxWidth = ''; return; }
   const len = dock.classList.contains('expanded') ? `${itemsLength()}px` : '0px';
   const flat = dock.classList.contains('h');
   items.style.maxHeight = flat ? '' : len;
@@ -406,10 +474,11 @@ function render(): void {
     more.addEventListener('mouseleave', () => hideTip());
     return h('div', { class: 'tool' }, b, more);
   });
-  const hide = h('button', { type: 'button', 'data-dock': 'hide', 'aria-label': 'Hide the dock on this page', class: 'close' });
+  const hideLabel = rail ? 'Hide the rail until you leave reading view' : 'Hide on this page';
+  const hide = h('button', { type: 'button', 'data-dock': 'hide', 'aria-label': hideLabel, class: 'close' });
   hide.innerHTML = ICONS.close;
-  hide.addEventListener('click', () => hideDock());
-  hide.addEventListener('mouseenter', () => showTip(hide, 'Hide on this page'));
+  hide.addEventListener('click', () => { if (rail) removeHost(); else hideDock(); });
+  hide.addEventListener('mouseenter', () => showTip(hide, hideLabel));
   hide.addEventListener('mouseleave', () => hideTip());
   items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
   if (!menu.hidden && !miniFor) renderPresetMenu();
@@ -643,6 +712,7 @@ function hideTip(): void {
 }
 
 function dotTip(): void {
+  if (rail) { showTip(dot, 'Bring back the dock'); return; }
   showTip(dot, expanded ? 'Collapse toolbar' : 'Expand toolbar', 'drag to move');
 }
 
@@ -677,7 +747,7 @@ export function besideRect(r: DOMRect, w: number, ht: number, flat: boolean): { 
 
 // Where the dock's Text button is (for the full text panel to sit beside it).
 export function dockAnchor(key: string): DOMRect | null {
-  if (!isDockShown()) return null;
+  if (!isUp()) return null;
   const b = items.querySelector<HTMLElement>(`[data-dock="${key}"]`);
   const r = b && dock.classList.contains('expanded') ? b.getBoundingClientRect() : dot.getBoundingClientRect();
   return r.width ? r : null;
@@ -704,6 +774,7 @@ function clampPos(p: DockPos): DockPos {
 function place(): void {
   if (!host) return;
   const W = window.innerWidth, H = window.innerHeight;
+  if (rail) { placeRail(W, H); return; }
   const c = clampPos(pos);
   // Lie flat near the top or bottom edge, stand up near the sides.
   const flat = Math.min(c.y, H - c.y) < Math.min(c.x, W - c.x);
@@ -734,6 +805,21 @@ function place(): void {
   if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, dot);
 }
 
+// A slim toolbar pinned at the top, centred over the text column.
+function placeRail(W: number, _H: number): void {
+  dock.classList.remove('left', 'up');
+  dock.classList.add('h');
+  const w = dock.offsetWidth || 360;
+  const col = readingColumn();
+  const centre = col ? col.left + col.width / 2 : W / 2;
+  const s = dock.style;
+  s.right = 'auto'; s.bottom = 'auto';
+  s.left = `${Math.round(Math.max(GAP, Math.min(W - GAP - w, centre - w / 2)))}px`;
+  s.top = `${RAIL_TOP}px`;
+  if (!msg.hidden) placeBeside(msg, dot);
+  if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, dot);
+}
+
 async function loadPos(): Promise<DockPos> {
   const p = (await chrome.storage.local.get(KEY))[KEY] as (Partial<DockPos> & { edge?: string; offset?: number }) | undefined;
   if (p && typeof p.x === 'number' && typeof p.y === 'number') return { x: p.x, y: p.y };
@@ -753,7 +839,7 @@ function dragBehaviour(): void {
   let moved = false;
   let frame = 0;
   dot.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || rail) return;
     const c = clampPos(pos);
     start = { px: e.clientX, py: e.clientY, x: c.x, y: c.y };
     moved = false;
@@ -792,6 +878,7 @@ function dragBehaviour(): void {
   dot.addEventListener('pointercancel', end);
   dot.addEventListener('click', (e) => {
     if (moved) { moved = false; e.preventDefault(); return; }
+    if (rail) { setRail(false); announceDock(); return; }
     expanded = !expanded;
     expand(expanded);
     void chrome.storage.local.set({ [EXPANDED_KEY]: expanded });
@@ -821,8 +908,13 @@ function onMouseMove(): void {
   armIdle();
 }
 
-function onReading(): void { fade(); }
+function onReading(e: Event): void {
+  // The top toolbar comes back when you scroll up (looking for it).
+  if (rail && e instanceof WheelEvent && e.deltaY < 0) { unfade(); return; }
+  fade();
+}
 
 function onKeyReading(e: KeyboardEvent): void {
+  if (rail && ['ArrowUp', 'PageUp', 'Home', 'k'].includes(e.key)) { unfade(); return; }
   if ([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'j', 'k'].includes(e.key)) fade();
 }
