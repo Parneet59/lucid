@@ -30,11 +30,15 @@ export interface SiteRule {
 // Reading ruler: a soft band across the page. Turned on per tab; these
 // options are remembered.
 export interface RulerSettings {
-  mode: 'follow' | 'fixed'; // follow the mouse, or stay put while you scroll
-  height: number;           // band height, px
-  position: number;         // fixed mode: band centre, % of window height
-  dim: boolean;             // dim everything outside the band
-  color: TintColor;         // band colour
+  style: 'line' | 'word';   // a band across the window, or a small pill over the words
+  mode: 'follow' | 'fixed'; // line: follow the mouse, or stay put while you scroll
+  height: number;           // line: band height, px
+  position: number;         // fixed line: band centre, % of window height
+  dim: boolean;             // dim everything outside the guide
+  color: TintColor | 'none';// guide colour; 'none' (with dim) leaves it clear
+  opacity: number;          // colour strength (or, with no colour, how dark the dimming is), %
+  wordWidth: number;        // word guide: px
+  wordHeight: number;       // word guide: px
 }
 
 // Shared highlighter colours (line guide and highlights). RGB, used with alpha.
@@ -46,14 +50,20 @@ export const TINTS: { id: TintColor; name: string; rgb: string }[] = [
   { id: 'pink', name: 'Pink', rgb: '255, 150, 200' },
   { id: 'purple', name: 'Purple', rgb: '190, 160, 255' },
 ];
+export const isTint = (c: unknown): c is TintColor => TINTS.some((t) => t.id === c);
 export const tintRgb = (c: string | undefined) => (TINTS.find((t) => t.id === c) ?? TINTS[0]).rgb;
 
 export const RULER_LIMITS = {
   height: { min: 16, max: 240, step: 4 },
   position: { min: 10, max: 90, step: 1 },
+  opacity: { min: 10, max: 100, step: 5 },
+  wordWidth: { min: 60, max: 480, step: 10 },
+  wordHeight: { min: 14, max: 64, step: 2 },
 } as const;
 
-export const DEFAULT_RULER: RulerSettings = { mode: 'follow', height: 56, position: 40, dim: false, color: 'yellow' };
+export const DEFAULT_RULER: RulerSettings = {
+  style: 'line', mode: 'follow', height: 56, position: 40, dim: false, color: 'yellow', opacity: 55, wordWidth: 180, wordHeight: 26,
+};
 
 export interface Settings {
   presets: Preset[];

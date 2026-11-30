@@ -11,7 +11,7 @@ export async function initGeneral(): Promise<void> {
   const height = $<HTMLInputElement>('g-guide-height');
   const dim = $<HTMLInputElement>('g-guide-dim');
   const color = $<HTMLSelectElement>('g-guide-color');
-  color.replaceChildren(...TINTS.map((t) => new Option(t.name, t.id)));
+  color.replaceChildren(...TINTS.map((t) => new Option(t.name, t.id)), new Option('No color (only dims the rest)', 'none'));
   const everywhere = $<HTMLInputElement>('g-dock-everywhere');
   const status = $<HTMLDivElement>('general-status');
 
@@ -33,7 +33,8 @@ export async function initGeneral(): Promise<void> {
   mode.addEventListener('change', () => void setGuide({ mode: mode.value as RulerSettings['mode'] }));
   height.addEventListener('input', () => void setGuide({ height: Number(height.value) }));
   dim.addEventListener('change', () => void setGuide({ dim: dim.checked }));
-  color.addEventListener('change', () => void setGuide({ color: color.value as TintColor }));
+  // No color only makes sense while dimming, so it turns Dim on.
+  color.addEventListener('change', () => void setGuide(color.value === 'none' ? { color: 'none', dim: true } : { color: color.value as TintColor }));
   everywhere.addEventListener('change', async () => {
     const on = everywhere.checked;
     if (on) {

@@ -3,7 +3,7 @@ import { onUiChange } from './events';
 import { ICONS } from './icons';
 import { extractArticle } from './extract';
 import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
-import { isRulerOn, setRuler } from './ruler';
+import { guideLook, isRulerOn, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { LIMITS, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
@@ -51,9 +51,10 @@ const CSS = `
   padding: 0 var(--pad-r, 24px) 0 var(--pad-l, 24px); gap: 10px; align-items: center; border-radius: 0;
   border: 0; border-bottom: 1px solid var(--border); box-shadow: none;
   background: var(--bar-bg, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
-  transition: opacity .8s ease;
+  transition: transform .28s cubic-bezier(.2,.8,.2,1);
 }
-.dock.rail.faded { opacity: .35; }
+/* Never see-through over the text: it slides out of view instead of fading. */
+.dock.rail.faded { opacity: 1; transform: translateY(-100%); }
 .dock.rail .dot { width: 30px; height: 30px; cursor: pointer; font-size: 13px; box-shadow: none; }
 .dock.rail .dot span { font-size: 14px; }
 .dock.rail .brand { display: block; font: 650 16px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -.01em; color: var(--fg); margin-right: auto; }
@@ -163,6 +164,11 @@ const CSS = `
 .mini .swatches .sw { width: 22px; height: 22px; padding: 0; border-radius: 50%; background: rgb(var(--c)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
 .mini .swatches .sw.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #4f46e5; }
 .mini .swatches .sw:hover { background: rgb(var(--c)); filter: brightness(.95); }
+.mini .swatches .sw.none, .mini .swatches .sw.none:hover { background: linear-gradient(135deg, transparent 45%, #ef4444 45%, #ef4444 55%, transparent 55%), #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.mini .swatches .sw.none.on { box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), 0 0 0 2px #fff, 0 0 0 4px #4f46e5; }
+.mini .preview { position: relative; overflow: hidden; margin: 6px 2px 4px; padding: 10px 12px; border-radius: 10px; background: #f6f6f7; cursor: default; isolation: isolate; }
+.mini .preview p { margin: 0; font: 400 13px/1.7 ui-sans-serif, system-ui, sans-serif; color: #1f2328; position: relative; }
+.mini .pv-guide { position: absolute; pointer-events: none; mix-blend-mode: multiply; transition: width .15s ease, height .15s ease; }
 .mini .note { color: #6b7280; font-size: 12px; padding: 4px 2px; line-height: 1.4; }
 .mini input[type=checkbox] { appearance: none; width: 32px; height: 19px; margin: 0; flex: none; border-radius: 999px; cursor: pointer; background: rgba(15,23,42,.15); position: relative; transition: background .18s ease; }
 .mini input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
@@ -559,11 +565,13 @@ function seg<T extends string | number>(name: string, options: [T, string][], va
   }));
 }
 
-function swatches(name: string, value: string, pick: (c: (typeof TINTS)[number]['id']) => void): HTMLElement {
-  return h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': name }, ...TINTS.map((t) => {
-    const b = h('button', { type: 'button', role: 'radio', class: `sw${t.id === value ? ' on' : ''}`, 'data-color': t.id, 'aria-label': t.name, 'aria-checked': String(t.id === value), title: t.name });
-    b.style.setProperty('--c', t.rgb);
-    b.addEventListener('click', () => pick(t.id));
+// withNone: a "No color" swatch too (the line guide, when dimming).
+function swatches<T extends string>(name: string, value: string, pick: (c: T) => void, withNone = false): HTMLElement {
+  const opts: { id: string; name: string; rgb?: string }[] = [...TINTS, ...(withNone ? [{ id: 'none', name: 'No color (just dim the rest)' }] : [])];
+  return h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': name }, ...opts.map((t) => {
+    const b = h('button', { type: 'button', role: 'radio', class: `sw${t.id === value ? ' on' : ''}${t.rgb ? '' : ' none'}`, 'data-color': t.id, 'aria-label': t.name, 'aria-checked': String(t.id === value), title: t.name });
+    if (t.rgb) b.style.setProperty('--c', t.rgb);
+    b.addEventListener('click', () => pick(t.id as T));
     return b;
   }));
 }
@@ -583,22 +591,60 @@ function renderMini(key: string): void {
 
 function renderRulerMini(): void {
   const r = settings!.ruler;
-  const set = (patch: Partial<RulerSettings>) => updateSettings((s) => { s.ruler = { ...s.ruler, ...patch }; });
+  const word = r.style === 'word';
+  // Saves, updates the preview, and redraws the panel when its rows change.
+  const set = (patch: Partial<RulerSettings>, redraw = false) => {
+    Object.assign(r, patch);
+    paintPreview();
+    // Write the panel's whole state, so quick changes in a row can't undo each other.
+    return updateSettings((s) => { s.ruler = { ...s.ruler, ...r }; }).then((s) => { settings = s; if (redraw && miniFor === 'ruler') renderRulerMini(); });
+  };
   const range = (name: string, lim: { min: number; max: number; step: number }, value: number, unit: string, apply: (v: number) => void) => {
     const out = h('output', {}, `${value}${unit}`);
     const input = h('input', { type: 'range', 'aria-label': name, min: String(lim.min), max: String(lim.max), step: String(lim.step), value: String(value) }) as HTMLInputElement;
     input.addEventListener('input', () => { out.textContent = `${input.value}${unit}`; apply(Number(input.value)); });
     return [input, out];
   };
+  // Live preview: move the pointer over the sample text to try it.
+  const guide = h('div', { class: 'pv-guide' });
+  const preview = h('div', { class: 'preview', 'aria-hidden': 'true' },
+    h('p', {}, 'Move your pointer over this text to try the guide. Changes below show here straight away.'), guide);
+  let px = 120, py = 30;
+  const paintPreview = () => {
+    const look = guideLook(r);
+    const w = r.style === 'word' ? Math.min(r.wordWidth, 240) : 0;
+    const ht = r.style === 'word' ? r.wordHeight : Math.min(r.height, 60);
+    guide.style.background = look.background;
+    guide.style.height = `${ht}px`;
+    guide.style.width = w ? `${w}px` : '';
+    guide.style.left = w ? `${Math.round(px - w / 2)}px` : '0';
+    guide.style.right = w ? 'auto' : '0';
+    guide.style.borderRadius = w ? '999px' : '0';
+    guide.style.top = `${Math.round(py - ht / 2)}px`;
+    guide.style.boxShadow = r.dim ? `0 0 0 400px rgba(0,0,0,${look.dim})` : 'none';
+  };
+  preview.addEventListener('mousemove', (e) => {
+    const b = preview.getBoundingClientRect();
+    px = e.clientX - b.left; py = e.clientY - b.top;
+    if (r.style === 'word' || r.mode === 'follow') paintPreview();
+  });
+  const colors = swatches<RulerSettings['color']>('Guide color', r.color, (color) => void set({ color }, true), r.dim);
   menu.replaceChildren(
     h('div', { class: 'title' }, 'Line guide'),
     row('On this page', switchInput('Line guide on', isRulerOn(), (on) => void run(() => setRuler(on)))),
-    row('Moves', seg('Moves', [['follow', 'With cursor'], ['fixed', 'Stays put']], r.mode, (mode) => void set({ mode }).then((s) => { settings = s; if (miniFor === 'ruler') renderRulerMini(); }))),
-    row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
-    ...(r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
-    row('Color', swatches('Line guide color', r.color, (color) => void set({ color }).then((s) => { settings = s; if (miniFor === 'ruler') renderRulerMini(); }))),
-    row('Dim outside', switchInput('Dim outside the guide', r.dim, (dim) => void set({ dim }))),
+    row('Style', seg('Style', [['line', 'Line guide'], ['word', 'Reading guide']], r.style, (style) => void set({ style }, true))),
+    preview,
+    ...(word ? [] : [row('Follows cursor', switchInput('Follows cursor', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true)))]),
+    ...(!word && r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
+    ...(word
+      ? [row('Width', ...range('Width', RULER_LIMITS.wordWidth, r.wordWidth, 'px', (wordWidth) => void set({ wordWidth }))),
+        row('Height', ...range('Height', RULER_LIMITS.wordHeight, r.wordHeight, 'px', (wordHeight) => void set({ wordHeight })))]
+      : [row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height })))]),
+    row(r.color === 'none' && r.dim ? 'Dimming' : 'Opacity', ...range('Opacity', RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity }))),
+    row('Color', colors),
+    row('Dim outside', switchInput('Dim outside the guide', r.dim, (dim) => void set(dim || r.color !== 'none' ? { dim } : { dim, color: 'yellow' }, true))),
   );
+  paintPreview();
 }
 
 function renderTextMini(): void {
@@ -924,10 +970,16 @@ function unfade(): void {
 
 function armIdle(): void {
   window.clearTimeout(idleTimer);
-  idleTimer = window.setTimeout(fade, IDLE_FADE_MS);
+  // The header only goes away when you scroll down, not just because time passed.
+  idleTimer = window.setTimeout(() => { if (!rail) fade(); }, IDLE_FADE_MS);
 }
 
+let lastScroll = 0;
+
 function onMouseMove(): void {
+  // The header stays away while you're scrolling (a trackpad nudges the
+  // pointer too); it comes back once the pointer really moves.
+  if (rail && Date.now() - lastScroll < 600) return;
   if (dock.classList.contains('faded')) dock.classList.remove('faded');
   armIdle();
 }
@@ -935,6 +987,7 @@ function onMouseMove(): void {
 function onReading(e: Event): void {
   // The top toolbar comes back when you scroll up (looking for it).
   if (rail && e instanceof WheelEvent && e.deltaY < 0) { unfade(); return; }
+  lastScroll = Date.now();
   fade();
 }
 
