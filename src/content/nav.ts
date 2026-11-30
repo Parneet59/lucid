@@ -34,6 +34,24 @@ export class ArticleMap {
     this.update();
   }
 
+  // "Paused here" next to the section where you stopped last time.
+  markPaused(el: HTMLElement, pct: number): void {
+    this.clearPaused();
+    const btn = h('button', {
+      type: 'button', class: 'lucid-map-paused', title: `Jump to where you paused (${pct}%)`,
+      onclick: () => { this.scrollTo(el); flash(el); },
+    }, 'Paused here');
+    let idx = 0;
+    this.headings.forEach((hd, i) => { if (hd.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) idx = i + 1; });
+    const li = this.headings.length ? this.items[idx] : null;
+    if (li) li.append(btn);
+    else this.el.querySelector('.lucid-map-head')?.after(btn);
+  }
+
+  clearPaused(): void {
+    this.el.querySelectorAll('.lucid-map-paused').forEach((b) => b.remove());
+  }
+
   private item(text: string, level: number, go: () => void): HTMLElement {
     return h('li', { class: `lucid-map-l${level}` }, h('button', { type: 'button', onclick: go }, text));
   }
@@ -66,11 +84,48 @@ export class ArticleMap {
 
 // ---------- Resume reading position ----------
 
-interface Position {
-  block: number;   // index of the block at the top of the screen
+export interface Position {
+  block: number;   // index of the reader block at the top of the screen (-1: saved on the page)
   offset: number;  // how far into that block (0..1)
   pct: number;     // overall progress, for display
   at: number;      // timestamp
+  text?: string;   // start of that block's text, to find it in reading view or on the page
+}
+
+// The start of a block's text, used to find the same paragraph again.
+export function snippet(el: Element): string {
+  return (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+
+export function findBySnippet(blocks: HTMLElement[], text?: string): HTMLElement | null {
+  if (!text) return null;
+  return blocks.find((b) => snippet(b) === text) ?? blocks.find((b) => snippet(b).startsWith(text.slice(0, 40))) ?? null;
+}
+
+// A brief tint on the paragraph you paused at.
+export function flash(el: HTMLElement): void {
+  el.animate?.([
+    { backgroundColor: 'rgba(99, 102, 241, 0.24)', boxShadow: '0 0 0 6px rgba(99, 102, 241, 0.24)', borderRadius: '4px' },
+    { backgroundColor: 'rgba(99, 102, 241, 0)', boxShadow: '0 0 0 6px rgba(99, 102, 241, 0)', borderRadius: '4px' },
+  ], { duration: 2600, easing: 'ease-in' });
+}
+
+export async function loadPosition(key = articleKey()): Promise<Position | null> {
+  return (await loadAll())[key] ?? null;
+}
+
+export function worthResuming(pos: Position | null): pos is Position {
+  return !!pos && pos.pct >= 3 && pos.pct <= 97;
+}
+
+export async function savePosition(pos: Position, key = articleKey()): Promise<void> {
+  const all = await loadAll();
+  all[key] = pos;
+  const keys = Object.keys(all);
+  if (keys.length > MAX_ENTRIES) {
+    keys.sort((a, b) => all[a].at - all[b].at).slice(0, keys.length - MAX_ENTRIES).forEach((k) => delete all[k]);
+  }
+  await chrome.storage.local.set({ [KEY]: all });
 }
 
 const KEY = 'positions';
@@ -100,16 +155,18 @@ export class ResumeTracker {
     scroller.addEventListener('scroll', () => this.scheduleSave(), { passive: true });
   }
 
-  // Returns the saved progress (0-100) if we jumped there, or null.
-  async restore(): Promise<number | null> {
-    const pos = (await loadAll())[this.key];
-    if (!pos || pos.pct < 3 || pos.pct > 97) return null;
-    const el = this.blocks[pos.block];
+  // Jumps to where you paused (in reading view or on the page) and returns
+  // that paragraph and the saved progress, or null.
+  async restore(): Promise<{ el: HTMLElement; pct: number } | null> {
+    const pos = await loadPosition(this.key);
+    if (!worthResuming(pos)) return null;
+    const byText = findBySnippet(this.blocks, pos.text);
+    const el = byText ?? (pos.block >= 0 ? this.blocks[pos.block] : undefined);
     if (!el) return null;
     const sTop = this.scroller.getBoundingClientRect().top;
     const r = el.getBoundingClientRect();
-    this.scroller.scrollTop += r.top - sTop + r.height * pos.offset - 56;
-    return pos.pct;
+    this.scroller.scrollTop += r.top - sTop + r.height * (byText || pos.block >= 0 ? pos.offset : 0) - 56;
+    return { el, pct: pos.pct };
   }
 
   async forget(): Promise<void> {
@@ -142,12 +199,6 @@ export class ResumeTracker {
     const max = Math.max(1, s.scrollHeight - s.clientHeight);
     const pct = Math.round((s.scrollTop / max) * 100);
 
-    const all = await loadAll();
-    all[this.key] = { block, offset, pct, at: Date.now() };
-    const keys = Object.keys(all);
-    if (keys.length > MAX_ENTRIES) {
-      keys.sort((a, b) => all[a].at - all[b].at).slice(0, keys.length - MAX_ENTRIES).forEach((k) => delete all[k]);
-    }
-    await chrome.storage.local.set({ [KEY]: all });
+    await savePosition({ block, offset, pct, at: Date.now(), text: snippet(this.blocks[block]) }, this.key);
   }
 }

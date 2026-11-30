@@ -277,9 +277,13 @@ try {
   await page.waitForTimeout(400);
   const after = await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
-    return { top: root.querySelector('.lucid-scroller').scrollTop, toast: root.querySelector('.lucid-toast')?.textContent ?? '' };
+    return {
+      top: root.querySelector('.lucid-scroller').scrollTop, toast: root.querySelector('.lucid-toast')?.textContent ?? '',
+      marked: root.querySelectorAll('.lucid-body .lucid-paused').length, outline: root.querySelector('.lucid-map-paused')?.textContent ?? '',
+    };
   });
-  check(Math.abs(after.top - before) < 80 && /Resumed/.test(after.toast), `reopening resumes position (${Math.round(before)} -> ${Math.round(after.top)}, "${after.toast}")`);
+  check(Math.abs(after.top - before) < 80 && /where you paused/.test(after.toast), `reopening resumes position (${Math.round(before)} -> ${Math.round(after.top)}, "${after.toast}")`);
+  check(after.marked === 1 && after.outline === 'Paused here', `the paused paragraph is marked, and the outline says "Paused here" (${after.marked}, ${after.outline})`);
   await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-toast button')].find((b) => /top/.test(b.textContent)).click());
   await page.waitForTimeout(300);
   await send({ type: 'lucid:close' });
@@ -936,6 +940,57 @@ try {
   const na = await sendTo(url + 'nonarticle.html', { type: 'lucid:open' });
   check(!na.ok && /Couldn't find an article/.test(na.error) && !(await page3.$('#lucid-reader-host')), `non-article page gives a clear message (${na.error})`);
   await page3.close();
+
+  // --- Where you paused, on the page itself (outside reading view) ---
+  {
+    const purl = url + 'article.html';
+    const injectInto = (pageUrl) => sw.evaluate(async (pageUrl) => {
+      const tab = (await chrome.tabs.query({})).find((t) => t.url === pageUrl);
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
+    }, pageUrl);
+    const p4 = await ctx.newPage();
+    await p4.setViewportSize({ width: 1100, height: 700 });
+    await p4.goto(purl);
+    await injectInto(purl);
+    const target = await p4.evaluate(() => {
+      const ps = [...document.querySelectorAll('article p, main p, p')].filter((p) => p.textContent.trim().length > 40);
+      const p = ps[Math.floor(ps.length / 2)];
+      window.scrollTo(0, p.getBoundingClientRect().top + scrollY - 80);
+      return p.textContent.replace(/\s+/g, ' ').trim().slice(0, 80);
+    });
+    await p4.waitForTimeout(1200);
+    const saved = await sw.evaluate(async (k) => (await chrome.storage.local.get('positions')).positions?.[k], purl);
+    check(saved?.text === target && saved.block === -1 && saved.pct > 3, `scrolling the page itself remembers the paragraph (${saved?.pct}%, "${saved?.text?.slice(0, 30)}")`);
+    await p4.close();
+
+    const p5 = await ctx.newPage();
+    await p5.setViewportSize({ width: 1100, height: 700 });
+    await p5.goto(purl);
+    await injectInto(purl);
+    await p5.waitForTimeout(1000);
+    const prompt = await p5.evaluate(() => document.getElementById('lucid-pause-host')?.shadowRoot.textContent.replace(/\s+/g, ' ') ?? '');
+    check(/You paused here last time/.test(prompt) && /Continue reading/.test(prompt), `coming back offers "Continue reading" (${prompt.slice(0, 90)})`);
+    await p5.screenshot({ path: 'test-results/pause-prompt.png' });
+    await p5.evaluate(() => document.getElementById('lucid-pause-host').shadowRoot.querySelector('.go').click());
+    await p5.waitForTimeout(1200);
+    const landed = await p5.evaluate((t) => {
+      const p = [...document.querySelectorAll('p')].find((x) => x.textContent.replace(/\s+/g, ' ').trim().startsWith(t.slice(0, 40)));
+      const r = p.getBoundingClientRect();
+      return { top: Math.round(r.top), anim: p.getAnimations().length, prompt: !!document.getElementById('lucid-pause-host') };
+    }, target);
+    check(landed.top > 0 && landed.top < 250 && landed.anim > 0 && !landed.prompt, `"Continue reading" scrolls to the paragraph and tints it (${JSON.stringify(landed)})`);
+    // Reading view picks up the same spot.
+    await p5.evaluate(() => window.scrollTo(0, 0));
+    const opened = await sendTo(purl, { type: 'lucid:open' });
+    await p5.waitForTimeout(600);
+    const inReader = await p5.evaluate(() => {
+      const root = document.getElementById('lucid-reader-host').shadowRoot;
+      const m = root.querySelector('.lucid-body .lucid-paused');
+      return { text: m?.textContent.replace(/\s+/g, ' ').trim().slice(0, 80), top: m && Math.round(m.getBoundingClientRect().top) };
+    });
+    check(opened.ok && inReader.text === target && inReader.top < 300, `reading view opens at the paragraph you paused at on the page (${JSON.stringify(inReader)})`);
+    await p5.close();
+  }
 
   // Popup renders without errors.
   const popup = await ctx.newPage();

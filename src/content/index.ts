@@ -3,6 +3,7 @@ import { extractArticle } from './extract';
 import { applyPreset, closeOverlay, currentPresetId, isOpen, openOverlay } from './overlay';
 import { isRulerOn, setRuler } from './ruler';
 import { showDock } from './dock';
+import { startPageResume } from './pause';
 
 declare global {
   interface Window { __lucidLoaded?: boolean }
@@ -14,6 +15,7 @@ export function install(): boolean {
   if (window.__lucidLoaded) return false;
   window.__lucidLoaded = true;
   void showDock();
+  startPageResume();
   chrome.runtime.onMessage.addListener((req: LucidRequest, _sender, sendResponse) => {
     handle(req).then(sendResponse);
     return true; // async response

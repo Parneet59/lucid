@@ -3,7 +3,8 @@ import { READER_CSS } from './styles';
 import { buildControls, typographyVars, type ControlsState } from './controls';
 import { addWordAnchors, ParagraphFocus } from './aids';
 import { ensureFonts } from './fonts';
-import { ArticleMap, ResumeTracker } from './nav';
+import { ArticleMap, flash, ResumeTracker } from './nav';
+import { hidePausePrompt, readerClosed } from './pause';
 import { h } from './dom';
 import { raiseRuler } from './ruler';
 import { SelectionTools } from './selection';
@@ -89,9 +90,18 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   resume = new ResumeTracker(scroller, body);
   const r = resume;
   // Wait a frame so fonts/layout settle before measuring.
+  hidePausePrompt();
+  const m = map;
   requestAnimationFrame(async () => {
-    const pct = await r.restore();
-    if (pct !== null && isOpen()) showResumeToast(scroller, pct, r);
+    const at = await r.restore();
+    if (!at || !isOpen()) return;
+    // Show where you paused: a mark beside the paragraph, a brief tint,
+    // and "Paused here" in the outline.
+    at.el.classList.add('lucid-paused');
+    at.el.title = 'You paused here last time';
+    flash(at.el);
+    m.markPaused(at.el, at.pct);
+    showResumeToast(scroller, at.pct, r, () => { at.el.classList.remove('lucid-paused'); at.el.removeAttribute('title'); m.clearPaused(); });
   });
 
   // Keep presets in sync if they change elsewhere (popup, another tab).
@@ -155,6 +165,7 @@ export function closeOverlay(): void {
   focus = null;
   document.documentElement.style.overflow = savedOverflow;
   window.removeEventListener('keydown', onKeyDown, true);
+  readerClosed();
   window.scrollTo(0, savedScrollY);
   uiChanged();
 }
@@ -199,12 +210,12 @@ function onPageHide(): void {
   resume?.saveNow();
 }
 
-function showResumeToast(scroller: HTMLElement, pct: number, r: ResumeTracker): void {
+function showResumeToast(scroller: HTMLElement, pct: number, r: ResumeTracker, unmark: () => void): void {
   const toast = h('div', { class: 'lucid-toast', role: 'status' },
-    h('span', {}, `Resumed where you left off (${pct}%).`),
+    h('span', {}, `Back where you paused (${pct}%).`),
     h('button', {
       type: 'button',
-      onclick: () => { scroller.scrollTo({ top: 0 }); void r.forget(); toast.remove(); },
+      onclick: () => { scroller.scrollTo({ top: 0 }); void r.forget(); unmark(); toast.remove(); },
     }, 'Start from the top'),
     h('button', { type: 'button', 'aria-label': 'Dismiss', onclick: () => toast.remove() }, '×'),
   );

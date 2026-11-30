@@ -66,7 +66,7 @@ Providers are pluggable: see `src/background/providers/`.
 
 - **Outline & notes** in the dock (or **m**) opens a side panel with two tabs. **Outline** is the article map: every section heading, the one you're in highlighted, and how far through you are; click a heading to jump. **Highlights** lists this article's highlights and notes in reading order; click one to jump to it. **Esc** closes the panel.
 - A thin progress bar under the top bar shows how far you've read.
-- **Resume:** Lucid remembers where you were in each article on this computer. Reopen it and you land back there, with a **Start from the top** option.
+- **Where you paused:** Lucid remembers the paragraph you were reading in each article on this computer, in reading view and on the page itself. Reopen reading view and you land back there: the paragraph gets a brief tint and a mark beside it, the outline shows **Paused here**, and **Start from the top** forgets it. Come back to the page itself and a small prompt says where you paused, with **Continue reading** to jump there. On the page this works wherever Lucid is running: on every site if **Show the dock on every site** is on, otherwise once you've used Lucid on that tab.
 
 ### Reading aids (in the Aa panel, saved with presets)
 
