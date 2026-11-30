@@ -2,7 +2,7 @@ import { h } from './dom';
 import { onUiChange } from './events';
 import { ICONS } from './icons';
 import { extractArticle } from './extract';
-import { applyPreset, closeOverlay, currentPresetId, isOpen, isSideOpen, isTypographyOpen, openOverlay, toggleSide, toggleTypography } from './overlay';
+import { applyPreset, closeOverlay, currentPresetId, isOpen, isSideOpen, isTypographyOpen, listenState, openOverlay, toggleListen, toggleSide, toggleTypography } from './overlay';
 import { isRulerOn, setRuler } from './ruler';
 import { loadSettings, onSettingsChanged, presetForHost, type Settings } from '../shared/settings';
 
@@ -259,6 +259,15 @@ function list(): Item[] {
     { key: 'read', name: open ? 'Turn reading view off' : 'Reading view', hint: 'Alt+Shift+R', icon: ICONS.read, on: () => isOpen(),
       run: async () => { if (isOpen()) closeOverlay(); else await openWith(currentPreset()); } },
     { key: 'preset', name: 'Presets', icon: ICONS.presets, run: () => togglePresetMenu() },
+    { key: 'listen', name: listenState() === 'playing' ? 'Pause reading aloud' : listenState() === 'paused' ? 'Resume reading aloud' : 'Listen to the article',
+      icon: listenState() === 'playing' ? ICONS.pause : ICONS.listen, on: () => listenState() !== null,
+      run: async () => {
+        if (!isOpen()) {
+          await openWith(currentPreset());
+          await new Promise((r) => window.setTimeout(r, 350)); // let it return to where you paused
+        }
+        toggleListen();
+      } },
     { key: 'ruler', name: isRulerOn() ? 'Turn line guide off' : 'Line guide', hint: 'Alt+Shift+L', icon: ICONS.guide, on: () => isRulerOn(),
       run: () => setRuler(!isRulerOn()) },
     { key: 'aa', name: 'Text settings', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),

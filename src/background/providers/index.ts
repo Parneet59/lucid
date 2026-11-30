@@ -38,6 +38,13 @@ Answer the reader's question about the selected text.
 - Translate the selection into the requested language. Output only the translation.
 - Keep names, numbers, and formatting. Use the context only to choose the right sense of ambiguous words.
 - If the selection is already in the requested language, say so in one short line in that language.`,
+  keypoints: `You help someone skim an article before (or instead of) reading all of it.
+The article is given as numbered paragraphs like [12].
+Reply in exactly this plain-text format, nothing else:
+In brief: <one sentence, at most 30 words, with the article's main point>
+- <key point, one sentence> [n]
+Give 4 to 6 key points in the order they appear. End each with the number of the paragraph where the point is made, in square brackets.
+Use only what the article says; no opinions, no preamble.`,
   summarize: `${COMMON}
 Give the key points of the selected text as 2 to 5 short bullet points, each starting with "- ".
 - Keep the author's main claim and the key evidence; drop examples and asides.
@@ -55,6 +62,9 @@ function instruction(req: ExplainRequest): string {
 }
 
 export function userPrompt(req: ExplainRequest): string {
+  if (req.action === 'keypoints') {
+    return [`Article: ${req.title}`, `URL: ${req.url}`, '', '<article>', req.selection, '</article>', '', 'Give the key points.'].join('\n');
+  }
   return [
     `Article: ${req.title}`,
     `URL: ${req.url}`,

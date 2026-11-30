@@ -17,5 +17,10 @@ export const ICONS = {
   external: svg('<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'),
   close: svg('<path d="M17 7 7 17M7 7l10 10"/>'),
   check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
-  lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  listen: svg('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>'),
+  play: svg('<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>'),
+  pause: svg('<path d="M8 5v14M16 5v14" stroke-width="3"/>'),
+  prev: svg('<path d="M6 5v14"/><path d="M18 6v12l-9-6z" fill="currentColor"/>'),
+  next: svg('<path d="M18 5v14"/><path d="M6 6v12l9-6z" fill="currentColor"/>'),
+  spark: svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'),
 };

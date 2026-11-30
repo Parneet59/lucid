@@ -217,6 +217,39 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 mark.lucid-hl { background: #ffe58a; color: inherit; cursor: pointer; border-radius: 2px; }
 .lucid-scroller[data-theme="dark"] mark.lucid-hl { background: #6b5a1a; }
 mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
+.lucid-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: -16px 0 28px; }
+.lucid-acts .lucid-act {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px 7px 11px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-fg); font: 600 13px/1 var(--ui-font);
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.lucid-acts .lucid-act svg { width: 16px; height: 16px; }
+.lucid-acts .lucid-act:hover { background: var(--ui-hover); }
+.lucid-acts .lucid-act.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.lucid-keypoints {
+  margin: 0 0 32px; padding: 16px 18px 12px; border-radius: 14px; background: var(--ui-surface); color: var(--ui-fg);
+  border: 1px solid var(--ui-border); box-shadow: 0 6px 24px rgba(15,23,42,.06); font: 15px/1.55 var(--ui-font);
+}
+.lucid-keypoints[hidden] { display: none; }
+.lucid-kp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.lucid-kp-head strong { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--accent); }
+.lucid-kp-brief { margin: 0 0 8px; }
+.lucid-keypoints ul { margin: 0; padding-left: 1.1em; }
+.lucid-keypoints li { margin: 4px 0; }
+.lucid-kp-point { all: unset; cursor: pointer; border-radius: 4px; }
+.lucid-kp-point:hover, .lucid-kp-point:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.lucid-kp-foot { margin: 10px 0 0; font-size: 12px; color: var(--ui-muted); }
+.lucid-kp-redo { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; }
+.lucid-keypoints .lucid-muted { color: var(--ui-muted); margin: 0; }
+.lucid-player { gap: 4px; padding: 6px 8px; }
+.lucid-player .lucid-pbtn {
+  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--bar-fg); cursor: pointer;
+}
+.lucid-player .lucid-pbtn:hover { background: var(--bar-hover); }
+.lucid-player .lucid-pbtn[data-act="toggle"] { background: var(--accent); color: #fff; }
+.lucid-player .lucid-ptext { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+.lucid-player .lucid-pcount { opacity: .7; }
 .lucid-reading { background: var(--accent-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--accent-soft); transition: background .3s ease; }
 
 /* ---------- AI cards ---------- */

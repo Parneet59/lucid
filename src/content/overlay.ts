@@ -9,7 +9,9 @@ import { h } from './dom';
 import { raiseRuler } from './ruler';
 import { SelectionTools } from './selection';
 import { SidePanel } from './sidepanel';
-import { uiChanged } from './events';
+import { onUiChange, uiChanged } from './events';
+import { KeyPoints } from './keypoints';
+import { ICONS } from './icons';
 import { raiseDock } from './dock';
 import { loadSettings, onSettingsChanged, presetById, presetForHost, type Typography } from '../shared/settings';
 
@@ -27,6 +29,8 @@ let resume: ResumeTracker | null = null;
 let tools: SelectionTools | null = null;
 let side: SidePanel | null = null;
 let panelEl: HTMLElement | null = null;
+let keyPoints: KeyPoints | null = null;
+let offUi: (() => void) | null = null;
 
 export function isOpen(): boolean {
   return host !== null && host.isConnected;
@@ -77,6 +81,22 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     e.preventDefault();
     openLightbox(scroller, img);
   });
+  // Listen and Key points, under the headline.
+  const t = tools;
+  keyPoints = new KeyPoints(scroller, body, article.title);
+  const kp = keyPoints;
+  const listenBtn = h('button', { type: 'button', class: 'lucid-act', 'data-act': 'listen', onclick: () => toggleListen() });
+  const kpBtn = h('button', { type: 'button', class: 'lucid-act', 'data-act': 'keypoints', onclick: () => { kp.toggle(); syncActs(); } });
+  kpBtn.innerHTML = `${ICONS.spark}<span>Key points</span>`;
+  const syncActs = () => {
+    const st = t.playerState();
+    listenBtn.innerHTML = `${st === 'playing' ? ICONS.pause : ICONS.listen}<span>${st === 'playing' ? 'Pause' : st === 'paused' ? 'Resume' : 'Listen'}</span>`;
+    listenBtn.classList.toggle('on', !!st);
+    kpBtn.classList.toggle('on', kp.isOpen());
+  };
+  syncActs();
+  offUi = onUiChange(syncActs);
+  body.before(h('div', { class: 'lucid-acts' }, listenBtn, kpBtn), kp.el);
   side = new SidePanel(scroller, map, tools.highlights, () => uiChanged());
   scroller.append(side.el);
 
@@ -124,6 +144,17 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   uiChanged();
 }
 
+// Whole-article read aloud: start, or pause/resume if already reading.
+export function toggleListen(): void {
+  if (!tools) return;
+  if (tools.isSpeaking()) tools.togglePause();
+  else tools.listen();
+}
+
+export function listenState(): 'playing' | 'paused' | null {
+  return tools?.playerState() ?? null;
+}
+
 export function isTypographyOpen(): boolean { return !!panelEl && !panelEl.hidden; }
 export function isSideOpen(): boolean { return !!side?.isOpen(); }
 
@@ -165,6 +196,10 @@ export function closeOverlay(): void {
   panelEl = null;
   tools?.destroy();
   tools = null;
+  keyPoints?.destroy();
+  keyPoints = null;
+  offUi?.();
+  offUi = null;
   window.removeEventListener('pagehide', onPageHide);
   host.remove();
   host = null;

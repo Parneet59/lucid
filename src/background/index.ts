@@ -80,7 +80,7 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener(async (req: ExplainRequest) => {
     const cfg = await loadExplainConfig();
     if (!cfg) {
-      send({ type: 'error', error: 'Add your API key in Lucid options to use Explain, Simplify, Ask, Translate and Summarize.', needsKey: true });
+      send({ type: 'error', error: 'Add your API key in Lucid options to use Explain, Simplify, Ask, Translate, Summarize and Key points.', needsKey: true });
       return;
     }
     if (req.action === 'translate') req.language = await loadTranslateTo();

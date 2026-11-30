@@ -2,14 +2,16 @@ import type { AiAction, ExplainEvent, ExplainRequest } from '../shared/explain';
 import { h } from './dom';
 import { Highlights } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
-import { RATES, saveVoiceSettings } from '../shared/voices';
+import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
+import { ICONS } from './icons';
+import { uiChanged } from './events';
 
 const MAX_SELECTION = 6000;
 const MAX_CONTEXT = 3000;
 const BLOCK = 'p, li, blockquote, h1, h2, h3, h4, h5, h6, dd, dt, td, th, figcaption, pre';
 
 const AI_LABEL: Record<AiAction, string> = {
-  explain: 'Explain', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize',
+  explain: 'Explain', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Key points',
 };
 
 // The toolbar that appears over selected text in the reader.
@@ -215,43 +217,135 @@ export class SelectionTools {
   readAloud(from: Range | undefined = this.pending?.range): void {
     if (!from) return;
     const queue = this.readingQueue(from);
-    if (!queue.length) return;
+    if (queue.length) this.startPlayer(queue);
+  }
+
+  // Listen to the whole article: from the paragraph at the top of the screen
+  // (or the start, if you haven't scrolled into it yet).
+  listen(): void {
+    const blocks = this.allBlocks();
+    const top = 80;
+    let i = blocks.findIndex((b) => b.getBoundingClientRect().bottom > top);
+    if (i < 0 || this.scroller.scrollTop < 120) i = 0;
+    const queue = blocks.slice(i).map((b) => ({ text: (b.textContent ?? '').replace(/\s+/g, ' ').trim(), block: b as HTMLElement | null })).filter((q) => q.text);
+    if (queue.length) this.startPlayer(queue);
+  }
+
+  // 'playing' | 'paused' | null, for the dock and the Listen button.
+  playerState(): 'playing' | 'paused' | null {
+    if (!this.speaking) return null;
+    return this.playing ? 'playing' : 'paused';
+  }
+
+  togglePause(): void {
+    if (!this.speaking) return;
+    if (this.playing) this.pausePlayer(); else this.runPlayer();
+  }
+
+  private queue: { text: string; block: HTMLElement | null }[] = [];
+  private index = 0;
+  private playing = false;
+  private runToken = 0;
+  private playerUi: { label: HTMLElement; count: HTMLElement; toggle: HTMLButtonElement; speed: HTMLSelectElement } | null = null;
+
+  private startPlayer(queue: { text: string; block: HTMLElement | null }[]): void {
     this.stopReading();
     this.clearSelection();
-    const label = h('span', {}, 'Reading aloud…');
+    this.queue = queue;
+    this.index = 0;
+    const icon = (svg: string, label: string, act: string, fn: () => void) => {
+      const b = h('button', { type: 'button', class: 'lucid-pbtn', 'data-act': act, 'aria-label': label, title: label, onclick: fn }) as HTMLButtonElement;
+      b.innerHTML = svg;
+      return b;
+    };
+    const label = h('span', { class: 'lucid-plabel' }, 'Reading aloud…');
+    const count = h('span', { class: 'lucid-pcount' });
     const speed = h('select', { class: 'lucid-speed', 'aria-label': 'Speed', title: 'Speed' }) as HTMLSelectElement;
     for (const r of RATES) speed.append(h('option', { value: String(r) }, `${r}×`));
-    const toast = h('div', { class: 'lucid-toast lucid-speaking', role: 'status' },
-      label, speed,
-      h('button', { type: 'button', title: 'Choose a voice', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Voice'),
-      h('button', { type: 'button', onclick: () => this.stopReading() }, 'Stop'),
+    speed.addEventListener('change', () => {
+      const rate = Number(speed.value);
+      this.speaker?.setRate(rate);
+      void saveVoiceSettings({ rate });
+    });
+    const toggle = icon(ICONS.pause, 'Pause', 'toggle', () => this.togglePause());
+    const toast = h('div', { class: 'lucid-toast lucid-speaking lucid-player', role: 'region', 'aria-label': 'Read aloud' },
+      icon(ICONS.prev, 'Previous paragraph', 'prev', () => this.skip(-1)),
+      toggle,
+      icon(ICONS.next, 'Next paragraph', 'next', () => this.skip(1)),
+      h('span', { class: 'lucid-ptext' }, label, count),
+      speed,
+      h('button', { type: 'button', class: 'lucid-pvoice', title: 'Choose a voice', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Voice'),
+      h('button', { type: 'button', class: 'lucid-pstop', 'data-act': 'stop', 'aria-label': 'Stop', title: 'Stop', onclick: () => this.stopReading() }, 'Stop'),
     );
     toast.dataset.queue = String(queue.length);
     this.speaking = toast;
+    this.playerUi = { label, count, toggle, speed };
     this.scroller.append(toast);
-    this.markReading(queue[0].block);
+    void loadVoiceSettings().then((v) => { speed.value = String(RATES.includes(v.rate) ? v.rate : 1); });
+    this.runPlayer();
+  }
 
+  private updatePlayer(): void {
+    const ui = this.playerUi;
+    if (!ui || !this.speaking) return;
+    ui.count.textContent = ` · ${this.index + 1} of ${this.queue.length}`;
+    ui.toggle.innerHTML = this.playing ? ICONS.pause : ICONS.play;
+    ui.toggle.setAttribute('aria-label', this.playing ? 'Pause' : 'Resume');
+    ui.toggle.title = this.playing ? 'Pause' : 'Resume';
+    this.speaking.dataset.state = this.playing ? 'playing' : 'paused';
+    uiChanged();
+  }
+
+  private pausePlayer(): void {
+    this.runToken++;
+    this.playing = false;
+    this.speaker?.stop();
+    this.speaker = null;
+    if (this.playerUi) this.playerUi.label.textContent = 'Paused';
+    this.updatePlayer();
+  }
+
+  // Moves a paragraph back or forward; keeps playing if it was.
+  private skip(d: number): void {
+    if (!this.speaking) return;
+    this.index = Math.max(0, Math.min(this.queue.length - 1, this.index + d));
+    if (this.playing) {
+      this.runToken++;
+      this.speaker?.stop();
+      this.speaker = null;
+      this.runPlayer();
+    } else {
+      this.markReading(this.queue[this.index].block);
+      this.updatePlayer();
+    }
+  }
+
+  // Plays from the current paragraph. Pausing restarts that paragraph on resume.
+  private runPlayer(): void {
+    const toast = this.speaking;
+    if (!toast || !this.playerUi) return;
+    const token = ++this.runToken;
+    const { label } = this.playerUi;
+    this.playing = true;
+    this.markReading(this.queue[this.index]?.block ?? null);
+    this.updatePlayer();
     const lang = document.documentElement.lang || navigator.language;
     void (async () => {
       let speaker: Speaker;
       try { speaker = await createSpeaker(lang); } catch (err) { label.textContent = (err as Error).message; return; }
-      if (this.speaking !== toast) { speaker.stop(); return; }
+      if (this.runToken !== token || this.speaking !== toast) { speaker.stop(); return; }
       this.speaker = speaker;
       label.textContent = `Reading aloud · ${speaker.label}`;
       toast.dataset.voice = speaker.label;
-      speed.value = String(RATES.includes(speaker.rate) ? speaker.rate : 1);
-      speed.addEventListener('change', () => {
-        const rate = Number(speed.value);
-        speaker.setRate(rate);
-        void saveVoiceSettings({ rate });
-      });
-      for (let i = 0; i < queue.length; i++) {
-        if (this.speaking !== toast) return;
-        this.markReading(queue[i].block);
+      for (let i = this.index; i < this.queue.length; i++) {
+        if (this.runToken !== token) return;
+        this.index = i;
+        this.markReading(this.queue[i].block);
+        this.updatePlayer();
         try {
-          await speaker.speak(queue[i].text, queue[i + 1]?.text);
+          await speaker.speak(this.queue[i].text, this.queue[i + 1]?.text);
         } catch (err) {
-          if (this.speaking !== toast) return;
+          if (this.runToken !== token) return;
           // Say why instead of silently vanishing (no voices, bad key, ...).
           label.textContent = (err as Error).message;
           if (err instanceof SpeakError && err.needsKey) {
@@ -262,8 +356,12 @@ export class SelectionTools {
           return;
         }
       }
-      if (this.speaking === toast) this.stopReading();
+      if (this.runToken === token && this.speaking === toast) this.stopReading();
     })();
+  }
+
+  private allBlocks(): HTMLElement[] {
+    return [...this.body.querySelectorAll<HTMLElement>(BLOCK)].filter((el) => !el.parentElement?.closest(BLOCK));
   }
 
   private readingQueue(from: Range): { text: string; block: HTMLElement | null }[] {
@@ -279,7 +377,7 @@ export class SelectionTools {
     const out: { text: string; block: HTMLElement | null }[] = [];
     const first = rest.toString().replace(/\s+/g, ' ').trim();
     if (first) out.push({ text: first, block });
-    const all = [...this.body.querySelectorAll<HTMLElement>(BLOCK)].filter((el) => !el.parentElement?.closest(BLOCK));
+    const all = this.allBlocks();
     for (const el of all.slice(all.indexOf(block) + 1)) {
       const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
       if (t) out.push({ text: t, block: el });
@@ -297,14 +395,19 @@ export class SelectionTools {
   }
 
   stopReading(): void {
+    this.runToken++;
+    this.playing = false;
     this.speaker?.stop();
     this.speaker = null;
+    const was = !!this.speaking;
     if (this.speaking) {
       speechSynthesis.cancel();
       this.speaking.remove();
       this.speaking = null;
     }
+    this.playerUi = null;
     this.markReading(null);
+    if (was) uiChanged();
   }
 
   private toast(msg: string): void {

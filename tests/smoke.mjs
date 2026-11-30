@@ -415,14 +415,19 @@ try {
   check(!!stillOpen, 'Esc closes the explain card before the reader');
 
   let apiRequest = null;
+  let apiCalls = 0;
   await ctx.route('https://api.anthropic.com/**', async (route) => {
     apiRequest = { url: route.request().url(), headers: await route.request().allHeaders(), body: route.request().postDataJSON() };
+    apiCalls++;
     const ev = (type, data) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+    const kp = /numbered paragraphs/.test(apiRequest.body.system ?? '');
+    const parts = kp
+      ? ['In brief: Calm reading helps you focus.\n- The web is full of ', 'distractions [1]\n- Ads pull attention away [4]\n- Sidebars add noise [8]\n- A reader view fixes it [15]\n']
+      : ['It means the web ', 'is noisy.'];
     const body = [
       ev('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, usage: { input_tokens: 10, output_tokens: 0 } } }),
       ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }),
-      ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: 'It means the web ' } }),
-      ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: 'is noisy.' } }),
+      ...parts.map((text) => ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text } })),
       ev('content_block_stop', { index: 0 }),
       ev('message_delta', { delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 6 } }),
       ev('message_stop', {}),
@@ -483,6 +488,45 @@ try {
   const readerAfterTyping = !!(await page.$('#lucid-reader-host'));
   check(readerAfterTyping, 'typing a question does not trigger reader shortcuts');
   await page.keyboard.press('Escape');
+
+  // Key points for the whole article, under the headline.
+  {
+    const calls0 = apiCalls;
+    await shadow(() => {
+      const root = document.getElementById('lucid-reader-host').shadowRoot;
+      root.querySelector('.lucid-scroller').scrollTop = 0;
+      root.querySelector('.lucid-act[data-act="keypoints"]').click();
+    });
+    await page.waitForTimeout(900);
+    const kp = await shadow(() => {
+      const root = document.getElementById('lucid-reader-host').shadowRoot;
+      const el = root.querySelector('.lucid-keypoints');
+      return { open: !el.hidden, brief: el.querySelector('.lucid-kp-brief')?.textContent, points: [...el.querySelectorAll('li')].map((li) => li.textContent), links: el.querySelectorAll('.lucid-kp-point').length };
+    });
+    check(kp.open && /^In brief: Calm reading helps you focus\./.test(kp.brief ?? '') && kp.points.length === 4 && kp.points[0] === 'The web is full of distractions',
+      `Key points shows "In brief" and bullets (${JSON.stringify(kp)})`);
+    check(/numbered paragraphs/.test(apiRequest.body.system) && /\[1\] The problem\n\[2\] Paragraph 1\./.test(apiRequest.body.messages[0].content) && /<article>/.test(apiRequest.body.messages[0].content),
+      'Key points sends the whole article as numbered paragraphs');
+    await page.screenshot({ path: 'test-results/reader-keypoints.png' });
+    await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-kp-point')[2].click());
+    await page.waitForTimeout(900);
+    const jumped = await shadow(() => {
+      const root = document.getElementById('lucid-reader-host').shadowRoot;
+      const blocks = [...root.querySelectorAll('.lucid-body p, .lucid-body h2, .lucid-body li, .lucid-body pre')];
+      const p8 = [...root.querySelectorAll('.lucid-body p')].find((p) => p.textContent.startsWith('Paragraph 7.'));
+      return { top: Math.round(p8.getBoundingClientRect().top), n: blocks.length };
+    });
+    check(jumped.top > 0 && jumped.top < 250, `a key point jumps to its paragraph (${JSON.stringify(jumped)})`);
+    await shadow(() => {
+      const root = document.getElementById('lucid-reader-host').shadowRoot;
+      root.querySelector('.lucid-act[data-act="keypoints"]').click();
+      root.querySelector('.lucid-act[data-act="keypoints"]').click();
+    });
+    await page.waitForTimeout(400);
+    const again = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-keypoints li').length);
+    check(again === 4 && apiCalls === calls0 + 1, `key points are saved for the article; reopening doesn't call the AI again (${apiCalls - calls0} call)`);
+    await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-act[data-act="keypoints"]').click());
+  }
 
   // More menu: Summarize, Copy as quote.
   await selectP(2, 0, 60);
@@ -664,6 +708,53 @@ try {
   await page.waitForTimeout(800);
   check(ttsCalls.length <= afterStop + 1 && !(await shadow(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-speaking'))), 'Esc stops premium reading');
 
+  // Listen to the whole article, with a player: pause/play, skip, speed.
+  {
+    const player = () => shadow(() => {
+      const root = document.getElementById('lucid-reader-host').shadowRoot;
+      const t = root.querySelector('.lucid-player');
+      const blocks = [...root.querySelectorAll('.lucid-body p, .lucid-body h2, .lucid-body li, .lucid-body pre')];
+      return {
+        shown: !!t, state: t?.dataset.state, count: t?.querySelector('.lucid-pcount')?.textContent ?? '',
+        reading: root.querySelector('.lucid-reading')?.textContent.slice(0, 12) ?? null,
+        btn: root.querySelector('.lucid-act[data-act="listen"]')?.textContent,
+        controls: t ? [...t.querySelectorAll('[data-act]')].map((b) => b.dataset.act).join(',') : '', speed: !!t?.querySelector('.lucid-speed'),
+      };
+    });
+    const pclick = (act) => shadow((act) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-player [data-act="${act}"]`).click(), act);
+    await shadow(() => {
+      const root = document.getElementById('lucid-reader-host').shadowRoot;
+      root.querySelector('.lucid-scroller').scrollTop = 0;
+      root.querySelector('.lucid-act[data-act="listen"]').click();
+    });
+    await page.waitForTimeout(300);
+    const l1 = await player();
+    check(l1.shown && l1.state === 'playing' && l1.btn === 'Pause' && l1.controls === 'prev,toggle,next,stop' && l1.speed && /^ · 1 of \d+/.test(l1.count),
+      `Listen reads the whole article from the top with a player (${JSON.stringify(l1)})`);
+    await page.waitForTimeout(1200);
+    const l2 = await player();
+    check(parseInt(l2.count.slice(3)) > 1, `it moves through the article, highlighting each paragraph (${l2.count}, "${l2.reading}")`);
+    await page.screenshot({ path: 'test-results/reader-listen.png' });
+    await pclick('toggle');
+    await page.waitForTimeout(150);
+    const callsAtPause = ttsCalls.length;
+    const l3 = await player();
+    await page.waitForTimeout(800);
+    check(l3.state === 'paused' && l3.btn === 'Resume' && ttsCalls.length <= callsAtPause + 1, `pause stops it and the button says Resume (${l3.state}, ${l3.btn})`);
+    await pclick('next');
+    await page.waitForTimeout(100);
+    const l4 = await player();
+    check(parseInt(l4.count.slice(3)) === parseInt(l3.count.slice(3)) + 1 && l4.state === 'paused', `skip moves to the next paragraph (${l3.count} -> ${l4.count})`);
+    await pclick('toggle');
+    await page.waitForTimeout(400);
+    const l5 = await player();
+    check(l5.state === 'playing' && ttsCalls.length > callsAtPause + 1, `play resumes from there (${l5.count})`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    const l6 = await player();
+    check(!l6.shown && l6.btn === 'Listen', 'Esc stops listening');
+  }
+
   // A rejected key says so in the toast.
   openaiStatus = 401;
   await sw.evaluate(() => chrome.storage.local.set({ voice: { voice: 'openai:onyx', rate: 1 } }));
@@ -788,7 +879,7 @@ try {
   let d1 = await dockState();
   const dotTip2 = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.tip').textContent);
   check(!hoverOnly.expanded && /^Expand toolbar/.test(dotTip), `hovering alone doesn't expand; the dot says "Expand toolbar" (${dotTip})`);
-  check(d1.expanded && /^Collapse toolbar/.test(dotTip2) && d1.items.join(',') === 'read,preset,ruler,aa,panel,settings,hide', `clicking the dot expands the toolbar (${d1.items.join(',')})`);
+  check(d1.expanded && /^Collapse toolbar/.test(dotTip2) && d1.items.join(',') === 'read,preset,listen,ruler,aa,panel,settings,hide', `clicking the dot expands the toolbar (${d1.items.join(',')})`);
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="read"]').click());
   await page.waitForTimeout(300);
   d1 = await dockState();
