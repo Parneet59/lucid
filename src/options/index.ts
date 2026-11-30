@@ -68,6 +68,22 @@ async function initLang(): Promise<void> {
   sel.addEventListener('change', () => void saveTranslateTo(sel.value));
 }
 
+// Side nav: one section at a time; remembers the last one.
+function initNav(): void {
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('nav.side [data-pane]')];
+  const show = (id: string) => {
+    for (const b of buttons) { const on = b.dataset.pane === id; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); }
+    document.querySelectorAll<HTMLElement>('.pane').forEach((p) => { p.hidden = p.id !== `pane-${id}`; });
+    try { localStorage.setItem('lucidPane', id); } catch { /* storage blocked */ }
+  };
+  for (const b of buttons) b.addEventListener('click', () => show(b.dataset.pane!));
+  let start = new URLSearchParams(location.search).get('pane');
+  try { start ??= localStorage.getItem('lucidPane'); } catch { /* storage blocked */ }
+  show(start && buttons.some((b) => b.dataset.pane === start) ? start : 'ai');
+  const v = document.getElementById('version');
+  if (v) v.textContent = chrome.runtime.getManifest().version;
+}
+
 // Embedded in the dock (options.html?embed=1#token): only when Lucid opened it.
 async function main(): Promise<void> {
   if (new URLSearchParams(location.search).has('embed')) {
@@ -79,6 +95,7 @@ async function main(): Promise<void> {
       return;
     }
   }
+  initNav();
   void init();
   void initLang();
   void initVoices();

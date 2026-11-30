@@ -1,4 +1,4 @@
-import { loadSettings, RULER_LIMITS, updateSettings, type RulerSettings } from '../shared/settings';
+import { loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type TintColor } from '../shared/settings';
 import { ALL_SITES, isDockEverywhere, setDockEverywhere } from '../shared/autoopen';
 import { requestOrigins } from './permissions';
 
@@ -10,6 +10,8 @@ export async function initGeneral(): Promise<void> {
   const mode = $<HTMLSelectElement>('g-guide-mode');
   const height = $<HTMLInputElement>('g-guide-height');
   const dim = $<HTMLInputElement>('g-guide-dim');
+  const color = $<HTMLSelectElement>('g-guide-color');
+  color.replaceChildren(...TINTS.map((t) => new Option(t.name, t.id)));
   const everywhere = $<HTMLInputElement>('g-dock-everywhere');
   const status = $<HTMLDivElement>('general-status');
 
@@ -21,6 +23,7 @@ export async function initGeneral(): Promise<void> {
     Object.assign(height, { min: RULER_LIMITS.height.min, max: RULER_LIMITS.height.max, step: RULER_LIMITS.height.step, value: s.ruler.height });
     $('g-guide-height-out').textContent = `${s.ruler.height}px`;
     dim.checked = s.ruler.dim;
+    color.value = s.ruler.color;
   };
   render();
   everywhere.checked = await isDockEverywhere();
@@ -30,6 +33,7 @@ export async function initGeneral(): Promise<void> {
   mode.addEventListener('change', () => void setGuide({ mode: mode.value as RulerSettings['mode'] }));
   height.addEventListener('input', () => void setGuide({ height: Number(height.value) }));
   dim.addEventListener('change', () => void setGuide({ dim: dim.checked }));
+  color.addEventListener('change', () => void setGuide({ color: color.value as TintColor }));
   everywhere.addEventListener('change', async () => {
     const on = everywhere.checked;
     if (on) {

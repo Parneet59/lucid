@@ -1,5 +1,5 @@
 import { uiChanged } from './events';
-import { DEFAULT_RULER, loadSettings, onSettingsChanged, type RulerSettings } from '../shared/settings';
+import { DEFAULT_RULER, loadSettings, onSettingsChanged, tintRgb, type RulerSettings } from '../shared/settings';
 
 // Line guide (the reading ruler): a soft highlighted band across the window. It sits in its own
 // shadow host above everything (the page and the reading view) and ignores the
@@ -22,9 +22,10 @@ const CSS = `
 .band {
   position: fixed; left: 0; right: 0; top: 0; pointer-events: none; will-change: transform;
   /* soft edges, like a highlighter swipe */
+  --c: 255, 226, 90;
   background: linear-gradient(to bottom,
-    rgba(255, 240, 120, 0) 0%, rgba(255, 240, 120, .55) 22%,
-    rgba(255, 240, 120, .55) 78%, rgba(255, 240, 120, 0) 100%);
+    rgba(var(--c), 0) 0%, rgba(var(--c), .55) 22%,
+    rgba(var(--c), .55) 78%, rgba(var(--c), 0) 100%);
   transition: height .15s ease;
 }
 .band.dim { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .28); }
@@ -86,6 +87,7 @@ function place(): void {
   const centre = opts.mode === 'follow' ? mouseY : (window.innerHeight * opts.position) / 100;
   band.style.height = `${opts.height}px`;
   band.classList.toggle('dim', opts.dim);
+  band.style.setProperty('--c', tintRgb(opts.color));
   targetY = centre - opts.height / 2;
   // First show, or a fixed band: jump straight there.
   if (currentY === null || opts.mode === 'fixed') {

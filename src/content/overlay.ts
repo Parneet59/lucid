@@ -5,10 +5,12 @@ import { addWordAnchors, ParagraphFocus } from './aids';
 import { ensureFonts } from './fonts';
 import { ArticleMap, flash, ResumeTracker } from './nav';
 import { hidePausePrompt, readerClosed } from './pause';
+import { closePagePanel } from './pagepanel';
 import { h } from './dom';
 import { raiseRuler } from './ruler';
 import { SelectionTools } from './selection';
 import { SidePanel } from './sidepanel';
+import { HL_LIST_CSS } from './hllist';
 import { onUiChange, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { ICONS } from './icons';
@@ -50,7 +52,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   // Everything lives in a shadow root so page CSS can't leak in and ours can't leak out.
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
   const root = host.attachShadow({ mode: 'open' });
-  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS }));
+  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + HL_LIST_CSS }));
 
   const scroller = document.createElement('div');
   scroller.className = 'lucid-scroller';
@@ -98,7 +100,8 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   offUi = onUiChange(syncActs);
   body.before(h('div', { class: 'lucid-acts' }, listenBtn, kpBtn), kp.el);
   side = new SidePanel(scroller, map, tools.highlights, () => uiChanged());
-  scroller.append(side.el);
+  scroller.append(side.el, side.handle);
+  void side.restore();
 
   document.documentElement.appendChild(host);
   raiseDock();
@@ -119,6 +122,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   const r = resume;
   // Wait a frame so fonts/layout settle before measuring.
   hidePausePrompt();
+  closePagePanel();
   const m = map;
   requestAnimationFrame(async () => {
     const at = await r.restore();
@@ -333,9 +337,9 @@ function onKeyDown(e: KeyboardEvent): void {
     if (closeLightbox()) return;
     // Esc closes the innermost thing first.
     if (tools?.hasCard()) tools.closeCard();
+    else if (tools?.dismissBar()) return;
     else if (tools?.isSpeaking()) tools.stopReading();
     else if (isTypographyOpen()) toggleTypography(false);
-    else if (isSideOpen()) toggleSide(false);
     else closeOverlay();
     return;
   }

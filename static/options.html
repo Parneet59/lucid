@@ -11,7 +11,7 @@
         --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.18); --hover: rgba(255,255,255,.07); color-scheme: dark; }
     }
     * { box-sizing: border-box; }
-    body { font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 620px; margin: 0 auto;
+    body { font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 860px; margin: 0 auto;
       padding: 32px 20px 64px; background: var(--bg); color: var(--fg); }
     h1 { font-size: 22px; margin: 0 0 20px; }
     h2 { font-size: 16px; margin: 32px 0 6px; }
@@ -46,11 +46,33 @@
     .embed h1 { display: none; }
     .embed h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 4px; }
     .embed h3 { font-size: 13px; }
+    .layout { display: grid; grid-template-columns: 170px 1fr; gap: 24px; align-items: start; }
+    nav.side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; }
+    nav.side button { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 9px; color: var(--muted); font-weight: 500; font-size: 13px; }
+    nav.side button:hover { background: var(--hover); color: var(--fg); }
+    nav.side button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .pane[hidden] { display: none; }
+    .pane > h2:first-child { margin-top: 4px; }
+    .embed .layout { grid-template-columns: 112px 1fr; gap: 12px; }
+    .embed nav.side { top: 8px; padding-top: 8px; }
+    .embed nav.side button { padding: 7px 8px; font-size: 12px; }
+    .embed .pane > h2:first-child { margin-top: 12px; }
+    @media (max-width: 520px) { .layout { grid-template-columns: 1fr; } nav.side { position: static; flex-direction: row; flex-wrap: wrap; } }
   </style>
 </head>
 <body>
   <h1>Lucid settings</h1>
-
+  <div class="layout">
+    <nav class="side" aria-label="Settings sections">
+      <button type="button" data-pane="ai">AI keys</button>
+      <button type="button" data-pane="voice">Voice</button>
+      <button type="button" data-pane="lang">Language</button>
+      <button type="button" data-pane="reading">Reading defaults</button>
+      <button type="button" data-pane="dock">Dock</button>
+      <button type="button" data-pane="about">About</button>
+    </nav>
+    <main>
+    <section class="pane" id="pane-ai">
   <h2>AI on selected text</h2>
   <p class="note">Select text in reading view to use <b>Explain</b> (e), <b>Simplify</b> (s), <b>Ask</b> (a), <b>Translate</b> (t) and <b>Summarize</b> (under More). Lucid calls the AI provider directly with your own API key. You pay the provider for usage.</p>
 
@@ -71,6 +93,8 @@
   </div>
   <div id="status"></div>
 
+    </section>
+    <section class="pane" id="pane-voice">
   <h2>Read aloud</h2>
   <p class="note">Automatic picks the best voice this browser has for your language (Edge's Natural voices, then Chrome's Google voices, then the rest). Premium voices appear once you add a key below.</p>
   <label for="voice">Voice</label>
@@ -96,21 +120,43 @@
   </div>
   <div id="tts-status"></div>
 
+    </section>
+    <section class="pane" id="pane-lang">
   <h2>Translate</h2>
   <label for="lang">Translate selected text into</label>
   <select id="lang"></select>
   <p class="note">Saved as soon as you change it.</p>
 
-  <h2>General</h2>
+    </section>
+    <section class="pane" id="pane-reading">
+  <h2>Reading defaults</h2>
+  <p class="note">Used everywhere unless a site has its own preset (set it in the popup). You can also change the line guide from its own options on the dock (right-click it).</p>
   <label for="g-default">Default preset</label>
   <select id="g-default"></select>
   <label for="g-guide-mode">Line guide moves</label>
   <select id="g-guide-mode"><option value="follow">With cursor</option><option value="fixed">Stays put</option></select>
   <label for="g-guide-height">Line guide height <output id="g-guide-height-out"></output></label>
   <input type="range" id="g-guide-height" />
+  <label for="g-guide-color">Line guide color</label>
+  <select id="g-guide-color"></select>
   <label class="switch"><span>Dim outside the line guide</span> <input type="checkbox" id="g-guide-dim" /></label>
+    </section>
+    <section class="pane" id="pane-dock">
+  <h2>Dock</h2>
   <label class="switch"><span>Show the dock on every site</span> <input type="checkbox" id="g-dock-everywhere" /></label>
+  <p class="note">Off: the dock appears when you click the Lucid icon or use a shortcut. Choose and reorder the dock's tools in the popup (click the Lucid icon), under Customize dock.</p>
   <div id="general-status"></div>
+    </section>
+    <section class="pane" id="pane-about">
+  <h2>About</h2>
+  <p>Lucid <span id="version"></span> · a calmer way to read on the web.</p>
+  <h3>Shortcuts</h3>
+  <p class="note"><b>Alt+Shift+R</b> reading view · <b>Alt+Shift+L</b> line guide · in reading view: <b>m</b> outline &amp; notes, <b>j</b>/<b>k</b> next/previous paragraph with focus on, and on selected text <b>e</b> explain, <b>s</b> simplify, <b>a</b> ask, <b>t</b> translate, <b>h</b> highlight, <b>r</b> read aloud.</p>
+  <h3>Privacy</h3>
+  <p class="note">Everything Lucid saves (presets, reading positions, highlights, notes, keys) stays in this browser and isn't synced. Text you send to Explain, Key points and the other AI tools, and text read by premium voices, goes only to the provider whose key you added.</p>
+    </section>
+    </main>
+  </div>
 
   <script src="options.js"></script>
 

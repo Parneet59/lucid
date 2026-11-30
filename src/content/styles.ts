@@ -151,12 +151,25 @@ export const READER_CSS = `
 
 /* ---------- side panel: outline & notes ---------- */
 .lucid-side {
-  position: fixed; top: 12px; right: 12px; bottom: 12px; z-index: 4; width: min(320px, calc(100vw - 24px)); box-sizing: border-box;
+  position: fixed; top: 12px; left: 12px; bottom: 12px; z-index: 4; width: min(300px, calc(100vw - 24px)); box-sizing: border-box;
   display: flex; flex-direction: column; border-radius: 18px; overflow: hidden;
   background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border); box-shadow: var(--ui-shadow);
   font: 13px/1.4 var(--ui-font); animation: lucid-slide .2s cubic-bezier(.2,.8,.2,1);
 }
-@keyframes lucid-slide { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+.lucid-side.lucid-side-quiet { animation: none; }
+@keyframes lucid-slide { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+/* Wide windows: move the article over so the panel never covers it. */
+@media (min-width: 1000px) {
+  .lucid-scroller.lucid-side-open { padding-left: 324px; box-sizing: border-box; }
+}
+.lucid-side-handle {
+  position: fixed; left: 12px; top: 50%; z-index: 4; width: 36px; height: 44px; margin-top: -22px; padding: 0; cursor: pointer;
+  display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--ui-border);
+  background: var(--ui-surface); color: var(--ui-muted); box-shadow: var(--ui-shadow);
+}
+.lucid-side-handle:hover { color: var(--accent); }
+.lucid-side-handle[hidden] { display: none; }
+.lucid-side-close { font-size: 20px !important; }
 .lucid-side[hidden] { display: none; }
 .lucid-side-head { display: flex; align-items: center; gap: 6px; padding: 12px 10px 10px 12px; }
 .lucid-side-tabs { display: flex; gap: 2px; flex: 1; padding: 3px; border-radius: 10px; background: var(--ui-soft); }
@@ -165,16 +178,6 @@ export const READER_CSS = `
 }
 .lucid-side-tabs button.on { background: var(--ui-surface); color: var(--ui-fg); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
 .lucid-side-content { flex: 1; overflow-y: auto; padding: 4px 10px 14px; }
-.lucid-hl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.lucid-hl-list button {
-  all: unset; display: block; box-sizing: border-box; width: 100%; padding: 10px 12px; cursor: pointer; border-radius: 10px;
-  background: var(--ui-soft); border-left: 3px solid #f5c84c; transition: background .15s ease;
-}
-.lucid-hl-list button:hover, .lucid-hl-list button:focus-visible { background: var(--ui-hover); }
-.lucid-hl-quote { display: block; }
-.lucid-hl-note-text { display: block; margin-top: 6px; color: var(--ui-muted); font-size: 12px; }
-.lucid-hl-note-text::before { content: "✎ "; }
-.lucid-hl-empty { padding: 8px 4px; }
 mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 
 /* ---------- toasts ---------- */
@@ -205,8 +208,8 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
   background: transparent; color: var(--bar-fg); white-space: nowrap; transition: background .12s ease;
 }
 .lucid-selbar button:hover, .lucid-selbar button:focus-visible { background: var(--bar-hover); outline: none; }
-.lucid-selbar > button:nth-child(4) { margin-right: 4px; position: relative; }
-.lucid-selbar > button:nth-child(4)::after { content: ""; position: absolute; right: -4px; top: 7px; bottom: 7px; width: 1px; background: rgba(255,255,255,.16); }
+.lucid-selbar[data-mode="selection"] > button:nth-child(4) { margin-right: 4px; position: relative; }
+.lucid-selbar[data-mode="selection"] > button:nth-child(4)::after { content: ""; position: absolute; right: -4px; top: 7px; bottom: 7px; width: 1px; background: rgba(255,255,255,.16); }
 .lucid-more-wrap { position: relative; display: inline-block; }
 .lucid-more-menu {
   position: absolute; right: 0; top: calc(100% + 8px); display: flex; flex-direction: column; gap: 2px; padding: 4px;
@@ -214,8 +217,12 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 }
 .lucid-more-menu[hidden] { display: none; }
 .lucid-more-menu button { text-align: left; }
-mark.lucid-hl { background: #ffe58a; color: inherit; cursor: pointer; border-radius: 2px; }
-.lucid-scroller[data-theme="dark"] mark.lucid-hl { background: #6b5a1a; }
+mark.lucid-hl { --hl: 255, 226, 90; background: rgba(var(--hl), .55); color: inherit; cursor: pointer; border-radius: 2px; }
+.lucid-scroller[data-theme="dark"] mark.lucid-hl { background: rgba(var(--hl), .32); }
+.lucid-swatches { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 6px; margin-right: 2px; border-right: 1px solid rgba(255,255,255,.16); }
+.lucid-selbar .lucid-sw { width: 18px; height: 18px; padding: 0; border-radius: 50%; background: rgb(var(--c)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.lucid-selbar .lucid-sw:hover { background: rgb(var(--c)); transform: scale(1.12); }
+.lucid-selbar .lucid-sw.on { box-shadow: 0 0 0 2px var(--bar), 0 0 0 4px #fff; }
 mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: -16px 0 28px; }
 .lucid-acts .lucid-act {

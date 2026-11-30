@@ -240,14 +240,23 @@ try {
     settings.siteRules = {}; settings.defaultPresetId = 'classic';
     await chrome.storage.local.set({ settings, positions: {} });
   });
+  await sw.evaluate(() => chrome.storage.local.remove('sideOpen'));
   await send({ type: 'lucid:open' });
-  await page.keyboard.press('m');
-  const mapInfo = await shadow(() => {
+  await page.waitForTimeout(400);
+  const sideState = () => shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const side = root.querySelector('.lucid-side');
     const nav = root.querySelector('.lucid-map');
-    return { open: !root.querySelector('.lucid-side').hidden && nav.isConnected, items: [...nav.querySelectorAll('li')].map((l) => l.textContent) };
+    return { open: !side.hidden, left: Math.round(side.getBoundingClientRect().left), handle: !root.querySelector('.lucid-side-handle').hidden, items: [...nav.querySelectorAll('li')].map((l) => l.textContent) };
   });
-  check(mapInfo.open && mapInfo.items.includes('The problem') && mapInfo.items.includes('The fix'), `m opens the side panel with the article map (${mapInfo.items.join(' | ')})`);
+  const mapInfo = await sideState();
+  check(mapInfo.open && mapInfo.left < 40 && mapInfo.items.includes('The problem') && mapInfo.items.includes('The fix'), `outline panel is open on the left by default (${JSON.stringify(mapInfo)})`);
+  await page.keyboard.press('m');
+  const collapsed = await sideState();
+  check(!collapsed.open && collapsed.handle, `m collapses the panel to a slim handle (${JSON.stringify(collapsed)})`);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side-handle').click());
+  const sideBack = await sideState();
+  check(sideBack.open, "the handle opens the panel again");
   await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-map button')].find((b) => b.textContent === 'The fix').click());
   await page.waitForTimeout(900);
   const jumped = await shadow(() => {
@@ -597,7 +606,44 @@ try {
     return { tab: root.querySelector('.lucid-side [data-tab="highlights"]').textContent, items: [...root.querySelectorAll('.lucid-hl-list li')].map((li) => li.textContent) };
   });
   check(sideHl.tab === 'Highlights (1)' && /Reading on the web is full/.test(sideHl.items[0] ?? '') && /Key claim/.test(sideHl.items[0] ?? ''), `side panel lists highlights with notes (${JSON.stringify(sideHl)})`);
-  await page.keyboard.press('m');
+  // Side panel: edit the note and change the color from the list.
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-hl-list [data-act="note"]').click());
+  await page.waitForTimeout(100);
+  await shadow(() => {
+    const a = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-hl-list textarea');
+    a.value = 'Key claim, edited'; a.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-hl-list [data-act="save-note"]').click());
+  await page.waitForTimeout(300);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-hl-list .lucid-hl-sw[data-color="blue"]').click());
+  await page.waitForTimeout(300);
+  const sideEdit = await sw.evaluate(async () => { const h = Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat()[0]; return { note: h?.note, color: h?.color }; });
+  const sideMarkColor = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('mark.lucid-hl').dataset.color);
+  check(sideEdit.note === 'Key claim, edited' && sideEdit.color === 'blue' && sideMarkColor === 'blue', `side panel edits a highlight's note and color (${JSON.stringify(sideEdit)}, mark ${sideMarkColor})`);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [data-tab="outline"], .lucid-side [data-tab="map"]')?.click());
+  // Selecting already-highlighted text offers Remove/note/color, not a second highlight.
+  await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    root.querySelector('.lucid-toast')?.remove();
+    const m = root.querySelector('mark.lucid-hl');
+    const range = document.createRange(); range.selectNodeContents(m);
+    const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    m.parentElement.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.waitForTimeout(150);
+  const reselect = await shadow(() => {
+    const bar = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar');
+    return { mode: bar.dataset.mode, hidden: bar.hidden, buttons: [...bar.querySelectorAll('button')].map((b) => b.dataset.action || b.dataset.color || b.textContent) };
+  });
+  check(!reselect.hidden && reselect.mode === 'mark' && reselect.buttons.includes('remove-highlight') && reselect.buttons.includes('note') && reselect.buttons.includes('green') && !reselect.buttons.includes('highlight'),
+    `selecting highlighted text again offers Remove, note and colors (${JSON.stringify(reselect)})`);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar .lucid-sw[data-color="green"]').click());
+  await page.waitForTimeout(300);
+  const recolor = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('mark.lucid-hl')].map((m) => m.dataset.color));
+  const lastColor = await sw.evaluate(async () => (await chrome.storage.local.get('hlColor')).hlColor);
+  check(recolor.length >= 1 && recolor.every((c) => c === 'green') && lastColor === 'green', `highlight color changes, and new ones use it (${recolor.join(',')}, ${lastColor})`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
   check(markBar.includes('Add note') && noted.title === 'Key claim' && noted.cls && storedNote === 'Key claim', `a highlight can carry a note (${JSON.stringify(noted)}, ${storedNote})`);
   await shadow(() => {
     const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('mark.lucid-hl');
@@ -608,6 +654,24 @@ try {
   await page.waitForTimeout(300);
   const storedHl = await sw.evaluate(async () => (await chrome.storage.local.get('highlights')).highlights ?? {});
   check(markBar.includes('Remove highlight') && (await marked()) === '' && Object.keys(storedHl).length === 0, `clicking a highlight offers Remove, which deletes it (${markBar.join('|')})`);
+  // Remove from the side panel too.
+  await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const p = root.querySelectorAll('.lucid-body p')[3];
+    const range = document.createRange();
+    range.setStart(p.firstChild, 13); range.setEnd(p.firstChild, 40);
+    const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.waitForTimeout(100);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar [data-action="highlight"]').click());
+  await page.waitForTimeout(300);
+  const hlColorNew = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('mark.lucid-hl')?.dataset.color);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [data-tab="highlights"]').click());
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-hl-list [data-act="remove"]').click());
+  await page.waitForTimeout(300);
+  const storedHl2 = await sw.evaluate(async () => Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat().length);
+  check(hlColorNew === 'green' && (await marked()) === '' && storedHl2 === 0, `side panel Remove deletes a highlight (new one was ${hlColorNew})`);
 
   // Read aloud: shows a Stop control, which stops speech.
   await shadow(() => {
@@ -661,7 +725,7 @@ try {
   const vopts = await ctx.newPage();
   const vErrors = [];
   vopts.on('pageerror', (e) => vErrors.push(e.message));
-  await vopts.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
+  await vopts.goto(`chrome-extension://${new URL(sw.url()).host}/options.html?pane=voice`);
   await vopts.waitForTimeout(1800); // voices load
   const firstVoice = await vopts.$eval('#voice', (s) => s.options[0].textContent);
   check(/^Automatic/.test(firstVoice) && vErrors.length === 0, `voice picker starts with Automatic (${firstVoice})`);
@@ -885,10 +949,15 @@ try {
   await page.waitForTimeout(300);
   d1 = await dockState();
   check(!!(await page.$('#lucid-reader-host')) && d1.on.includes('read'), `dock turns reading view on (${d1.on.join(',')})`);
+  const sideIsOpen = () => shadow(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side').hidden);
+  const sideBefore = await sideIsOpen();
   await dockClick('panel');
-  const sideOpen = await shadow(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side').hidden);
+  const sideMid = await sideIsOpen();
+  const dMid = await dockState();
+  if (!sideMid) await dockClick('panel');
+  const sideOpen = await sideIsOpen();
   d1 = await dockState();
-  check(sideOpen && d1.on.includes('panel'), 'dock opens the side panel');
+  check(sideMid !== sideBefore && dMid.on.includes('panel') === sideMid && sideOpen && d1.on.includes('panel'), 'dock opens and collapses the side panel');
   await dockClick('ruler');
   await page.waitForTimeout(150);
   d1 = await dockState();
@@ -896,10 +965,43 @@ try {
   await dockClick('ruler');
   await page.waitForTimeout(150);
   await page.keyboard.press('Escape');
-  const sideAfterEsc = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side').hidden);
-  await page.keyboard.press('Escape');
   d1 = await dockState();
-  check(sideAfterEsc && !(await page.$('#lucid-reader-host')) && d1 && !d1.on.includes('read'), 'Esc closes the panel, then reading view; the dock stays and updates');
+  check(!(await page.$('#lucid-reader-host')) && d1 && !d1.on.includes('read'), 'Esc closes reading view (the panel stays docked); the dock stays and updates');
+  // Outline and highlights on the original page, from the dock.
+  await sw.evaluate(async (url) => {
+    await chrome.storage.local.set({ highlights: { [url]: [{ id: 'pg1', quote: 'Reading on the web is full', prefix: '', at: Date.now(), note: 'From reading view', color: 'blue' }] }, pagePanelMode: {} });
+  }, page.url().replace(/#.*$/, ''));
+  await dockClick('panel');
+  await page.waitForTimeout(400);
+  const pp = await page.evaluate(() => {
+    const root = document.getElementById('lucid-page-panel-host')?.shadowRoot;
+    return root && {
+      margin: getComputedStyle(document.documentElement).marginLeft,
+      left: Math.round(root.querySelector('.panel').getBoundingClientRect().left),
+      outline: [...root.querySelectorAll('.outline li')].map((l) => l.textContent),
+      tabs: [...root.querySelectorAll('[data-tab]')].map((t) => t.textContent),
+      painted: typeof CSS !== 'undefined' && CSS.highlights ? [...CSS.highlights.keys()] : 'n/a',
+    };
+  });
+  check(pp && pp.margin === '312px' && pp.left < 20 && pp.outline.includes('The problem') && pp.tabs.includes('Highlights (1)'),
+    `dock opens outline and highlights on the page itself, pushing it over (${JSON.stringify(pp)})`);
+  await page.evaluate(() => document.getElementById('lucid-page-panel-host').shadowRoot.querySelector('[data-tab="highlights"]').click());
+  await page.waitForTimeout(150);
+  const ppHl = await page.evaluate(() => [...document.getElementById('lucid-page-panel-host').shadowRoot.querySelectorAll('.lucid-hl-list li')].map((l) => l.textContent));
+  check(/Reading on the web is full/.test(ppHl[0] ?? '') && /From reading view/.test(ppHl[0] ?? ''), `highlights from reading view show on the page (${JSON.stringify(ppHl)})`);
+  await page.evaluate(() => document.getElementById('lucid-page-panel-host').shadowRoot.querySelector('[data-act="mode"]').click());
+  await page.waitForTimeout(300);
+  const ppFloat = await page.evaluate(() => ({ margin: getComputedStyle(document.documentElement).marginLeft, open: !!document.getElementById('lucid-page-panel-host') }));
+  const savedMode = await sw.evaluate(async () => (await chrome.storage.local.get('pagePanelMode')).pagePanelMode);
+  check(ppFloat.open && ppFloat.margin === '0px' && Object.values(savedMode ?? {})[0] === 'overlay', `it can float over the page instead, remembered per site (${JSON.stringify(ppFloat)})`);
+  await page.evaluate(() => document.getElementById('lucid-page-panel-host').shadowRoot.querySelector('.lucid-hl-list [data-act="remove"]').click());
+  await page.waitForTimeout(300);
+  const ppLeft = await sw.evaluate(async () => Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat().length);
+  await dockClick('panel');
+  await page.waitForTimeout(200);
+  const ppClosed = !(await page.$('#lucid-page-panel-host'));
+  check(ppLeft === 0 && ppClosed, `Remove works on the page; the dock button closes the panel (${ppLeft} left)`);
+  await sw.evaluate(() => chrome.storage.local.set({ pagePanelMode: {} }));
   await page.mouse.move(600, 400);
   await page.waitForTimeout(700);
   d1 = await dockState();
@@ -951,16 +1053,25 @@ try {
   const embedded = frame && await frame.evaluate(() => ({
     embed: document.documentElement.classList.contains('embed'),
     sections: [...document.querySelectorAll('h2')].map((h) => h.textContent),
+    nav: [...document.querySelectorAll('nav.side button')].map((b) => b.textContent),
+    visible: [...document.querySelectorAll('.pane')].filter((p) => !p.hidden).length,
     hasKey: !!document.getElementById('key'), hasVoice: !!document.getElementById('voice'),
   }));
-  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && ['AI on selected text', 'Read aloud', 'Translate', 'General'].every((x) => embedded.sections.includes(x)),
-    `Settings opens in the dock with AI key, voices, translate and general (${JSON.stringify(embedded?.sections)})`);
+  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 1
+    && ['AI keys', 'Voice', 'Language', 'Reading defaults', 'Dock', 'About'].every((x) => embedded.nav.includes(x)),
+    `Settings opens in the dock with a side nav, one section at a time (${JSON.stringify(embedded?.nav)})`);
+  await frame.click('nav.side [data-pane="lang"]');
   await frame.selectOption('#lang', 'German');
+  await frame.click('nav.side [data-pane="reading"]');
+  const paneNow = await frame.evaluate(() => [...document.querySelectorAll('.pane')].filter((p) => !p.hidden).map((p) => p.id).join());
+  check(paneNow === 'pane-reading', `side nav switches sections (${paneNow})`);
   await frame.selectOption('#g-default', 'night');
+  await frame.selectOption('#g-guide-color', 'blue');
   await page.waitForTimeout(200);
   const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo', 'settings']); return [x.translateTo, x.settings.defaultPresetId]; });
-  check(fromFrame[0] === 'German' && fromFrame[1] === 'night', `changes in dock settings are saved (${fromFrame.join(', ')})`);
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.defaultPresetId = 'classic'; await chrome.storage.local.set({ settings, translateTo: 'English' }); });
+  const guideColor = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler.color);
+  check(fromFrame[0] === 'German' && fromFrame[1] === 'night' && guideColor === 'blue', `changes in dock settings are saved (${fromFrame.join(', ')}, guide ${guideColor})`);
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.defaultPresetId = 'classic'; settings.ruler.color = 'yellow'; await chrome.storage.local.set({ settings, translateTo: 'English' }); });
   await page.screenshot({ path: 'test-results/dock-settings.png' });
   await page.mouse.click(300, 400);
   await page.waitForTimeout(200);
@@ -1222,6 +1333,11 @@ try {
     const ruler = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler);
     const posRow = await dockEval(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu .row > span:first-child')].some((x) => x.textContent === 'Position'));
     check(ruler.mode === 'fixed' && ruler.height === 96 && posRow, `line guide options change from its panel (${JSON.stringify(ruler)})`);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .swatches .sw[data-color="pink"]').click());
+    await pc.waitForTimeout(300);
+    const rulerColor = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler.color);
+    const bandColor = await dockEval(() => document.getElementById('lucid-ruler-host')?.shadowRoot.querySelector('.band')?.style.getPropertyValue('--c') ?? null);
+    check(rulerColor === 'pink' && (bandColor === null || /255, 150, 200/.test(bandColor)), `line guide color picks from its panel (${rulerColor}, band ${bandColor})`);
 
     // Text: the small arrow opens it; without reading view it offers to open it.
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="aa"]').click());

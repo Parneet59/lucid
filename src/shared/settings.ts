@@ -34,14 +34,26 @@ export interface RulerSettings {
   height: number;           // band height, px
   position: number;         // fixed mode: band centre, % of window height
   dim: boolean;             // dim everything outside the band
+  color: TintColor;         // band colour
 }
+
+// Shared highlighter colours (line guide and highlights). RGB, used with alpha.
+export type TintColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
+export const TINTS: { id: TintColor; name: string; rgb: string }[] = [
+  { id: 'yellow', name: 'Yellow', rgb: '255, 226, 90' },
+  { id: 'green', name: 'Green', rgb: '134, 220, 140' },
+  { id: 'blue', name: 'Blue', rgb: '120, 185, 255' },
+  { id: 'pink', name: 'Pink', rgb: '255, 150, 200' },
+  { id: 'purple', name: 'Purple', rgb: '190, 160, 255' },
+];
+export const tintRgb = (c: string | undefined) => (TINTS.find((t) => t.id === c) ?? TINTS[0]).rgb;
 
 export const RULER_LIMITS = {
   height: { min: 16, max: 240, step: 4 },
   position: { min: 10, max: 90, step: 1 },
 } as const;
 
-export const DEFAULT_RULER: RulerSettings = { mode: 'follow', height: 56, position: 40, dim: false };
+export const DEFAULT_RULER: RulerSettings = { mode: 'follow', height: 56, position: 40, dim: false, color: 'yellow' };
 
 export interface Settings {
   presets: Preset[];

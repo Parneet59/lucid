@@ -4,6 +4,7 @@ import { Highlights } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { ICONS } from './icons';
+import { TINTS } from '../shared/settings';
 import { uiChanged } from './events';
 
 const MAX_SELECTION = 6000;
@@ -72,6 +73,15 @@ export class SelectionTools {
   isSpeaking(): boolean { return this.speaking !== null; }
   hasSelection(): boolean { return this.pending !== null; }
 
+  // Esc: put the selection toolbar away (and drop the selection) if it's up.
+  dismissBar(): boolean {
+    if (this.bar.hidden) return false;
+    this.clearSelection();
+    this.pending = null;
+    this.hideBar();
+    return true;
+  }
+
   // Keyboard shortcuts while text is selected.
   handleKey(key: string): boolean {
     if (!this.pending) return false;
@@ -79,6 +89,11 @@ export class SelectionTools {
       e: () => this.ask('explain'), s: () => this.ask('simplify'), a: () => this.openAsk(),
       t: () => this.ask('translate'), h: () => void this.highlight(), r: () => this.readAloud(),
     };
+    if (this.bar.dataset.mode === 'mark' && this.bar.dataset.hl) {
+      const id = this.bar.dataset.hl;
+      map.h = () => {}; // already highlighted
+      map.n = () => this.editNote(id);
+    }
     const fn = map[key];
     if (!fn) return false;
     fn();
@@ -161,6 +176,8 @@ export class SelectionTools {
   async highlight(): Promise<void> {
     if (!this.pending) return;
     const range = this.pending.range;
+    const existing = this.highlights.idCovering(range);
+    if (existing) { const m = this.highlights.marks(existing)[0]; if (m) this.showMarkBar(m, true); return; }
     this.clearSelection();
     const id = await this.highlights.add(range);
     // Offer the note right away; ignoring the bar keeps a plain highlight.
@@ -481,7 +498,12 @@ export class SelectionTools {
       return;
     }
     this.pending = { text, range };
-    this.showSelectionBar();
+    // Selecting text that's already highlighted: offer that highlight's
+    // actions (color, note, remove), not Highlight again.
+    const hid = this.highlights.idCovering(range);
+    const mark = hid ? this.highlights.marks(hid)[0] : null;
+    if (mark) this.showMarkBar(mark, true);
+    else this.showSelectionBar();
   }
 
   private button(label: string, key: string, title: string, fn: () => void, action?: string): HTMLButtonElement {
@@ -503,6 +525,8 @@ export class SelectionTools {
         more.setAttribute('aria-expanded', String(!menu.hidden));
       },
     }, 'More ▾');
+    this.bar.dataset.mode = 'selection';
+    delete this.bar.dataset.hl;
     this.bar.replaceChildren(
       this.button('Explain', 'e', 'Explain in context', () => this.ask('explain')),
       this.button('Simplify', 's', 'Rewrite in plain, easy words', () => this.ask('simplify')),
@@ -516,16 +540,31 @@ export class SelectionTools {
     this.placeBar();
   }
 
-  private showMarkBar(mark: HTMLElement): void {
+  // Actions for an existing highlight: color, note, read aloud, remove
+  // (and Explain, when it was reached by selecting its text).
+  private showMarkBar(mark: HTMLElement, selected = false): void {
     const id = mark.dataset.hl!;
     const hasNote = !!this.highlights.noteFor(id);
     const range = document.createRange();
     range.selectNodeContents(this.highlights.marks(id)[0] ?? mark);
+    const current = this.highlights.colorOf(id);
+    const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight color' }, ...TINTS.map((t) => {
+      const b = h('button', {
+        type: 'button', role: 'radio', class: `lucid-sw${t.id === current ? ' on' : ''}`, 'data-color': t.id, title: t.name, 'aria-label': t.name, 'aria-checked': String(t.id === current),
+        onclick: () => { void this.highlights.setColor(id, t.id).then(() => this.showMarkBar(this.highlights.marks(id)[0] ?? mark, selected)); },
+      });
+      b.style.setProperty('--c', t.rgb);
+      return b;
+    }));
     this.bar.replaceChildren(
-      this.button(hasNote ? 'Edit note' : 'Add note', '', 'Attach a note to this highlight', () => this.editNote(id), 'note'),
+      colors,
+      this.button(hasNote ? 'Edit note' : 'Add note', 'n', 'Attach a note to this highlight', () => this.editNote(id), 'note'),
+      ...(selected && this.pending ? [this.button('Explain', 'e', 'Explain in context', () => this.ask('explain'))] : []),
       this.button('Read aloud', '', 'Read aloud from here', () => this.readAloud(range)),
-      this.button('Remove highlight', '', 'Remove this highlight', () => { void this.highlights.remove(id); this.hideBar(); }),
+      this.button('Remove highlight', '', 'Remove this highlight', () => { void this.highlights.remove(id); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight'),
     );
+    this.bar.dataset.mode = 'mark';
+    this.bar.dataset.hl = id;
     this.bar.hidden = false;
     this.placeBar(mark.getBoundingClientRect());
   }

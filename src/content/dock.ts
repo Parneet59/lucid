@@ -4,7 +4,8 @@ import { ICONS } from './icons';
 import { extractArticle } from './extract';
 import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { isRulerOn, setRuler } from './ruler';
-import { LIMITS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
+import { isPagePanelOpen, togglePagePanel } from './pagepanel';
+import { LIMITS, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
 
 // The floating dock: a dot you can put anywhere in the window. Click the dot to
@@ -128,6 +129,10 @@ const CSS = `
 .mini .step button { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 8px; background: rgba(15,23,42,.06); }
 .mini .link { width: auto; padding: 8px 2px 2px; color: #4f46e5; font-weight: 600; justify-content: flex-start; }
 .mini .link:hover { background: none; text-decoration: underline; }
+.mini .swatches { display: inline-flex; gap: 6px; }
+.mini .swatches .sw { width: 22px; height: 22px; padding: 0; border-radius: 50%; background: rgb(var(--c)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.mini .swatches .sw.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #4f46e5; }
+.mini .swatches .sw:hover { background: rgb(var(--c)); filter: brightness(.95); }
 .mini .note { color: #6b7280; font-size: 12px; padding: 4px 2px; line-height: 1.4; }
 .mini input[type=checkbox] { appearance: none; width: 32px; height: 19px; margin: 0; flex: none; border-radius: 999px; cursor: pointer; background: rgba(15,23,42,.15); position: relative; transition: background .18s ease; }
 .mini input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
@@ -362,8 +367,9 @@ function allItems(): Item[] {
       run: () => setRuler(!isRulerOn()) },
     { key: 'aa', name: 'Text settings', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
       run: async () => { if (!isOpen()) await openWith(currentPreset()); toggleTypography(); } },
-    { key: 'panel', name: 'Outline & notes', hint: 'M', icon: ICONS.outline, on: () => isOpen() && isSideOpen(),
-      run: async () => { if (!isOpen()) await openWith(currentPreset()); toggleSide(); } },
+    { key: 'panel', name: 'Outline & notes', hint: 'M', icon: ICONS.outline, on: () => (isOpen() && isSideOpen()) || isPagePanelOpen(),
+      // In reading view it's the docked side panel; on the page itself, a panel that moves the page over.
+      run: async () => { if (isOpen()) toggleSide(); else await togglePagePanel(); } },
     { key: 'settings', name: 'Settings', hint: 'AI keys, voices, translate', icon: ICONS.settings, on: () => !settingsBox.hidden,
       run: () => toggleSettings() },
   ];
@@ -457,6 +463,15 @@ function seg<T extends string | number>(name: string, options: [T, string][], va
   }));
 }
 
+function swatches(name: string, value: string, pick: (c: (typeof TINTS)[number]['id']) => void): HTMLElement {
+  return h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': name }, ...TINTS.map((t) => {
+    const b = h('button', { type: 'button', role: 'radio', class: `sw${t.id === value ? ' on' : ''}`, 'data-color': t.id, 'aria-label': t.name, 'aria-checked': String(t.id === value), title: t.name });
+    b.style.setProperty('--c', t.rgb);
+    b.addEventListener('click', () => pick(t.id));
+    return b;
+  }));
+}
+
 function switchInput(name: string, on: boolean, change: (on: boolean) => void): HTMLInputElement {
   const c = h('input', { type: 'checkbox', 'aria-label': name }) as HTMLInputElement;
   c.checked = on;
@@ -485,6 +500,7 @@ function renderRulerMini(): void {
     row('Moves', seg('Moves', [['follow', 'With cursor'], ['fixed', 'Stays put']], r.mode, (mode) => void set({ mode }).then((s) => { settings = s; if (miniFor === 'ruler') renderRulerMini(); }))),
     row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
     ...(r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
+    row('Color', swatches('Line guide color', r.color, (color) => void set({ color }).then((s) => { settings = s; if (miniFor === 'ruler') renderRulerMini(); }))),
     row('Dim outside', switchInput('Dim outside the guide', r.dim, (dim) => void set({ dim }))),
   );
 }
