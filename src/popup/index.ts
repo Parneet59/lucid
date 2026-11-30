@@ -1,34 +1,42 @@
 import { sendToTab } from '../shared/inject';
-import { loadSettings, RULER_LIMITS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
+import type { LucidResponse } from '../shared/messages';
+import { DOCK_TOOLS, loadSettings, updateSettings, type DockToolId, type Settings } from '../shared/settings';
 import { ALL_SITES, isDockEverywhere, originPattern, setDockEverywhere, syncAutoOpenScripts } from '../shared/autoopen';
 
-// The popup is for settings and site rules. Opening it also brings up the
-// on-page dock (by injecting Lucid into the tab), which holds the quick controls.
+// The control center. Opening it also brings up the dock on the page (by
+// injecting Lucid into the tab), which says hello. Nothing turns on by itself:
+// This page / This site / Everywhere / Customize dock.
+// Each tool's own settings live with the tool on the dock (right-click it);
+// keys, voices, language and defaults are in the dock's gear (options page).
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const statusEl = $<HTMLDivElement>('status');
 const dockHint = $<HTMLElement>('dock-hint');
-const rulerMode = $<HTMLSelectElement>('ruler-mode');
-const rulerHeight = $<HTMLInputElement>('ruler-height');
-const rulerPosition = $<HTMLInputElement>('ruler-position');
-const rulerPosRow = $<HTMLElement>('ruler-pos-row');
-const rulerDim = $<HTMLInputElement>('ruler-dim');
-const defaultSelect = $<HTMLSelectElement>('default-preset');
+const pageSection = $<HTMLElement>('page-section');
+const articleEl = $<HTMLElement>('article');
+const articleText = $<HTMLElement>('article-text');
+const readBtn = $<HTMLButtonElement>('page-read');
+const dockBtn = $<HTMLButtonElement>('page-dock');
 const siteSection = $<HTMLElement>('site-section');
 const siteTitle = $<HTMLElement>('site-title');
 const sitePreset = $<HTMLSelectElement>('site-preset');
 const autoOpen = $<HTMLInputElement>('auto-open');
 const dockEverywhere = $<HTMLInputElement>('dock-everywhere');
+const toolsList = $<HTMLUListElement>('tools');
 
 let settings: Settings;
 let host = '';
+let tabId: number | undefined;
+let page: Extract<LucidResponse, { ok: true }> | null = null;
 
 async function init(): Promise<void> {
   settings = await loadSettings();
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id !== undefined) {
-    const res = await sendToTab(tab.id, { type: 'lucid:status' });
-    if (res.ok) host = res.host ?? '';
+  // ?tab=<id> lets tests point the popup at a tab.
+  const forced = Number(new URLSearchParams(location.search).get('tab'));
+  tabId = forced || (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+  if (tabId !== undefined) {
+    const res = await sendToTab(tabId, { type: 'lucid:status' });
+    if (res.ok) { page = res; host = res.host ?? ''; }
     else { dockHint.hidden = true; statusEl.textContent = res.error; }
   }
   dockEverywhere.checked = await isDockEverywhere();
@@ -36,46 +44,50 @@ async function init(): Promise<void> {
 }
 
 function render(): void {
-  const r = settings.ruler;
-  rulerMode.value = r.mode;
-  Object.assign(rulerHeight, { min: RULER_LIMITS.height.min, max: RULER_LIMITS.height.max, step: RULER_LIMITS.height.step, value: r.height });
-  Object.assign(rulerPosition, { min: RULER_LIMITS.position.min, max: RULER_LIMITS.position.max, step: RULER_LIMITS.position.step, value: r.position });
-  $('ruler-height-out').textContent = `${r.height}px`;
-  $('ruler-position-out').textContent = `${r.position}%`;
-  rulerPosRow.hidden = r.mode !== 'fixed';
-  rulerDim.checked = r.dim;
-
-  fillSelect(defaultSelect, settings.defaultPresetId, false);
+  pageSection.hidden = !page;
+  if (page) {
+    const a = page.article;
+    articleEl.classList.toggle('yes', !!a);
+    articleText.replaceChildren(...(a
+      ? [Object.assign(document.createElement('b'), { textContent: 'Article' }), ` · ${a.minutes} min read`]
+      : ["This page doesn't look like an article"]));
+    readBtn.textContent = page.open ? 'Turn off reading view' : 'Reading view';
+    readBtn.classList.toggle('on', page.open);
+    readBtn.disabled = !a && !page.open;
+    dockBtn.textContent = page.dock ? 'Hide dock' : 'Show dock';
+    dockBtn.classList.toggle('on', !!page.dock);
+  }
 
   siteSection.hidden = !host;
   if (host) {
-    siteTitle.textContent = host;
+    siteTitle.textContent = `This site · ${host}`;
     const rule = settings.siteRules[host];
-    fillSelect(sitePreset, rule?.presetId ?? '', true);
+    fillSelect(sitePreset, rule?.presetId ?? '');
     autoOpen.checked = !!rule?.autoOpen;
   }
+  renderTools();
 }
 
-function fillSelect(sel: HTMLSelectElement, value: string, withNone: boolean): void {
-  sel.replaceChildren();
-  if (withNone) sel.append(new Option('Use default', ''));
+function fillSelect(sel: HTMLSelectElement, value: string): void {
+  sel.replaceChildren(new Option('Use default', ''));
   for (const p of settings.presets) sel.append(new Option(p.name, p.id));
   sel.value = value;
 }
 
-async function setRulerOpt(patch: Partial<RulerSettings>): Promise<void> {
-  settings = await updateSettings((s) => { s.ruler = { ...s.ruler, ...patch }; });
+// ---------- This page ----------
+
+async function send(req: Parameters<typeof sendToTab>[1]): Promise<void> {
+  if (tabId === undefined) return;
+  const res = await sendToTab(tabId, req);
+  if (res.ok) { page = { ...res, article: res.article ?? page?.article ?? null }; statusEl.textContent = ''; }
+  else statusEl.textContent = res.error;
   render();
 }
-rulerMode.addEventListener('change', () => setRulerOpt({ mode: rulerMode.value as RulerSettings['mode'] }));
-rulerHeight.addEventListener('input', () => setRulerOpt({ height: Number(rulerHeight.value) }));
-rulerPosition.addEventListener('input', () => setRulerOpt({ position: Number(rulerPosition.value) }));
-rulerDim.addEventListener('change', () => setRulerOpt({ dim: rulerDim.checked }));
 
-defaultSelect.addEventListener('change', async () => {
-  settings = await updateSettings((s) => { s.defaultPresetId = defaultSelect.value; });
-  render();
-});
+readBtn.addEventListener('click', () => void send({ type: 'lucid:toggle' }));
+dockBtn.addEventListener('click', () => void send({ type: 'lucid:dock', on: !page?.dock }));
+
+// ---------- This site ----------
 
 sitePreset.addEventListener('change', async () => {
   settings = await updateSettings((s) => {
@@ -107,6 +119,8 @@ autoOpen.addEventListener('change', async () => {
   render();
 });
 
+// ---------- Everywhere ----------
+
 dockEverywhere.addEventListener('change', async () => {
   const on = dockEverywhere.checked;
   if (on && !(await chrome.permissions.request({ origins: [ALL_SITES] }))) {
@@ -118,6 +132,74 @@ dockEverywhere.addEventListener('change', async () => {
   if (!on) await chrome.permissions.remove({ origins: [ALL_SITES] }).catch(() => {});
   statusEl.textContent = '';
 });
+
+// ---------- Customize dock ----------
+
+let dragId: DockToolId | null = null;
+
+function renderTools(): void {
+  const { order, hidden } = settings.dock;
+  const name = (id: DockToolId) => DOCK_TOOLS.find((t) => t.id === id)?.name ?? id;
+  const rows = order.map((id) => {
+    const li = document.createElement('li');
+    li.draggable = true;
+    li.dataset.tool = id;
+    li.classList.toggle('off', hidden.includes(id));
+    const grip = Object.assign(document.createElement('span'), { className: 'grip', textContent: '⋮⋮', title: 'Drag to reorder' });
+    const label = Object.assign(document.createElement('span'), { className: 'name', textContent: name(id) });
+    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !hidden.includes(id) });
+    box.setAttribute('aria-label', `Show ${name(id)} on the dock`);
+    box.addEventListener('change', () => void saveDock((d) => {
+      d.hidden = box.checked ? d.hidden.filter((x) => x !== id) : [...d.hidden, id];
+    }));
+    li.append(grip, label, box);
+    li.addEventListener('dragstart', (e) => { dragId = id; li.classList.add('dragging'); e.dataTransfer?.setData('text/plain', id); });
+    li.addEventListener('dragend', () => { dragId = null; li.classList.remove('dragging'); });
+    li.addEventListener('dragover', (e) => { e.preventDefault(); li.classList.add('over'); });
+    li.addEventListener('dragleave', () => li.classList.remove('over'));
+    li.addEventListener('drop', (e) => {
+      e.preventDefault();
+      li.classList.remove('over');
+      const from = (e.dataTransfer?.getData('text/plain') || dragId) as DockToolId | null;
+      if (from && from !== id) void saveDock((d) => { d.order = moveBefore(d.order, from, id); });
+    });
+    // Keyboard: Alt+Up / Alt+Down on the checkbox moves the tool.
+    box.addEventListener('keydown', (e) => {
+      if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      void saveDock((d) => { d.order = moveBy(d.order, id, e.key === 'ArrowUp' ? -1 : 1); }).then(() => {
+        (toolsList.querySelector(`[data-tool="${id}"] input`) as HTMLInputElement | null)?.focus();
+      });
+    });
+    return li;
+  });
+  const gear = document.createElement('li');
+  gear.append(Object.assign(document.createElement('span'), { className: 'name', textContent: 'Settings (gear)' }),
+    Object.assign(document.createElement('span'), { className: 'fixed', textContent: 'always shown' }));
+  toolsList.replaceChildren(...rows, gear);
+}
+
+function moveBefore(order: DockToolId[], from: DockToolId, to: DockToolId): DockToolId[] {
+  const rest = order.filter((x) => x !== from);
+  const i = rest.indexOf(to);
+  // Dragging down drops after the target; up drops before it.
+  const after = order.indexOf(from) < order.indexOf(to);
+  rest.splice(after ? i + 1 : i, 0, from);
+  return rest;
+}
+
+function moveBy(order: DockToolId[], id: DockToolId, d: number): DockToolId[] {
+  const i = order.indexOf(id), j = Math.max(0, Math.min(order.length - 1, i + d));
+  const out = [...order];
+  out.splice(i, 1);
+  out.splice(j, 0, id);
+  return out;
+}
+
+async function saveDock(fn: (d: Settings['dock']) => void): Promise<void> {
+  settings = await updateSettings((s) => fn(s.dock));
+  renderTools();
+}
 
 init();
 

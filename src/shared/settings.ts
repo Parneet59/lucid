@@ -48,6 +48,29 @@ export interface Settings {
   defaultPresetId: string;
   siteRules: Record<string, SiteRule>; // keyed by hostname
   ruler: RulerSettings;
+  dock: DockTools;
+}
+
+// Which tools the dock shows, in what order. Settings (the gear) is always there.
+export type DockToolId = 'read' | 'preset' | 'listen' | 'ruler' | 'aa' | 'panel';
+export interface DockTools { order: DockToolId[]; hidden: DockToolId[] }
+export const DOCK_TOOLS: { id: DockToolId; name: string }[] = [
+  { id: 'read', name: 'Reading view' },
+  { id: 'preset', name: 'Presets' },
+  { id: 'listen', name: 'Listen' },
+  { id: 'ruler', name: 'Line guide' },
+  { id: 'aa', name: 'Text settings' },
+  { id: 'panel', name: 'Outline & notes' },
+];
+export const DEFAULT_DOCK: DockTools = { order: DOCK_TOOLS.map((t) => t.id), hidden: [] };
+
+// Saved order, with any tools added since appended, and unknown ids dropped.
+function normalizeDock(d: Partial<DockTools> | undefined): DockTools {
+  const known = new Set<string>(DOCK_TOOLS.map((t) => t.id));
+  const order = (d?.order ?? []).filter((id, i, a) => known.has(id) && a.indexOf(id) === i) as DockToolId[];
+  for (const t of DOCK_TOOLS) if (!order.includes(t.id)) order.push(t.id);
+  const hidden = (d?.hidden ?? []).filter((id) => known.has(id)) as DockToolId[];
+  return { order, hidden };
 }
 
 export const FONT_STACKS: Record<FontFamily, string> = {
@@ -91,6 +114,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultPresetId: 'classic',
   siteRules: {},
   ruler: DEFAULT_RULER,
+  dock: DEFAULT_DOCK,
 };
 
 const KEY = 'settings';
@@ -127,6 +151,7 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
     presets, defaultPresetId,
     siteRules: { ...(stored?.siteRules ?? {}) },
     ruler: { ...DEFAULT_RULER, ...(stored?.ruler ?? {}) },
+    dock: normalizeDock(stored?.dock),
   };
 }
 

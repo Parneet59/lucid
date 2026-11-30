@@ -2,9 +2,10 @@ import { h } from './dom';
 import { onUiChange } from './events';
 import { ICONS } from './icons';
 import { extractArticle } from './extract';
-import { applyPreset, closeOverlay, currentPresetId, isOpen, isSideOpen, isTypographyOpen, listenState, openOverlay, toggleListen, toggleSide, toggleTypography } from './overlay';
+import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { isRulerOn, setRuler } from './ruler';
-import { loadSettings, onSettingsChanged, presetForHost, type Settings } from '../shared/settings';
+import { LIMITS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
+import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
 
 // The floating dock: a dot you can put anywhere in the window. Click the dot to
 // expand or collapse the toolbar (downward, or upward when there's no room
@@ -18,8 +19,8 @@ const EXPANDED_KEY = 'dockExpanded';
 const HOST_ID = 'lucid-dock-host';
 const IDLE_FADE_MS = 3000;
 const GAP = 12;
-const SIZE = 40;      // dot and buttons are SIZE x SIZE
-const PAD = 5;
+const SIZE = 50;      // dot and buttons are SIZE x SIZE
+const PAD = 6;
 const ITEM_GAP = 4;
 
 const CSS = `
@@ -46,6 +47,23 @@ const CSS = `
   transition: transform .15s ease;
 }
 .dot:hover { transform: scale(1.06); }
+.dot span { font-size: 17px; }
+/* Entrance: pops in, then a soft glow ring pulses twice so you notice it. */
+.dock.intro { animation: lucid-dock-in .5s cubic-bezier(.2,1.4,.4,1) both; }
+.dock.intro .dot::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 0 rgba(99,102,241,.55); animation: lucid-dock-glow 1.1s ease-out .35s 2;
+}
+@keyframes lucid-dock-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+@keyframes lucid-dock-glow { from { box-shadow: 0 0 0 0 rgba(99,102,241,.55); } to { box-shadow: 0 0 0 16px rgba(99,102,241,0); } }
+.hello {
+  position: fixed; left: 0; top: 0; pointer-events: none; padding: 9px 13px; border-radius: 12px; max-width: 240px;
+  background: #111827; color: #fff; font: 500 13px/1.35 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 10px 28px rgba(0,0,0,.25);
+  opacity: 0; transition: opacity .25s ease;
+}
+.hello.show { opacity: 1; }
+.hello strong { display: block; font-weight: 600; }
+.hello span { color: #c7d2fe; font-size: 12px; }
 .dot:active { cursor: grabbing; }
 .dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .items { display: flex; gap: ${ITEM_GAP}px; overflow: hidden; transition: max-height .26s cubic-bezier(.2,.8,.2,1), max-width .26s cubic-bezier(.2,.8,.2,1), opacity .18s ease; }
@@ -53,6 +71,15 @@ const CSS = `
 .dock.up .items { flex-direction: column-reverse; }
 .dock.expanded .items { opacity: 1; }
 .dock:not(.expanded) .items { opacity: 0; pointer-events: none; }
+.tool { position: relative; flex: none; width: ${SIZE - 2 * PAD}px; height: ${SIZE - 2 * PAD}px; }
+.tool > button.more {
+  position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%; opacity: 0;
+  background: var(--surface); color: var(--muted); box-shadow: 0 1px 4px rgba(15,23,42,.25); transition: opacity .15s ease;
+}
+.tool > button.more svg { width: 10px; height: 10px; }
+.tool:hover > button.more, .tool > button.more:focus-visible, .tool > button.more.open { opacity: 1; }
+.tool > button.more:hover { background: var(--accent); color: #fff; }
+.items button svg { width: 21px; height: 21px; }
 .items button {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD}px; height: ${SIZE - 2 * PAD}px; flex: none; border-radius: 50%;
   display: grid; place-items: center; cursor: pointer; color: var(--fg); transition: background .15s ease, color .15s ease;
@@ -88,6 +115,24 @@ const CSS = `
 .menu button:hover, .menu button:focus-visible { background: rgba(15,23,42,.06); }
 .menu button.on { color: #4f46e5; }
 .menu button svg { width: 16px; height: 16px; }
+.menu.mini { width: 284px; padding: 8px 10px 10px; }
+.mini .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 2px; }
+.mini .row + .row { border-top: 1px solid rgba(15,23,42,.07); }
+.mini .row > span { color: inherit; }
+.mini .row output { min-width: 42px; text-align: right; color: #6b7280; font-variant-numeric: tabular-nums; }
+.mini input[type=range] { flex: 1; min-width: 0; accent-color: #4f46e5; }
+.mini .seg { display: inline-flex; padding: 2px; border-radius: 9px; background: rgba(15,23,42,.06); }
+.mini .seg button { width: auto; padding: 5px 7px; border-radius: 7px; font-size: 12px; justify-content: center; }
+.mini .seg button.on { background: #fff; color: #4f46e5; box-shadow: 0 1px 3px rgba(15,23,42,.15); }
+.mini .step { display: inline-flex; align-items: center; gap: 4px; }
+.mini .step button { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 8px; background: rgba(15,23,42,.06); }
+.mini .link { width: auto; padding: 8px 2px 2px; color: #4f46e5; font-weight: 600; justify-content: flex-start; }
+.mini .link:hover { background: none; text-decoration: underline; }
+.mini .note { color: #6b7280; font-size: 12px; padding: 4px 2px; line-height: 1.4; }
+.mini input[type=checkbox] { appearance: none; width: 32px; height: 19px; margin: 0; flex: none; border-radius: 999px; cursor: pointer; background: rgba(15,23,42,.15); position: relative; transition: background .18s ease; }
+.mini input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
+.mini input[type=checkbox]:checked { background: #4f46e5; }
+.mini input[type=checkbox]:checked::after { transform: translateX(13px); }
 .settings {
   position: fixed; left: 0; top: 0; pointer-events: auto; width: 400px; max-width: calc(100vw - 24px);
   height: min(640px, calc(100vh - 24px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 16px;
@@ -116,9 +161,14 @@ const CSS = `
   .menu { background: rgba(30,31,36,.96); color: #ececf1; border-color: rgba(255,255,255,.1); }
   .menu button:hover { background: rgba(255,255,255,.08); }
   .menu button.on { color: #a5b4fc; }
+  .mini .row + .row { border-color: rgba(255,255,255,.08); }
+  .mini .seg, .mini .step button { background: rgba(255,255,255,.08); }
+  .mini .seg button.on { background: #2f3037; color: #a5b4fc; }
+  .mini .link { color: #a5b4fc; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dock, .items, .tip, .dot { transition: none !important; }
+  .dock.intro, .dock.intro .dot::after { animation: none !important; }
 }
 `;
 
@@ -132,6 +182,12 @@ let items: HTMLElement;
 let tip: HTMLElement;
 let menu: HTMLElement;
 let msg: HTMLElement;
+let hello: HTMLElement;
+let helloTimer = 0;
+let introTimer = 0;
+let pendingHello = false;
+let saidHello = false;
+let miniFor: string | null = null;
 let settingsBox: HTMLElement;
 let settingsFrame: HTMLIFrameElement | null = null;
 let pos: DockPos = defaultPos();
@@ -148,8 +204,13 @@ export function isDockShown(): boolean {
   return host !== null && host.isConnected;
 }
 
-export async function showDock(): Promise<void> {
-  if (isDockShown() || showing || document.getElementById(HOST_ID)) return;
+// announce: the user just asked for Lucid (toolbar icon, shortcut), so the dock
+// pops in with a glow, and says hello the first time on a page.
+export async function showDock(announce = false): Promise<void> {
+  if (isDockShown() || showing || document.getElementById(HOST_ID)) {
+    if (announce) { if (showing) pendingHello = true; else announceDock(); }
+    return;
+  }
   showing = true;
   host = document.createElement('div');
   host.id = HOST_ID;
@@ -164,8 +225,9 @@ export async function showDock(): Promise<void> {
   tip = h('div', { class: 'tip', role: 'tooltip' });
   menu = h('div', { class: 'menu', role: 'menu', hidden: true });
   msg = h('div', { class: 'msg', role: 'status', hidden: true });
+  hello = h('div', { class: 'hello', role: 'status', 'aria-live': 'polite' });
   settingsBox = h('div', { class: 'settings', role: 'dialog', 'aria-label': 'Lucid settings', hidden: true });
-  root.append(dock, menu, settingsBox, tip, msg);
+  root.append(dock, menu, settingsBox, tip, msg, hello);
   // Keep the page from reacting to clicks and keys aimed at the dock.
   for (const type of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'click', 'pointerdown', 'pointerup']) {
     host.addEventListener(type, (e) => e.stopPropagation());
@@ -190,6 +252,7 @@ export async function showDock(): Promise<void> {
   expand(expanded);
   place();
   addWindowListeners();
+  if (announce || pendingHello) { pendingHello = false; announceDock(); }
   if (wired) return;
   wired = true;
 
@@ -199,6 +262,22 @@ export async function showDock(): Promise<void> {
     const v = changes[KEY]?.newValue as DockPos | undefined;
     if (area === 'local' && v && typeof v.x === 'number' && !dragging) { pos = v; place(); }
   });
+}
+
+function announceDock(): void {
+  if (!host) return;
+  dock.classList.remove('intro', 'faded');
+  void dock.offsetWidth; // restart the animation
+  dock.classList.add('intro');
+  window.clearTimeout(introTimer);
+  introTimer = window.setTimeout(() => dock.classList.remove('intro'), 2600);
+  armIdle();
+  if (saidHello) return;
+  saidHello = true;
+  hello.replaceChildren(h('strong', {}, 'Lucid is here'), h('span', {}, expanded ? 'Your reading tools. Drag the dot to move them.' : 'Click the dot for your reading tools.'));
+  window.setTimeout(() => { if (!host) return; placeBeside(hello, dot); hello.classList.add('show'); }, 350);
+  window.clearTimeout(helloTimer);
+  helloTimer = window.setTimeout(() => hello.classList.remove('show'), 3600);
 }
 
 function addWindowListeners(): void {
@@ -233,7 +312,7 @@ function expand(on: boolean): void {
   dot.setAttribute('aria-expanded', String(on));
   sizeItems();
   place();
-  if (!on) menu.hidden = true;
+  if (!on) closeMenu();
 }
 
 // Animate the unfold by giving the item strip its natural length.
@@ -254,6 +333,17 @@ function currentPreset(): string {
 }
 
 function list(): Item[] {
+  const all = allItems();
+  const cfg = settings!.dock;
+  const byKey = new Map(all.map((it) => [it.key, it]));
+  const shown = cfg.order.filter((k) => !cfg.hidden.includes(k)).map((k) => byKey.get(k)).filter((x): x is Item => !!x);
+  return [...shown, byKey.get('settings')!];
+}
+
+// Tools with a mini panel of their own settings (arrow, or right-click).
+const MINI: Partial<Record<DockToolId, string>> = { ruler: 'Line guide', aa: 'Text', listen: 'Listen' };
+
+function allItems(): Item[] {
   const open = isOpen();
   return [
     { key: 'read', name: open ? 'Turn reading view off' : 'Reading view', hint: 'Alt+Shift+R', icon: ICONS.read, on: () => isOpen(),
@@ -286,11 +376,20 @@ function render(): void {
     const b = h('button', { type: 'button', 'data-dock': it.key, 'aria-label': it.name, 'aria-pressed': String(on), class: on ? 'on' : '' });
     b.innerHTML = it.icon;
     b.addEventListener('click', () => void run(it.run));
-    b.addEventListener('mouseenter', () => showTip(b, it.name, it.hint));
+    const mini = MINI[it.key as DockToolId];
+    const hint = mini ? (it.hint ? `${it.hint} · right-click for options` : 'right-click for options') : it.hint;
+    b.addEventListener('mouseenter', () => showTip(b, it.name, hint));
     b.addEventListener('mouseleave', () => hideTip());
-    b.addEventListener('focus', () => showTip(b, it.name, it.hint));
+    b.addEventListener('focus', () => showTip(b, it.name, hint));
     b.addEventListener('blur', () => hideTip());
-    return b;
+    if (!mini) return b;
+    b.addEventListener('contextmenu', (e) => { e.preventDefault(); toggleMini(it.key, b); });
+    const more = h('button', { type: 'button', class: `more${miniFor === it.key ? ' open' : ''}`, 'data-more': it.key, 'aria-label': `${mini} options`, 'aria-haspopup': 'dialog' });
+    more.innerHTML = ICONS.chevron;
+    more.addEventListener('click', (e) => { e.stopPropagation(); toggleMini(it.key, b); });
+    more.addEventListener('mouseenter', () => showTip(more, `${mini} options`));
+    more.addEventListener('mouseleave', () => hideTip());
+    return h('div', { class: 'tool' }, b, more);
   });
   const hide = h('button', { type: 'button', 'data-dock': 'hide', 'aria-label': 'Hide the dock on this page', class: 'close' });
   hide.innerHTML = ICONS.close;
@@ -298,12 +397,21 @@ function render(): void {
   hide.addEventListener('mouseenter', () => showTip(hide, 'Hide on this page'));
   hide.addEventListener('mouseleave', () => hideTip());
   items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
-  if (!menu.hidden) renderPresetMenu();
+  if (!menu.hidden && !miniFor) renderPresetMenu();
+  // (Not the line guide's: re-rendering would interrupt a slider drag.)
+  if (!menu.hidden && miniFor && miniFor !== 'ruler') renderMini(miniFor);
   sizeItems();
 }
 
+function closeMenu(): void {
+  menu.hidden = true;
+  menu.classList.remove('mini');
+  if (miniFor) { miniFor = null; items.querySelectorAll('.more.open').forEach((m) => m.classList.remove('open')); }
+}
+
 function togglePresetMenu(): void {
-  if (!menu.hidden) { menu.hidden = true; return; }
+  if (!menu.hidden && !miniFor) { closeMenu(); return; }
+  closeMenu();
   renderPresetMenu();
   menu.hidden = false;
   placeBeside(menu, items.querySelector('[data-dock="preset"]') as HTMLElement);
@@ -316,14 +424,127 @@ function renderPresetMenu(): void {
     const b = h('button', { type: 'button', role: 'menuitemradio', 'data-preset': p.id, 'aria-checked': String(p.id === current), class: p.id === current ? 'on' : '' },
       h('span', {}, p.name));
     if (p.id === current) b.insertAdjacentHTML('beforeend', ICONS.check);
-    b.addEventListener('click', () => void run(async () => { menu.hidden = true; await openWith(p.id); }));
+    b.addEventListener('click', () => void run(async () => { closeMenu(); await openWith(p.id); }));
     return b;
   }));
 }
 
+// ---------- mini panels: each tool's own settings, beside the dock ----------
+
+function toggleMini(key: string, anchor: HTMLElement): void {
+  if (!menu.hidden && miniFor === key) { closeMenu(); return; }
+  closeMenu();
+  closeSettings();
+  hideTip();
+  miniFor = key;
+  menu.classList.add('mini');
+  renderMini(key);
+  menu.hidden = false;
+  items.querySelector(`[data-more="${key}"]`)?.classList.add('open');
+  placeBeside(menu, anchor);
+  dock.classList.remove('faded');
+}
+
+function row(label: string, ...controls: (Node | string)[]): HTMLElement {
+  return h('div', { class: 'row' }, h('span', {}, label), ...controls);
+}
+
+function seg<T extends string | number>(name: string, options: [T, string][], value: T, pick: (v: T) => void): HTMLElement {
+  return h('div', { class: 'seg', role: 'radiogroup', 'aria-label': name }, ...options.map(([v, text]) => {
+    const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === value), class: v === value ? 'on' : '', 'data-value': String(v) }, text);
+    b.addEventListener('click', () => pick(v));
+    return b;
+  }));
+}
+
+function switchInput(name: string, on: boolean, change: (on: boolean) => void): HTMLInputElement {
+  const c = h('input', { type: 'checkbox', 'aria-label': name }) as HTMLInputElement;
+  c.checked = on;
+  c.addEventListener('change', () => change(c.checked));
+  return c;
+}
+
+function renderMini(key: string): void {
+  if (key === 'ruler') renderRulerMini();
+  else if (key === 'aa') renderTextMini();
+  else if (key === 'listen') void renderListenMini();
+}
+
+function renderRulerMini(): void {
+  const r = settings!.ruler;
+  const set = (patch: Partial<RulerSettings>) => updateSettings((s) => { s.ruler = { ...s.ruler, ...patch }; });
+  const range = (name: string, lim: { min: number; max: number; step: number }, value: number, unit: string, apply: (v: number) => void) => {
+    const out = h('output', {}, `${value}${unit}`);
+    const input = h('input', { type: 'range', 'aria-label': name, min: String(lim.min), max: String(lim.max), step: String(lim.step), value: String(value) }) as HTMLInputElement;
+    input.addEventListener('input', () => { out.textContent = `${input.value}${unit}`; apply(Number(input.value)); });
+    return [input, out];
+  };
+  menu.replaceChildren(
+    h('div', { class: 'title' }, 'Line guide'),
+    row('On this page', switchInput('Line guide on', isRulerOn(), (on) => void run(() => setRuler(on)))),
+    row('Moves', seg('Moves', [['follow', 'With cursor'], ['fixed', 'Stays put']], r.mode, (mode) => void set({ mode }).then((s) => { settings = s; if (miniFor === 'ruler') renderRulerMini(); }))),
+    row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
+    ...(r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
+    row('Dim outside', switchInput('Dim outside the guide', r.dim, (dim) => void set({ dim }))),
+  );
+}
+
+function renderTextMini(): void {
+  const t = currentTypography();
+  if (!t) {
+    const b = h('button', { type: 'button', class: 'link' }, 'Open reading view');
+    b.addEventListener('click', () => void run(async () => { await openWith(currentPreset()); renderMini('aa'); }));
+    menu.replaceChildren(h('div', { class: 'title' }, 'Text'), h('div', { class: 'note' }, 'Text settings apply in reading view.'), b);
+    return;
+  }
+  const step = (name: string, value: string, dec: () => void, inc: () => void) => {
+    const minus = h('button', { type: 'button', 'aria-label': `Smaller ${name}`, 'data-step': `${name}-` }, '−');
+    const plus = h('button', { type: 'button', 'aria-label': `Larger ${name}`, 'data-step': `${name}+` }, '+');
+    minus.addEventListener('click', dec);
+    plus.addEventListener('click', inc);
+    return h('div', { class: 'step' }, minus, h('output', {}, value), plus);
+  };
+  const clamp = (v: number, l: { min: number; max: number }) => Math.max(l.min, Math.min(l.max, Math.round(v * 100) / 100));
+  const tweak = (patch: Parameters<typeof tweakTypography>[0]) => { tweakTypography(patch); renderTextMini(); };
+  const all = h('button', { type: 'button', class: 'link' }, 'All text settings');
+  all.addEventListener('click', () => { closeMenu(); toggleTypography(true); render(); });
+  menu.replaceChildren(
+    h('div', { class: 'title' }, 'Text · this page'),
+    row('Size', step('size', `${t.fontSize}px`, () => tweak({ fontSize: clamp(t.fontSize - 1, LIMITS.fontSize) }), () => tweak({ fontSize: clamp(t.fontSize + 1, LIMITS.fontSize) }))),
+    row('Line spacing', step('spacing', t.lineHeight.toFixed(1), () => tweak({ lineHeight: clamp(t.lineHeight - 0.1, LIMITS.lineHeight) }), () => tweak({ lineHeight: clamp(t.lineHeight + 0.1, LIMITS.lineHeight) }))),
+    row('Width', step('width', `${t.width}`, () => tweak({ width: clamp(t.width - 40, LIMITS.width) }), () => tweak({ width: clamp(t.width + 40, LIMITS.width) }))),
+    row('Theme', seg<Theme>('Theme', [['light', 'Light'], ['sepia', 'Sepia'], ['dark', 'Dark']], t.theme, (theme) => tweak({ theme }))),
+    all,
+  );
+}
+
+async function renderListenMini(): Promise<void> {
+  const v = await loadVoiceSettings();
+  if (miniFor !== 'listen') return;
+  const parsed = parseVoice(v.voice);
+  const voice = parsed.kind === 'auto' ? 'Automatic (best in this browser)' : parsed.name;
+  const state = listenState();
+  const go = h('button', { type: 'button', class: 'link', 'data-act': 'listen' }, state === 'playing' ? 'Pause' : state === 'paused' ? 'Resume' : 'Listen from here');
+  go.addEventListener('click', () => void run(async () => {
+    if (!isOpen()) { await openWith(currentPreset()); await new Promise((r) => window.setTimeout(r, 350)); }
+    toggleListen();
+  }));
+  const change = h('button', { type: 'button', class: 'link' }, 'Change voice');
+  change.addEventListener('click', () => { closeMenu(); void run(() => toggleSettings()); });
+  menu.replaceChildren(
+    h('div', { class: 'title' }, 'Listen'),
+    row('Speed', seg<number>('Speed', RATES.filter((r) => [0.9, 1, 1.25, 1.5, 2].includes(r)).map((r) => [r, `${r}×`]), v.rate, (rate) => {
+      void saveVoiceSettings({ rate }).then(() => renderListenMini());
+      setListenRate(rate);
+    })),
+    row('Voice', h('span', { class: 'note' }, voice)),
+    h('div', { class: 'row' }, go, change),
+  );
+}
+
 function onOutside(e: Event): void {
   if (e.composedPath().includes(host!)) return;
-  if (!menu.hidden) menu.hidden = true;
+  if (!menu.hidden) closeMenu();
   if (!settingsBox.hidden) { closeSettings(); render(); }
 }
 
@@ -331,7 +552,7 @@ function onOutside(e: Event): void {
 
 async function toggleSettings(): Promise<void> {
   if (!settingsBox.hidden) { closeSettings(); return; }
-  menu.hidden = true;
+  closeMenu();
   hideTip();
   // A one-time token proves the frame was opened by Lucid, not framed by a site.
   const res = await chrome.runtime.sendMessage({ type: 'lucid:settingsToken' }) as { token?: string } | undefined;
@@ -481,7 +702,7 @@ function dragBehaviour(): void {
       moved = true;
       dragging = true;
       hideTip();
-      menu.hidden = true;
+      closeMenu();
       closeSettings();
       dock.classList.add('dragging');
       expand(false);

@@ -237,6 +237,11 @@ export class SelectionTools {
     return this.playing ? 'playing' : 'paused';
   }
 
+  setRate(rate: number): void {
+    this.speaker?.setRate(rate);
+    if (this.playerUi) this.playerUi.speed.value = String(rate);
+  }
+
   togglePause(): void {
     if (!this.speaking) return;
     if (this.playing) this.pausePlayer(); else this.runPlayer();

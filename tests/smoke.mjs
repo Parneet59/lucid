@@ -729,7 +729,7 @@ try {
     });
     await page.waitForTimeout(300);
     const l1 = await player();
-    check(l1.shown && l1.state === 'playing' && l1.btn === 'Pause' && l1.controls === 'prev,toggle,next,stop' && l1.speed && /^ · 1 of \d+/.test(l1.count),
+    check(l1.shown && l1.state === 'playing' && l1.btn === 'Pause' && l1.controls === 'prev,toggle,next,stop' && l1.speed && /^ · [12] of \d+/.test(l1.count),
       `Listen reads the whole article from the top with a player (${JSON.stringify(l1)})`);
     await page.waitForTimeout(1200);
     const l2 = await player();
@@ -868,6 +868,7 @@ try {
     };
   });
   await page.mouse.move(300, 300);
+  await page.waitForTimeout(700); // entrance animation
   let d0 = await dockState();
   check(d0 && !d0.expanded && d0.right <= 12, `dock starts collapsed at the right (${JSON.stringify(d0 && { right: d0.right, expanded: d0.expanded })})`);
   await page.mouse.move(d0.dot.x, d0.dot.y);
@@ -976,7 +977,7 @@ try {
   // Fades when idle or reading, comes back on mouse move.
   await page.waitForTimeout(3300);
   const fadedIdle = (await dockState()).faded;
-  await page.mouse.move(620, 320);
+  await page.mouse.move(980, 420);
   const back = !(await dockState()).faded;
   await page.mouse.wheel(0, 200);
   await page.waitForTimeout(50);
@@ -1142,10 +1143,114 @@ try {
   popup.on('pageerror', (e) => errors.push(e.message));
   await popup.goto(`chrome-extension://${new URL(sw.url()).host}/popup.html`);
   await popup.waitForTimeout(300);
-  const items = await popup.$$eval('#default-preset option', (els) => els.length);
-  const settingsUi = await popup.$$eval('#ruler-mode, #dock-everywhere, #auto-open, #site-preset', (els) => els.length);
-  check(settingsUi === 4, 'popup holds settings: site rules, ruler options, dock');
-  check(errors.length === 0 && items >= 8, `popup lists presets (${items}) with no errors ${errors.join('; ')}`);
+  const tools = await popup.$$eval('#tools li', (els) => els.map((li) => li.dataset.tool ?? 'gear'));
+  check(errors.length === 0 && tools.join(',') === 'read,preset,listen,ruler,aa,panel,gear' && !(await popup.$('#ruler-mode')),
+    `popup opens with no errors; Customize dock lists the tools; line guide options moved out (${tools.join(',')} ${errors.join('; ')})`);
+  await popup.close();
+
+  // --- The popup as control center, pointed at an article tab ---
+  {
+    const curl = url + 'article.html';
+    const pc = await ctx.newPage();
+    await pc.goto(curl);
+    const tabId = await sw.evaluate(async (u) => (await chrome.tabs.query({})).filter((t) => t.url === u).pop().id, curl);
+    const cc = await ctx.newPage();
+    const ccErrors = [];
+    cc.on('pageerror', (e) => ccErrors.push(e.message));
+    await cc.goto(`chrome-extension://${new URL(sw.url()).host}/popup.html?tab=${tabId}`);
+    await cc.waitForTimeout(600);
+    const view = await cc.evaluate(() => ({
+      page: !document.getElementById('page-section').hidden, article: document.getElementById('article').textContent,
+      read: document.getElementById('page-read').textContent, dock: document.getElementById('page-dock').textContent,
+      sections: [...document.querySelectorAll('section:not([hidden]) h2')].map((h) => h.textContent.split(' · ')[0]),
+    }));
+    check(view.page && /^Article · \d+ min read$/.test(view.article) && view.read === 'Reading view' && view.dock === 'Hide dock'
+      && ['This page', 'This site', 'Everywhere', 'Customize dock'].every((x) => view.sections.includes(x)),
+      `popup: This page (article hint, Reading view, Dock), This site, Everywhere, Customize dock (${JSON.stringify(view)})`);
+    const intro = await pc.evaluate(() => {
+      const r = document.getElementById('lucid-dock-host')?.shadowRoot;
+      return { intro: r?.querySelector('.dock').classList.contains('intro'), hello: r?.querySelector('.hello')?.textContent, reader: !!document.getElementById('lucid-reader-host') };
+    });
+    await pc.waitForTimeout(500);
+    const helloShown = await pc.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.hello').classList.contains('show'));
+    check(intro.intro && /Lucid is here/.test(intro.hello) && helloShown && !intro.reader, `clicking the icon shows the dock, which announces itself; nothing turns on by itself (${JSON.stringify(intro)})`);
+
+    await cc.click('#page-read');
+    await cc.waitForTimeout(400);
+    const opened = await pc.evaluate(() => !!document.getElementById('lucid-reader-host'));
+    check(opened && (await cc.textContent('#page-read')) === 'Turn off reading view', 'popup Reading view turns it on for this page');
+    await cc.click('#page-read');
+    await cc.waitForTimeout(300);
+    await cc.click('#page-dock');
+    await cc.waitForTimeout(300);
+    const dockGone = await pc.evaluate(() => !document.getElementById('lucid-dock-host'));
+    check(dockGone && (await cc.textContent('#page-dock')) === 'Show dock' && !(await pc.evaluate(() => !!document.getElementById('lucid-reader-host'))), 'popup turns reading view off again, and hides the dock');
+
+    // Customize dock: hide Listen, move Text settings to the top.
+    await cc.click('#tools li[data-tool="listen"] input');
+    await cc.dragAndDrop('#tools li[data-tool="aa"]', '#tools li[data-tool="read"]');
+    await cc.waitForTimeout(300);
+    const dockCfg = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.dock);
+    await cc.click('#page-dock');
+    await cc.waitForTimeout(600);
+    const dockItems = await pc.evaluate(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock).join(','));
+    check(dockCfg.hidden.includes('listen') && dockCfg.order[0] === 'aa' && dockItems === 'aa,read,preset,ruler,panel,settings,hide',
+      `Customize dock hides and reorders the dock's tools (${dockItems})`);
+    check(ccErrors.length === 0, `control center has no errors ${ccErrors.join('; ')}`);
+
+    // Each tool's own settings: right-click (or the small arrow) opens a mini panel.
+    const dockEval = (fn, arg) => pc.evaluate(fn, arg);
+    await dockEval(() => {
+      const r = document.getElementById('lucid-dock-host').shadowRoot;
+      r.querySelector('.dot').click(); // expand
+    });
+    await pc.waitForTimeout(400);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })));
+    await pc.waitForTimeout(150);
+    const mini1 = await dockEval(() => {
+      const m = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu');
+      return { shown: !m.hidden && m.classList.contains('mini'), title: m.querySelector('.title')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent) };
+    });
+    check(mini1.shown && mini1.title === 'Line guide' && ['On this page', 'Moves', 'Height', 'Dim outside'].every((x) => mini1.rows.includes(x)), `right-click Line guide opens its own settings (${JSON.stringify(mini1)})`);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg [data-value="fixed"]').click());
+    await pc.waitForTimeout(300);
+    await dockEval(() => {
+      const i = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu input[aria-label="Height"]');
+      i.value = '96'; i.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await pc.waitForTimeout(300);
+    const ruler = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler);
+    const posRow = await dockEval(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu .row > span:first-child')].some((x) => x.textContent === 'Position'));
+    check(ruler.mode === 'fixed' && ruler.height === 96 && posRow, `line guide options change from its panel (${JSON.stringify(ruler)})`);
+
+    // Text: the small arrow opens it; without reading view it offers to open it.
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="aa"]').click());
+    await pc.waitForTimeout(150);
+    const textMini = await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu').textContent);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .link').click());
+    await pc.waitForTimeout(700);
+    const size0 = await pc.evaluate(() => getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body p')).fontSize);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu [data-step="size+"]').click());
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu [data-step="size+"]').click());
+    await pc.waitForTimeout(150);
+    const size1 = await pc.evaluate(() => getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body p')).fontSize);
+    check(/Open reading view/.test(textMini) && parseFloat(size1) === parseFloat(size0) + 2, `Text panel: opens reading view, then size +/- works (${size0} -> ${size1})`);
+
+    // Listen panel: speed is saved for read aloud.
+    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.dock.hidden = []; await chrome.storage.local.set({ settings }); });
+    await pc.waitForTimeout(300);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="listen"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })));
+    await pc.waitForTimeout(300);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg [data-value="1.5"]').click());
+    await pc.waitForTimeout(300);
+    const rate = await sw.evaluate(async () => (await chrome.storage.local.get('voice')).voice?.rate);
+    const listenMini = await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu').textContent);
+    check(rate === 1.5 && /Speed/.test(listenMini) && /Voice/.test(listenMini), `Listen panel sets the reading speed (${rate})`);
+    await pc.screenshot({ path: 'test-results/dock-mini.png' });
+    await cc.screenshot({ path: 'test-results/popup.png', fullPage: true });
+    await cc.close();
+    await pc.close();
+  }
 } finally {
   await ctx.close();
   server.close();

@@ -22,7 +22,7 @@
     header strong { font-size: 15px; }
     header small { display: block; color: var(--muted); font-size: 12px; }
     section { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 4px 12px; margin: 10px 0; }
-    section[hidden], #ruler-pos-row[hidden], #dock-hint[hidden] { display: none; }
+    section[hidden], #dock-hint[hidden] { display: none; }
     h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 2px; }
     label { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 0; }
     label + label { border-top: 1px solid var(--border); }
@@ -39,6 +39,25 @@
     #status { color: #dc2626; min-height: 0; }
     #status:not(:empty) { margin: 6px 2px; }
     .hint { color: var(--muted); font-size: 12px; margin: 2px 0 8px; }
+    .page { display: flex; gap: 8px; padding: 8px 0 4px; }
+    .page button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 600 13px/1 ui-sans-serif, system-ui, sans-serif;
+      padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; }
+    .page button:hover { background: var(--hover); }
+    .page button.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+    .page button:disabled { opacity: .5; cursor: default; }
+    .article { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; color: var(--muted); font-size: 12px; }
+    .article b { color: var(--fg); font-weight: 600; }
+    .article .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+    .article.yes .dot { background: #16a34a; }
+    #tools { list-style: none; margin: 4px 0 8px; padding: 0; }
+    #tools li { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 9px; background: var(--card); }
+    #tools li + li { border-top: 1px solid var(--border); }
+    #tools li.dragging { opacity: .5; }
+    #tools li.over { box-shadow: inset 0 2px 0 var(--accent); }
+    #tools .grip { cursor: grab; color: var(--muted); letter-spacing: -2px; user-select: none; padding: 0 2px; }
+    #tools li > span.name { flex: 1; }
+    #tools li.off > span.name { color: var(--muted); }
+    #tools .fixed { color: var(--muted); font-size: 12px; }
     footer { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 12px 2px 0; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
     kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; padding: 0 4px; background: var(--card); }
     a { color: var(--accent); text-decoration: none; }
@@ -48,39 +67,40 @@
 <body>
   <header>
     <div class="logo">L</div>
-    <div><strong>Lucid</strong><small id="dock-hint">Quick controls are in the dock on the page.</small></div>
+    <div><strong>Lucid</strong><small id="dock-hint">Your reading tools are in the dock on the page.</small></div>
   </header>
   <div id="status"></div>
+
+  <section id="page-section" hidden>
+    <h2>This page</h2>
+    <p class="article" id="article"><span class="dot"></span><span id="article-text"></span></p>
+    <div class="page">
+      <button type="button" id="page-read">Reading view</button>
+      <button type="button" id="page-dock">Dock</button>
+    </div>
+  </section>
 
   <section id="site-section" hidden>
     <h2 id="site-title">This site</h2>
     <label><span>Preset</span> <select id="site-preset"></select></label>
-    <label><span>Turn reading view on automatically</span> <input type="checkbox" id="auto-open" /></label>
+    <label><span>Open in reading view automatically</span> <input type="checkbox" id="auto-open" /></label>
   </section>
 
   <section>
-    <h2>Presets</h2>
-    <label><span>Default</span> <select id="default-preset"></select></label>
-    <p class="hint">Edit and save presets in Text settings, in reading view.</p>
-  </section>
-
-  <section>
-    <h2>Line guide</h2>
-    <label><span>Moves</span> <select id="ruler-mode"><option value="follow">With cursor</option><option value="fixed">Stays put</option></select></label>
-    <label><span>Height</span> <input type="range" id="ruler-height" /> <output id="ruler-height-out"></output></label>
-    <label id="ruler-pos-row"><span>Position</span> <input type="range" id="ruler-position" /> <output id="ruler-position-out"></output></label>
-    <label><span>Dim outside the guide</span> <input type="checkbox" id="ruler-dim" /></label>
-  </section>
-
-  <section>
-    <h2>Dock</h2>
+    <h2>Everywhere</h2>
     <label><span>Show the dock on every site</span> <input type="checkbox" id="dock-everywhere" /></label>
-    <p class="hint">Off: it appears once you use Lucid on a tab. Drag it to any edge.</p>
+    <p class="hint">Off: the dock appears when you click the Lucid icon or use a shortcut.</p>
+  </section>
+
+  <section>
+    <h2>Customize dock</h2>
+    <p class="hint">Choose the tools on your dock, and drag to reorder. Right-click a tool on the dock for its own options.</p>
+    <ul id="tools"></ul>
   </section>
 
   <footer>
     <span><kbd>Alt+Shift+R</kbd> reading view · <kbd>Alt+Shift+L</kbd> line guide</span>
-    <a href="#" id="options">AI, voices and translate settings →</a>
+    <a href="#" id="options">Keys, voices, language and defaults →</a>
   </footer>
   <script src="popup.js"></script>
 </body>

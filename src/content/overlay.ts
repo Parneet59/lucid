@@ -151,6 +151,24 @@ export function toggleListen(): void {
   else tools.listen();
 }
 
+export function setListenRate(rate: number): void {
+  tools?.setRate(rate);
+}
+
+// Quick text tweaks from the dock (this page only, like Text settings).
+export function currentTypography(): Typography | null {
+  return isOpen() && state ? { ...state.typography } : null;
+}
+
+export function tweakTypography(patch: Partial<Typography>): void {
+  if (!state || !isOpen()) return;
+  state.typography = { ...state.typography, ...patch };
+  const scroller = host!.shadowRoot!.querySelector('.lucid-scroller') as HTMLElement;
+  applyStyle(scroller, scroller.querySelector('.lucid-body') as HTMLElement, state.typography);
+  refreshControls?.();
+  uiChanged();
+}
+
 export function listenState(): 'playing' | 'paused' | null {
   return tools?.playerState() ?? null;
 }
