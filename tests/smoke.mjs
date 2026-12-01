@@ -756,7 +756,19 @@ try {
   await selectP(5, 0, 40);
   await page.waitForTimeout(100);
   await page.keyboard.press('r');
-  await page.waitForTimeout(1500);
+  // The word being spoken is highlighted as the audio plays.
+  const spoken = await page.evaluate(async () => {
+    const seen = [];
+    const end = Date.now() + 1500;
+    while (Date.now() < end) {
+      const hl = CSS.highlights.get('lucid-word');
+      const w = hl && [...hl][0]?.toString();
+      if (w && seen[seen.length - 1] !== w) seen.push(w);
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    return seen;
+  });
+  check(spoken.length >= 3 && spoken.every((w) => /^\S+$/.test(w)), `read aloud highlights each word as it's spoken (${spoken.slice(0, 8).join(' ')})`);
   const premium = await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const t = root.querySelector('.lucid-speaking');
@@ -999,6 +1011,26 @@ try {
   const sideOpen = await sideIsOpen();
   d1 = await dockState();
   check(sideMid !== sideBefore && dMid.on.includes('panel') === sideMid && sideOpen && d1.on.includes('panel'), 'dock opens and collapses the side panel');
+  // Only one popup at a time: opening one closes the other.
+  {
+    const popups = () => page.evaluate(() => ({
+      text: !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-panel').hidden,
+      menu: !document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu').hidden,
+    }));
+    const textOpen = await page.evaluate(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-panel').hidden);
+    if (!textOpen) await dockClick('aa');
+    await page.waitForTimeout(100);
+    const p1 = await popups();
+    await dockClick('preset');
+    await page.waitForTimeout(100);
+    const p2 = await popups();
+    await dockClick('aa');
+    await page.waitForTimeout(100);
+    const p3 = await popups();
+    check(p1.text && p2.menu && !p2.text && p3.text && !p3.menu, `one popup at a time: presets close the text panel and back (${JSON.stringify([p1, p2, p3])})`);
+    await dockClick('aa');
+    await page.waitForTimeout(100);
+  }
   // Dock turned off in reading view: a slim rail of the same tools beside the text column.
   const dockTools = d1.items;
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="hide"]').click());
@@ -1288,17 +1320,28 @@ try {
     embed: document.documentElement.classList.contains('embed'),
     sections: [...document.querySelectorAll('h2')].map((h) => h.textContent),
     nav: [...document.querySelectorAll('nav.side button')].map((b) => b.textContent),
-    visible: [...document.querySelectorAll('.pane')].filter((p) => !p.hidden).length,
+    visible: [...document.querySelectorAll('.pane')].filter((p) => !p.hidden && p.offsetHeight > 0).length,
+    navRows: new Set([...document.querySelectorAll('nav.side button')].map((b) => Math.round(b.getBoundingClientRect().left))).size,
+    navLines: [...document.querySelectorAll('nav.side button')].every((b) => b.getBoundingClientRect().height < 40),
     hasKey: !!document.getElementById('key'), hasVoice: !!document.getElementById('voice'),
   }));
-  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 1
+  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 6
     && ['AI keys', 'Voice', 'Language', 'Reading defaults', 'Dock', 'About'].every((x) => embedded.nav.includes(x)),
-    `Settings opens in the dock with a side nav, one section at a time (${JSON.stringify(embedded?.nav)})`);
+    `Settings opens in the dock with every section on one page and a side nav (${JSON.stringify(embedded?.nav)}, ${embedded?.visible} shown)`);
+  check(embedded?.navRows === 1 && embedded.navLines, `the side nav is one vertical list, one item per line (${JSON.stringify(embedded && [embedded.navRows, embedded.navLines])})`);
   await frame.click('nav.side [data-pane="lang"]');
   await frame.selectOption('#lang', 'German');
   await frame.click('nav.side [data-pane="reading"]');
-  const paneNow = await frame.evaluate(() => [...document.querySelectorAll('.pane')].filter((p) => !p.hidden).map((p) => p.id).join());
-  check(paneNow === 'pane-reading', `side nav switches sections (${paneNow})`);
+  await page.waitForTimeout(900);
+  const paneNow = await frame.evaluate(() => ({
+    top: Math.round(document.getElementById('pane-reading').getBoundingClientRect().top),
+    on: document.querySelector('nav.side button.on')?.dataset.pane,
+  }));
+  check(paneNow.top >= 0 && paneNow.top <= 40 && paneNow.on === 'reading', `side nav jumps to the section and marks it (${JSON.stringify(paneNow)})`);
+  await frame.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  const spyTop = await frame.evaluate(() => document.querySelector('nav.side button.on')?.dataset.pane);
+  check(spyTop === 'ai', `scrolling marks the section you're in (${spyTop})`);
   await frame.selectOption('#g-default', 'night');
   await frame.selectOption('#g-guide-color', 'blue');
   await page.waitForTimeout(200);

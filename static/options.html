@@ -51,13 +51,18 @@
     nav.side button { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 9px; color: var(--muted); font-weight: 500; font-size: 13px; }
     nav.side button:hover { background: var(--hover); color: var(--fg); }
     nav.side button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-    .pane[hidden] { display: none; }
+    .pane { scroll-margin-top: 12px; padding-bottom: 8px; }
+    .pane + .pane { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 4px; }
     .pane > h2:first-child { margin-top: 4px; }
-    .embed .layout { grid-template-columns: 112px 1fr; gap: 12px; }
+    /* Room after the last section, so the nav can jump to it. */
+    .panes { padding-bottom: 40vh; }
+    nav.side button { white-space: nowrap; }
+    .embed .layout { grid-template-columns: 124px minmax(0, 1fr); gap: 12px; }
     .embed nav.side { top: 8px; padding-top: 8px; }
     .embed nav.side button { padding: 7px 8px; font-size: 12px; }
     .embed .pane > h2:first-child { margin-top: 12px; }
-    @media (max-width: 520px) { .layout { grid-template-columns: 1fr; } nav.side { position: static; flex-direction: row; flex-wrap: wrap; } }
+    /* Narrow: the nav stays one vertical list, one item per line. */
+    @media (max-width: 360px) { .layout, .embed .layout { grid-template-columns: 1fr; } nav.side { position: static; } }
   </style>
 </head>
 <body>
@@ -71,7 +76,7 @@
       <button type="button" data-pane="dock">Dock</button>
       <button type="button" data-pane="about">About</button>
     </nav>
-    <main>
+    <main class="panes">
     <section class="pane" id="pane-ai">
   <h2>AI on selected text</h2>
   <p class="note">Select text in reading view to use <b>Explain</b> (e), <b>Simplify</b> (s), <b>Ask</b> (a), <b>Translate</b> (t) and <b>Summarize</b> (under More). Lucid calls the AI provider directly with your own API key. You pay the provider for usage.</p>

@@ -11,3 +11,17 @@ export function onUiChange(fn: Listener): () => void {
 export function uiChanged(): void {
   for (const fn of listeners) fn();
 }
+
+// Only one popup open at a time: whoever opens one says so, and the others
+// (the dock's menus and panels, the full text panel, selection cards) close.
+export type PopupOwner = 'dock' | 'text' | 'card';
+const popupListeners = new Set<(who: PopupOwner) => void>();
+
+export function onPopupOpened(fn: (who: PopupOwner) => void): () => void {
+  popupListeners.add(fn);
+  return () => popupListeners.delete(fn);
+}
+
+export function popupOpened(who: PopupOwner): void {
+  for (const fn of popupListeners) fn(who);
+}

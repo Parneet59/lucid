@@ -68,18 +68,40 @@ async function initLang(): Promise<void> {
   sel.addEventListener('change', () => void saveTranslateTo(sel.value));
 }
 
-// Side nav: one section at a time; remembers the last one.
+// All sections on one page, one below the other. The side nav jumps to a
+// section and marks the one you're reading as you scroll.
 function initNav(): void {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('nav.side [data-pane]')];
-  const show = (id: string) => {
-    for (const b of buttons) { const on = b.dataset.pane === id; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); }
-    document.querySelectorAll<HTMLElement>('.pane').forEach((p) => { p.hidden = p.id !== `pane-${id}`; });
-    try { localStorage.setItem('lucidPane', id); } catch { /* storage blocked */ }
+  const paneOf = (id: string) => document.getElementById(`pane-${id}`);
+  const mark = (id: string) => {
+    for (const b of buttons) { const on = b.dataset.pane === id; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'location' : 'false'); }
   };
-  for (const b of buttons) b.addEventListener('click', () => show(b.dataset.pane!));
-  let start = new URLSearchParams(location.search).get('pane');
-  try { start ??= localStorage.getItem('lucidPane'); } catch { /* storage blocked */ }
-  show(start && buttons.some((b) => b.dataset.pane === start) ? start : 'ai');
+  let jumping = 0;
+  const jump = (id: string, smooth = true) => {
+    const p = paneOf(id);
+    if (!p) return;
+    mark(id);
+    // Don't let the scroll spy flicker through the sections on the way.
+    window.clearTimeout(jumping);
+    jumping = window.setTimeout(() => { jumping = 0; }, 700);
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    p.scrollIntoView({ block: 'start', behavior: smooth && !reduce ? 'smooth' : 'auto' });
+  };
+  for (const b of buttons) b.addEventListener('click', () => jump(b.dataset.pane!));
+  const spy = () => {
+    if (jumping) return;
+    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    let current = buttons[0]?.dataset.pane ?? '';
+    for (const b of buttons) {
+      const p = paneOf(b.dataset.pane!);
+      if (p && p.getBoundingClientRect().top <= 80) current = b.dataset.pane!;
+    }
+    if (atEnd && window.scrollY > 0) current = buttons[buttons.length - 1].dataset.pane!;
+    mark(current);
+  };
+  window.addEventListener('scroll', spy, { passive: true });
+  const start = new URLSearchParams(location.search).get('pane');
+  if (start && buttons.some((b) => b.dataset.pane === start)) jump(start, false); else spy();
   const v = document.getElementById('version');
   if (v) v.textContent = chrome.runtime.getManifest().version;
 }

@@ -286,6 +286,8 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-player .lucid-ptext { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
 .lucid-player .lucid-pcount { opacity: .7; }
 .lucid-reading { background: var(--accent-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--accent-soft); transition: background .3s ease; }
+/* The word being read aloud. */
+::highlight(lucid-word) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); text-decoration: underline 2px var(--accent); text-underline-offset: 3px; }
 
 /* ---------- AI cards ---------- */
 .lucid-explain-card {

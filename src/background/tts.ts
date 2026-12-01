@@ -107,7 +107,7 @@ async function ensureOffscreen(): Promise<void> {
 const toOffscreen = (msg: Record<string, unknown>) => chrome.runtime.sendMessage({ target: 'lucid-offscreen', ...msg }).catch(() => {});
 
 // Ports from the reader: one per read-aloud session.
-type Listener = (e: { id: number; event: 'end' | 'error'; error?: string }) => void;
+type Listener = (e: { id: number; event: 'end' | 'error' | 'progress'; error?: string; t?: number }) => void;
 const sessions = new Map<string, Listener>();
 let nextSession = 1;
 
@@ -115,7 +115,7 @@ export function handleTtsPort(port: chrome.runtime.Port): void {
   const session = `s${nextSession++}`;
   let closed = false;
   const post = (m: unknown) => { if (!closed) port.postMessage(m); };
-  sessions.set(session, (e) => post({ type: e.event, id: e.id, error: e.error }));
+  sessions.set(session, (e) => post({ type: e.event, id: e.id, error: e.error, t: e.t }));
   port.onDisconnect.addListener(() => {
     closed = true;
     sessions.delete(session);
@@ -138,6 +138,6 @@ export function handleTtsPort(port: chrome.runtime.Port): void {
 }
 
 // Offscreen document reports when a clip ends or fails.
-export function handleOffscreenEvent(msg: { session: string; id: number; event: 'end' | 'error'; error?: string }): void {
+export function handleOffscreenEvent(msg: { session: string; id: number; event: 'end' | 'error' | 'progress'; error?: string; t?: number }): void {
   sessions.get(msg.session)?.(msg);
 }

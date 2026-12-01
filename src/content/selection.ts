@@ -6,10 +6,14 @@ import { createSpeaker, SpeakError, type Speaker } from './speaker';
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { ICONS } from './icons';
 import { TINTS } from '../shared/settings';
-import { uiChanged } from './events';
+import { onPopupOpened, popupOpened, uiChanged } from './events';
 
 const MAX_SELECTION = 6000;
 const MAX_CONTEXT = 3000;
+// A stretch to read aloud: its text, its block, and where in the DOM it starts
+// (the selection point for the first one; the block's start otherwise).
+type QueueItem = { text: string; block: HTMLElement | null; from?: Range };
+
 const BLOCK = 'p, li, blockquote, h1, h2, h3, h4, h5, h6, dd, dt, td, th, figcaption, pre';
 
 const AI_LABEL: Record<AiAction, string> = {
@@ -107,6 +111,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       }, 250);
     });
     on(setup.scrollTarget, 'scroll', () => this.placeBar(), { passive: true });
+    // Another popup opened (a dock menu, the text panel): this card closes.
+    this.cleanup.push(onPopupOpened((who) => { if (who !== 'card' && this.card) this.closeCard(); }));
   }
 
   hasCard(): boolean { return this.card !== null; }
@@ -158,6 +164,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     );
     card.dataset.action = action;
     this.card = card;
+    popupOpened('card');
     this.ui.append(card);
     this.positionNear(card, range.getBoundingClientRect(), 8);
     return { card, answer, text, range };
@@ -246,6 +253,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     });
     card.dataset.action = 'note';
     this.card = card;
+    popupOpened('card');
     this.ui.append(card);
     this.positionNear(card, mark.getBoundingClientRect(), 8);
     area.focus();
@@ -304,13 +312,13 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     if (this.playing) this.pausePlayer(); else this.runPlayer();
   }
 
-  private queue: { text: string; block: HTMLElement | null }[] = [];
+  private queue: QueueItem[] = [];
   private index = 0;
   private playing = false;
   private runToken = 0;
   private playerUi: { label: HTMLElement; count: HTMLElement; toggle: HTMLButtonElement; speed: HTMLSelectElement } | null = null;
 
-  private startPlayer(queue: { text: string; block: HTMLElement | null }[]): void {
+  private startPlayer(queue: QueueItem[]): void {
     this.stopReading();
     this.clearSelection();
     this.queue = queue;
@@ -405,7 +413,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
         this.markReading(this.queue[i].block);
         this.updatePlayer();
         try {
-          await speaker.speak(this.queue[i].text, this.queue[i + 1]?.text);
+          await speaker.speak(this.queue[i].text, this.queue[i + 1]?.text, this.wordFollower(this.queue[i], token));
         } catch (err) {
           if (this.runToken !== token) return;
           // Say why instead of silently vanishing (no voices, bad key, ...).
@@ -426,7 +434,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     return [...this.body.querySelectorAll<HTMLElement>(BLOCK)].filter((el) => !el.parentElement?.closest(BLOCK));
   }
 
-  private readingQueue(from: Range): { text: string; block: HTMLElement | null }[] {
+  private readingQueue(from: Range): QueueItem[] {
     const startEl = from.startContainer instanceof Element ? from.startContainer : from.startContainer.parentElement;
     const block = startEl?.closest<HTMLElement>(BLOCK) ?? null;
     if (!block || !this.body.contains(block)) {
@@ -436,9 +444,9 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const rest = document.createRange();
     rest.setStart(from.startContainer, from.startOffset);
     rest.setEnd(block, block.childNodes.length);
-    const out: { text: string; block: HTMLElement | null }[] = [];
+    const out: QueueItem[] = [];
     const first = rest.toString().replace(/\s+/g, ' ').trim();
-    if (first) out.push({ text: first, block });
+    if (first) out.push({ text: first, block, from: rest });
     const all = this.allBlocks();
     for (const el of all.slice(all.indexOf(block) + 1)) {
       const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -447,7 +455,48 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     return out;
   }
 
+  // Highlights each word as the voice says it (CSS Custom Highlight API, so
+  // the text itself isn't touched). The spoken text is the block's text with
+  // whitespace collapsed; map each of its characters back to a text node.
+  private wordFollower(item: QueueItem, token: number): ((start: number, len: number) => void) | undefined {
+    const root = item.block ?? (item.from?.commonAncestorContainer as Node | undefined);
+    if (!root) return undefined;
+    let map: { node: Text; off: number }[] | null = null;
+    const build = () => {
+      const out: { node: Text; off: number }[] = [];
+      const range = item.from ?? (() => { const r = document.createRange(); r.selectNodeContents(root); return r; })();
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let space = true; // collapse leading whitespace too (the text was trimmed)
+      for (let n = walker.currentNode.nodeType === Node.TEXT_NODE ? walker.currentNode as Text : walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+        if (!range.intersectsNode(n)) continue;
+        const from = n === range.startContainer ? range.startOffset : 0;
+        const to = n === range.endContainer ? range.endOffset : n.data.length;
+        for (let k = from; k < to; k++) {
+          const ws = /\s/.test(n.data[k]);
+          if (ws && space) continue;
+          space = ws;
+          out.push({ node: n, off: k });
+        }
+      }
+      return out;
+    };
+    return (start, len) => {
+      if (this.runToken !== token) return;
+      map ??= build();
+      const a = map[start], b = map[Math.min(start + len, map.length) - 1];
+      if (!a || !b) return;
+      const r = document.createRange();
+      r.setStart(a.node, a.off);
+      r.setEnd(b.node, b.off + 1);
+      setWord(r);
+      // A long paragraph: keep the word on screen.
+      const rect = r.getBoundingClientRect();
+      if (rect.height && (rect.bottom > window.innerHeight - 40 || rect.top < 60)) a.node.parentElement?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+    };
+  }
+
   private markReading(block: HTMLElement | null): void {
+    setWord(null);
     this.reading?.classList.remove('lucid-reading');
     this.reading = block;
     if (!block) return;
@@ -457,6 +506,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   }
 
   stopReading(): void {
+    setWord(null);
     this.runToken++;
     this.playing = false;
     this.speaker?.stop();
@@ -655,4 +705,16 @@ function contextFor(range: Range, body: HTMLElement): string {
   const i = all.indexOf(block);
   const parts = [all[i - 1], block, all[i + 1]].filter(Boolean).map((el) => (el!.textContent ?? '').trim());
   return parts.join('\n\n').slice(0, MAX_CONTEXT);
+}
+
+// The word being read aloud, painted with the CSS Custom Highlight API.
+type HighlightRegistry = { set(name: string, h: unknown): void; delete(name: string): void };
+function setWord(r: Range | null): void {
+  const g = globalThis as unknown as { CSS?: { highlights?: HighlightRegistry }; Highlight?: new (...r: Range[]) => unknown };
+  const reg = g.CSS?.highlights;
+  if (!reg || !g.Highlight) return;
+  if (!r) { reg.delete('lucid-word'); return; }
+  const hl = new g.Highlight(r) as { priority?: number };
+  hl.priority = 10; // above saved highlights
+  reg.set('lucid-word', hl);
 }

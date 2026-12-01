@@ -1,6 +1,6 @@
 import { h } from './dom';
 import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
-import { onUiChange } from './events';
+import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { extractArticle } from './extract';
 import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
@@ -503,6 +503,7 @@ function toggleFoldMenu(anchor: HTMLElement): void {
     b.addEventListener('click', () => { closeMenu(); void run(it.run); });
     return b;
   }));
+  closeOthers();
   menu.hidden = false;
   placeBeside(menu, anchor);
   hideTip();
@@ -553,6 +554,18 @@ function render(): void {
   sizeItems();
 }
 
+// Only one popup at a time: opening one of the dock's closes the others.
+function closeOthers(): void {
+  popupOpened('dock');
+}
+
+// Another popup opened (the full text panel, a selection card): put the dock's away.
+onPopupOpened((who) => {
+  if (who === 'dock' || !host) return;
+  if (menu && !menu.hidden) closeMenu();
+  if (settingsBox && !settingsBox.hidden) { closeSettings(); render(); }
+});
+
 function closeMenu(): void {
   menu.hidden = true;
   delete menu.dataset.kind;
@@ -564,6 +577,7 @@ function togglePresetMenu(): void {
   if (!menu.hidden && !miniFor) { closeMenu(); return; }
   closeMenu();
   renderPresetMenu();
+  closeOthers();
   menu.hidden = false;
   placeBeside(menu, (items.querySelector('[data-dock="preset"]') ?? items.querySelector('[data-dock="more"]') ?? dot) as HTMLElement);
   hideTip();
@@ -590,6 +604,7 @@ function toggleMini(key: string, anchor: HTMLElement): void {
   miniFor = key;
   menu.classList.add('mini');
   renderMini(key);
+  closeOthers();
   menu.hidden = false;
   items.querySelector(`[data-more="${key}"]`)?.classList.add('open');
   placeBeside(menu, anchor);
@@ -775,6 +790,7 @@ async function toggleSettings(): Promise<void> {
   tab.addEventListener('click', () => { void chrome.runtime.sendMessage({ type: 'lucid:openOptions' }); closeSettings(); render(); });
   settingsFrame = h('iframe', { title: 'Lucid settings', src: chrome.runtime.getURL(`options.html?embed=1#${res.token}`) }) as HTMLIFrameElement;
   settingsBox.replaceChildren(h('header', {}, h('strong', {}, 'Settings'), tab, close), settingsFrame);
+  closeOthers();
   settingsBox.hidden = false;
   placeBeside(settingsBox, dot);
   dock.classList.remove('faded');

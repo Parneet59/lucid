@@ -15,7 +15,7 @@ import { reloadPageHighlights } from './pagehl';
 import { pageTools } from './pagetools';
 import { SidePanel } from './sidepanel';
 import { HL_LIST_CSS } from './hllist';
-import { onUiChange, uiChanged } from './events';
+import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { ICONS } from './icons';
 import { besideRect, dockAnchor, isFlat, raiseDock, railFollow, readerGone, showRail } from './dock';
@@ -187,10 +187,14 @@ export function listenState(): 'playing' | 'paused' | null {
 export function isTypographyOpen(): boolean { return !!panelEl && !panelEl.hidden; }
 export function isSideOpen(): boolean { return !!side?.isOpen(); }
 
+// Another popup opened: the full text panel closes.
+onPopupOpened((who) => { if (who !== 'text' && panelEl && !panelEl.hidden) toggleTypography(false); });
+
 export function toggleTypography(force?: boolean): void {
   if (!panelEl) return;
   panelEl.hidden = force === undefined ? !panelEl.hidden : !force;
-  if (!panelEl.hidden) placeTypography(panelEl);
+  // One popup at a time: the dock's menus and panels close.
+  if (!panelEl.hidden) { popupOpened('text'); placeTypography(panelEl); }
   refreshControls?.();
   uiChanged();
 }

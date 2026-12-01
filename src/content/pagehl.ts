@@ -134,6 +134,8 @@ export class PageHighlights implements MarkStore {
       sheet = new CSSStyleSheet();
       sheet.replaceSync([
         ...TINTS.map((t) => `::highlight(lucid-${t.id}) { background-color: rgba(${t.rgb}, .5); }`),
+        // The word being read aloud (above the highlight colours).
+        '::highlight(lucid-word) { background-color: rgba(79,70,229,.28); color: inherit; text-decoration: underline 2px rgba(79,70,229,.9); text-underline-offset: 3px; }',
         // The paragraph being read aloud on the page.
         '.lucid-reading { background-color: rgba(79,70,229,.08) !important; box-shadow: 0 0 0 6px rgba(79,70,229,.08) !important; border-radius: 4px; }',
       ].join('\n'));
