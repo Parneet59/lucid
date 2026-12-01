@@ -81,6 +81,10 @@ export const READER_CSS = `
 .lucid-theme-row { flex-wrap: wrap; }
 .lucid-themes { flex-wrap: wrap; }
 .lucid-themes button { flex: 1 1 30%; white-space: nowrap; }
+.lucid-preset-row { align-items: flex-start; }
+.lucid-presets { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.lucid-presets button { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--ui-border, var(--border)); background: transparent; color: inherit; cursor: pointer; }
+.lucid-presets button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .lucid-line-hint { margin: -4px 0 4px 106px; font-size: 12px; }
 .lucid-choices { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--ui-soft); flex: 1; }
 .lucid-panel .lucid-choices button { flex: 1; border: 0; background: transparent; padding: 6px 8px; border-radius: 8px; color: var(--ui-muted); }

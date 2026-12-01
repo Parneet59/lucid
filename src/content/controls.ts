@@ -168,7 +168,14 @@ export function buildControls(
     const siteRule = state.settings.siteRules[state.host];
     const usesForSite = siteRule?.presetId === state.presetId;
 
+    // Presets first: one click sets everything below.
+    const presets = h('div', { class: 'lucid-row lucid-preset-row' }, h('span', {}, 'Preset'),
+      h('div', { class: 'lucid-presets', role: 'radiogroup', 'aria-label': 'Preset' }, ...state.settings.presets.map((x) => h('button', {
+        type: 'button', role: 'radio', 'aria-checked': String(x.id === p.id), class: x.id === p.id ? 'on' : '', 'data-preset-choice': x.id,
+        onclick: () => choosePreset(x.id),
+      }, x.name))));
     return [
+      presets,
       fontPicker(t.font),
       slider('Size', 'fontSize', (v) => `${v}px`),
       slider('Line height', 'lineHeight', (v) => v.toFixed(1)),

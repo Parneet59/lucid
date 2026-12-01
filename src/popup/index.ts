@@ -3,15 +3,13 @@ import type { LucidResponse } from '../shared/messages';
 import { DOCK_TOOLS, loadSettings, updateSettings, type DockToolId, type Settings } from '../shared/settings';
 import { ALL_SITES, isDockEverywhere, originPattern, setDockEverywhere, syncAutoOpenScripts } from '../shared/autoopen';
 
-// The control center. Opening it also brings up the dock on the page (by
-// injecting Lucid into the tab), which says hello. Nothing turns on by itself:
-// This page / This site / Everywhere / Customize dock.
-// Each tool's own settings live with the tool on the dock (right-click it);
-// keys, voices, language and defaults are in the dock's gear (options page).
+// What you see when you click the Lucid icon. Two plain choices for this page
+// (reading view, or the tools on the page as it is), then this site, every
+// site, and (folded away) which tools to show. Opening it also brings up the
+// tools on the page, which say hello. Nothing else turns on by itself.
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const statusEl = $<HTMLDivElement>('status');
-const dockHint = $<HTMLElement>('dock-hint');
 const pageSection = $<HTMLElement>('page-section');
 const articleEl = $<HTMLElement>('article');
 const articleText = $<HTMLElement>('article-text');
@@ -37,7 +35,7 @@ async function init(): Promise<void> {
   if (tabId !== undefined) {
     const res = await sendToTab(tabId, { type: 'lucid:status' });
     if (res.ok) { page = res; host = res.host ?? ''; }
-    else { dockHint.hidden = true; statusEl.textContent = res.error; }
+    else statusEl.textContent = res.error;
   }
   dockEverywhere.checked = await isDockEverywhere();
   render();
@@ -51,16 +49,23 @@ function render(): void {
     articleText.replaceChildren(...(a
       ? [Object.assign(document.createElement('b'), { textContent: 'Article' }), ` · ${a.minutes} min read`]
       : ["This page doesn't look like an article"]));
-    readBtn.textContent = page.open ? 'Turn off reading view' : 'Reading view';
+    $('page-read-label').textContent = page.open ? 'Close reading view' : 'Open reading view';
+    $('page-read-sub').textContent = page.open ? 'Back to the page as it is.'
+      : a ? 'A clean, distraction-free version of this article, with text settings and presets.'
+      : "Lucid couldn't find an article here, so reading view isn't available.";
     readBtn.classList.toggle('on', page.open);
     readBtn.disabled = !a && !page.open;
-    dockBtn.textContent = page.dock ? 'Hide dock' : 'Show dock';
+    $('page-dock-label').textContent = page.dock ? 'Hide the tools on this page' : 'Show tools on this page';
+    $('page-dock-sub').textContent = page.dock
+      ? "They're in the round Lucid button on the page: Listen, line guide, outline and notes."
+      : 'Listen, line guide, outline and notes, right on the page as it is.';
+    dockBtn.hidden = page.open; // in reading view the tools are in its header
     dockBtn.classList.toggle('on', !!page.dock);
   }
 
   siteSection.hidden = !host;
   if (host) {
-    siteTitle.textContent = `This site · ${host}`;
+    siteTitle.textContent = `On this site · ${host}`;
     const rule = settings.siteRules[host];
     fillSelect(sitePreset, rule?.presetId ?? '');
     autoOpen.checked = !!rule?.autoOpen;
@@ -84,7 +89,10 @@ async function send(req: Parameters<typeof sendToTab>[1]): Promise<void> {
   render();
 }
 
-readBtn.addEventListener('click', () => void send({ type: 'lucid:toggle' }));
+// Opening reading view closes the popup, so you see it straight away.
+readBtn.addEventListener('click', () => void send({ type: 'lucid:toggle' }).then(() => {
+  if (page?.open && !new URLSearchParams(location.search).has('tab')) window.close();
+}));
 dockBtn.addEventListener('click', () => void send({ type: 'lucid:dock', on: !page?.dock }));
 
 // ---------- This site ----------

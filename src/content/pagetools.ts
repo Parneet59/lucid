@@ -7,7 +7,7 @@ import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
 import { READER_CSS } from './styles';
 import { isOpen } from './overlay';
 import { SelectionTools } from './selection';
-import { pageHighlights, type PageHighlights } from './pagehl';
+import { articleRoot, pageHighlights, type PageHighlights } from './pagehl';
 
 const HOST_ID = 'lucid-page-tools-host';
 
@@ -59,6 +59,7 @@ export async function startPageTools(): Promise<void> {
       return (rn instanceof ShadowRoot && rn.host.id.startsWith('lucid-')) || !!t.closest?.('[id^="lucid-"]');
     },
     active: () => !isOpen(),
+    readRoot: () => articleRoot(),
     scrollTop: () => window.scrollY, scrollTarget: window,
   });
 
@@ -79,4 +80,17 @@ export async function startPageTools(): Promise<void> {
     if (tools.handleKey(e.key)) { e.preventDefault(); e.stopPropagation(); }
   }, true);
   starting = false;
+}
+
+// Listen on the original page: read the article aloud from where you are
+// (or pause / resume if it's already reading).
+export async function toggleListenOnPage(): Promise<void> {
+  if (!tools) await startPageTools();
+  if (!tools) return;
+  if (tools.isSpeaking()) tools.togglePause();
+  else tools.listen();
+}
+
+export function pageListenState(): 'playing' | 'paused' | null {
+  return tools?.playerState() ?? null;
 }

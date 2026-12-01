@@ -6,6 +6,7 @@ import { extractArticle } from './extract';
 import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { guideLook, isRulerOn, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
+import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
 import { COMFY_LINE, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
 
@@ -121,6 +122,9 @@ const CSS = `
 .items button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .items button.on { background: var(--accent-soft); color: var(--accent); }
 .items button.close { color: var(--muted); }
+/* Reading view is the way in: the one filled button on the dock. */
+.dock:not(.rail) .items button[data-dock="read"] { background: var(--accent); color: var(--accent-fg, #fff); }
+.dock:not(.rail) .items button[data-dock="read"]:hover { background: var(--accent); filter: brightness(1.08); }
 .sep { flex: none; background: var(--border); }
 .sep { height: 1px; margin: 2px 6px; }
 
@@ -261,6 +265,8 @@ export function isRailShown(): boolean {
 // announce: the user just asked for Lucid (toolbar icon, shortcut), so the dock
 // pops in with a glow, and says hello the first time on a page.
 export async function showDock(announce = false): Promise<void> {
+  // In reading view the header holds the tools; the dock comes back on close.
+  if (isOpen()) { dockAfterReader = true; if (!isUp()) await showRail(); return; }
   if (isUp() && rail) { setRail(false); if (announce) announceDock(); return; }
   if (isUp() || showing || document.getElementById(HOST_ID)) {
     if (announce) { if (showing) pendingHello = true; else announceDock(); }
@@ -270,10 +276,13 @@ export async function showDock(announce = false): Promise<void> {
   if (announce || pendingHello) { pendingHello = false; announceDock(); }
 }
 
-// Reading view with the dock turned off: a header bar across the top with the
-// same tools, in the reader's colours. It fades gently while you read and comes
-// back when you move the mouse or scroll up.
+// Reading view: no floating dock. A header bar across the top holds every
+// tool, in the reader's colours. It slides away while you scroll down and comes
+// back when you scroll up or move the mouse. The dock returns when you leave.
+let dockAfterReader = false;
+
 export async function showRail(): Promise<void> {
+  if (isUp() && !rail) { dockAfterReader = true; setRail(true); return; }
   if (isUp() || showing || document.getElementById(HOST_ID)) return;
   await build(true);
   setHeaderSpace(true);
@@ -284,13 +293,16 @@ export function railFollow(): void {
   if (isUp() && rail) place();
 }
 
-// Reading view closed: the rail goes with it (the dock stays off).
+// Reading view closed: the header goes, and the dock comes back if it was up.
 export function readerGone(): void {
-  if (isUp() && rail) removeHost();
+  if (!isUp() || !rail) return;
+  if (dockAfterReader) setRail(false); else removeHost();
+  dockAfterReader = false;
 }
 
 function setRail(on: boolean): void {
   rail = on;
+  hovering = false; // the dock just moved out from under the mouse
   dock.classList.toggle('rail', on);
   setHeaderSpace(on);
   if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--fg', '--border', '--ring', '--accent', '--accent-soft']) dock.style.removeProperty(v);
@@ -385,9 +397,11 @@ function addWindowListeners(): void {
   armIdle();
 }
 
-// Turning the dock off in reading view leaves the slim rail there instead.
+// Hide the dock on this page. (In reading view the header stays; the dock
+// just won't come back when reading view closes.)
 export function hideDock(): void {
-  if (isUp() && !rail && isOpen()) { setRail(true); return; }
+  dockAfterReader = false;
+  if (isUp() && rail) return;
   removeHost();
 }
 
@@ -441,39 +455,44 @@ function currentPreset(): string {
   return currentPresetId() ?? presetForHost(settings!, location.hostname).id;
 }
 
+// On the page: the tools that work there (Reading view first, as the way in).
+// In reading view's header: the same tools in the same order, then Text
+// settings (with presets); Reading view itself is the header's close button.
 function list(): Item[] {
   const all = allItems();
   const cfg = settings!.dock;
   const byKey = new Map(all.map((it) => [it.key, it]));
-  const shown = cfg.order.filter((k) => !cfg.hidden.includes(k)).map((k) => byKey.get(k)).filter((x): x is Item => !!x);
+  const shown = cfg.order.filter((k) => !cfg.hidden.includes(k) && !(rail && k === 'read')).map((k) => byKey.get(k)).filter((x): x is Item => !!x);
+  if (rail) shown.push(byKey.get('aa')!);
   return [...shown, byKey.get('settings')!];
 }
 
 // Tools with a mini panel of their own settings (arrow, or right-click).
-const MINI: Partial<Record<DockToolId, string>> = { ruler: 'Line guide', aa: 'Text', listen: 'Listen' };
+const MINI: Record<string, string> = { ruler: 'Line guide', aa: 'Text', listen: 'Listen' };
+
+// Read aloud works in both: the article in reading view, or on the page itself.
+function lState(): 'playing' | 'paused' | null {
+  return isOpen() ? listenState() : pageListenState();
+}
+async function listenNow(): Promise<void> {
+  if (isOpen()) toggleListen(); else await toggleListenOnPage();
+  render();
+}
 
 function allItems(): Item[] {
-  const open = isOpen();
+  const st = lState();
   return [
-    { key: 'read', name: open ? 'Turn reading view off' : 'Reading view', hint: 'Alt+Shift+R', icon: ICONS.read, on: () => isOpen(),
+    { key: 'read', name: 'Reading view', hint: 'Alt+Shift+R', icon: ICONS.read, on: () => isOpen(),
       run: async () => { if (isOpen()) closeOverlay(); else await openWith(currentPreset()); } },
-    { key: 'preset', name: 'Presets', icon: ICONS.presets, run: () => togglePresetMenu() },
-    { key: 'listen', name: listenState() === 'playing' ? 'Pause reading aloud' : listenState() === 'paused' ? 'Resume reading aloud' : 'Listen to the article',
-      icon: listenState() === 'playing' ? ICONS.pause : ICONS.listen, on: () => listenState() !== null,
-      run: async () => {
-        if (!isOpen()) {
-          await openWith(currentPreset());
-          await new Promise((r) => window.setTimeout(r, 350)); // let it return to where you paused
-        }
-        toggleListen();
-      } },
+    { key: 'listen', name: st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Listen to the article',
+      icon: st === 'playing' ? ICONS.pause : ICONS.listen, on: () => lState() !== null, run: () => listenNow() },
     { key: 'ruler', name: isRulerOn() ? 'Turn line guide off' : 'Line guide', hint: 'Alt+Shift+L', icon: ICONS.guide, on: () => isRulerOn(),
       run: () => setRuler(!isRulerOn()) },
-    { key: 'aa', name: 'Text settings', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
-      run: async () => { if (!isOpen()) await openWith(currentPreset()); toggleTypography(); } },
     { key: 'panel', name: 'Outline & notes', hint: 'M', icon: ICONS.outline, on: () => (isOpen() && isSideOpen()) || isPagePanelOpen(),
       // In reading view it's the docked side panel; on the page itself, a panel that moves the page over.
       run: async () => { if (isOpen()) toggleSide(); else await togglePagePanel(); } },
+    { key: 'aa', name: 'Text settings & presets', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
+      run: () => toggleTypography() },
     { key: 'settings', name: 'Settings', hint: 'AI keys, voices, translate', icon: ICONS.settings, on: () => !settingsBox.hidden,
       run: () => toggleSettings() },
   ];
@@ -518,7 +537,7 @@ function render(): void {
     const b = h('button', { type: 'button', 'data-dock': it.key, 'aria-label': it.name, 'aria-pressed': String(on), class: on ? 'on' : '' });
     b.innerHTML = it.icon;
     b.addEventListener('click', () => void run(it.run));
-    const mini = MINI[it.key as DockToolId];
+    const mini = MINI[it.key];
     const hint = mini ? (it.hint ? `${it.hint} · right-click for options` : 'right-click for options') : it.hint;
     b.addEventListener('mouseenter', () => showTip(b, it.name, hint));
     b.addEventListener('mouseleave', () => hideTip());
@@ -548,7 +567,6 @@ function render(): void {
     buttons.push(more);
   }
   items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
-  if (!menu.hidden && !miniFor && menu.dataset.kind !== 'fold') renderPresetMenu();
   // (Not the line guide's: re-rendering would interrupt a slider drag.)
   if (!menu.hidden && miniFor && miniFor !== 'ruler') renderMini(miniFor);
   sizeItems();
@@ -573,27 +591,6 @@ function closeMenu(): void {
   if (miniFor) { miniFor = null; items.querySelectorAll('.more.open').forEach((m) => m.classList.remove('open')); }
 }
 
-function togglePresetMenu(): void {
-  if (!menu.hidden && !miniFor) { closeMenu(); return; }
-  closeMenu();
-  renderPresetMenu();
-  closeOthers();
-  menu.hidden = false;
-  placeBeside(menu, (items.querySelector('[data-dock="preset"]') ?? items.querySelector('[data-dock="more"]') ?? dot) as HTMLElement);
-  hideTip();
-}
-
-function renderPresetMenu(): void {
-  const current = currentPreset();
-  menu.replaceChildren(h('div', { class: 'title' }, 'Presets'), ...settings!.presets.map((p) => {
-    const b = h('button', { type: 'button', role: 'menuitemradio', 'data-preset': p.id, 'aria-checked': String(p.id === current), class: p.id === current ? 'on' : '' },
-      h('span', {}, p.name));
-    if (p.id === current) b.insertAdjacentHTML('beforeend', ICONS.check);
-    b.addEventListener('click', () => void run(async () => { closeMenu(); await openWith(p.id); }));
-    return b;
-  }));
-}
-
 // ---------- mini panels: each tool's own settings, beside the dock ----------
 
 function toggleMini(key: string, anchor: HTMLElement): void {
@@ -602,6 +599,7 @@ function toggleMini(key: string, anchor: HTMLElement): void {
   closeSettings();
   hideTip();
   miniFor = key;
+  miniAnchor = anchor;
   menu.classList.add('mini');
   renderMini(key);
   closeOthers();
@@ -640,6 +638,8 @@ function switchInput(name: string, on: boolean, change: (on: boolean) => void): 
   c.addEventListener('change', () => change(c.checked));
   return c;
 }
+
+let miniAnchor: HTMLElement | null = null;
 
 function renderMini(key: string): void {
   if (key === 'ruler') renderRulerMini();
@@ -712,6 +712,14 @@ function themeSelect(value: Theme, pick: (t: Theme) => void): HTMLElement {
   return sel;
 }
 
+function presetSelect(): HTMLElement {
+  const sel = h('select', { class: 'theme-select', 'aria-label': 'Preset', 'data-preset-select': '' }) as HTMLSelectElement;
+  const cur = currentPreset();
+  for (const p of settings!.presets) sel.append(new Option(p.name, p.id, false, p.id === cur));
+  sel.addEventListener('change', () => void run(async () => { await openWith(sel.value); renderTextMini(); }));
+  return sel;
+}
+
 function renderTextMini(): void {
   const t = currentTypography();
   if (!t) {
@@ -734,6 +742,7 @@ function renderTextMini(): void {
   all.title = 'Opens beside the dock';
   menu.replaceChildren(
     h('div', { class: 'title' }, 'Text · this page'),
+    row('Preset', presetSelect()),
     row('Size', step('size', `${t.fontSize}px`, () => tweak({ fontSize: clamp(t.fontSize - 1, LIMITS.fontSize) }), () => tweak({ fontSize: clamp(t.fontSize + 1, LIMITS.fontSize) }))),
     row('Line spacing', step('spacing', t.lineHeight.toFixed(1), () => tweak({ lineHeight: clamp(t.lineHeight - 0.1, LIMITS.lineHeight) }), () => tweak({ lineHeight: clamp(t.lineHeight + 0.1, LIMITS.lineHeight) }))),
     row('Line length', step('width', `${lineLength()} ch`, () => tweak({ width: clamp(t.width - 40, LIMITS.width) }), () => tweak({ width: clamp(t.width + 40, LIMITS.width) }))),
@@ -748,12 +757,9 @@ async function renderListenMini(): Promise<void> {
   if (miniFor !== 'listen') return;
   const parsed = parseVoice(v.voice);
   const voice = parsed.kind === 'auto' ? 'Automatic (best in this browser)' : parsed.name;
-  const state = listenState();
+  const state = lState();
   const go = h('button', { type: 'button', class: 'link', 'data-act': 'listen' }, state === 'playing' ? 'Pause' : state === 'paused' ? 'Resume' : 'Listen from here');
-  go.addEventListener('click', () => void run(async () => {
-    if (!isOpen()) { await openWith(currentPreset()); await new Promise((r) => window.setTimeout(r, 350)); }
-    toggleListen();
-  }));
+  go.addEventListener('click', () => void run(async () => { await listenNow(); void renderListenMini(); }));
   const change = h('button', { type: 'button', class: 'link' }, 'Change voice');
   change.addEventListener('click', () => { closeMenu(); void run(() => toggleSettings()); });
   menu.replaceChildren(
@@ -761,10 +767,13 @@ async function renderListenMini(): Promise<void> {
     row('Speed', seg<number>('Speed', RATES.filter((r) => [0.9, 1, 1.25, 1.5, 2].includes(r)).map((r) => [r, `${r}×`]), v.rate, (rate) => {
       void saveVoiceSettings({ rate }).then(() => renderListenMini());
       setListenRate(rate);
+      pageTools()?.setRate(rate);
     })),
     row('Voice', h('span', { class: 'note' }, voice)),
     h('div', { class: 'row' }, go, change),
   );
+  // Filled in after a wait: place it again now that it has its real size.
+  if (miniAnchor?.isConnected && !menu.hidden) placeBeside(menu, miniAnchor);
 }
 
 function onOutside(e: Event): void {
@@ -843,7 +852,7 @@ function hideTip(): void {
 }
 
 function dotTip(): void {
-  if (rail) { showTip(dot, 'Use the floating dock instead'); return; }
+  if (rail) return;
   showTip(dot, expanded ? 'Collapse toolbar' : 'Expand toolbar', 'drag to move');
 }
 
@@ -1015,7 +1024,7 @@ function dragBehaviour(): void {
   dot.addEventListener('pointercancel', end);
   dot.addEventListener('click', (e) => {
     if (moved) { moved = false; e.preventDefault(); return; }
-    if (rail) { setRail(false); announceDock(); return; }
+    if (rail) return; // the header's logo is just a logo
     expanded = !expanded;
     expand(expanded);
     void chrome.storage.local.set({ [EXPANDED_KEY]: expanded });

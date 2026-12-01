@@ -6,12 +6,12 @@
   <style>
     :root {
       --bg: #f6f6f8; --card: #fff; --fg: #1f2328; --muted: #6b7280; --border: rgba(15,23,42,.09);
-      --accent: #4f46e5; --accent-soft: rgba(79,70,229,.14); --hover: rgba(15,23,42,.05);
+      --accent: #4f46e5; --accent-fg: #fff; --accent-soft: rgba(79,70,229,.14); --hover: rgba(15,23,42,.05);
       color-scheme: light;
     }
     @media (prefers-color-scheme: dark) {
       :root { --bg: #18191c; --card: #222327; --fg: #ececf1; --muted: #9ca3af; --border: rgba(255,255,255,.1);
-        --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.18); --hover: rgba(255,255,255,.07); color-scheme: dark; }
+        --accent: #a5b4fc; --accent-fg: #111827; --accent-soft: rgba(165,180,252,.18); --hover: rgba(255,255,255,.07); color-scheme: dark; }
     }
     * { box-sizing: border-box; }
     body { font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; width: 300px; margin: 0; padding: 14px;
@@ -39,6 +39,20 @@
     #status { color: #dc2626; min-height: 0; }
     #status:not(:empty) { margin: 6px 2px; }
     .hint { color: var(--muted); font-size: 12px; margin: 2px 0 8px; }
+    .choices { padding: 10px 12px 12px; }
+    .choice { display: block; width: 100%; text-align: left; font: inherit; padding: 11px 12px; border-radius: 12px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--card); color: var(--fg); }
+    .choice + .choice { margin-top: 8px; }
+    .choice:hover { background: var(--hover); }
+    .choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .choice .big { display: block; font-weight: 650; font-size: 14px; }
+    .choice .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .choice.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+    .choice.primary .sub { color: inherit; opacity: .85; }
+    .choice.primary:hover { filter: brightness(1.07); background: var(--accent); }
+    .choice:disabled { opacity: .5; cursor: default; filter: none; }
+    details { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; margin: 10px 0; }
+    summary { cursor: pointer; font-weight: 600; color: var(--fg); }
     .page { display: flex; gap: 8px; padding: 8px 0 4px; }
     .page button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 600 13px/1 ui-sans-serif, system-ui, sans-serif;
       padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; }
@@ -67,40 +81,43 @@
 <body>
   <header>
     <div class="logo">L</div>
-    <div><strong>Lucid</strong><small id="dock-hint">Your reading tools are in the dock on the page.</small></div>
+    <div><strong>Lucid</strong><small>A calmer way to read the web</small></div>
   </header>
   <div id="status"></div>
 
-  <section id="page-section" hidden>
-    <h2>This page</h2>
+  <section id="page-section" class="choices" hidden>
     <p class="article" id="article"><span class="dot"></span><span id="article-text"></span></p>
-    <div class="page">
-      <button type="button" id="page-read">Reading view</button>
-      <button type="button" id="page-dock">Dock</button>
-    </div>
+    <button type="button" id="page-read" class="choice primary">
+      <span class="big" id="page-read-label">Open reading view</span>
+      <span class="sub" id="page-read-sub">A clean, distraction-free version of this article, with text settings and presets.</span>
+    </button>
+    <button type="button" id="page-dock" class="choice">
+      <span class="big" id="page-dock-label">Show tools on this page</span>
+      <span class="sub" id="page-dock-sub">Listen, line guide, outline and notes, right on the page as it is.</span>
+    </button>
   </section>
 
   <section id="site-section" hidden>
-    <h2 id="site-title">This site</h2>
-    <label><span>Preset</span> <select id="site-preset"></select></label>
-    <label><span>Open in reading view automatically</span> <input type="checkbox" id="auto-open" /></label>
+    <h2 id="site-title">On this site</h2>
+    <label><span>Always open in reading view</span> <input type="checkbox" id="auto-open" /></label>
+    <label><span>Reading view preset</span> <select id="site-preset"></select></label>
   </section>
 
   <section>
-    <h2>Everywhere</h2>
-    <label><span>Show the dock on every site</span> <input type="checkbox" id="dock-everywhere" /></label>
-    <p class="hint">Off: the dock appears when you click the Lucid icon or use a shortcut.</p>
+    <h2>On every site</h2>
+    <label><span>Show the tools on every site</span> <input type="checkbox" id="dock-everywhere" /></label>
+    <p class="hint">Off: the tools appear when you click the Lucid icon.</p>
   </section>
 
-  <section>
-    <h2>Customize dock</h2>
-    <p class="hint">Choose the tools on your dock, and drag to reorder. Right-click a tool on the dock for its own options.</p>
+  <details id="customize">
+    <summary>Choose which tools to show</summary>
+    <p class="hint">Turn tools on or off, and drag to reorder. Reading view's header uses the same order.</p>
     <ul id="tools"></ul>
-  </section>
+  </details>
 
   <footer>
-    <span><kbd>Alt+Shift+R</kbd> reading view · <kbd>Alt+Shift+L</kbd> line guide</span>
-    <a href="#" id="options">Keys, voices, language and defaults →</a>
+    <a href="#" id="options">Settings: AI, voices, language →</a>
+    <span><kbd>Alt+Shift+R</kbd> reading view</span>
   </footer>
   <script src="popup.js"></script>
 </body>

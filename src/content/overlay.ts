@@ -18,7 +18,7 @@ import { HL_LIST_CSS } from './hllist';
 import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { ICONS } from './icons';
-import { besideRect, dockAnchor, isFlat, raiseDock, railFollow, readerGone, showRail } from './dock';
+import { besideRect, dockAnchor, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, presetForHost, type Typography } from '../shared/settings';
 
 const HOST_ID = 'lucid-reader-host';
@@ -107,7 +107,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
 
   document.documentElement.appendChild(host);
   raiseDock();
-  void showRail(); // only when the dock is turned off
+  void showRail(); // reading view: the header replaces the dock
   pageTools()?.dismissBar();
   pageTools()?.closeCard();
   columnWatch = new ResizeObserver(() => railFollow());
@@ -204,7 +204,10 @@ export function toggleTypography(force?: boolean): void {
 function placeTypography(el: HTMLElement): void {
   const r = dockAnchor('aa');
   if (!r) { el.style.left = ''; el.style.top = ''; el.classList.remove('lucid-panel-docked'); return; }
-  const { x, y } = besideRect(r, el.offsetWidth, el.offsetHeight, isFlat());
+  let { x, y } = besideRect(r, el.offsetWidth, el.offsetHeight, isFlat());
+  // Under the header: always below it, scrolling inside if it's taller than the room left.
+  if (isRailShown()) { y = Math.round(r.bottom + 10); el.style.maxHeight = `${window.innerHeight - y - 8}px`; }
+  else el.style.maxHeight = '';
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
   el.classList.add('lucid-panel-docked');

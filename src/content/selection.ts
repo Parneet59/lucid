@@ -34,6 +34,7 @@ export interface ToolsSetup<S extends MarkStore = MarkStore> {
   scrollTop: () => number;
   scrollTarget: HTMLElement | Window;
   active?: () => boolean;           // false: ignore selections (e.g. reading view is over the page)
+  readRoot?: () => HTMLElement;     // Listen reads the blocks in here (default: body)
 }
 
 // The toolbar that appears over selected text, in reading view and on the page.
@@ -288,7 +289,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   // Listen to the whole article: from the paragraph at the top of the screen
   // (or the start, if you haven't scrolled into it yet).
   listen(): void {
-    const blocks = this.allBlocks();
+    const blocks = this.allBlocks(this.setup.readRoot?.());
     const top = 80;
     let i = blocks.findIndex((b) => b.getBoundingClientRect().bottom > top);
     if (i < 0 || this.setup.scrollTop() < 120) i = 0;
@@ -430,8 +431,10 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     })();
   }
 
-  private allBlocks(): HTMLElement[] {
-    return [...this.body.querySelectorAll<HTMLElement>(BLOCK)].filter((el) => !el.parentElement?.closest(BLOCK));
+  private allBlocks(within: HTMLElement = this.body): HTMLElement[] {
+    // On the original page, skip what isn't shown (menus, hidden text) and Lucid's own UI.
+    return [...within.querySelectorAll<HTMLElement>(BLOCK)].filter((el) => !el.parentElement?.closest(BLOCK)
+      && (this.root instanceof ShadowRoot ? true : el.getClientRects().length > 0 && !el.closest('nav, header, footer, aside, [aria-hidden="true"], [id^="lucid-"]')));
   }
 
   private readingQueue(from: Range): QueueItem[] {

@@ -1034,11 +1034,12 @@ try {
   let d1 = await dockState();
   const dotTip2 = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.tip').textContent);
   check(!hoverOnly.expanded && /^Expand toolbar/.test(dotTip), `hovering alone doesn't expand; the dot says "Expand toolbar" (${dotTip})`);
-  check(d1.expanded && /^Collapse toolbar/.test(dotTip2) && d1.items.join(',') === 'read,preset,listen,ruler,aa,panel,settings,hide', `clicking the dot expands the toolbar (${d1.items.join(',')})`);
+  check(d1.expanded && /^Collapse toolbar/.test(dotTip2) && d1.items.join(',') === 'read,listen,ruler,panel,settings,hide', `clicking the dot expands the toolbar to the tools that work on the page (${d1.items.join(',')})`);
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="read"]').click());
   await page.waitForTimeout(300);
   d1 = await dockState();
-  check(!!(await page.$('#lucid-reader-host')) && d1.on.includes('read'), `dock turns reading view on (${d1.on.join(',')})`);
+  const railNow = await page.evaluate(() => ({ rail: document.getElementById('lucid-dock-host')?.shadowRoot.querySelector('.dock').classList.contains('rail') }));
+  check(!!(await page.$('#lucid-reader-host')) && railNow.rail, `dock opens reading view, and the dock gives way to reading view's header (${JSON.stringify(railNow)})`);
   const sideIsOpen = () => shadow(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side').hidden);
   const sideBefore = await sideIsOpen();
   await dockClick('panel');
@@ -1058,20 +1059,18 @@ try {
     if (!textOpen) await dockClick('aa');
     await page.waitForTimeout(100);
     const p1 = await popups();
-    await dockClick('preset');
+    await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })));
     await page.waitForTimeout(100);
     const p2 = await popups();
     await dockClick('aa');
     await page.waitForTimeout(100);
     const p3 = await popups();
-    check(p1.text && p2.menu && !p2.text && p3.text && !p3.menu, `one popup at a time: presets close the text panel and back (${JSON.stringify([p1, p2, p3])})`);
+    check(p1.text && p2.menu && !p2.text && p3.text && !p3.menu, `one popup at a time: a tool panel closes the text panel and back (${JSON.stringify([p1, p2, p3])})`);
     await dockClick('aa');
     await page.waitForTimeout(100);
   }
-  // Dock turned off in reading view: a slim rail of the same tools beside the text column.
-  const dockTools = d1.items;
-  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="hide"]').click());
-  await page.waitForTimeout(400);
+  // Reading view: no dock, a header with every tool (the page's tools in the same order, then Text settings).
+  const dockTools = ['listen', 'ruler', 'panel', 'aa', 'settings', 'hide'];
   const railInfo = () => page.evaluate(() => {
     const host = document.getElementById('lucid-dock-host');
     const d = host?.shadowRoot.querySelector('.dock');
@@ -1084,7 +1083,7 @@ try {
       centre: Math.round(r.left + r.width / 2), colCentre: Math.round(col.left + col.width / 2), vw: innerWidth,
       brand: d.querySelector('.brand') && getComputedStyle(d.querySelector('.brand')).display !== 'none' ? d.querySelector('.brand').textContent : null,
       bg: getComputedStyle(d).backgroundColor, readerBg: getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller')).backgroundColor,
-      buttonBorder: getComputedStyle(d.querySelector('.items [data-dock="read"]')).borderTopWidth,
+      buttonBorder: getComputedStyle(d.querySelector('.items [data-dock="listen"]')).borderTopWidth,
       articleTop: Math.round(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-title').getBoundingClientRect().top),
       closeLabel: d.querySelector('[data-dock="hide"]').getAttribute('aria-label'),
       items: [...d.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock),
@@ -1093,7 +1092,7 @@ try {
   const rl = await railInfo();
   check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht <= 64 && rl.brand === 'Lucid' && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
     && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close reading view',
-    `dock off in reading view: a header bar with the logo, the same tools as round buttons, and close (${JSON.stringify(rl)})`);
+    `reading view: a header bar with the logo, the dock's tools in the same order plus Text settings, and close (${JSON.stringify(rl)})`);
   await page.screenshot({ path: 'test-results/reader-header.png' });
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })));
   await page.waitForTimeout(150);
@@ -1118,7 +1117,7 @@ try {
   check(railFaded.faded && !railUp.faded && !railBack.faded, `the header fades while you read and comes back when you scroll up or move the mouse (${JSON.stringify([railFaded, railUp, railBack].map((x) => x && [x.rail, x.faded, x.top]))})`);
   await page.screenshot({ path: 'test-results/reader-toolbar.png' });
   // At 200% zoom (a narrow window) the header folds extra tools into a More menu.
-  await page.setViewportSize({ width: 560, height: 720 });
+  await page.setViewportSize({ width: 420, height: 720 });
   await page.waitForTimeout(400);
   await page.mouse.move(200, 300);
   await page.waitForTimeout(150);
@@ -1131,21 +1130,17 @@ try {
     const m = root.querySelector('.menu');
     return { more: !!more, shown, menu: !m.hidden && m.dataset.kind, inMenu: m.querySelectorAll('button').length, w: Math.round(d.getBoundingClientRect().width) };
   });
-  check(fold.more && fold.menu === 'fold' && fold.inMenu > 0 && fold.w <= 560, `narrow window: header tools fold into a More menu (${JSON.stringify(fold)})`);
+  check(fold.more && fold.menu === 'fold' && fold.inMenu > 0 && fold.w <= 420, `narrow window: header tools fold into a More menu (${JSON.stringify(fold)})`);
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="more"]').click());
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForTimeout(400);
-  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dot').click());
-  await page.waitForTimeout(300);
-  const dockAgain = await railInfo();
-  check(dockAgain && !dockAgain.rail, 'the header\'s logo brings the dock back');
-  // Its × closes reading view (and the header with it).
+  // Its × closes reading view; the dock comes back on the page.
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="hide"]').click());
   await page.waitForTimeout(300);
+  const afterClose = await page.evaluate(() => ({ reader: !!document.getElementById('lucid-reader-host'), dock: !!document.getElementById('lucid-dock-host'), rail: document.getElementById('lucid-dock-host')?.shadowRoot.querySelector('.dock').classList.contains('rail') }));
+  check(!afterClose.reader && afterClose.dock && !afterClose.rail, `the header's × closes reading view, and the dock comes back (${JSON.stringify(afterClose)})`);
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="hide"]').click());
   await page.waitForTimeout(300);
-  const afterClose = { reader: !!(await page.$('#lucid-reader-host')), header: !!(await page.$('#lucid-dock-host')) };
-  check(!afterClose.reader && !afterClose.header, `the header's × closes reading view (${JSON.stringify(afterClose)})`);
   await send({ type: 'lucid:open' });
   await page.waitForTimeout(800);
   await page.mouse.move(600, 400);
@@ -1316,7 +1311,7 @@ try {
   });
   check(flatLeft.h && flatLeft.left && flatLeft.x >= 0 && flatLeft.right <= 1280, `near a corner it unfolds the way there's room (${JSON.stringify(flatLeft)})`);
   // Its panels open above it.
-  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="preset"]').click());
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="listen"]').click());
   await page.waitForTimeout(200);
   const menuAbove = await page.evaluate(() => {
     const root = document.getElementById('lucid-dock-host').shadowRoot;
@@ -1569,7 +1564,7 @@ try {
   await popup.goto(`chrome-extension://${new URL(sw.url()).host}/popup.html`);
   await popup.waitForTimeout(300);
   const tools = await popup.$$eval('#tools li', (els) => els.map((li) => li.dataset.tool ?? 'gear'));
-  check(errors.length === 0 && tools.join(',') === 'read,preset,listen,ruler,aa,panel,gear' && !(await popup.$('#ruler-mode')),
+  check(errors.length === 0 && tools.join(',') === 'read,listen,ruler,panel,gear' && !(await popup.$('#ruler-mode')),
     `popup opens with no errors; Customize dock lists the tools; line guide options moved out (${tools.join(',')} ${errors.join('; ')})`);
   await popup.close();
 
@@ -1586,12 +1581,14 @@ try {
     await cc.waitForTimeout(600);
     const view = await cc.evaluate(() => ({
       page: !document.getElementById('page-section').hidden, article: document.getElementById('article').textContent,
-      read: document.getElementById('page-read').textContent, dock: document.getElementById('page-dock').textContent,
+      read: document.getElementById('page-read-label').textContent, primary: document.getElementById('page-read').classList.contains('primary'),
+      dock: document.getElementById('page-dock-label').textContent,
       sections: [...document.querySelectorAll('section:not([hidden]) h2')].map((h) => h.textContent.split(' · ')[0]),
+      customizeClosed: !document.getElementById('customize').open,
     }));
-    check(view.page && /^Article · \d+ min read$/.test(view.article) && view.read === 'Reading view' && view.dock === 'Hide dock'
-      && ['This page', 'This site', 'Everywhere', 'Customize dock'].every((x) => view.sections.includes(x)),
-      `popup: This page (article hint, Reading view, Dock), This site, Everywhere, Customize dock (${JSON.stringify(view)})`);
+    check(view.page && /^Article · \d+ min read$/.test(view.article) && view.read === 'Open reading view' && view.primary && view.dock === 'Hide the tools on this page'
+      && ['On this site', 'On every site'].every((x) => view.sections.includes(x)) && view.customizeClosed,
+      `popup: two plain choices for this page (Open reading view, tools on the page), this site, every site; tool choices folded away (${JSON.stringify(view)})`);
     const intro = await pc.evaluate(() => {
       const r = document.getElementById('lucid-dock-host')?.shadowRoot;
       return { intro: r?.querySelector('.dock').classList.contains('intro'), hello: r?.querySelector('.hello')?.textContent, reader: !!document.getElementById('lucid-reader-host') };
@@ -1603,23 +1600,25 @@ try {
     await cc.click('#page-read');
     await cc.waitForTimeout(400);
     const opened = await pc.evaluate(() => !!document.getElementById('lucid-reader-host'));
-    check(opened && (await cc.textContent('#page-read')) === 'Turn off reading view', 'popup Reading view turns it on for this page');
+    const dockBtnHidden = await cc.evaluate(() => document.getElementById('page-dock').hidden);
+    check(opened && (await cc.textContent('#page-read-label')) === 'Close reading view' && dockBtnHidden, 'popup opens reading view for this page (and offers to close it)');
     await cc.click('#page-read');
     await cc.waitForTimeout(300);
     await cc.click('#page-dock');
     await cc.waitForTimeout(300);
     const dockGone = await pc.evaluate(() => !document.getElementById('lucid-dock-host'));
-    check(dockGone && (await cc.textContent('#page-dock')) === 'Show dock' && !(await pc.evaluate(() => !!document.getElementById('lucid-reader-host'))), 'popup turns reading view off again, and hides the dock');
+    check(dockGone && (await cc.textContent('#page-dock-label')) === 'Show tools on this page' && !(await pc.evaluate(() => !!document.getElementById('lucid-reader-host'))), 'popup closes reading view again, and hides the tools');
 
-    // Customize dock: hide Listen, move Text settings to the top.
+    // Choose tools: hide Listen, move Outline & notes to the top.
+    await cc.click('#customize summary');
     await cc.click('#tools li[data-tool="listen"] input');
-    await cc.dragAndDrop('#tools li[data-tool="aa"]', '#tools li[data-tool="read"]');
+    await cc.dragAndDrop('#tools li[data-tool="panel"]', '#tools li[data-tool="read"]');
     await cc.waitForTimeout(300);
     const dockCfg = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.dock);
     await cc.click('#page-dock');
     await cc.waitForTimeout(600);
     const dockItems = await pc.evaluate(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock).join(','));
-    check(dockCfg.hidden.includes('listen') && dockCfg.order[0] === 'aa' && dockItems === 'aa,read,preset,ruler,panel,settings,hide',
+    check(dockCfg.hidden.includes('listen') && dockCfg.order[0] === 'panel' && dockItems === 'panel,read,ruler,settings,hide',
       `Customize dock hides and reorders the dock's tools (${dockItems})`);
     check(ccErrors.length === 0, `control center has no errors ${ccErrors.join('; ')}`);
 
@@ -1704,35 +1703,57 @@ try {
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').click());
     await pc.waitForTimeout(150);
 
-    // Text: the small arrow opens it; without reading view it offers to open it.
+    // Read aloud works on the page itself, from the dock (no reading view).
+    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.dock.hidden = []; await chrome.storage.local.set({ settings }); });
+    await pc.waitForTimeout(300);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="listen"]').click());
+    await pc.waitForTimeout(600);
+    const pageListen = await pc.evaluate(() => ({
+      reader: !!document.getElementById('lucid-reader-host'),
+      toast: !!document.getElementById('lucid-page-tools-host')?.shadowRoot.querySelector('.lucid-speaking'),
+      reading: document.querySelector('.lucid-reading')?.textContent.slice(0, 20) ?? null,
+      btn: document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="listen"]').getAttribute('aria-label'),
+    }));
+    check(!pageListen.reader && pageListen.toast && pageListen.reading && /reading aloud/i.test(pageListen.btn), `Listen reads the article aloud on the page itself (${JSON.stringify(pageListen)})`);
+    await pc.keyboard.press('Escape');
+    await pc.evaluate(() => document.getElementById('lucid-page-tools-host')?.shadowRoot.querySelector('.lucid-speaking [data-act="stop"], .lucid-speaking .lucid-x')?.click());
+    await pc.waitForTimeout(200);
+
+    // Text settings live in reading view's header, with presets inside.
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="read"]').click());
+    await pc.waitForTimeout(700);
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="aa"]').click());
     await pc.waitForTimeout(150);
-    const textMini = await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu').textContent);
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .link').click());
-    await pc.waitForTimeout(700);
+    const textMini = await dockEval(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu .row > span:first-child')].map((x) => x.textContent));
     const size0 = await pc.evaluate(() => getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body p')).fontSize);
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu [data-step="size+"]').click());
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu [data-step="size+"]').click());
     await pc.waitForTimeout(150);
     const size1 = await pc.evaluate(() => getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body p')).fontSize);
-    check(/Open reading view/.test(textMini) && parseFloat(size1) === parseFloat(size0) + 2, `Text panel: opens reading view, then size +/- works (${size0} -> ${size1})`);
+    check(textMini[0] === 'Preset' && parseFloat(size1) === parseFloat(size0) + 2, `header Text panel: a preset picker, then size +/- (${textMini.join(', ')}; ${size0} -> ${size1})`);
+    await dockEval(() => { const s = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu [data-preset-select]'); s.value = 'night'; s.dispatchEvent(new Event('change')); });
+    await pc.waitForTimeout(300);
+    const nightTheme = await pc.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').dataset.theme);
+    check(nightTheme === 'dark', `choosing a preset there restyles reading view (${nightTheme})`);
 
-    // "All text settings" opens the full panel beside the dock, not in a far corner.
+    // "All text settings" opens the full panel below the header, presets first.
     await dockEval(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu .link')].find((b) => b.textContent === 'All text settings').click());
     await pc.waitForTimeout(250);
     const fullText = await pc.evaluate(() => {
       const p = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-panel');
       const pr = p.getBoundingClientRect();
       const dr = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock').getBoundingClientRect();
-      return { open: !p.hidden, gap: Math.round(Math.min(Math.abs(dr.left - pr.right), Math.abs(pr.left - dr.right), Math.abs(dr.top - pr.bottom), Math.abs(pr.top - dr.bottom))), overlaps: !(pr.right <= dr.left || pr.left >= dr.right || pr.bottom <= dr.top || pr.top >= dr.bottom), left: Math.round(pr.left) };
+      return { open: !p.hidden, below: pr.top >= dr.bottom - 2, presets: [...p.querySelectorAll('[data-preset-choice]')].map((b) => b.dataset.presetChoice), on: p.querySelector('[data-preset-choice].on')?.dataset.presetChoice };
     });
-    check(fullText.open && fullText.gap <= 14 && !fullText.overlaps && fullText.left > 40, `All text settings opens attached beside the dock (${JSON.stringify(fullText)})`);
+    check(fullText.open && fullText.below && fullText.presets.includes('dyslexia') && fullText.on === 'night', `All text settings opens below the header, with the presets at the top (${JSON.stringify(fullText)})`);
+    await pc.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-preset-choice="classic"]').click());
+    await pc.waitForTimeout(150);
+    const classicTheme = await pc.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').dataset.theme);
+    check(classicTheme === 'light', `a preset chip in the panel switches preset (${classicTheme})`);
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click());
     await pc.waitForTimeout(150);
 
     // Listen panel: speed is saved for read aloud.
-    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.dock.hidden = []; await chrome.storage.local.set({ settings }); });
-    await pc.waitForTimeout(300);
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="listen"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })));
     await pc.waitForTimeout(300);
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg [data-value="1.5"]').click());

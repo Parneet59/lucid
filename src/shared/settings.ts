@@ -77,15 +77,15 @@ export interface Settings {
   reduceMotion: boolean;  // on: no animations anywhere (off: follow the system setting)
 }
 
-// Which tools the dock shows, in what order. Settings (the gear) is always there.
-export type DockToolId = 'read' | 'preset' | 'listen' | 'ruler' | 'aa' | 'panel';
+// Which tools the dock shows on the page, in what order. Settings (the gear)
+// is always there. Reading view's header shows the same tools in the same
+// order, plus Text settings (with presets) after them.
+export type DockToolId = 'read' | 'listen' | 'ruler' | 'panel';
 export interface DockTools { order: DockToolId[]; hidden: DockToolId[] }
 export const DOCK_TOOLS: { id: DockToolId; name: string }[] = [
   { id: 'read', name: 'Reading view' },
-  { id: 'preset', name: 'Presets' },
   { id: 'listen', name: 'Listen' },
   { id: 'ruler', name: 'Line guide' },
-  { id: 'aa', name: 'Text settings' },
   { id: 'panel', name: 'Outline & notes' },
 ];
 export const DEFAULT_DOCK: DockTools = { order: DOCK_TOOLS.map((t) => t.id), hidden: [] };
