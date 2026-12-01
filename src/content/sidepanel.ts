@@ -1,7 +1,11 @@
 import { h } from './dom';
+import { scrollBehavior } from './motion';
 import type { ArticleMap } from './nav';
 import type { Highlights } from './highlights';
 import { highlightList } from './hllist';
+
+// Below this width the panel can't sit beside the text (matches the CSS).
+const NARROW = 1000;
 import { ICONS } from './icons';
 
 const OPEN_KEY = 'sideOpen';
@@ -38,6 +42,9 @@ export class SidePanel {
   // Opens it if it was left open (the default).
   async restore(): Promise<void> {
     const stored = (await chrome.storage.local.get(OPEN_KEY))[OPEN_KEY];
+    // In a narrow window (or zoomed in) there's no room beside the text: the
+    // panel would cover it, so it starts collapsed there and opens over the text.
+    if (window.innerWidth < NARROW) { this.toggle(false, false, true); return; }
     this.toggle(stored === undefined ? true : !!stored, false, true);
   }
 
@@ -75,7 +82,7 @@ export class SidePanel {
     const mark = this.highlights.marks(id)[0];
     if (!mark) return;
     const top = mark.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop - this.scroller.clientHeight / 3;
-    this.scroller.scrollTo({ top, behavior: 'smooth' });
+    this.scroller.scrollTo({ top, behavior: scrollBehavior() });
     mark.classList.add('lucid-hl-flash');
     window.setTimeout(() => mark.classList.remove('lucid-hl-flash'), 1200);
   }

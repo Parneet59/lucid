@@ -869,6 +869,45 @@ try {
   check(!classicOff, 'other presets keep word anchors off');
   await send({ type: 'lucid:close' });
 
+  // Accessibility: paragraph spacing, line length in characters, themes, landmarks.
+  await send({ type: 'lucid:open' });
+  await page.waitForTimeout(200);
+  const a11y = await shadow(async () => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    if (root.querySelector('.lucid-panel').hidden) document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
+    const set = (key, v) => { const r = root.querySelector(`input[data-key="${key}"]`); r.value = String(v); r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); };
+    set('paraSpacing', 2);
+    await new Promise((r) => setTimeout(r, 50));
+    const p = root.querySelector('.lucid-body p');
+    const gap = parseFloat(getComputedStyle(p).marginBottom), size = parseFloat(getComputedStyle(p).fontSize);
+    set('width', 1200);
+    await new Promise((r) => setTimeout(r, 50));
+    const hint = root.querySelector('.lucid-line-hint');
+    const wide = { hidden: hint.hidden, out: root.querySelector('input[data-key="width"]').closest('label, .lucid-row, div').textContent };
+    set('width', 640);
+    await new Promise((r) => setTimeout(r, 50));
+    const narrowHint = hint.hidden;
+    const themes = [...root.querySelectorAll('[data-theme-choice]')].map((b) => b.dataset.themeChoice);
+    const bgOf = async (t) => { root.querySelector(`[data-theme-choice="${t}"]`).click(); await new Promise((r) => setTimeout(r, 50)); return getComputedStyle(root.querySelector('.lucid-scroller')).backgroundColor; };
+    const contrast = await bgOf('contrast'), lowglare = await bgOf('lowglare');
+    await bgOf('light');
+    set('paraSpacing', 1);
+    return { gap, size, wide, narrowHint, themes, contrast, lowglare, main: !!root.querySelector('main.lucid-main .lucid-article'), lang: root.querySelector('.lucid-article').lang };
+  });
+  check(Math.abs(a11y.gap - 2 * a11y.size) < 1, `paragraph spacing goes up to 2x the font size (${a11y.gap} vs ${a11y.size})`);
+  check(!a11y.wide.hidden && /\d+ ch/.test(a11y.wide.out) && a11y.narrowHint, `line length shows characters, with a hint past 80 (${JSON.stringify(a11y.wide)})`);
+  check(a11y.themes.join(',') === 'light,sepia,dark,contrast,lowglare' && a11y.contrast === 'rgb(255, 255, 255)' && a11y.lowglare === 'rgb(43, 42, 40)', `High contrast and Low glare themes (${JSON.stringify(a11y)})`);
+  check(a11y.main, 'reading view wraps the article in a main landmark');
+  // Reduce motion (Settings) marks every Lucid host so nothing animates.
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.reduceMotion = true; await chrome.storage.local.set({ settings }); });
+  await page.waitForTimeout(300);
+  const rm = await page.evaluate(() => ['lucid-reader-host', 'lucid-dock-host'].map((id) => document.getElementById(id)?.hasAttribute('data-reduce-motion')));
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.reduceMotion = false; await chrome.storage.local.set({ settings }); });
+  await page.waitForTimeout(300);
+  const rmOff = await page.evaluate(() => document.getElementById('lucid-reader-host')?.hasAttribute('data-reduce-motion'));
+  check(rm.every(Boolean) && !rmOff, `Reduce motion setting turns animations off on every Lucid surface (${JSON.stringify(rm)}, off: ${rmOff})`);
+  await send({ type: 'lucid:close' });
+
   // --- Reading ruler ---
   await send({ type: 'lucid:close' });
   await sw.evaluate(async () => {
@@ -1009,6 +1048,24 @@ try {
   const railBack = await railInfo();
   check(railFaded.faded && !railUp.faded && !railBack.faded, `the header fades while you read and comes back when you scroll up or move the mouse (${JSON.stringify([railFaded, railUp, railBack].map((x) => x && [x.rail, x.faded, x.top]))})`);
   await page.screenshot({ path: 'test-results/reader-toolbar.png' });
+  // At 200% zoom (a narrow window) the header folds extra tools into a More menu.
+  await page.setViewportSize({ width: 560, height: 720 });
+  await page.waitForTimeout(400);
+  await page.mouse.move(200, 300);
+  await page.waitForTimeout(150);
+  const fold = await page.evaluate(() => {
+    const root = document.getElementById('lucid-dock-host').shadowRoot;
+    const d = root.querySelector('.dock');
+    const more = root.querySelector('[data-dock="more"]');
+    const shown = [...d.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock);
+    more?.click();
+    const m = root.querySelector('.menu');
+    return { more: !!more, shown, menu: !m.hidden && m.dataset.kind, inMenu: m.querySelectorAll('button').length, w: Math.round(d.getBoundingClientRect().width) };
+  });
+  check(fold.more && fold.menu === 'fold' && fold.inMenu > 0 && fold.w <= 560, `narrow window: header tools fold into a More menu (${JSON.stringify(fold)})`);
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="more"]').click());
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForTimeout(400);
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dot').click());
   await page.waitForTimeout(300);
   const dockAgain = await railInfo();
@@ -1262,15 +1319,13 @@ try {
   check(evilBody && !evilBody.key && /Open Lucid settings from the Lucid dock/.test(evilBody.text), `settings framed by a site without a token shows nothing (${evilBody?.text})`);
   await page.evaluate(() => document.getElementById('evil').remove());
 
-  // Fades when idle or reading, comes back on mouse move.
+  // The dock stays fully visible: not when idle, not while scrolling.
   await page.waitForTimeout(3300);
-  const fadedIdle = (await dockState()).faded;
-  await page.mouse.move(980, 420);
-  const back = !(await dockState()).faded;
+  const opIdle = await page.evaluate(() => getComputedStyle(document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock')).opacity);
   await page.mouse.wheel(0, 200);
-  await page.waitForTimeout(50);
-  const fadedScroll = (await dockState()).faded;
-  check(fadedIdle && back && fadedScroll, `dock fades while reading and returns on mouse move (${fadedIdle}, ${back}, ${fadedScroll})`);
+  await page.waitForTimeout(500);
+  const opScroll = await page.evaluate(() => getComputedStyle(document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock')).opacity);
+  check(opIdle === '1' && opScroll === '1' && !(await dockState()).faded, `dock stays at full opacity, idle or scrolling (${opIdle}, ${opScroll})`);
 
   // × hides it for this page; using Lucid again brings it back.
   await dockClick('hide');
@@ -1342,12 +1397,14 @@ try {
         meta: root.querySelector('.lucid-meta')?.textContent ?? '',
         stats: root.querySelector('.lucid-stats')?.textContent ?? '',
         loaded: [...body.querySelectorAll('img')].every((i) => i.complete),
+        lang: root.querySelector('.lucid-article').lang,
       };
     });
     const imgs = got.order.filter((x) => x.endsWith('.svg'));
     const want = ['hero.svg', 'diagram1.svg', 'diagram2.svg', 'lazy-diagram.svg', 'pic.svg'];
     const junk = ['avatar.svg', 'pixel.svg', 'ad.svg', 'icon.svg'];
     check(opened.ok && want.every((w) => imgs.includes(w)), `reading view keeps the article's images, diagrams, lazy and <picture> images (${imgs.join(', ')})`);
+    check(got.lang === 'en', `reading view keeps the page language for screen readers and hyphenation (${got.lang})`);
     check(!junk.some((j) => imgs.includes(j)), `ads, avatars, icons and tracking pixels are left out (${imgs.join(', ')})`);
     const at = (x) => got.order.indexOf(x);
     check(at('hero.svg') < at('p1') && at('p2') < at('diagram1.svg') && at('diagram1.svg') < at('diagram2.svg') && at('diagram2.svg') < at('p3') && at('p4') < at('lazy-diagram.svg') && at('lazy-diagram.svg') < at('p5'),

@@ -1,4 +1,5 @@
 import { uiChanged } from './events';
+import { MOTION_CSS, reducedMotion, watchMotion } from './motion';
 import { DEFAULT_RULER, isTint, loadSettings, onSettingsChanged, tintRgb, type RulerSettings } from '../shared/settings';
 
 // Line guide (the reading ruler): a soft highlighted band across the window,
@@ -75,7 +76,8 @@ export async function setRuler(on: boolean): Promise<void> {
   // text stays dark and only the background turns yellow.
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; mix-blend-mode: multiply;';
   const root = host.attachShadow({ mode: 'open' });
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS }));
+  watchMotion(host);
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + MOTION_CSS }));
   band = document.createElement('div');
   band.className = 'band';
   root.append(band);
@@ -120,7 +122,7 @@ function place(): void {
   targetY = centre - ht / 2;
   targetX = word ? mouseX - opts.wordWidth / 2 : 0;
   // First show, or a fixed band: jump straight there.
-  if (currentY === null || currentX === null || !follows()) {
+  if (currentY === null || currentX === null || !follows() || reducedMotion()) {
     currentY = targetY;
     currentX = targetX;
     apply();

@@ -1,5 +1,5 @@
 import {
-  FONT_STACKS, LIMITS, newPresetId, presetById, sameTypography, updateSettings,
+  COMFY_LINE, FONT_STACKS, LIMITS, THEMES, newPresetId, presetById, sameTypography, updateSettings,
   type FontFamily, type Settings, type Theme, type Typography,
 } from '../shared/settings';
 import { h } from './dom';
@@ -18,6 +18,7 @@ export interface ControlsState {
 export function buildControls(
   state: ControlsState,
   apply: (t: Typography) => void,
+  lineChars: () => number = () => 0,
 ): { panel: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void } {
   const panel = h('div', { class: 'lucid-panel', hidden: true, role: 'dialog', 'aria-label': 'Text settings' });
 
@@ -47,17 +48,18 @@ export function buildControls(
     refresh();
   };
 
-  function slider(label: string, key: 'fontSize' | 'lineHeight' | 'width' | 'letterSpacing' | 'wordSpacing', fmt: (v: number) => string): HTMLElement {
+  function slider(label: string, key: 'fontSize' | 'lineHeight' | 'width' | 'letterSpacing' | 'wordSpacing' | 'paraSpacing', fmt: (v: number) => string, after?: () => void): HTMLElement {
     const lim = LIMITS[key];
-    const out = h('output', {}, fmt(state.typography[key]));
+    const out = h('output', {}, fmt(state.typography[key] ?? 1));
     const input = h('input', {
       type: 'range', min: String(lim.min), max: String(lim.max), step: String(lim.step),
-      value: String(state.typography[key]), 'data-key': key,
+      value: String(state.typography[key] ?? 1), 'data-key': key,
       oninput: (e: Event) => {
         const v = Number((e.target as HTMLInputElement).value);
         state.typography = { ...state.typography, [key]: v };
-        out.textContent = fmt(v);
         apply(state.typography);
+        out.textContent = fmt(v);
+        after?.();
       },
       onchange: () => refresh(), // update "(modified)" once the drag ends
     });
@@ -143,8 +145,24 @@ export function buildControls(
     return h('label', { class: 'lucid-row' }, h('span', {}, label), input, out);
   }
 
+  // Line length in characters (measured on the page), with a soft hint past ~80.
+  const lineHint = h('p', { class: 'lucid-note lucid-line-hint', hidden: true }, 'Long lines can be harder to follow.');
+  const syncHint = () => { lineHint.hidden = lineChars() <= COMFY_LINE; };
+
+  function themePicker(current: Theme): HTMLElement {
+    const group = h('div', { class: 'lucid-choices lucid-themes' });
+    for (const [value, text] of THEMES) {
+      group.append(h('button', {
+        type: 'button', class: value === current ? 'on' : '', 'aria-pressed': String(value === current), 'data-theme-choice': value,
+        onclick: () => setTypo({ theme: value }),
+      }, text));
+    }
+    return h('div', { class: 'lucid-row lucid-theme-row' }, h('span', {}, 'Theme'), group);
+  }
+
   function panelContents(): Node[] {
     const t = state.typography;
+    window.setTimeout(syncHint, 0);
     const p = preset();
     const nameInput = h('input', { type: 'text', placeholder: 'New preset name', class: 'lucid-name' });
     const siteRule = state.settings.siteRules[state.host];
@@ -154,10 +172,12 @@ export function buildControls(
       fontPicker(t.font),
       slider('Size', 'fontSize', (v) => `${v}px`),
       slider('Line height', 'lineHeight', (v) => v.toFixed(1)),
-      slider('Width', 'width', (v) => `${v}px`),
+      slider('Line length', 'width', () => `${lineChars()} ch`, () => syncHint()),
+      lineHint,
       slider('Letter spacing', 'letterSpacing', (v) => v.toFixed(2)),
       slider('Word spacing', 'wordSpacing', (v) => v.toFixed(2)),
-      choice<Theme>('Theme', t.theme, [['light', 'Light'], ['sepia', 'Sepia'], ['dark', 'Dark']], (theme) => setTypo({ theme })),
+      slider('Paragraph spacing', 'paraSpacing', (v) => `${v.toFixed(1)}×`),
+      themePicker(t.theme),
       toggle('Word anchors', 'anchors', 'Bolds the start of each word to guide your eye.'),
       toggle('Paragraph focus', 'focus', 'Dims everything except the paragraph you’re reading. j / k to step.'),
       ...rulerControls(),
@@ -243,5 +263,6 @@ export function typographyVars(t: Typography): string {
     `--lucid-width: ${t.width}px`,
     `--lucid-ls: ${t.letterSpacing}em`,
     `--lucid-ws: ${t.wordSpacing}em`,
+    `--lucid-ps: ${t.paraSpacing ?? 1}em`,
   ].join('; ');
 }

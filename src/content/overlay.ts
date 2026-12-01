@@ -1,4 +1,5 @@
 import type { Article } from './extract';
+import { MOTION_CSS, watchMotion } from './motion';
 import { READER_CSS } from './styles';
 import { buildControls, typographyVars, type ControlsState } from './controls';
 import { addWordAnchors, ParagraphFocus } from './aids';
@@ -56,7 +57,8 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   // Everything lives in a shadow root so page CSS can't leak in and ours can't leak out.
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
   const root = host.attachShadow({ mode: 'open' });
-  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + HL_LIST_CSS }));
+  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + HL_LIST_CSS + MOTION_CSS }));
+  watchMotion(host);
 
   const scroller = document.createElement('div');
   scroller.className = 'lucid-scroller';
@@ -70,12 +72,13 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   map = new ArticleMap(scroller, body, article.title);
   map.setMinutes(Number(articleEl.querySelector<HTMLElement>('.lucid-time')?.dataset.minutes) || 0);
   // The dock replaces the old top bar; only the Aa panel from controls is used.
-  const { panel, refresh, setOnHide } = buildControls(state, (t) => { applyStyle(scroller, body, t); uiChanged(); });
+  const { panel, refresh, setOnHide } = buildControls(state, (t) => { applyStyle(scroller, body, t); uiChanged(); }, () => lineLength());
   setOnHide(() => uiChanged());
   refreshControls = refresh;
   panelEl = panel;
 
-  scroller.append(map.progress, panel, articleEl);
+  // A main landmark for screen readers, holding the article.
+  scroller.append(map.progress, panel, h('main', { class: 'lucid-main' }, articleEl));
   root.appendChild(scroller);
   applyStyle(scroller, body, state.typography);
 
@@ -203,6 +206,22 @@ function placeTypography(el: HTMLElement): void {
   el.classList.add('lucid-panel-docked');
 }
 
+// Characters per line in the reading column, measured with the current font.
+export function lineLength(): number {
+  const article = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-article');
+  const body = article?.querySelector<HTMLElement>('.lucid-body');
+  if (!article || !body) return 0;
+  const probe = document.createElement('span');
+  probe.textContent = 'the quick brown fox jumps over a lazy dog and reads on '.repeat(2); // ~110 chars of ordinary text
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;';
+  body.append(probe);
+  const per = probe.getBoundingClientRect().width / probe.textContent.length;
+  probe.remove();
+  const cs = getComputedStyle(article);
+  const inner = article.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  return per > 0 ? Math.round(inner / per) : 0;
+}
+
 // Room at the top for the header bar (reading view with the dock off).
 export function setHeaderSpace(on: boolean): void {
   host?.shadowRoot?.querySelector('.lucid-scroller')?.classList.toggle('lucid-has-header', on);
@@ -214,7 +233,7 @@ export function readerPalette(): { bg: string; fg: string; line: string; ring: s
   if (!sc) return null;
   const cs = getComputedStyle(sc);
   const v = (n: string) => cs.getPropertyValue(n).trim();
-  return { bg: v('--bg'), fg: v('--fg'), line: v('--line'), ring: v('--ui-border').replace(/[\d.]+\)$/, '.22)'), accent: v('--accent'), accentSoft: v('--accent-soft') };
+  return { bg: v('--bg'), fg: v('--fg'), line: v('--line'), ring: v('--muted'), accent: v('--accent'), accentSoft: v('--accent-soft') };
 }
 
 // The text column on screen (the header lines up with it).
@@ -279,6 +298,8 @@ export function closeOverlay(): void {
 function renderArticle(article: Article): HTMLElement {
   const articleEl = document.createElement('article');
   articleEl.className = 'lucid-article';
+  // So screen readers (and hyphenation) use the article's own language.
+  if (article.lang) articleEl.lang = article.lang;
 
   const h1 = document.createElement('h1');
   h1.className = 'lucid-title';

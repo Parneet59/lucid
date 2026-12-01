@@ -1,4 +1,5 @@
 import type { AiAction, ExplainEvent, ExplainRequest } from '../shared/explain';
+import { scrollBehavior } from './motion';
 import { h } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
@@ -55,7 +56,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const article = body.parentElement ?? body;
     return new SelectionTools({
       selRoot: root, ui: scroller, events: scroller, body, title, highlights: new Highlights(body),
-      isOwnUi: (t) => t !== scroller && !article.contains(t),
+      isOwnUi: (t) => t !== scroller && !(t as HTMLElement).classList?.contains('lucid-main') && !article.contains(t),
       scrollTop: () => scroller.scrollTop, scrollTarget: scroller,
     });
   }
@@ -452,7 +453,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     if (!block) return;
     block.classList.add('lucid-reading');
     const r = block.getBoundingClientRect();
-    if (r.top < 60 || r.bottom > window.innerHeight - 60) block.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (r.top < 60 || r.bottom > window.innerHeight - 60) block.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
   }
 
   stopReading(): void {

@@ -5,6 +5,7 @@ import { isRulerOn, setRuler } from './ruler';
 import { hideDock, isDockShown, showDock } from './dock';
 import { startPageResume } from './pause';
 import { startPageTools } from './pagetools';
+import { startMotion } from './motion';
 
 declare global {
   interface Window { __lucidLoaded?: boolean }
@@ -18,6 +19,7 @@ export function install(): boolean {
   void showDock();
   startPageResume();
   void startPageTools();
+  startMotion();
   chrome.runtime.onMessage.addListener((req: LucidRequest, _sender, sendResponse) => {
     handle(req).then(sendResponse);
     return true; // async response

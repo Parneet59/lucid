@@ -1,4 +1,5 @@
 import { h } from './dom';
+import { scrollBehavior } from './motion';
 import { readingBlocks } from './aids';
 
 // ---------- Article map ----------
@@ -17,7 +18,7 @@ export class ArticleMap {
     this.el = h('nav', { class: 'lucid-map', 'aria-label': 'Article map' });
 
     const list = h('ol');
-    const top = this.item(title, 2, () => this.scroller.scrollTo({ top: 0, behavior: 'smooth' }));
+    const top = this.item(title, 2, () => this.scroller.scrollTo({ top: 0, behavior: scrollBehavior() }));
     list.append(top);
     this.items.push(top);
     for (const hd of this.headings) {
@@ -65,7 +66,7 @@ export class ArticleMap {
 
   private scrollTo(el: HTMLElement): void {
     const top = el.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop - 64;
-    this.scroller.scrollTo({ top, behavior: 'smooth' });
+    this.scroller.scrollTo({ top, behavior: scrollBehavior() });
   }
 
   private schedule(): void {

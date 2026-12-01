@@ -1,17 +1,18 @@
 import { h } from './dom';
+import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
 import { onUiChange } from './events';
 import { ICONS } from './icons';
 import { extractArticle } from './extract';
-import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { guideLook, isRulerOn, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
-import { LIMITS, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
+import { COMFY_LINE, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
 
-// The floating dock: a dot you can put anywhere in the window. Click the dot to
+// The floating dock: a dot you can put anywhere in the window. It stays fully
+// visible (no fading). Click the dot to
 // expand or collapse the toolbar. It stands up near the sides and lies flat near
-// the top or bottom edge, unfolding away from the edge; it remembers which. It remembers its spot, fades while you read and returns
-// when the mouse moves.
+// the top or bottom edge, unfolding away from the edge; it remembers which. It remembers its spot.
 
 interface DockPos { x: number; y: number } // centre of the dot, in px
 
@@ -42,7 +43,7 @@ const CSS = `
 /* Near the top or bottom edge the dock lies flat and unfolds sideways. */
 .dock.h { flex-direction: row; }
 .dock.h.left { flex-direction: row-reverse; }
-.dock.faded { opacity: .25; }
+
 /* Reading view with the dock off: a header bar across the top, in the
    reader's own colours. Logo and name on the left, tools on the right. */
 .brand { display: none; }
@@ -169,7 +170,8 @@ const CSS = `
 .mini .preview { position: relative; overflow: hidden; margin: 6px 2px 4px; padding: 10px 12px; border-radius: 10px; background: #f6f6f7; cursor: default; isolation: isolate; }
 .mini .preview p { margin: 0; font: 400 13px/1.7 ui-sans-serif, system-ui, sans-serif; color: #1f2328; position: relative; }
 .mini .pv-guide { position: absolute; pointer-events: none; mix-blend-mode: multiply; transition: width .15s ease, height .15s ease; }
-.mini .note { color: #6b7280; font-size: 12px; padding: 4px 2px; line-height: 1.4; }
+.mini .theme-select { font: 500 12px/1.2 ui-sans-serif, system-ui, sans-serif; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(15,23,42,.15); background: #fff; color: inherit; }
+.mini .note { color: #575e6b; font-size: 12px; padding: 4px 2px; line-height: 1.4; }
 .mini input[type=checkbox] { appearance: none; width: 32px; height: 19px; margin: 0; flex: none; border-radius: 999px; cursor: pointer; background: rgba(15,23,42,.15); position: relative; transition: background .18s ease; }
 .mini input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
 .mini input[type=checkbox]:checked { background: #4f46e5; }
@@ -309,7 +311,8 @@ async function build(asRail: boolean): Promise<void> {
   host.id = HOST_ID;
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
   root = host.attachShadow({ mode: 'open' });
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS }));
+  watchMotion(host);
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + MOTION_CSS }));
 
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
   dot.innerHTML = '<span>L</span>';
@@ -405,7 +408,7 @@ export function raiseDock(): void {
   if (host && host.isConnected) document.documentElement.appendChild(host);
 }
 
-const onResize = () => place();
+const onResize = () => { if (rail) render(); place(); };
 
 function expand(on: boolean): void {
   if (rail) on = true; // the rail is always open
@@ -476,9 +479,40 @@ function allItems(): Item[] {
   ];
 }
 
+// In a narrow window (or zoomed in) the header can't fit every tool: the
+// last ones fold into a More menu. Settings and close always stay.
+function foldForHeader(all: Item[]): { shown: Item[]; folded: Item[] } {
+  if (!rail) return { shown: all, folded: [] };
+  const slots = Math.floor((window.innerWidth - 32 - 130) / 50) - 1; // minus close
+  if (all.length <= slots) return { shown: all, folded: [] };
+  const tools = all.filter((x) => x.key !== 'settings');
+  const keep = Math.max(0, slots - 2); // room for Settings and More
+  return { shown: [...tools.slice(0, keep), ...all.filter((x) => x.key === 'settings')], folded: tools.slice(keep) };
+}
+
+let folded: Item[] = [];
+
+function toggleFoldMenu(anchor: HTMLElement): void {
+  if (!menu.hidden && menu.dataset.kind === 'fold') { closeMenu(); return; }
+  closeMenu();
+  menu.dataset.kind = 'fold';
+  menu.replaceChildren(h('div', { class: 'title' }, 'More tools'), ...folded.map((it) => {
+    const b = h('button', { type: 'button', role: 'menuitem', 'data-fold': it.key, class: it.on?.() ? 'on' : '' }, h('span', {}, it.name));
+    b.insertAdjacentHTML('afterbegin', it.icon);
+    b.style.justifyContent = 'flex-start';
+    b.addEventListener('click', () => { closeMenu(); void run(it.run); });
+    return b;
+  }));
+  menu.hidden = false;
+  placeBeside(menu, anchor);
+  hideTip();
+}
+
 function render(): void {
   if (!settings) return;
-  const buttons: HTMLElement[] = list().map((it) => {
+  const fold = foldForHeader(list());
+  folded = fold.folded;
+  const buttons: HTMLElement[] = fold.shown.map((it) => {
     const on = !!it.on?.();
     const b = h('button', { type: 'button', 'data-dock': it.key, 'aria-label': it.name, 'aria-pressed': String(on), class: on ? 'on' : '' });
     b.innerHTML = it.icon;
@@ -504,8 +538,16 @@ function render(): void {
   hide.addEventListener('click', () => { if (rail) closeOverlay(); else hideDock(); });
   hide.addEventListener('mouseenter', () => showTip(hide, hideLabel));
   hide.addEventListener('mouseleave', () => hideTip());
+  if (folded.length) {
+    const more = h('button', { type: 'button', 'data-dock': 'more', 'aria-label': 'More tools', 'aria-haspopup': 'menu' }, '⋯');
+    more.style.fontSize = '20px';
+    more.addEventListener('click', () => toggleFoldMenu(more));
+    more.addEventListener('mouseenter', () => showTip(more, 'More tools'));
+    more.addEventListener('mouseleave', () => hideTip());
+    buttons.push(more);
+  }
   items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
-  if (!menu.hidden && !miniFor) renderPresetMenu();
+  if (!menu.hidden && !miniFor && menu.dataset.kind !== 'fold') renderPresetMenu();
   // (Not the line guide's: re-rendering would interrupt a slider drag.)
   if (!menu.hidden && miniFor && miniFor !== 'ruler') renderMini(miniFor);
   sizeItems();
@@ -513,6 +555,7 @@ function render(): void {
 
 function closeMenu(): void {
   menu.hidden = true;
+  delete menu.dataset.kind;
   menu.classList.remove('mini');
   if (miniFor) { miniFor = null; items.querySelectorAll('.more.open').forEach((m) => m.classList.remove('open')); }
 }
@@ -522,7 +565,7 @@ function togglePresetMenu(): void {
   closeMenu();
   renderPresetMenu();
   menu.hidden = false;
-  placeBeside(menu, items.querySelector('[data-dock="preset"]') as HTMLElement);
+  placeBeside(menu, (items.querySelector('[data-dock="preset"]') ?? items.querySelector('[data-dock="more"]') ?? dot) as HTMLElement);
   hideTip();
 }
 
@@ -647,6 +690,13 @@ function renderRulerMini(): void {
   paintPreview();
 }
 
+function themeSelect(value: Theme, pick: (t: Theme) => void): HTMLElement {
+  const sel = h('select', { class: 'theme-select', 'aria-label': 'Theme' }) as HTMLSelectElement;
+  for (const [v, label] of THEMES) sel.append(new Option(label, v, false, v === value));
+  sel.addEventListener('change', () => pick(sel.value as Theme));
+  return sel;
+}
+
 function renderTextMini(): void {
   const t = currentTypography();
   if (!t) {
@@ -671,8 +721,9 @@ function renderTextMini(): void {
     h('div', { class: 'title' }, 'Text · this page'),
     row('Size', step('size', `${t.fontSize}px`, () => tweak({ fontSize: clamp(t.fontSize - 1, LIMITS.fontSize) }), () => tweak({ fontSize: clamp(t.fontSize + 1, LIMITS.fontSize) }))),
     row('Line spacing', step('spacing', t.lineHeight.toFixed(1), () => tweak({ lineHeight: clamp(t.lineHeight - 0.1, LIMITS.lineHeight) }), () => tweak({ lineHeight: clamp(t.lineHeight + 0.1, LIMITS.lineHeight) }))),
-    row('Width', step('width', `${t.width}`, () => tweak({ width: clamp(t.width - 40, LIMITS.width) }), () => tweak({ width: clamp(t.width + 40, LIMITS.width) }))),
-    row('Theme', seg<Theme>('Theme', [['light', 'Light'], ['sepia', 'Sepia'], ['dark', 'Dark']], t.theme, (theme) => tweak({ theme }))),
+    row('Line length', step('width', `${lineLength()} ch`, () => tweak({ width: clamp(t.width - 40, LIMITS.width) }), () => tweak({ width: clamp(t.width + 40, LIMITS.width) }))),
+    ...(lineLength() > COMFY_LINE ? [h('div', { class: 'note' }, 'Long lines can be harder to follow.')] : []),
+    row('Theme', themeSelect(t.theme, (theme) => tweak({ theme }))),
     all,
   );
 }
@@ -958,8 +1009,10 @@ function dragBehaviour(): void {
 
 // ---------- fade while reading ----------
 
+// Only the reading-view header gets out of the way (slides up while you
+// scroll down). The floating dock stays fully visible at all times.
 function fade(): void {
-  if (hovering || !host || !menu.hidden || !settingsBox.hidden) return;
+  if (!rail || hovering || !host || !menu.hidden || !settingsBox.hidden) return;
   dock.classList.add('faded');
 }
 

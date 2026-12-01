@@ -2,6 +2,7 @@
 // Uses the reader's own AI key (like Explain). Each bullet jumps to the
 // paragraph it comes from. Saved per article, so it costs one call.
 import type { ExplainEvent } from '../shared/explain';
+import { scrollBehavior } from './motion';
 import { h } from './dom';
 import { readingBlocks } from './aids';
 import { articleKey, flash } from './nav';
@@ -131,7 +132,7 @@ export class KeyPoints {
 
   private jump(el: HTMLElement): void {
     const top = el.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop - 80;
-    this.scroller.scrollTo({ top, behavior: 'smooth' });
+    this.scroller.scrollTo({ top, behavior: scrollBehavior() });
     window.setTimeout(() => flash(el), 350);
   }
 

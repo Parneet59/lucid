@@ -6,6 +6,7 @@
 // Highlights are painted with the CSS Custom Highlight API, so the page's
 // own HTML is never changed.
 import { h } from './dom';
+import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
 import { highlightList, HL_LIST_CSS } from './hllist';
 import { articleRoot, pageHighlights, type PageHighlights } from './pagehl';
 import { ICONS } from './icons';
@@ -77,11 +78,14 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
   if (!open) { closePagePanel(); return; }
   if (isPagePanelOpen()) return;
   mode = ((await chrome.storage.local.get(MODE_KEY))[MODE_KEY] as Record<string, Mode> | undefined)?.[location.hostname] ?? 'push';
+  // Narrow window (or zoomed in): pushing the page over would squeeze it, so float.
+  if (window.innerWidth < 800) mode = 'overlay';
   host = document.createElement('div');
   host.id = HOST_ID;
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483646; pointer-events: none;';
   const root = host.attachShadow({ mode: 'open' });
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS }));
+  watchMotion(host);
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + MOTION_CSS }));
   tabsEl = h('div', { class: 'tabs', role: 'tablist' });
   content = h('div', { class: 'content' });
   footEl = h('div', { class: 'foot' });
@@ -162,7 +166,7 @@ function outline(): HTMLElement {
 }
 
 function go(r: DOMRect): void {
-  window.scrollTo({ top: window.scrollY + r.top - 80, behavior: 'smooth' });
+  window.scrollTo({ top: window.scrollY + r.top - 80, behavior: scrollBehavior() });
 }
 
 function onScroll(): void {

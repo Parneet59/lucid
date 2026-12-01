@@ -1,3 +1,4 @@
+import { scrollBehavior } from './motion';
 // Reading aids that work on the rendered article: word anchors and paragraph focus.
 
 const SKIP = new Set(['PRE', 'CODE', 'KBD', 'SAMP', 'SCRIPT', 'STYLE', 'TEXTAREA', 'SVG', 'MATH']);
@@ -97,7 +98,7 @@ export class ParagraphFocus {
     this.setIndex(next);
     const el = this.blocks[next];
     const top = el.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top;
-    this.scroller.scrollBy({ top: top - this.lineY() + 8, behavior: 'smooth' });
+    this.scroller.scrollBy({ top: top - this.lineY() + 8, behavior: scrollBehavior() });
   }
 
   private current(): HTMLElement | undefined { return this.blocks[this.index]; }

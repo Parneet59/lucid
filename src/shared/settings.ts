@@ -1,7 +1,9 @@
 // Presets, the default preset and per-site rules, all in chrome.storage.local.
 
 export type FontFamily = 'serif' | 'sans' | 'mono' | 'hyperlegible' | 'dyslexic';
-export type Theme = 'light' | 'sepia' | 'dark';
+export type Theme = 'light' | 'sepia' | 'dark' | 'contrast' | 'lowglare';
+
+export const THEMES: [Theme, string][] = [['light', 'Light'], ['sepia', 'Sepia'], ['dark', 'Dark'], ['contrast', 'High contrast'], ['lowglare', 'Low glare']];
 
 export interface Typography {
   font: FontFamily;
@@ -11,6 +13,7 @@ export interface Typography {
   theme: Theme;
   letterSpacing: number; // em
   wordSpacing: number;   // em
+  paraSpacing: number;   // space after each paragraph, em (up to 2x the font size)
   anchors: boolean;      // bold the start of each word (Bionic-style)
   focus: boolean;        // dim everything but the paragraph being read
 }
@@ -71,6 +74,7 @@ export interface Settings {
   siteRules: Record<string, SiteRule>; // keyed by hostname
   ruler: RulerSettings;
   dock: DockTools;
+  reduceMotion: boolean;  // on: no animations anywhere (off: follow the system setting)
 }
 
 // Which tools the dock shows, in what order. Settings (the gear) is always there.
@@ -109,17 +113,21 @@ export const LIMITS = {
   width: { min: 400, max: 1200, step: 20 },
   letterSpacing: { min: 0, max: 0.3, step: 0.01 },
   wordSpacing: { min: 0, max: 0.6, step: 0.02 },
+  paraSpacing: { min: 0.5, max: 2, step: 0.1 },
 } as const;
+
+// Past this many characters per line, long lines get harder to follow.
+export const COMFY_LINE = 80;
 
 const base: Typography = {
   font: 'serif', fontSize: 20, lineHeight: 1.6, width: 680, theme: 'light',
-  letterSpacing: 0, wordSpacing: 0, anchors: false, focus: false,
+  letterSpacing: 0, wordSpacing: 0, paraSpacing: 1, anchors: false, focus: false,
 };
 
 export const BUILT_IN_PRESETS: Preset[] = [
   { id: 'classic', name: 'Classic', builtIn: true, typography: { ...base } },
   { id: 'night', name: 'Night', builtIn: true, typography: { ...base, font: 'sans', fontSize: 19, lineHeight: 1.7, theme: 'dark' } },
-  { id: 'compact', name: 'Compact', builtIn: true, typography: { ...base, font: 'sans', fontSize: 16, lineHeight: 1.45, width: 820 } },
+  { id: 'compact', name: 'Compact', builtIn: true, typography: { ...base, font: 'sans', fontSize: 16, lineHeight: 1.5, width: 640 } },
   {
     id: 'dyslexia', name: 'Dyslexia', builtIn: true,
     // Wider spacing, shorter lines, warm background, dyslexia-friendly font.
@@ -137,6 +145,7 @@ export const DEFAULT_SETTINGS: Settings = {
   siteRules: {},
   ruler: DEFAULT_RULER,
   dock: DEFAULT_DOCK,
+  reduceMotion: false,
 };
 
 const KEY = 'settings';
@@ -174,6 +183,7 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
     siteRules: { ...(stored?.siteRules ?? {}) },
     ruler: { ...DEFAULT_RULER, ...(stored?.ruler ?? {}) },
     dock: normalizeDock(stored?.dock),
+    reduceMotion: !!stored?.reduceMotion,
   };
 }
 

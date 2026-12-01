@@ -3,6 +3,7 @@
 // paragraph at the top of the screen (same store as reading view). When you
 // come back, a small prompt offers to take you there and tints that paragraph.
 import { looksReadable } from './extract';
+import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
 import { findBySnippet, flash, loadPosition, savePosition, snippet, worthResuming, type Position } from './nav';
 
 const PAGE_BLOCKS = 'p, li, blockquote, h2, h3, h4, pre';
@@ -78,11 +79,11 @@ async function offerResume(): Promise<void> {
 function go(pos: Position, el: HTMLElement | null): void {
   if (el) {
     const r = el.getBoundingClientRect();
-    window.scrollTo({ top: window.scrollY + r.top + r.height * pos.offset - TOP_LINE, behavior: 'smooth' });
+    window.scrollTo({ top: window.scrollY + r.top + r.height * pos.offset - TOP_LINE, behavior: scrollBehavior() });
     window.setTimeout(() => flash(el), 450);
   } else {
     const max = document.documentElement.scrollHeight - window.innerHeight;
-    window.scrollTo({ top: (max * pos.pct) / 100, behavior: 'smooth' });
+    window.scrollTo({ top: (max * pos.pct) / 100, behavior: scrollBehavior() });
   }
 }
 
@@ -92,6 +93,7 @@ function showPrompt(pos: Position, el: HTMLElement | null): void {
   host.id = HOST_ID;
   host.style.cssText = 'all: initial; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 2147483646;';
   const root = host.attachShadow({ mode: 'open' });
+  watchMotion(host);
   const quote = pos.text ? `“${pos.text.length >= 80 ? pos.text.replace(/\s+\S*$/, '') + '…' : pos.text}”` : '';
   root.innerHTML = `
     <style>
@@ -113,6 +115,7 @@ function showPrompt(pos: Position, el: HTMLElement | null): void {
       .go:hover { filter: brightness(1.08); }
       .x { flex: none; width: 28px; height: 28px; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; }
       .x:hover { background: var(--hover); color: var(--fg); }
+      ${MOTION_CSS}
     </style>
     <div class="box" role="status">
       <span class="mark"></span>

@@ -3,6 +3,7 @@
 // page's styles can't reach it; highlights are painted (see pagehl.ts), so the
 // page's HTML isn't changed.
 import { h } from './dom';
+import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
 import { READER_CSS } from './styles';
 import { isOpen } from './overlay';
 import { SelectionTools } from './selection';
@@ -34,7 +35,8 @@ export async function startPageTools(): Promise<void> {
   host.id = HOST_ID;
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483646; pointer-events: none;';
   const root = host.attachShadow({ mode: 'open' });
-  root.append(Object.assign(document.createElement('style'), { textContent: READER_CSS + PAGE_CSS }));
+  root.append(Object.assign(document.createElement('style'), { textContent: READER_CSS + PAGE_CSS + MOTION_CSS }));
+  watchMotion(host);
   const ui = h('div', { class: 'lucid-scroller lucid-page-ui' });
   const dark = window.matchMedia?.('(prefers-color-scheme: dark)');
   const theme = () => { ui.dataset.theme = dark?.matches ? 'dark' : 'light'; };
