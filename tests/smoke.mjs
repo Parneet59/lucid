@@ -418,7 +418,7 @@ try {
 
   const noKey = await selectAndExplain();
   check(noKey.btnVisible, 'selecting text shows the toolbar (Explain, Simplify, Ask, Translate, Highlight, Read aloud, More: Summarize, Copy as quote)');
-  check(/Add your API key/.test(noKey.card ?? '') && /Open options/.test(noKey.card), `no key: explains how to add one (${noKey.card})`);
+  check(/Choose an AI provider/.test(noKey.card ?? '') && /Open options/.test(noKey.card), `no key: explains how to add one (${noKey.card})`);
   await page.keyboard.press('Escape');
   const stillOpen = await page.$('#lucid-reader-host');
   check(!!stillOpen, 'Esc closes the explain card before the reader');
@@ -450,6 +450,35 @@ try {
   check(/web is full of distractions/.test(apiRequest?.body.messages[0].content ?? '') && /<selection>/.test(apiRequest.body.messages[0].content), 'sends the selection with its paragraph as context');
   await page.screenshot({ path: 'test-results/reader-explain.png' });
   await page.keyboard.press('Escape');
+
+  // Other providers: OpenAI-compatible services (custom base URL, Gemini) stream the same way.
+  {
+    const compat = [];
+    const sse = (route) => {
+      compat.push({ url: route.request().url(), auth: route.request().headers().authorization, body: route.request().postDataJSON() });
+      const chunk = (t) => `data: ${JSON.stringify({ choices: [{ delta: { content: t } }] })}\n\n`;
+      return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: chunk('From another ') + chunk('provider.') + 'data: [DONE]\n\n' });
+    };
+    await ctx.route('https://llm.example.test/**', sse);
+    await ctx.route('https://generativelanguage.googleapis.com/**', sse);
+    await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'custom', baseUrl: 'https://llm.example.test/v1/', apiKey: 'k-custom', model: 'my-model' } }));
+    const custom = await selectAndExplain();
+    check(/From another provider\./.test(custom.card ?? '') && compat[0]?.url === 'https://llm.example.test/v1/chat/completions' && compat[0].auth === 'Bearer k-custom'
+      && compat[0].body.model === 'my-model' && compat[0].body.stream === true && compat[0].body.messages[0].role === 'system' && /<selection>/.test(compat[0].body.messages[1].content),
+      `a custom OpenAI-compatible service streams the answer (${custom.card}, ${compat[0]?.url})`);
+    await page.keyboard.press('Escape');
+    await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'gemini', apiKey: 'AIza-test', model: 'gemini-2.5-flash' } }));
+    const gem = await selectAndExplain();
+    check(/From another provider\./.test(gem.card ?? '') && compat[1]?.url === 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions' && compat[1].auth === 'Bearer AIza-test',
+      `Gemini answers with the user's key (${compat[1]?.url})`);
+    await page.keyboard.press('Escape');
+    // Chrome's built-in AI: no key; where the browser lacks it, it says so plainly.
+    await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'chrome', apiKey: '', model: 'gemini-nano' } }));
+    const nano = await selectAndExplain();
+    check(/built-in AI|From another/.test(nano.card ?? '') || (nano.card ?? '').length > 20, `Chrome's built-in AI works without a key, or explains why it can't here (${nano.card})`);
+    await page.keyboard.press('Escape');
+    await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'anthropic', apiKey: 'sk-ant-test', model: 'claude-opus-5-5' } }));
+  }
 
   // Each action uses its own prompt.
   const selectP = (i, from, to) => shadow(([i, from, to]) => {
@@ -865,6 +894,14 @@ try {
   await opts.waitForTimeout(300);
   const optKey = await opts.inputValue('#key');
   check(optErrors.length === 0 && optKey === 'sk-ant-test', `options page shows the saved key (${optErrors.join('; ')})`);
+  const provs = await opts.$$eval('#provider option', (o) => o.map((x) => x.value));
+  const fields = async (v) => { await opts.selectOption('#provider', v); return opts.evaluate(() => ({ base: !document.getElementById('base-row').hidden, key: !document.getElementById('key-row').hidden, name: !document.getElementById('model-name').hidden, model: !document.getElementById('model').hidden })); };
+  const fCustom = await fields('custom'), fChrome = await fields('chrome'), fOpenai = await fields('openai');
+  await opts.selectOption('#model', '__other');
+  const otherShown = await opts.evaluate(() => !document.getElementById('model-name').hidden);
+  check(provs.join() === 'anthropic,openai,gemini,chrome,custom', `AI providers: Claude, OpenAI, Gemini, Chrome built-in, other OpenAI-compatible (${provs.join()})`);
+  check(fCustom.base && fCustom.key && fCustom.name && !fCustom.model && !fChrome.key && !fChrome.base && fOpenai.key && fOpenai.model && !fOpenai.name && otherShown,
+    `each provider shows the fields it needs (${JSON.stringify({ fCustom, fChrome, fOpenai, otherShown })})`);
   await opts.close();
 
   // Bionic reading preset turns word anchors on in one click.

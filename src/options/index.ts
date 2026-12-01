@@ -1,62 +1,111 @@
 import { initVoices } from './voices';
 import { initGeneral } from './general';
-import { LANGUAGES, PROVIDERS, loadExplainConfig, loadTranslateTo, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
+import { LANGUAGES, PROVIDERS, baseUrlOf, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
+import { requestOrigins } from './permissions';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const providerSel = $<HTMLSelectElement>('provider');
 const keyInput = $<HTMLInputElement>('key');
 const modelSel = $<HTMLSelectElement>('model');
+const modelName = $<HTMLInputElement>('model-name');
+const baseInput = $<HTMLInputElement>('base-url');
 const keyLink = $<HTMLAnchorElement>('key-link');
 const statusEl = $<HTMLDivElement>('status');
+const OTHER = '__other';
 
 function status(text: string, ok = true): void {
   statusEl.textContent = text;
   statusEl.className = ok ? 'ok' : 'err';
 }
 
-function fillModels(provider: ProviderId, selected?: string): void {
+// Shows the fields this provider needs: a key (or not), a base URL (custom),
+// and a model list with "Other model…" for any name the provider offers.
+function fillProvider(provider: ProviderId, cfg?: ExplainConfig | null): void {
   const info = providerInfo(provider);
-  modelSel.replaceChildren(...info.models.map((m) => new Option(m.label, m.id)));
-  modelSel.value = selected && info.models.some((m) => m.id === selected) ? selected : info.defaultModel;
+  $('provider-note').textContent = info.note;
+  $('base-row').hidden = provider !== 'custom';
+  $('key-row').hidden = info.key === 'none';
+  $('key-get').hidden = !info.keyUrl;
   keyInput.placeholder = info.keyHint;
   keyLink.href = info.keyUrl;
+  const listed = info.models.map((m) => new Option(m.label, m.id));
+  if (info.models.length && provider !== 'chrome') listed.push(new Option('Other model…', OTHER));
+  modelSel.replaceChildren(...listed);
+  modelSel.hidden = !info.models.length;
+  const want = cfg?.provider === provider ? cfg.model : undefined;
+  if (want && !info.models.some((m) => m.id === want) && info.models.length) { modelSel.value = OTHER; modelName.value = want; }
+  else { modelSel.value = want ?? info.defaultModel; modelName.value = provider === 'custom' ? want ?? '' : ''; }
+  modelName.hidden = !(provider === 'custom' || modelSel.value === OTHER);
+  baseInput.value = cfg?.provider === provider ? cfg.baseUrl ?? '' : baseInput.value;
+  $('test').textContent = info.key === 'none' ? 'Check it works' : 'Test';
 }
 
 function current(): ExplainConfig {
-  return { provider: providerSel.value as ProviderId, apiKey: keyInput.value.trim(), model: modelSel.value };
+  const provider = providerSel.value as ProviderId;
+  const model = modelSel.hidden || modelSel.value === OTHER ? modelName.value.trim() : modelSel.value;
+  const cfg: ExplainConfig = { provider, apiKey: providerInfo(provider).key === 'none' ? '' : keyInput.value.trim(), model };
+  if (provider === 'custom') cfg.baseUrl = baseInput.value.trim();
+  return cfg;
+}
+
+// What's missing before this can be saved or tested, if anything.
+function missing(cfg: ExplainConfig): string | null {
+  const info = providerInfo(cfg.provider);
+  if (cfg.provider === 'custom' && !originPattern(cfg.baseUrl ?? '')) return 'Enter the service\'s base URL first (starting with https:// or http://).';
+  if (info.key === 'required' && !cfg.apiKey) return 'Enter an API key first.';
+  if (!cfg.model) return 'Enter the model name first.';
+  return null;
+}
+
+// Cloud providers need Chrome's OK to reach their address (asked once).
+async function allow(cfg: ExplainConfig): Promise<boolean> {
+  if (cfg.provider === 'anthropic' || cfg.provider === 'chrome') return true;
+  const origin = originPattern(baseUrlOf(cfg));
+  if (!origin) return false;
+  const ok = await requestOrigins([origin]);
+  if (ok === true) return true;
+  status(ok === 'unsupported'
+    ? 'Chrome needs your OK for Lucid to reach this service. Open settings in a tab (the arrow at the top) and save there.'
+    : 'Lucid needs permission to reach this service to use it.', false);
+  return false;
 }
 
 async function init(): Promise<void> {
   providerSel.replaceChildren(...PROVIDERS.map((p) => new Option(p.label, p.id)));
   const cfg = await loadExplainConfig();
   providerSel.value = cfg?.provider ?? PROVIDERS[0].id;
-  fillModels(providerSel.value as ProviderId, cfg?.model);
+  fillProvider(providerSel.value as ProviderId, cfg);
   keyInput.value = cfg?.apiKey ?? '';
-  if (!cfg) status('No key saved yet.', false);
+  if (!cfg) status('No AI provider set up yet.', false);
 }
 
-providerSel.addEventListener('change', () => fillModels(providerSel.value as ProviderId));
+providerSel.addEventListener('change', () => { keyInput.value = ''; fillProvider(providerSel.value as ProviderId); status(''); });
+modelSel.addEventListener('change', () => { modelName.hidden = modelSel.value !== OTHER; if (!modelName.hidden) modelName.focus(); });
 
 $('save').addEventListener('click', async () => {
   const cfg = current();
-  if (!cfg.apiKey) return status('Enter an API key first.', false);
+  const why = missing(cfg);
+  if (why) return status(why, false);
+  if (!(await allow(cfg))) return;
   await saveExplainConfig(cfg);
   status('Saved.');
 });
 
 $('test').addEventListener('click', async () => {
   const cfg = current();
-  if (!cfg.apiKey) return status('Enter an API key first.', false);
-  status('Testing…');
+  const why = missing(cfg);
+  if (why) return status(why, false);
+  if (!(await allow(cfg))) return;
+  status(cfg.provider === 'chrome' ? 'Checking (the first time, Chrome may download its model)…' : 'Testing…');
   const res = await chrome.runtime.sendMessage({ type: 'lucid:testKey', cfg });
-  if (res?.ok) status('Key works with this model.');
+  if (res?.ok) status(cfg.provider === 'chrome' ? "Chrome's built-in AI is ready." : 'It works with this model.');
   else status(res?.error ?? 'Test failed.', false);
 });
 
 $('clear').addEventListener('click', async () => {
   await saveExplainConfig(null);
   keyInput.value = '';
-  status('Key removed.');
+  status('AI settings removed.');
 });
 
 async function initLang(): Promise<void> {

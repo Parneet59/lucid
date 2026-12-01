@@ -1,8 +1,9 @@
 import type { AiAction, ExplainConfig, ExplainRequest, ProviderId } from '../../shared/explain';
 import { anthropicProvider } from './anthropic';
+import { chromeAiProvider } from './chromeAi';
+import { openAiCompatProvider } from './openaiCompat';
 
-// A provider streams an explanation. Add OpenAI, Gemini, a local model, etc.
-// by implementing this and registering it here and in shared/explain.ts.
+// A provider streams an explanation. Register new ones here and in shared/explain.ts.
 export interface Provider {
   explain(cfg: ExplainConfig, req: ExplainRequest, onText: (t: string) => void, signal: AbortSignal): Promise<void>;
   test(cfg: ExplainConfig): Promise<void>;
@@ -11,6 +12,10 @@ export interface Provider {
 
 const providers: Record<ProviderId, Provider> = {
   anthropic: anthropicProvider,
+  openai: openAiCompatProvider,
+  gemini: openAiCompatProvider,
+  custom: openAiCompatProvider,
+  chrome: chromeAiProvider,
 };
 
 export const getProvider = (id: ProviderId): Provider => providers[id] ?? anthropicProvider;

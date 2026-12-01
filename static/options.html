@@ -51,6 +51,7 @@
     nav.side button { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 9px; color: var(--muted); font-weight: 500; font-size: 13px; }
     nav.side button:hover { background: var(--hover); color: var(--fg); }
     nav.side button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    [hidden] { display: none !important; }
     .pane { scroll-margin-top: 12px; padding-bottom: 8px; }
     .pane + .pane { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 4px; }
     .pane > h2:first-child { margin-top: 4px; }
@@ -79,22 +80,32 @@
     <main class="panes">
     <section class="pane" id="pane-ai">
   <h2>AI on selected text</h2>
-  <p class="note">Select text in reading view to use <b>Explain</b> (e), <b>Simplify</b> (s), <b>Ask</b> (a), <b>Translate</b> (t) and <b>Summarize</b> (under More). Lucid calls the AI provider directly with your own API key. You pay the provider for usage.</p>
+  <p class="note">Select text in reading view to use <b>Explain</b> (e), <b>Simplify</b> (s), <b>Ask</b> (a), <b>Translate</b> (t) and <b>Summarize</b> (under More). Pick the AI that answers: a cloud provider with your own key (you pay the provider), Chrome's built-in AI (free, no key), or any other OpenAI-compatible service.</p>
 
   <label for="provider">Provider</label>
   <select id="provider"></select>
+  <p class="note" id="provider-note"></p>
 
-  <label for="key">API key</label>
-  <input id="key" type="password" autocomplete="off" spellcheck="false" />
-  <p class="note">Get a key: <a id="key-link" target="_blank" rel="noopener">provider console</a>. The key is stored in this browser's extension storage, unencrypted, and is sent only to the provider. It is not synced.</p>
+  <div id="base-row" hidden>
+    <label for="base-url">Base URL</label>
+    <input id="base-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://openrouter.ai/api/v1" />
+    <p class="note">Examples: OpenRouter <code>https://openrouter.ai/api/v1</code>, Mistral <code>https://api.mistral.ai/v1</code>, Groq <code>https://api.groq.com/openai/v1</code>, Ollama <code>http://localhost:11434/v1</code>, LM Studio <code>http://localhost:1234/v1</code>.</p>
+  </div>
+
+  <div id="key-row">
+    <label for="key">API key</label>
+    <input id="key" type="password" autocomplete="off" spellcheck="false" />
+    <p class="note"><span id="key-get">Get a key: <a id="key-link" target="_blank" rel="noopener">provider console</a>. </span>The key is stored in this browser's extension storage, unencrypted, and is sent only to the provider. It is not synced.</p>
+  </div>
 
   <label for="model">Model</label>
   <select id="model"></select>
+  <input id="model-name" type="text" autocomplete="off" spellcheck="false" placeholder="Model name, e.g. mistral-small-latest" hidden />
 
   <div class="row">
     <button id="save" type="button">Save</button>
-    <button id="test" type="button">Test key</button>
-    <button id="clear" type="button">Remove key</button>
+    <button id="test" type="button">Test</button>
+    <button id="clear" type="button">Remove</button>
   </div>
   <div id="status"></div>
 

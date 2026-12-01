@@ -1,28 +1,34 @@
 // Explain-selection config: bring your own API key, stored only in this browser.
 
-export type ProviderId = 'anthropic';
+export type ProviderId = 'anthropic' | 'openai' | 'gemini' | 'chrome' | 'custom';
 
 export interface ExplainConfig {
   provider: ProviderId;
   apiKey: string;
   model: string;
+  baseUrl?: string; // custom (OpenAI-compatible) only
 }
 
 export interface ProviderInfo {
   id: ProviderId;
   label: string;
+  key: 'required' | 'optional' | 'none';
   keyHint: string;
   keyUrl: string;
+  note: string;            // one line under the picker: what this option is
   models: { id: string; label: string }[];
   defaultModel: string;
+  baseUrl?: string;        // OpenAI-compatible endpoint (custom: typed in)
 }
 
 export const PROVIDERS: ProviderInfo[] = [
   {
     id: 'anthropic',
     label: 'Claude (Anthropic)',
+    key: 'required',
     keyHint: 'sk-ant-…',
     keyUrl: 'https://console.anthropic.com/settings/keys',
+    note: 'Uses your Anthropic API key.',
     models: [
       { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (best)' },
       { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (balanced)' },
@@ -30,15 +36,89 @@ export const PROVIDERS: ProviderInfo[] = [
     ],
     defaultModel: 'claude-opus-5-5',
   },
+  {
+    id: 'openai',
+    label: 'OpenAI (ChatGPT models)',
+    key: 'required',
+    keyHint: 'sk-…',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    note: 'Uses your OpenAI API key (separate from a ChatGPT subscription).',
+    models: [
+      { id: 'gpt-5', label: 'GPT-5 (best)' },
+      { id: 'gpt-5-mini', label: 'GPT-5 mini (balanced)' },
+      { id: 'gpt-5-nano', label: 'GPT-5 nano (fastest, cheapest)' },
+    ],
+    defaultModel: 'gpt-5-mini',
+    baseUrl: 'https://api.openai.com/v1',
+  },
+  {
+    id: 'gemini',
+    label: 'Google Gemini',
+    key: 'required',
+    keyHint: 'AIza…',
+    keyUrl: 'https://aistudio.google.com/app/apikey',
+    note: 'Uses a Gemini API key from Google AI Studio (it has a free tier).',
+    models: [
+      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (best)' },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (balanced)' },
+      { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (fastest, cheapest)' },
+    ],
+    defaultModel: 'gemini-2.5-flash',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+  },
+  {
+    id: 'chrome',
+    label: "Chrome's built-in AI (no key)",
+    key: 'none',
+    keyHint: '',
+    keyUrl: 'https://developer.chrome.com/docs/ai/get-started',
+    note: 'Free and private: runs Gemini Nano on this computer. Needs a recent desktop Chrome and a capable device; Chrome downloads the model the first time. Answers are simpler than the cloud models.',
+    models: [{ id: 'gemini-nano', label: 'Gemini Nano (on this device)' }],
+    defaultModel: 'gemini-nano',
+  },
+  {
+    id: 'custom',
+    label: 'Other (OpenAI-compatible)',
+    key: 'optional',
+    keyHint: 'Key, if the service needs one',
+    keyUrl: '',
+    note: 'For any service with an OpenAI-compatible API: OpenRouter, Mistral, Groq, DeepSeek, Together, or a model on your own computer with Ollama or LM Studio. Enter its base URL and the model name it uses.',
+    models: [],
+    defaultModel: '',
+  },
 ];
 
 export const providerInfo = (id: ProviderId) => PROVIDERS.find((p) => p.id === id) ?? PROVIDERS[0];
+
+// Ready to use: has what its provider needs.
+export function configReady(c: ExplainConfig | undefined | null): c is ExplainConfig {
+  if (!c) return false;
+  const info = PROVIDERS.find((p) => p.id === c.provider);
+  if (!info) return false;
+  if (info.key === 'required' && !c.apiKey) return false;
+  if (c.provider === 'custom' && (!c.baseUrl || !c.model)) return false;
+  return true;
+}
+
+// The endpoint an OpenAI-compatible provider is called at (no trailing slash).
+export function baseUrlOf(c: ExplainConfig): string {
+  return ((c.provider === 'custom' ? c.baseUrl : providerInfo(c.provider).baseUrl) ?? '').trim().replace(/\/+$/, '');
+}
+
+// The host permission an endpoint needs, e.g. "https://openrouter.ai/*".
+export function originPattern(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    return `${u.protocol}//${u.hostname}/*`;
+  } catch { return null; }
+}
 
 const KEY = 'explain';
 
 export async function loadExplainConfig(): Promise<ExplainConfig | null> {
   const c = (await chrome.storage.local.get(KEY))[KEY] as ExplainConfig | undefined;
-  return c?.apiKey ? c : null;
+  return configReady(c) ? c : null;
 }
 
 export async function saveExplainConfig(c: ExplainConfig | null): Promise<void> {
