@@ -64,6 +64,16 @@
     .embed .pane > h2:first-child { margin-top: 12px; }
     /* Narrow: the nav stays one vertical list, one item per line. */
     @media (max-width: 360px) { .layout, .embed .layout { grid-template-columns: 1fr; } nav.side { position: static; } }
+    #tools { list-style: none; margin: 4px 0 8px; padding: 0; max-width: 360px; }
+    #tools li { display: flex; align-items: center; gap: 8px; padding: 8px 4px; }
+    #tools li + li { border-top: 1px solid var(--border); }
+    #tools li.dragging { opacity: .5; }
+    #tools li.over { box-shadow: inset 0 2px 0 var(--accent); }
+    #tools .grip { cursor: grab; color: var(--muted); letter-spacing: -2px; user-select: none; padding: 0 2px; }
+    #tools li > span.name { flex: 1; }
+    #tools li.off > span.name { color: var(--muted); }
+    #tools .fixed { color: var(--muted); font-size: 12px; }
+    #tools input[type=checkbox] { width: 18px; height: 18px; padding: 0; margin: 0; flex: none; accent-color: var(--accent); box-shadow: none; }
   </style>
 </head>
 <body>
@@ -163,7 +173,10 @@
     <section class="pane" id="pane-dock">
   <h2>Dock</h2>
   <label class="switch"><span>Show the dock on every site</span> <input type="checkbox" id="g-dock-everywhere" /></label>
-  <p class="note">Off: the dock appears when you click the Lucid icon or use a shortcut. Choose and reorder the dock's tools in the popup (click the Lucid icon), under Customize dock.</p>
+  <p class="note">Off: the dock appears when you choose Original Webpage after clicking the Lucid icon.</p>
+  <h3>Tools on the dock</h3>
+  <p class="note">Turn tools on or off, and drag to reorder. Reading view's header uses the same order.</p>
+  <ul id="tools"></ul>
   <div id="general-status"></div>
     </section>
     <section class="pane" id="pane-about">

@@ -1,5 +1,6 @@
 import { initVoices } from './voices';
 import { initGeneral } from './general';
+import { initDockTools } from './docktools';
 import { LANGUAGES, PROVIDERS, baseUrlOf, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 import { requestOrigins } from './permissions';
 
@@ -171,6 +172,7 @@ async function main(): Promise<void> {
   void initLang();
   void initVoices();
   void initGeneral();
+  void initDockTools();
 }
 
 void main();

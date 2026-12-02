@@ -1,124 +1,131 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>Lucid</title>
   <style>
     :root {
-      --bg: #f6f6f8; --card: #fff; --fg: #1f2328; --muted: #6b7280; --border: rgba(15,23,42,.09);
-      --accent: #4f46e5; --accent-fg: #fff; --accent-soft: rgba(79,70,229,.14); --hover: rgba(15,23,42,.05);
+      --bg: #fff; --fg: #111827; --muted: #4b5563; --faint: #6b7280; --border: #e5e7eb; --card: #fff;
+      --accent: #3346e0; --accent-hover: #2a3bc4; --accent-fg: #fff; --accent-soft: #eef0ff; --chip: #eceefe; --chip-fg: #3346e0;
+      --ill: #e6e9fb; --ill-line: #8b97ee; --ill-page: #fff; --ill-grey: #e5e7eb; --ill-dark: #9ca3af;
       color-scheme: light;
     }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #18191c; --card: #222327; --fg: #ececf1; --muted: #9ca3af; --border: rgba(255,255,255,.1);
-        --accent: #a5b4fc; --accent-fg: #111827; --accent-soft: rgba(165,180,252,.18); --hover: rgba(255,255,255,.07); color-scheme: dark; }
+      :root { --bg: #17181c; --fg: #f3f4f6; --muted: #c4c8d0; --faint: #9ca3af; --border: #2e3038; --card: #1f2026;
+        --accent: #8b9bff; --accent-hover: #a3b0ff; --accent-fg: #0f1020; --accent-soft: rgba(139,155,255,.12); --chip: rgba(139,155,255,.16); --chip-fg: #b4bfff;
+        --ill: rgba(139,155,255,.18); --ill-line: #8b9bff; --ill-page: #2a2c34; --ill-grey: #3a3d47; --ill-dark: #6b7280; color-scheme: dark; }
     }
     * { box-sizing: border-box; }
-    body { font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; width: 300px; margin: 0; padding: 14px;
+    body { font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; width: 360px; margin: 0; padding: 18px 18px 20px;
       background: var(--bg); color: var(--fg); }
-    header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-    .logo { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700;
-      background: linear-gradient(135deg, #6366f1, #4338ca); }
-    header strong { font-size: 15px; }
-    header small { display: block; color: var(--muted); font-size: 12px; }
-    section { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 4px 12px; margin: 10px 0; }
-    section[hidden], #dock-hint[hidden] { display: none; }
-    h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 2px; }
-    label { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 0; }
-    label + label { border-top: 1px solid var(--border); }
-    label > span { flex: 1; }
-    select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--fg); max-width: 150px; }
-    input[type=range] { flex: 1; accent-color: var(--accent); max-width: 130px; }
-    output { width: 40px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-    input[type=checkbox] { appearance: none; width: 34px; height: 20px; margin: 0; flex: none; border-radius: 999px; cursor: pointer;
-      background: var(--border); position: relative; transition: background .18s ease; }
-    input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
-    input[type=checkbox]:checked { background: var(--accent); }
-    input[type=checkbox]:checked::after { transform: translateX(14px); }
-    #status { color: #dc2626; min-height: 0; }
-    #status:not(:empty) { margin: 6px 2px; }
-    .hint { color: var(--muted); font-size: 12px; margin: 2px 0 8px; }
-    .choices { padding: 10px 12px 12px; }
-    .choice { display: block; width: 100%; text-align: left; font: inherit; padding: 11px 12px; border-radius: 12px; cursor: pointer;
-      border: 1px solid var(--border); background: var(--card); color: var(--fg); }
-    .choice + .choice { margin-top: 8px; }
-    .choice:hover { background: var(--hover); }
-    .choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .choice .big { display: block; font-weight: 650; font-size: 14px; }
-    .choice .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-    .choice.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-    .choice.primary .sub { color: inherit; opacity: .85; }
-    .choice.primary:hover { filter: brightness(1.07); background: var(--accent); }
-    .choice:disabled { opacity: .5; cursor: default; filter: none; }
-    details { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; margin: 10px 0; }
-    summary { cursor: pointer; font-weight: 600; color: var(--fg); }
-    .page { display: flex; gap: 8px; padding: 8px 0 4px; }
-    .page button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 600 13px/1 ui-sans-serif, system-ui, sans-serif;
-      padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; }
-    .page button:hover { background: var(--hover); }
-    .page button.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
-    .page button:disabled { opacity: .5; cursor: default; }
-    .article { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; color: var(--muted); font-size: 12px; }
-    .article b { color: var(--fg); font-weight: 600; }
-    .article .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
-    .article.yes .dot { background: #16a34a; }
-    #tools { list-style: none; margin: 4px 0 8px; padding: 0; }
-    #tools li { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 9px; background: var(--card); }
-    #tools li + li { border-top: 1px solid var(--border); }
-    #tools li.dragging { opacity: .5; }
-    #tools li.over { box-shadow: inset 0 2px 0 var(--accent); }
-    #tools .grip { cursor: grab; color: var(--muted); letter-spacing: -2px; user-select: none; padding: 0 2px; }
-    #tools li > span.name { flex: 1; }
-    #tools li.off > span.name { color: var(--muted); }
-    #tools .fixed { color: var(--muted); font-size: 12px; }
-    footer { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 12px 2px 0; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
-    kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; padding: 0 4px; background: var(--card); }
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    [hidden] { display: none !important; }
+    header { display: flex; align-items: center; gap: 10px; }
+    .logo { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 18px; background: #3346e0; }
+    header strong { font-size: 18px; font-weight: 700; flex: 1; letter-spacing: -.01em; }
+    .icon { all: unset; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); cursor: pointer; }
+    .icon:hover { background: var(--accent-soft); color: var(--fg); }
+    .icon:focus-visible { outline: 2px solid var(--accent); }
+    .icon svg { width: 20px; height: 20px; }
+    .chip { display: inline-block; margin: 16px 0 0; padding: 4px 11px; border-radius: 999px; background: var(--chip); color: var(--chip-fg); font-size: 12px; font-weight: 600; }
+    h1 { font-size: 21px; line-height: 1.2; margin: 18px 0 14px; letter-spacing: -.015em; }
+    .lede { color: var(--muted); margin: 0 0 14px; font-size: 13px; }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { all: unset; box-sizing: border-box; position: relative; display: block; padding: 12px 12px 14px; border-radius: 14px; border: 1.5px solid var(--border);
+      background: var(--card); cursor: pointer; }
+    .card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+    .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .card[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+    .card[aria-disabled="true"] { cursor: default; opacity: .55; border-color: var(--border); background: var(--card); }
+    .radio { position: absolute; top: 10px; right: 10px; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--faint); }
+    .card[aria-checked="true"] .radio { border-color: var(--accent); }
+    .card[aria-checked="true"] .radio::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--accent); }
+    .card svg.ill { width: 72px; height: 58px; display: block; margin: 4px 0 10px; }
+    .card b { display: block; font-size: 15px; margin-bottom: 3px; }
+    .card span.desc { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+    .now { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 600; color: var(--accent); }
+    hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0 12px; }
+    .always { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; cursor: pointer; }
+    .always input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); cursor: pointer; }
+    .always b { font-weight: 600; font-size: 13.5px; }
+    .always small { grid-column: 2; color: var(--faint); font-size: 12px; }
+    .always.off { opacity: .5; cursor: default; }
+    .always.off input { cursor: default; }
+    .go { all: unset; box-sizing: border-box; display: flex; width: 100%; justify-content: center; align-items: center; gap: 8px; margin-top: 16px;
+      padding: 12px 16px; border-radius: 12px; background: var(--accent); color: var(--accent-fg); font-weight: 650; font-size: 15px; cursor: pointer; }
+    .go:hover { background: var(--accent-hover); }
+    .go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .go[aria-disabled="true"] { opacity: .5; cursor: default; }
+    .go svg { width: 18px; height: 18px; }
+    #status { color: #dc2626; font-size: 12.5px; margin-top: 10px; }
+    #status:empty { display: none; }
+    .info { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); font-size: 12.5px; color: var(--muted); }
+    .info p { margin: 0 0 8px; }
+    .info p:last-child { margin: 0; }
+    .info b { color: var(--fg); }
+    kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; padding: 0 4px; background: var(--card); color: var(--fg); }
+    @media (prefers-reduced-motion: no-preference) { .card, .go { transition: border-color .15s ease, background .15s ease; } }
   </style>
 </head>
 <body>
   <header>
-    <div class="logo">L</div>
-    <div><strong>Lucid</strong><small>A calmer way to read the web</small></div>
+    <div class="logo" aria-hidden="true">L</div>
+    <strong>Lucid</strong>
+    <button type="button" class="icon" id="info-btn" aria-label="About Lucid" aria-expanded="false" aria-controls="info" title="About Lucid">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+    </button>
+    <button type="button" class="icon" id="options" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
   </header>
-  <div id="status"></div>
 
-  <section id="page-section" class="choices" hidden>
-    <p class="article" id="article"><span class="dot"></span><span id="article-text"></span></p>
-    <button type="button" id="page-read" class="choice primary">
-      <span class="big" id="page-read-label">Open reading view</span>
-      <span class="sub" id="page-read-sub">A clean, distraction-free version of this article, with text settings and presets.</span>
+  <div class="info" id="info" hidden>
+    <p><b>Reader View:</b> just the article, with your choice of font, size and colors.</p>
+    <p><b>Original Webpage:</b> the page as it is, plus a Lucid button that can read it aloud, guide your eyes and show its outline.</p>
+  </div>
+
+  <h1 id="title">How would you like to read this webpage?</h1>
+
+  <div class="cards" role="radiogroup" aria-labelledby="title">
+    <button type="button" class="card" role="radio" id="card-reader" data-choice="reader" aria-checked="true">
+      <span class="radio" aria-hidden="true"></span>
+      <svg class="ill" viewBox="0 0 72 58" aria-hidden="true">
+        <rect x="2" y="4" width="68" height="50" rx="10" fill="var(--ill)"/>
+        <rect x="16" y="9" width="40" height="42" rx="4" fill="var(--ill-page)"/>
+        <rect x="22" y="16" width="26" height="3" rx="1.5" fill="var(--ill-line)"/>
+        <rect x="22" y="23" width="28" height="2.5" rx="1.25" fill="var(--ill-line)" opacity=".7"/>
+        <rect x="22" y="29" width="24" height="2.5" rx="1.25" fill="var(--ill-line)" opacity=".7"/>
+        <rect x="22" y="35" width="28" height="2.5" rx="1.25" fill="var(--ill-line)" opacity=".7"/>
+        <rect x="22" y="41" width="14" height="2.5" rx="1.25" fill="var(--ill-line)" opacity=".7"/>
+      </svg>
+      <b>Reader View</b>
+      <span class="desc" id="reader-desc">A focused, clutter-free reading space.</span>
     </button>
-    <button type="button" id="page-dock" class="choice">
-      <span class="big" id="page-dock-label">Show tools on this page</span>
-      <span class="sub" id="page-dock-sub">Listen, line guide, outline and notes, right on the page as it is.</span>
+    <button type="button" class="card" role="radio" id="card-original" data-choice="original" aria-checked="false">
+      <span class="radio" aria-hidden="true"></span>
+      <svg class="ill" viewBox="0 0 72 58" aria-hidden="true">
+        <rect x="4" y="8" width="64" height="44" rx="6" fill="var(--ill-page)" stroke="var(--ill-grey)" stroke-width="1.5"/>
+        <path d="M4 14a6 6 0 0 1 6-6h52a6 6 0 0 1 6 6v4H4z" fill="var(--ill-grey)"/>
+        <circle cx="10" cy="13" r="1.6" fill="var(--ill-dark)"/><circle cx="15" cy="13" r="1.6" fill="var(--ill-dark)"/><circle cx="20" cy="13" r="1.6" fill="var(--ill-dark)"/>
+        <rect x="12" y="24" width="48" height="6" rx="2" fill="var(--ill-grey)"/>
+        <rect x="12" y="34" width="34" height="5" rx="2" fill="var(--ill-grey)"/>
+        <rect x="12" y="42" width="40" height="3" rx="1.5" fill="var(--ill-grey)"/>
+      </svg>
+      <b>Original Webpage</b>
+      <span class="desc">Keep the page as it is, with Lucid's reading tools.</span>
     </button>
-  </section>
+  </div>
 
-  <section id="site-section" hidden>
-    <h2 id="site-title">On this site</h2>
-    <label><span>Always open in reading view</span> <input type="checkbox" id="auto-open" /></label>
-    <label><span>Reading view preset</span> <select id="site-preset"></select></label>
-  </section>
+  <hr />
+  <label class="always" id="always-row">
+    <input type="checkbox" id="always" />
+    <b>Always use Reader View on this website</b>
+  </label>
 
-  <section>
-    <h2>On every site</h2>
-    <label><span>Show the tools on every site</span> <input type="checkbox" id="dock-everywhere" /></label>
-    <p class="hint">Off: the tools appear when you click the Lucid icon.</p>
-  </section>
+  <button type="button" class="go" id="go"><span id="go-label">Continue with Reader View</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+  </button>
+  <div id="status" role="status"></div>
 
-  <details id="customize">
-    <summary>Choose which tools to show</summary>
-    <p class="hint">Turn tools on or off, and drag to reorder. Reading view's header uses the same order.</p>
-    <ul id="tools"></ul>
-  </details>
-
-  <footer>
-    <a href="#" id="options">Settings: AI, voices, language →</a>
-    <span><kbd>Alt+Shift+R</kbd> reading view</span>
-  </footer>
   <script src="popup.js"></script>
 </body>
 </html>

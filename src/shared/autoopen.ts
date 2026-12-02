@@ -16,11 +16,11 @@ export async function syncAutoOpenScripts(): Promise<void> {
     if (await chrome.permissions.contains({ origins: [pattern] })) wanted.push(pattern);
   }
   const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID] });
-  if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] });
+  if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] }).catch(() => {});
   if (wanted.length) {
-    await chrome.scripting.registerContentScripts([
-      { id: SCRIPT_ID, matches: wanted, js: ['content.js'], runAt: 'document_idle' },
-    ]);
+    const script = { id: SCRIPT_ID, matches: wanted, js: ['content.js'], runAt: 'document_idle' as const };
+    // Another page may have registered it a moment ago: then update it instead.
+    try { await chrome.scripting.registerContentScripts([script]); } catch { await chrome.scripting.updateContentScripts([script]).catch(() => {}); }
   }
 }
 

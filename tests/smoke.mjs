@@ -1407,7 +1407,10 @@ try {
   const hidden = !(await page.$('#lucid-dock-host'));
   await send({ type: 'lucid:status' });
   await page.waitForTimeout(100);
-  check(hidden && !!(await page.$('#lucid-dock-host')), 'dock can be hidden and comes back when Lucid is used again');
+  const stillHidden = !(await page.$('#lucid-dock-host'));
+  await send({ type: 'lucid:dock', on: true });
+  await page.waitForTimeout(100);
+  check(hidden && stillHidden && !!(await page.$('#lucid-dock-host')), 'dock can be hidden; just opening the popup leaves it hidden; choosing it brings it back');
   const reExpanded = (await dockState()).expanded;
   check(reExpanded, 'it comes back in the expanded state it was left in');
   await page.screenshot({ path: 'test-results/dock.png' });
@@ -1563,64 +1566,114 @@ try {
   popup.on('pageerror', (e) => errors.push(e.message));
   await popup.goto(`chrome-extension://${new URL(sw.url()).host}/popup.html`);
   await popup.waitForTimeout(300);
-  const tools = await popup.$$eval('#tools li', (els) => els.map((li) => li.dataset.tool ?? 'gear'));
-  check(errors.length === 0 && tools.join(',') === 'read,listen,ruler,panel,gear' && !(await popup.$('#ruler-mode')),
-    `popup opens with no errors; Customize dock lists the tools; line guide options moved out (${tools.join(',')} ${errors.join('; ')})`);
+  const cardsShown = await popup.$$eval('.card', (els) => els.map((c) => c.dataset.choice));
+  check(errors.length === 0 && cardsShown.join(',') === 'reader,original', `popup opens with no errors and two choices (${cardsShown.join(',')} ${errors.join('; ')})`);
   await popup.close();
 
-  // --- The popup as control center, pointed at an article tab ---
+  // --- The popup as the entry point, pointed at an article tab ---
   {
     const curl = url + 'article.html';
     const pc = await ctx.newPage();
     await pc.goto(curl);
     const tabId = await sw.evaluate(async (u) => (await chrome.tabs.query({})).filter((t) => t.url === u).pop().id, curl);
-    const cc = await ctx.newPage();
+    await sw.evaluate(() => chrome.storage.local.remove('entryChoice'));
+    await pc.waitForTimeout(300);
+    await sendTo(curl, { type: 'lucid:dock', on: false }); // (shown everywhere by an earlier test)
     const ccErrors = [];
-    cc.on('pageerror', (e) => ccErrors.push(e.message));
-    await cc.goto(`chrome-extension://${new URL(sw.url()).host}/popup.html?tab=${tabId}`);
-    await cc.waitForTimeout(600);
-    const view = await cc.evaluate(() => ({
-      page: !document.getElementById('page-section').hidden, article: document.getElementById('article').textContent,
-      read: document.getElementById('page-read-label').textContent, primary: document.getElementById('page-read').classList.contains('primary'),
-      dock: document.getElementById('page-dock-label').textContent,
-      sections: [...document.querySelectorAll('section:not([hidden]) h2')].map((h) => h.textContent.split(' · ')[0]),
-      customizeClosed: !document.getElementById('customize').open,
+    const openPopup = async () => {
+      const p = await ctx.newPage();
+      p.on('pageerror', (e) => ccErrors.push(e.message));
+      await p.goto(`chrome-extension://${new URL(sw.url()).host}/popup.html?tab=${tabId}`);
+      await p.waitForTimeout(500);
+      return p;
+    };
+    const popupView = (p) => p.evaluate(() => ({
+      title: document.querySelector('h1').textContent,
+      checked: document.querySelector('.card[aria-checked="true"]')?.dataset.choice,
+      readerOff: document.getElementById('card-reader').getAttribute('aria-disabled') === 'true',
+      go: document.getElementById('go-label').textContent,
+      alwaysOff: document.getElementById('always').disabled,
+      words: document.body.innerText.split(/\s+/).length,
     }));
-    check(view.page && /^Article · \d+ min read$/.test(view.article) && view.read === 'Open reading view' && view.primary && view.dock === 'Hide the tools on this page'
-      && ['On this site', 'On every site'].every((x) => view.sections.includes(x)) && view.customizeClosed,
-      `popup: two plain choices for this page (Open reading view, tools on the page), this site, every site; tool choices folded away (${JSON.stringify(view)})`);
+    let cc = await openPopup();
+    const v1 = await popupView(cc);
+    const untouched = await pc.evaluate(() => ({ dock: !!document.getElementById('lucid-dock-host'), reader: !!document.getElementById('lucid-reader-host') }));
+    check(v1.title === 'How would you like to read this webpage?' && v1.checked === 'reader' && v1.go === 'Continue with Reader View' && !v1.alwaysOff && !(await cc.$('.chip')),
+      `popup asks one question, Reader View picked to start (${JSON.stringify(v1)})`);
+    check(!untouched.dock && !untouched.reader, `opening the popup changes nothing on the page until you choose (${JSON.stringify(untouched)})`);
+    await cc.click('#card-original');
+    const v2 = await popupView(cc);
+    check(v2.checked === 'original' && v2.go === 'Continue with Original Webpage' && v2.alwaysOff, `picking Original Webpage changes the button, and "Always use Reader View" steps aside (${JSON.stringify(v2)})`);
+    await cc.click('#go');
+    await pc.waitForTimeout(500);
     const intro = await pc.evaluate(() => {
       const r = document.getElementById('lucid-dock-host')?.shadowRoot;
       return { intro: r?.querySelector('.dock').classList.contains('intro'), hello: r?.querySelector('.hello')?.textContent, reader: !!document.getElementById('lucid-reader-host') };
     });
-    await pc.waitForTimeout(500);
-    const helloShown = await pc.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.hello').classList.contains('show'));
-    check(intro.intro && /Lucid is here/.test(intro.hello) && helloShown && !intro.reader, `clicking the icon shows the dock, which announces itself; nothing turns on by itself (${JSON.stringify(intro)})`);
+    check(intro.intro && /Lucid is here/.test(intro.hello ?? '') && !intro.reader, `Continue with Original Webpage shows Lucid's tools on the page (${JSON.stringify(intro)})`);
+    check((await sw.evaluate(async () => (await chrome.storage.local.get('entryChoice')).entryChoice)) === 'original', 'the choice is remembered');
+    await cc.close();
 
-    await cc.click('#page-read');
-    await cc.waitForTimeout(400);
-    const opened = await pc.evaluate(() => !!document.getElementById('lucid-reader-host'));
-    const dockBtnHidden = await cc.evaluate(() => document.getElementById('page-dock').hidden);
-    check(opened && (await cc.textContent('#page-read-label')) === 'Close reading view' && dockBtnHidden, 'popup opens reading view for this page (and offers to close it)');
-    await cc.click('#page-read');
-    await cc.waitForTimeout(300);
-    await cc.click('#page-dock');
-    await cc.waitForTimeout(300);
-    const dockGone = await pc.evaluate(() => !document.getElementById('lucid-dock-host'));
-    check(dockGone && (await cc.textContent('#page-dock-label')) === 'Show tools on this page' && !(await pc.evaluate(() => !!document.getElementById('lucid-reader-host'))), 'popup closes reading view again, and hides the tools');
+    // Next time it starts on that choice; switch to Reader View, always on this site.
+    cc = await openPopup();
+    const v3 = await popupView(cc);
+    await cc.click('#card-reader');
+    await cc.click('#always');
+    await cc.click('#go');
+    await pc.waitForTimeout(600);
+    for (let k = 0; k < 6 && !(await pc.evaluate(() => !!document.getElementById('lucid-reader-host'))); k++) await pc.waitForTimeout(400);
+    const rule = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.siteRules.localhost);
+    const readerOn = await pc.evaluate(() => !!document.getElementById('lucid-reader-host'));
+    check(v3.checked === 'original' && readerOn && rule?.autoOpen === true, `next time it starts on your last choice; Reader View with "always" opens it and saves the site rule (${JSON.stringify({ v3: v3.checked, rule })})`);
+    await cc.close();
+    cc = await openPopup();
+    const v4 = await popupView(cc);
+    await cc.click('#card-original');
+    const v5 = await popupView(cc);
+    await cc.click('#go');
+    for (let k = 0; k < 8 && (await pc.evaluate(() => !!document.getElementById('lucid-reader-host'))); k++) await pc.waitForTimeout(400);
+    await pc.waitForTimeout(300);
+    const back = await pc.evaluate(() => ({ reader: !!document.getElementById('lucid-reader-host'), dock: !!document.getElementById('lucid-dock-host') }));
+    const ruleAfter = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.siteRules.localhost);
+    check(v4.go === 'Keep Reader View' && v5.go === 'Back to Original Webpage' && !back.reader && back.dock && !ruleAfter?.autoOpen,
+      `in Reader View the popup offers to go back to the original page, which also drops "always" (${JSON.stringify({ v4: v4.go, v5: v5.go, back, ruleAfter })})`);
+    await cc.close();
 
-    // Choose tools: hide Listen, move Outline & notes to the top.
-    await cc.click('#customize summary');
-    await cc.click('#tools li[data-tool="listen"] input');
-    await cc.dragAndDrop('#tools li[data-tool="panel"]', '#tools li[data-tool="read"]');
-    await cc.waitForTimeout(300);
+    // No article: Reader View is greyed out and says why.
+    {
+      const nurl = url + 'nonarticle.html';
+      const pn = await ctx.newPage();
+      await pn.goto(nurl);
+      const nTab = await sw.evaluate(async (u) => (await chrome.tabs.query({})).filter((t) => t.url === u).pop().id, nurl);
+      const np = await ctx.newPage();
+      await np.goto(`chrome-extension://${new URL(sw.url()).host}/popup.html?tab=${nTab}`);
+      await np.waitForTimeout(500);
+      const nv = await np.evaluate(() => ({ off: document.getElementById('card-reader').getAttribute('aria-disabled'), checked: document.querySelector('.card[aria-checked="true"]')?.dataset.choice, why: document.getElementById('reader-desc').textContent }));
+      await np.evaluate(() => document.getElementById('card-reader').click());
+      const still = await np.evaluate(() => document.querySelector('.card[aria-checked="true"]')?.dataset.choice);
+      check(nv.off === 'true' && nv.checked === 'original' && still === 'original' && /didn't find an article/.test(nv.why), `no article: Reader View is greyed out and says why (${JSON.stringify(nv)})`);
+      await np.screenshot({ path: 'test-results/popup-noarticle.png', fullPage: true });
+      await np.close();
+      await pn.close();
+    }
+
+    // Settings → Dock: hide Listen, move Outline & notes to the top.
+    const so = await ctx.newPage();
+    so.on('pageerror', (e) => ccErrors.push(e.message));
+    await so.goto(`chrome-extension://${new URL(sw.url()).host}/options.html?pane=dock`);
+    await so.waitForTimeout(400);
+    const optTools = await so.$$eval('#tools li', (els) => els.map((li) => li.dataset.tool ?? 'gear'));
+    await so.click('#tools li[data-tool="listen"] input');
+    await so.dragAndDrop('#tools li[data-tool="panel"]', '#tools li[data-tool="read"]');
+    await so.waitForTimeout(300);
     const dockCfg = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.dock);
-    await cc.click('#page-dock');
-    await cc.waitForTimeout(600);
+    await pc.waitForTimeout(300);
     const dockItems = await pc.evaluate(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock).join(','));
-    check(dockCfg.hidden.includes('listen') && dockCfg.order[0] === 'panel' && dockItems === 'panel,read,ruler,settings,hide',
-      `Customize dock hides and reorders the dock's tools (${dockItems})`);
-    check(ccErrors.length === 0, `control center has no errors ${ccErrors.join('; ')}`);
+    check(optTools.join(',') === 'read,listen,ruler,panel,gear' && dockCfg.hidden.includes('listen') && dockCfg.order[0] === 'panel' && dockItems === 'panel,read,ruler,settings,hide',
+      `Settings → Dock hides and reorders the dock's tools (${dockItems})`);
+    await so.close();
+    cc = await openPopup();
+    check(ccErrors.length === 0, `popup and settings have no errors ${ccErrors.join('; ')}`);
 
     // Each tool's own settings: right-click (or the small arrow) opens a mini panel.
     const dockEval = (fn, arg) => pc.evaluate(fn, arg);

@@ -48,9 +48,9 @@ const status = (): LucidResponse => ({
 });
 
 async function handle(req: LucidRequest): Promise<LucidResponse> {
-  // Any request from the popup or a shortcut means the user is using Lucid here,
-  // so bring the dock back (and have it say hello) unless they're hiding it.
-  if (req.type !== 'lucid:dock') void showDock(true);
+  // Using Lucid here (a shortcut, a choice in the popup) brings the dock back
+  // and has it say hello. Just opening the popup (status) doesn't: you choose there.
+  if (req.type !== 'lucid:dock' && req.type !== 'lucid:status') void showDock(true);
   try {
     switch (req.type) {
       case 'lucid:status':
