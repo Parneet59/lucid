@@ -93,7 +93,7 @@ Providers are pluggable: see `src/background/providers/`.
 
 ### Presets and saving your text settings
 
-- **Choose a preset** at the top of Text settings (Classic, Night, Compact, Dyslexia, Bionic reading, Focus, Large print). It applies at once.
+- **Choose a preset** at the top of Text settings (Classic, Night, Compact, Dyslexia, Bionic reading, Large print). It applies at once.
 - **Adjust** font, size, spacing, line length and theme below it. Every change shows straight away.
 - **Save these preferences**, then pick where: **This page**, **This site** or **Everywhere**. The most specific one wins when you open reading view (this page, then this site, then everywhere, then the default preset). The panel says where the settings on screen are saved, with **Stop using** to forget them.
 

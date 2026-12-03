@@ -162,9 +162,15 @@ export const BUILT_IN_PRESETS: Preset[] = [
   },
   // Word anchors stay off by default everywhere else; this preset turns them on.
   { id: 'bionic', name: 'Bionic reading', builtIn: true, typography: { ...base, font: 'sans', fontSize: 19, lineHeight: 1.7, width: 660, anchors: true } },
-  { id: 'focus', name: 'Focus', builtIn: true, typography: { ...base, font: 'hyperlegible', fontSize: 21, lineHeight: 1.75, width: 640, focus: true } },
   { id: 'large', name: 'Large print', builtIn: true, typography: { ...base, fontSize: 26, lineHeight: 1.75, width: 760, theme: 'sepia' } },
 ];
+
+// The Focus preset was removed (the Reading guide's Focus guide does that job).
+// Anything that pointed at it, or saved exactly its settings, falls back to the default.
+const REMOVED_PRESETS: Record<string, Typography> = {
+  focus: { ...base, font: 'hyperlegible', fontSize: 21, lineHeight: 1.75, width: 640, focus: true },
+};
+const isRemovedPreset = (t: Typography | undefined) => !!t && Object.values(REMOVED_PRESETS).some((r) => sameTypography(r, t));
 
 export const DEFAULT_SETTINGS: Settings = {
   presets: BUILT_IN_PRESETS,
@@ -209,13 +215,19 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
   const defaultPresetId = stored?.defaultPresetId && ids.has(stored.defaultPresetId) ? stored.defaultPresetId : 'classic';
   return {
     presets, defaultPresetId,
-    siteRules: Object.fromEntries(Object.entries(stored?.siteRules ?? {}).map(([k, r]) => [k, r.typography ? { ...r, typography: { ...base, ...r.typography } } : { ...r }])),
+    siteRules: Object.fromEntries(Object.entries(stored?.siteRules ?? {}).map(([k, r]): [string, SiteRule] => {
+      const rule: SiteRule = { ...r };
+      if (rule.presetId && !ids.has(rule.presetId)) delete rule.presetId;
+      if (rule.typography) rule.typography = { ...base, ...rule.typography };
+      if (isRemovedPreset(rule.typography)) delete rule.typography;
+      return [k, rule];
+    }).filter(([, r]) => r.presetId || r.typography || r.autoOpen)),
     ruler: normalizeRuler(stored?.ruler as OldRuler | undefined),
     dock: normalizeDock(stored?.dock),
     reduceMotion: !!stored?.reduceMotion,
     rememberPlace: stored?.rememberPlace !== false,
-    ...(stored?.defaultTypography ? { defaultTypography: { ...base, ...stored.defaultTypography } } : {}),
-    pageTypography: Object.fromEntries(Object.entries(stored?.pageTypography ?? {}).map(([k, t]) => [k, { ...base, ...t }])),
+    ...(stored?.defaultTypography && !isRemovedPreset({ ...base, ...stored.defaultTypography }) ? { defaultTypography: { ...base, ...stored.defaultTypography } } : {}),
+    pageTypography: Object.fromEntries(Object.entries(stored?.pageTypography ?? {}).map(([k, t]) => [k, { ...base, ...t }]).filter(([, t]) => !isRemovedPreset(t as Typography))),
   };
 }
 

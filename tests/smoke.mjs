@@ -212,6 +212,33 @@ try {
   check(def.presetId === 'compact', 'default preset used when no site rule');
   await send({ type: 'lucid:close' });
 
+  // The Focus preset is gone: anything that pointed at it, or saved exactly its settings, falls back.
+  await sw.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    const oldFocus = { ...settings.presets[0].typography, font: 'hyperlegible', fontSize: 21, lineHeight: 1.75, width: 640, focus: true };
+    settings.presets = [...settings.presets, { id: 'focus', name: 'Focus', builtIn: true, typography: oldFocus }];
+    settings.defaultPresetId = 'focus';
+    settings.siteRules = { localhost: { presetId: 'focus' } };
+    settings.defaultTypography = oldFocus;
+    await chrome.storage.local.set({ settings });
+  });
+  const noFocus = await send({ type: 'lucid:open' });
+  v = await readerVars();
+  const chips = await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    if (root.querySelector('.lucid-panel').hidden) document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
+    return [...root.querySelectorAll('[data-preset-choice]')].map((b) => b.dataset.presetChoice);
+  });
+  check(noFocus.presetId === 'classic' && !chips.includes('focus') && chips.length === 6 && v.style.includes('--lucid-size: 20px'),
+    `the Focus preset is gone, and an old Focus choice falls back to the default (${noFocus.presetId}; ${chips.join(',')})`);
+  await send({ type: 'lucid:close' });
+  await sw.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    settings.presets = settings.presets.filter((p) => p.id !== 'focus');
+    settings.defaultPresetId = 'classic'; settings.siteRules = {}; delete settings.defaultTypography;
+    await chrome.storage.local.set({ settings });
+  });
+
   // Auto-open: rule + permission registers content.js; a reload opens the reader.
   await sw.evaluate(async () => {
     const { settings } = await chrome.storage.local.get('settings');
