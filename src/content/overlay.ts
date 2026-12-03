@@ -5,6 +5,7 @@ import { buildControls, typographyVars, type ControlsState } from './controls';
 import { addWordAnchors, ParagraphFocus } from './aids';
 import { ensureFonts } from './fonts';
 import { ArticleMap, articleKey, flash, ResumeTracker } from './nav';
+import { removeWhenScrolledPast, RESUME_BAR_CSS, resumeBar } from './resumebar';
 import { hidePausePrompt, readerClosed } from './pause';
 import { closePagePanel } from './pagepanel';
 import { h } from './dom';
@@ -61,7 +62,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   // Everything lives in a shadow root so page CSS can't leak in and ours can't leak out.
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
   const root = host.attachShadow({ mode: 'open' });
-  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + HL_LIST_CSS + MOTION_CSS }));
+  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + RESUME_BAR_CSS + HL_LIST_CSS + MOTION_CSS }));
   watchMotion(host);
 
   const scroller = document.createElement('div');
@@ -131,20 +132,22 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   void tools.highlights.restore();
   resume = new ResumeTracker(scroller, body);
   const r = resume;
-  // Wait a frame so fonts/layout settle before measuring.
   hidePausePrompt();
   closePagePanel();
-  const m = map;
-  requestAnimationFrame(async () => {
-    const at = await r.restore();
-    if (!at || !isOpen()) return;
-    // Show where you paused: a mark beside the paragraph, a brief tint,
-    // and "Paused here" in the outline.
-    at.el.classList.add('lucid-paused');
-    at.el.title = 'You paused here last time';
-    flash(at.el);
-    m.markPaused(at.el, at.pct);
-    showResumeToast(scroller, at.pct, r, () => { at.el.classList.remove('lucid-paused'); at.el.removeAttribute('title'); m.clearPaused(); });
+  // If there's a saved spot in this article, offer it above the headline.
+  // Nothing moves until the reader chooses.
+  void r.find().then((at) => {
+    if (!at || !isOpen() || resume !== r) return;
+    const title = scroller.querySelector('.lucid-title');
+    if (!title) return;
+    let stop = () => {};
+    const bar = resumeBar(at.text,
+      () => { stop(); bar.remove(); r.jump(at); flash(at.el); },
+      () => { stop(); bar.remove(); void r.forget(); },
+    );
+    title.before(bar);
+    stop = removeWhenScrolledPast(bar, scroller, () => scroller.getBoundingClientRect().top,
+      (dy) => { scroller.scrollTop += dy; }, () => {});
   });
 
   // Keep presets in sync if they change elsewhere (popup, another tab).
@@ -372,19 +375,6 @@ function applyStyle(scroller: HTMLElement, body: HTMLElement, t: Typography): vo
 
 function onPageHide(): void {
   resume?.saveNow();
-}
-
-function showResumeToast(scroller: HTMLElement, pct: number, r: ResumeTracker, unmark: () => void): void {
-  const toast = h('div', { class: 'lucid-toast', role: 'status' },
-    h('span', {}, `Back where you paused (${pct}%).`),
-    h('button', {
-      type: 'button',
-      onclick: () => { scroller.scrollTo({ top: 0 }); void r.forget(); unmark(); toast.remove(); },
-    }, 'Start from the top'),
-    h('button', { type: 'button', 'aria-label': 'Dismiss', onclick: () => toast.remove() }, '×'),
-  );
-  scroller.append(toast);
-  window.setTimeout(() => toast.remove(), 8000);
 }
 
 function openLightbox(scroller: HTMLElement, img: HTMLImageElement): void {

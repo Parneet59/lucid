@@ -333,22 +333,75 @@ try {
   await page.waitForTimeout(200);
   await send({ type: 'lucid:open' });
   await page.waitForTimeout(400);
-  const after = await shadow(() => {
+  const resumeInfo = () => shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const bar = root.querySelector('.lucid-resume');
     return {
-      top: root.querySelector('.lucid-scroller').scrollTop, toast: root.querySelector('.lucid-toast')?.textContent ?? '',
-      marked: root.querySelectorAll('.lucid-body .lucid-paused').length, outline: root.querySelector('.lucid-map-paused')?.textContent ?? '',
+      top: root.querySelector('.lucid-scroller').scrollTop, bar: bar?.textContent.replace(/\s+/g, ' ') ?? '',
+      aboveTitle: bar?.nextElementSibling?.classList.contains('lucid-title') ?? false,
+      fixed: bar ? getComputedStyle(bar).position : '', toast: !!root.querySelector('.lucid-toast:not(.lucid-speaking)'),
     };
   });
-  check(Math.abs(after.top - before) < 80 && /where you paused/.test(after.toast), `reopening resumes position (${Math.round(before)} -> ${Math.round(after.top)}, "${after.toast}")`);
-  check(after.marked === 1 && after.outline === 'Paused here', `the paused paragraph is marked, and the outline says "Paused here" (${after.marked}, ${after.outline})`);
-  await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-toast button')].find((b) => /top/.test(b.textContent)).click());
+  const after = await resumeInfo();
+  check(after.top < 5 && after.aboveTitle && after.fixed === 'static' && !after.toast,
+    `reopening stays at the top and shows a slim bar above the headline, no overlay (${JSON.stringify(after)})`);
+  check(/^Pick up where you left off\?\s*“.+”\s*Jump to it×$/.test(after.bar) && !/%|last time|paused/i.test(after.bar),
+    `the bar asks "Pick up where you left off?" with the first words, no percentage or "last time" (${after.bar})`);
+  const savedFor = (k) => sw.evaluate(async (k) => (await chrome.storage.local.get('positions')).positions?.[k], k);
+  const articleUrl = page.url().replace(/#.*$/, '');
+  await page.screenshot({ path: 'test-results/resume-bar.png' });
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-resume-go').click());
   await page.waitForTimeout(300);
+  const jumpedBack = await resumeInfo();
+  check(Math.abs(jumpedBack.top - before) < 80 && !jumpedBack.bar, `"Jump to it" goes to the saved spot and the bar goes away (${Math.round(before)} -> ${Math.round(jumpedBack.top)})`);
+  // Scrolling past the bar removes it without moving the text (and keeps the spot).
+  await send({ type: 'lucid:close' });
+  await page.waitForTimeout(200);
+  await send({ type: 'lucid:open' });
+  await page.waitForTimeout(400);
+  const drift = await shadow(async () => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const sc = root.querySelector('.lucid-scroller');
+    const p = root.querySelectorAll('.lucid-body p')[2];
+    sc.scrollTop = 400;
+    await new Promise((r) => setTimeout(r, 100));
+    const y1 = p.getBoundingClientRect().top;
+    sc.scrollTop += 1;
+    await new Promise((r) => setTimeout(r, 100));
+    return { gone: !root.querySelector('.lucid-resume'), moved: Math.round(p.getBoundingClientRect().top - y1) };
+  });
+  check(drift.gone && Math.abs(drift.moved) <= 3, `scrolling past the bar removes it without the text jumping (${JSON.stringify(drift)})`);
+  await shadow(() => { const sc = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller'); sc.scrollTop = (sc.scrollHeight - sc.clientHeight) * 0.5; });
+  await page.waitForTimeout(1200);
+  await send({ type: 'lucid:close' });
+  await page.waitForTimeout(200);
+  await send({ type: 'lucid:open' });
+  await page.waitForTimeout(400);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-resume-x').click());
+  await page.waitForTimeout(300);
+  const dismissed = await savedFor(articleUrl);
   await send({ type: 'lucid:close' });
   await send({ type: 'lucid:open' });
   await page.waitForTimeout(400);
-  const fresh = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').scrollTop);
-  check(fresh < 5, `"Start from the top" forgets the position (${fresh})`);
+  const fresh = await resumeInfo();
+  check(!dismissed && fresh.top < 5 && !fresh.bar, `× forgets the spot, so it isn't offered again (${JSON.stringify({ dismissed, bar: fresh.bar })})`);
+  // Near the end counts as finished: nothing is offered.
+  await shadow(() => { const sc = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller'); sc.scrollTop = sc.scrollHeight; });
+  await page.waitForTimeout(1200);
+  await send({ type: 'lucid:close' });
+  await send({ type: 'lucid:open' });
+  await page.waitForTimeout(400);
+  const finished = await resumeInfo();
+  check(!finished.bar && finished.top < 5, `finishing the article doesn't offer a spot (${finished.bar})`);
+  // Settings: "Remember my place in articles" off → nothing saved or offered.
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.rememberPlace = false; await chrome.storage.local.set({ settings, positions: {} }); });
+  await shadow(() => { const sc = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller'); sc.scrollTop = (sc.scrollHeight - sc.clientHeight) * 0.5; });
+  await page.waitForTimeout(1200);
+  const offSaved = await savedFor(articleUrl);
+  check(!offSaved, `with "Remember my place" off, nothing is saved (${JSON.stringify(offSaved)})`);
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.rememberPlace = true; await chrome.storage.local.set({ settings }); });
+  await shadow(() => { document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').scrollTop = 0; });
+  await page.waitForTimeout(1000);
 
   // --- Selection toolbar shows for every way of selecting (real mouse and keys) ---
   {
@@ -1571,13 +1624,13 @@ try {
     await injectInto(purl);
     const target = await p4.evaluate(() => {
       const ps = [...document.querySelectorAll('article p, main p, p')].filter((p) => p.textContent.trim().length > 40);
-      const p = ps[Math.floor(ps.length / 2)];
+      const p = ps[Math.floor(ps.length * 0.3)];
       window.scrollTo(0, p.getBoundingClientRect().top + scrollY - 80);
       return p.textContent.replace(/\s+/g, ' ').trim().slice(0, 80);
     });
     await p4.waitForTimeout(1200);
     const saved = await sw.evaluate(async (k) => (await chrome.storage.local.get('positions')).positions?.[k], purl);
-    check(saved?.text === target && saved.block === -1 && saved.pct > 3, `scrolling the page itself remembers the paragraph (${saved?.pct}%, "${saved?.text?.slice(0, 30)}")`);
+    check(saved?.text === target && saved.block === -1 && saved.pct >= 10 && saved.pct <= 90, `scrolling the page itself remembers the paragraph (${saved?.pct}%, "${saved?.text?.slice(0, 30)}")`);
     await p4.close();
 
     const p5 = await ctx.newPage();
@@ -1585,27 +1638,37 @@ try {
     await p5.goto(purl);
     await injectInto(purl);
     await p5.waitForTimeout(1000);
-    const prompt = await p5.evaluate(() => document.getElementById('lucid-pause-host')?.shadowRoot.textContent.replace(/\s+/g, ' ') ?? '');
-    check(/You paused here last time/.test(prompt) && /Continue reading/.test(prompt), `coming back offers "Continue reading" (${prompt.slice(0, 90)})`);
+    const prompt = await p5.evaluate(() => {
+      const host = document.getElementById('lucid-pause-host');
+      const h1 = document.querySelector('h1');
+      return {
+        text: host?.shadowRoot.textContent.replace(/\s+/g, ' ').replace(/^.*?(Pick)/, '$1') ?? '',
+        aboveHeadline: host?.nextElementSibling === h1, position: host ? getComputedStyle(host).position : '',
+      };
+    });
+    check(/^Pick up where you left off\?\s*“.+”\s*Jump to it×$/.test(prompt.text) && prompt.aboveHeadline && prompt.position === 'static',
+      `coming back shows "Pick up where you left off?" inline above the headline (${JSON.stringify(prompt)})`);
     await p5.screenshot({ path: 'test-results/pause-prompt.png' });
-    await p5.evaluate(() => document.getElementById('lucid-pause-host').shadowRoot.querySelector('.go').click());
+    await p5.evaluate(() => document.getElementById('lucid-pause-host').shadowRoot.querySelector('.lucid-resume-go').click());
     await p5.waitForTimeout(1200);
     const landed = await p5.evaluate((t) => {
       const p = [...document.querySelectorAll('p')].find((x) => x.textContent.replace(/\s+/g, ' ').trim().startsWith(t.slice(0, 40)));
       const r = p.getBoundingClientRect();
       return { top: Math.round(r.top), anim: p.getAnimations().length, prompt: !!document.getElementById('lucid-pause-host') };
     }, target);
-    check(landed.top > 0 && landed.top < 250 && landed.anim > 0 && !landed.prompt, `"Continue reading" scrolls to the paragraph and tints it (${JSON.stringify(landed)})`);
-    // Reading view picks up the same spot.
+    check(landed.top > 0 && landed.top < 250 && landed.anim > 0 && !landed.prompt, `"Jump to it" scrolls to the paragraph and tints it (${JSON.stringify(landed)})`);
+    // Reading view offers the same spot, and "Jump to it" lands on it.
     await p5.evaluate(() => window.scrollTo(0, 0));
     const opened = await sendTo(purl, { type: 'lucid:open' });
     await p5.waitForTimeout(600);
-    const inReader = await p5.evaluate(() => {
+    await p5.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-resume-go')?.click());
+    await p5.waitForTimeout(400);
+    const inReader = await p5.evaluate((t) => {
       const root = document.getElementById('lucid-reader-host').shadowRoot;
-      const m = root.querySelector('.lucid-body .lucid-paused');
-      return { text: m?.textContent.replace(/\s+/g, ' ').trim().slice(0, 80), top: m && Math.round(m.getBoundingClientRect().top) };
-    });
-    check(opened.ok && inReader.text === target && inReader.top < 300, `reading view opens at the paragraph you paused at on the page (${JSON.stringify(inReader)})`);
+      const m = [...root.querySelectorAll('.lucid-body p')].find((x) => x.textContent.replace(/\s+/g, ' ').trim().startsWith(t.slice(0, 40)));
+      return { top: m && Math.round(m.getBoundingClientRect().top) };
+    }, target);
+    check(opened.ok && inReader.top > -40 && inReader.top < 300, `reading view offers the spot you left on the page, and jumps there (${JSON.stringify(inReader)})`);
     await p5.close();
   }
 

@@ -1,10 +1,11 @@
 // "Where you paused" on the page itself, outside reading view.
 // While Lucid runs on a page that looks like an article, it remembers the
 // paragraph at the top of the screen (same store as reading view). When you
-// come back, a small prompt offers to take you there and tints that paragraph.
+// come back, a slim bar above the headline offers to take you there.
 import { looksReadable } from './extract';
 import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
-import { findBySnippet, flash, loadPosition, savePosition, snippet, worthResuming, type Position } from './nav';
+import { findBySnippet, flash, forgetPosition, loadPosition, savePosition, snippet, worthResuming, type Position } from './nav';
+import { removeWhenScrolledPast, RESUME_BAR_CSS, resumeBar } from './resumebar';
 
 const PAGE_BLOCKS = 'p, li, blockquote, h2, h3, h4, pre';
 const SKIP = 'nav, header, footer, aside, [role="navigation"], #lucid-reader-host, #lucid-dock-host, #lucid-pause-host';
@@ -87,55 +88,47 @@ function go(pos: Position, el: HTMLElement | null): void {
   }
 }
 
+// The article's headline: the first visible <h1> outside site chrome that
+// sits above the first paragraph. Falls back to that first paragraph.
+function anchorForBar(): HTMLElement | null {
+  const blocks = pageBlocks();
+  const first = blocks[0];
+  const h1 = [...document.querySelectorAll<HTMLElement>('h1')].find((el) =>
+    !el.closest(SKIP) && (el.textContent ?? '').trim() && el.getBoundingClientRect().height > 0 &&
+    (!first || !!(el.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  return h1 ?? first ?? null;
+}
+
 function showPrompt(pos: Position, el: HTMLElement | null): void {
   hidePausePrompt();
+  const anchor = anchorForBar();
+  if (!anchor?.parentElement) return;
   const host = document.createElement('div');
   host.id = HOST_ID;
-  host.style.cssText = 'all: initial; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 2147483646;';
+  // In the page's flow, above the headline: it covers nothing and scrolls away.
+  host.style.cssText = 'all: initial; display: block; box-sizing: border-box; max-width: 100%; margin: 0;';
   const root = host.attachShadow({ mode: 'open' });
   watchMotion(host);
-  const quote = pos.text ? `“${pos.text.length >= 80 ? pos.text.replace(/\s+\S*$/, '') + '…' : pos.text}”` : '';
+  const cs = getComputedStyle(anchor);
   root.innerHTML = `
     <style>
-      :host { --bg: #ffffff; --fg: #1f2328; --muted: #6b7280; --border: rgba(15,23,42,.1); --accent: #4f46e5; --hover: rgba(15,23,42,.06); }
-      @media (prefers-color-scheme: dark) {
-        :host { --bg: #23242a; --fg: #ececf1; --muted: #a1a1aa; --border: rgba(255,255,255,.1); --accent: #818cf8; --hover: rgba(255,255,255,.08); }
-      }
-      .box { display: flex; align-items: center; gap: 12px; max-width: min(560px, calc(100vw - 32px)); box-sizing: border-box;
-        padding: 10px 10px 10px 14px; border-radius: 14px; background: var(--bg); color: var(--fg); border: 1px solid var(--border);
-        box-shadow: 0 12px 32px rgba(0,0,0,.18); font: 13px/1.35 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-        animation: in .2s ease; }
-      @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-      .mark { flex: none; width: 4px; align-self: stretch; border-radius: 2px; background: var(--accent); }
-      .txt { min-width: 0; }
-      strong { display: block; font-weight: 600; }
-      .q { display: block; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
-      button { font: inherit; cursor: pointer; border-radius: 9px; border: 0; }
-      .go { flex: none; padding: 8px 12px; background: var(--accent); color: #fff; font-weight: 600; }
-      .go:hover { filter: brightness(1.08); }
-      .x { flex: none; width: 28px; height: 28px; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; }
-      .x:hover { background: var(--hover); color: var(--fg); }
+      :host { --fg: ${cs.color || '#1f2328'}; --muted: #6b7280; --line: rgba(127,127,127,.28); --accent: #4f46e5; --accent-soft: rgba(79,70,229,.12);
+        --ui-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      @media (prefers-color-scheme: dark) { :host { --muted: #a1a1aa; --accent: #818cf8; --accent-soft: rgba(129,140,248,.16); } }
+      .lucid-resume { margin: 0 0 16px; }
+      ${RESUME_BAR_CSS}
       ${MOTION_CSS}
-    </style>
-    <div class="box" role="status">
-      <span class="mark"></span>
-      <span class="txt"><strong></strong><span class="q"></span></span>
-      <button type="button" class="go">Continue reading</button>
-      <button type="button" class="x" aria-label="Dismiss">×</button>
-    </div>`;
-  root.querySelector('strong')!.textContent = `You paused here last time · ${pos.pct}% through`;
-  root.querySelector('.q')!.textContent = quote;
-  if (!quote) root.querySelector('.q')!.remove();
-  root.querySelector('.go')!.addEventListener('click', () => { hidePausePrompt(); go(pos, el); });
-  root.querySelector('.x')!.addEventListener('click', hidePausePrompt);
-  document.documentElement.appendChild(host);
+    </style>`;
+  let stop = () => {};
+  const bar = resumeBar(pos.text ?? '',
+    () => { stop(); hidePausePrompt(); go(pos, el); },
+    () => { stop(); hidePausePrompt(); void forgetPosition(); },
+  );
+  root.append(bar);
+  anchor.before(host);
   promptHost = host;
-  // Out of the way once you've started reading somewhere else, or after a while.
-  const startY = window.scrollY;
-  const onScroll = () => {
-    if (Math.abs(window.scrollY - startY) > 600 && promptHost === host) hidePausePrompt();
-    if (promptHost !== host) window.removeEventListener('scroll', onScroll);
-  };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.setTimeout(() => { if (promptHost === host) hidePausePrompt(); }, 30000);
+  // Once you scroll past it, it's gone (the spot stays saved).
+  stop = removeWhenScrolledPast(host, window, () => 0,
+    (dy) => window.scrollTo({ top: window.scrollY + dy, behavior: 'instant' as ScrollBehavior }),
+    () => { if (promptHost === host) promptHost = null; });
 }

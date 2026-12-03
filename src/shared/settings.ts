@@ -79,6 +79,7 @@ export interface Settings {
   ruler: RulerSettings;
   dock: DockTools;
   reduceMotion: boolean;  // on: no animations anywhere (off: follow the system setting)
+  rememberPlace: boolean; // remember the paragraph you were reading in each article (this device only)
   defaultTypography?: Typography;            // "Save these preferences" → Everywhere
   pageTypography: Record<string, Typography>; // "Save these preferences" → This page (by article URL)
 }
@@ -152,6 +153,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ruler: DEFAULT_RULER,
   dock: DEFAULT_DOCK,
   reduceMotion: false,
+  rememberPlace: true,
   pageTypography: {},
 };
 
@@ -191,6 +193,7 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
     ruler: { ...DEFAULT_RULER, ...(stored?.ruler ?? {}) },
     dock: normalizeDock(stored?.dock),
     reduceMotion: !!stored?.reduceMotion,
+    rememberPlace: stored?.rememberPlace !== false,
     ...(stored?.defaultTypography ? { defaultTypography: { ...base, ...stored.defaultTypography } } : {}),
     pageTypography: Object.fromEntries(Object.entries(stored?.pageTypography ?? {}).map(([k, t]) => [k, { ...base, ...t }])),
   };

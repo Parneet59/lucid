@@ -1,6 +1,7 @@
 import { h } from './dom';
 import { scrollBehavior } from './motion';
 import { readingBlocks } from './aids';
+import { loadSettings } from '../shared/settings';
 
 // ---------- Article map ----------
 
@@ -36,28 +37,10 @@ export class ArticleMap {
     this.update();
   }
 
-  // "Paused here" next to the section where you stopped last time.
   // Total reading time, for "min left" in the outline and under the headline.
   setMinutes(m: number): void {
     this.minutes = m;
     this.update();
-  }
-
-  markPaused(el: HTMLElement, pct: number): void {
-    this.clearPaused();
-    const btn = h('button', {
-      type: 'button', class: 'lucid-map-paused', title: `Jump to where you paused (${pct}%)`,
-      onclick: () => { this.scrollTo(el); flash(el); },
-    }, 'Paused here');
-    let idx = 0;
-    this.headings.forEach((hd, i) => { if (hd.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) idx = i + 1; });
-    const li = this.headings.length ? this.items[idx] : null;
-    if (li) li.append(btn);
-    else this.el.querySelector('.lucid-map-head')?.after(btn);
-  }
-
-  clearPaused(): void {
-    this.el.querySelectorAll('.lucid-map-paused').forEach((b) => b.remove());
   }
 
   private item(text: string, level: number, go: () => void): HTMLElement {
@@ -122,14 +105,18 @@ export function flash(el: HTMLElement): void {
 }
 
 export async function loadPosition(key = articleKey()): Promise<Position | null> {
+  if (!(await remembering())) return null;
   return (await loadAll())[key] ?? null;
 }
 
+// Only offer a spot that's clearly in the middle: near the top there's
+// nothing to pick up, and near the end the reader is done with it.
 export function worthResuming(pos: Position | null): pos is Position {
-  return !!pos && pos.pct >= 3 && pos.pct <= 97;
+  return !!pos && pos.pct >= 10 && pos.pct <= 90;
 }
 
 export async function savePosition(pos: Position, key = articleKey()): Promise<void> {
+  if (!(await remembering())) return;
   const all = await loadAll();
   all[key] = pos;
   const keys = Object.keys(all);
@@ -152,6 +139,18 @@ export function articleKey(loc: Location = location): string {
   return u.toString();
 }
 
+export async function forgetPosition(key = articleKey()): Promise<void> {
+  const all = await loadAll();
+  if (!(key in all)) return;
+  delete all[key];
+  await chrome.storage.local.set({ [KEY]: all });
+}
+
+// Settings → "Remember my place in articles" (on unless turned off).
+async function remembering(): Promise<boolean> {
+  return (await loadSettings()).rememberPlace;
+}
+
 async function loadAll(): Promise<Record<string, Position>> {
   return ((await chrome.storage.local.get(KEY))[KEY] as Record<string, Position>) ?? {};
 }
@@ -166,24 +165,24 @@ export class ResumeTracker {
     scroller.addEventListener('scroll', () => this.scheduleSave(), { passive: true });
   }
 
-  // Jumps to where you paused (in reading view or on the page) and returns
-  // that paragraph and the saved progress, or null.
-  async restore(): Promise<{ el: HTMLElement; pct: number } | null> {
+  // The saved spot in this article, if it's worth offering (doesn't scroll).
+  async find(): Promise<{ el: HTMLElement; offset: number; text: string } | null> {
     const pos = await loadPosition(this.key);
     if (!worthResuming(pos)) return null;
     const byText = findBySnippet(this.blocks, pos.text);
     const el = byText ?? (pos.block >= 0 ? this.blocks[pos.block] : undefined);
     if (!el) return null;
-    const sTop = this.scroller.getBoundingClientRect().top;
-    const r = el.getBoundingClientRect();
-    this.scroller.scrollTop += r.top - sTop + r.height * (byText || pos.block >= 0 ? pos.offset : 0) - 56;
-    return { el, pct: pos.pct };
+    return { el, offset: byText || pos.block >= 0 ? pos.offset : 0, text: pos.text || snippet(el) };
   }
 
-  async forget(): Promise<void> {
-    const all = await loadAll();
-    delete all[this.key];
-    await chrome.storage.local.set({ [KEY]: all });
+  jump(at: { el: HTMLElement; offset: number }): void {
+    const sTop = this.scroller.getBoundingClientRect().top;
+    const r = at.el.getBoundingClientRect();
+    this.scroller.scrollTop += r.top - sTop + r.height * at.offset - 56;
+  }
+
+  forget(): Promise<void> {
+    return forgetPosition(this.key);
   }
 
   saveNow(): void {

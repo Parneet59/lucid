@@ -171,15 +171,6 @@ export const READER_CSS = `
 }
 .lucid-map button:hover, .lucid-map button:focus-visible { background: var(--ui-hover); }
 .lucid-map li { position: relative; }
-.lucid-map .lucid-map-paused {
-  display: inline-block; width: auto; margin: 2px 0 4px 10px; padding: 3px 8px; border-radius: 999px;
-  background: var(--accent-soft); color: var(--accent); font: 600 11px/1.2 var(--ui-font);
-}
-.lucid-map .lucid-map-paused:hover { background: var(--accent); color: #fff; }
-.lucid-body .lucid-paused { position: relative; }
-.lucid-body .lucid-paused::before {
-  content: ""; position: absolute; left: -16px; top: .25em; bottom: .25em; width: 3px; border-radius: 2px; background: var(--accent);
-}
 .lucid-map li.on > button:first-child { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .lucid-map-l3 button { padding-left: 22px; }
 .lucid-map-l4 button { padding-left: 34px; font-size: 12px; }
