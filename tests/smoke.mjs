@@ -662,7 +662,7 @@ try {
   check(readerAfterTyping, 'typing a question does not trigger reader shortcuts');
   await page.keyboard.press('Escape');
 
-  // Key points for the whole article, under the headline.
+  // Summary of the whole article, under the headline.
   {
     const calls0 = apiCalls;
     await shadow(() => {
@@ -677,9 +677,9 @@ try {
       return { open: !el.hidden, brief: el.querySelector('.lucid-kp-brief')?.textContent, points: [...el.querySelectorAll('li')].map((li) => li.textContent), links: el.querySelectorAll('.lucid-kp-point').length };
     });
     check(kp.open && /^In brief: Calm reading helps you focus\./.test(kp.brief ?? '') && kp.points.length === 4 && kp.points[0] === 'The web is full of distractions',
-      `Key points shows "In brief" and bullets (${JSON.stringify(kp)})`);
+      `Summary shows "In brief" and bullets (${JSON.stringify(kp)})`);
     check(/numbered paragraphs/.test(apiRequest.body.system) && /\[1\] The problem\n\[2\] Paragraph 1\./.test(apiRequest.body.messages[0].content) && /<article>/.test(apiRequest.body.messages[0].content),
-      'Key points sends the whole article as numbered paragraphs');
+      'Summary sends the whole article as numbered paragraphs');
     await page.screenshot({ path: 'test-results/reader-keypoints.png' });
     await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-kp-point')[2].click());
     await page.waitForTimeout(900);
@@ -697,7 +697,7 @@ try {
     });
     await page.waitForTimeout(400);
     const again = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-keypoints li').length);
-    check(again === 4 && apiCalls === calls0 + 1, `key points are saved for the article; reopening doesn't call the AI again (${apiCalls - calls0} call)`);
+    check(again === 4 && apiCalls === calls0 + 1, `the summary is saved for the article; reopening doesn't call the AI again (${apiCalls - calls0} call)`);
     await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-act[data-act="keypoints"]').click());
   }
 
@@ -712,7 +712,7 @@ try {
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar [data-action="summarize"]').click());
   await page.waitForTimeout(800);
   const sum = await cardState();
-  check(sum?.action === 'summarize' && /bullet points/.test(apiRequest.body.system) && sum.text.length > 0, `More > Summarize gives key points (${sum?.title})`);
+  check(sum?.action === 'summarize' && /bullet points/.test(apiRequest.body.system) && sum.text.length > 0, `More > Summarize gives the main points (${sum?.title})`);
   await page.keyboard.press('Escape');
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
   await selectP(2, 0, 30);

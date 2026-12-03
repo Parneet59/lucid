@@ -93,11 +93,11 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     e.preventDefault();
     openLightbox(scroller, img);
   });
-  // Key points, under the headline. (Listen lives on the dock, next to the player.)
+  // Summary, under the headline. (Listen lives on the dock, next to the player.)
   keyPoints = new KeyPoints(scroller, body, article.title);
   const kp = keyPoints;
   const kpBtn = h('button', { type: 'button', class: 'lucid-act', 'data-act': 'keypoints', onclick: () => { kp.toggle(); syncActs(); } });
-  kpBtn.innerHTML = `${ICONS.spark}<span>Key points</span>`;
+  kpBtn.innerHTML = `${ICONS.spark}<span>Summary</span>`;
   const syncActs = () => {
     kpBtn.classList.toggle('on', kp.isOpen());
   };

@@ -1,4 +1,4 @@
-// Key points: "In brief" plus 4–6 bullets for skimming the whole article.
+// Summary: "In brief" plus 4–6 bullets for skimming the whole article.
 // Uses the reader's own AI key (like Explain). Each bullet jumps to the
 // paragraph it comes from. Saved per article, so it costs one call.
 import type { ExplainEvent } from '../shared/explain';
@@ -47,10 +47,10 @@ export class KeyPoints {
   constructor(private scroller: HTMLElement, body: HTMLElement, private title: string) {
     this.blocks = readingBlocks(body);
     this.list = h('div', { class: 'lucid-kp-body' });
-    this.el = h('section', { class: 'lucid-keypoints', 'aria-label': 'Key points', hidden: true },
+    this.el = h('section', { class: 'lucid-keypoints', 'aria-label': 'Summary', hidden: true },
       h('div', { class: 'lucid-kp-head' },
-        h('strong', {}, 'Key points'),
-        h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close key points', onclick: () => this.toggle(false) }, '×'),
+        h('strong', {}, 'Summary'),
+        h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close summary', onclick: () => this.toggle(false) }, '×'),
       ),
       this.list,
     );
@@ -97,7 +97,7 @@ export class KeyPoints {
         port.disconnect();
         this.port = null;
         const p = parse(raw);
-        if (!p.points.length) { this.list.replaceChildren(h('p', { class: 'lucid-error' }, "Couldn't get key points for this article.")); return; }
+        if (!p.points.length) { this.list.replaceChildren(h('p', { class: 'lucid-error' }, "Couldn't summarize this article.")); return; }
         const entry = { ...p, at: Date.now() };
         this.render(entry, true);
         void save(entry);

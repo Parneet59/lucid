@@ -17,7 +17,7 @@ type QueueItem = { text: string; block: HTMLElement | null; from?: Range };
 const BLOCK = 'p, li, blockquote, h1, h2, h3, h4, h5, h6, dd, dt, td, th, figcaption, pre';
 
 const AI_LABEL: Record<AiAction, string> = {
-  explain: 'Explain', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Key points',
+  explain: 'Explain', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Summary',
 };
 
 // Where the toolbar lives: reading view (a shadow root with its own
@@ -615,7 +615,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   private showSelectionBar(): void {
     const menu = h('div', { class: 'lucid-more-menu', role: 'menu', hidden: true },
-      this.button('Summarize', '', 'Key points as bullets', () => this.ask('summarize')),
+      this.button('Summarize', '', 'The main points as bullets', () => this.ask('summarize')),
       this.button('Copy as quote', '', 'Copy with the title and link', () => void this.copyQuote()),
     );
     const more = h('button', {

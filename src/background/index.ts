@@ -80,7 +80,7 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener(async (req: ExplainRequest) => {
     const cfg = await loadExplainConfig();
     if (!cfg) {
-      send({ type: 'error', error: 'Choose an AI provider in Lucid options (Claude, OpenAI, Gemini, Chrome\'s built-in AI or another service) to use Explain, Simplify, Ask, Translate, Summarize and Key points.', needsKey: true });
+      send({ type: 'error', error: 'Choose an AI provider in Lucid options (Claude, OpenAI, Gemini, Chrome\'s built-in AI or another service) to use Explain, Simplify, Ask, Translate, Summarize and Summary.', needsKey: true });
       return;
     }
     if (req.action === 'translate') req.language = await loadTranslateTo();
