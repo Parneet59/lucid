@@ -231,11 +231,30 @@ try {
   });
   check(noFocus.presetId === 'classic' && !chips.includes('focus') && chips.length === 6 && v.style.includes('--lucid-size: 20px'),
     `the Focus preset is gone, and an old Focus choice falls back to the default (${noFocus.presetId}; ${chips.join(',')})`);
+  // Paragraph focus was on somewhere: the Reading guide now uses the Focus guide style.
+  await sw.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    settings.ruler = { ...settings.ruler, style: 'ruler' };
+    settings.presets = settings.presets.filter((p) => p.id !== 'focus');
+    settings.defaultPresetId = 'classic'; settings.siteRules = {}; delete settings.defaultTypography;
+    settings.pageTypography = { 'https://example.com/a': { ...settings.presets[0].typography, fontSize: 23, focus: true } };
+    await chrome.storage.local.set({ settings });
+  });
+  await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    if (root.querySelector('.lucid-panel').hidden) document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
+    root.querySelector('.lucid-ruler-toggle').click();
+  });
+  await page.waitForTimeout(200);
+  const styleNow = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-panel .lucid-choices button.on')].map((b) => b.textContent));
+  check(styleNow.includes('Focus guide'), `anyone who had Paragraph focus on gets the Focus guide (${styleNow.join(', ')})`);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ruler-toggle').click());
   await send({ type: 'lucid:close' });
   await sw.evaluate(async () => {
     const { settings } = await chrome.storage.local.get('settings');
     settings.presets = settings.presets.filter((p) => p.id !== 'focus');
     settings.defaultPresetId = 'classic'; settings.siteRules = {}; delete settings.defaultTypography;
+    settings.pageTypography = {}; settings.ruler = { ...settings.ruler, style: 'ruler' };
     await chrome.storage.local.set({ settings });
   });
 
@@ -291,22 +310,9 @@ try {
   const offWeight = await shadow(() => getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body p .lucid-anchor')).fontWeight);
   check(offWeight === '400', 'anchors off un-bolds');
 
-  await setAid('focus', true);
-  await page.waitForTimeout(400); // let the dimming transition finish
-  const focusState = () => shadow(() => {
-    const root = document.getElementById('lucid-reader-host').shadowRoot;
-    const blocks = [...root.querySelectorAll('.lucid-block')];
-    const f = root.querySelector('.lucid-focused');
-    return { blocks: blocks.length, focused: blocks.indexOf(f), dim: getComputedStyle(blocks.find((b) => b !== f)).opacity, on: getComputedStyle(f).opacity };
-  });
-  const f1 = await focusState();
-  // close the panel so j/k reach the reader
+  const aidRows = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-panel .lucid-check > span')].map((x) => x.textContent));
+  check(!aidRows.includes('Paragraph focus') && aidRows.includes('Reading guide'), `Paragraph focus is gone; dimming lives in the Reading guide (${aidRows.join(', ')})`);
   await dockClick('aa');
-  await page.keyboard.press('j'); await page.keyboard.press('j'); await page.keyboard.press('j');
-  await page.waitForTimeout(700);
-  const f2 = await focusState();
-  check(f1.blocks > 12 && f1.focused >= 0 && Number(f1.dim) < 0.5 && f1.on === '1', `paragraph focus dims others (${JSON.stringify(f1)})`);
-  check(f2.focused > f1.focused, `j steps focus forward (${f1.focused} -> ${f2.focused})`);
   await page.screenshot({ path: 'test-results/reader-aids.png' });
 
   // --- Part 4: article map + resume ---

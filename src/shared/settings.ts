@@ -15,7 +15,6 @@ export interface Typography {
   wordSpacing: number;   // em
   paraSpacing: number;   // space after each paragraph, em (up to 2x the font size)
   anchors: boolean;      // bold the start of each word (Bionic-style)
-  focus: boolean;        // dim everything but the paragraph being read
 }
 
 export interface Preset {
@@ -148,7 +147,7 @@ export const COMFY_LINE = 80;
 
 const base: Typography = {
   font: 'serif', fontSize: 20, lineHeight: 1.6, width: 680, theme: 'light',
-  letterSpacing: 0, wordSpacing: 0, paraSpacing: 1, anchors: false, focus: false,
+  letterSpacing: 0, wordSpacing: 0, paraSpacing: 1, anchors: false,
 };
 
 export const BUILT_IN_PRESETS: Preset[] = [
@@ -167,10 +166,18 @@ export const BUILT_IN_PRESETS: Preset[] = [
 
 // The Focus preset was removed (the Reading guide's Focus guide does that job).
 // Anything that pointed at it, or saved exactly its settings, falls back to the default.
-const REMOVED_PRESETS: Record<string, Typography> = {
+// Paragraph focus (dim every paragraph but one) went with it: anyone who had it
+// on gets the Reading guide's Focus guide style instead.
+type OldTypography = Partial<Typography> & { focus?: boolean };
+const REMOVED_PRESETS: Record<string, OldTypography> = {
   focus: { ...base, font: 'hyperlegible', fontSize: 21, lineHeight: 1.75, width: 640, focus: true },
 };
-const isRemovedPreset = (t: Typography | undefined) => !!t && Object.values(REMOVED_PRESETS).some((r) => sameTypography(r, t));
+const isRemovedPreset = (t: OldTypography | undefined) => !!t &&
+  Object.values(REMOVED_PRESETS).some((r) => (Object.keys(r) as (keyof OldTypography)[]).every((k) => r[k] === t[k]));
+function cleanTypography(t: OldTypography): Typography {
+  const { focus: _gone, ...rest } = { ...base, ...t };
+  return rest;
+}
 
 export const DEFAULT_SETTINGS: Settings = {
   presets: BUILT_IN_PRESETS,
@@ -210,24 +217,34 @@ export function onSettingsChanged(cb: (s: Settings) => void): void {
 // Always keep built-ins present and current, keep user presets, fix bad ids.
 function normalize(stored: Partial<Settings> | undefined): Settings {
   const user = (stored?.presets ?? []).filter((p) => !p.builtIn);
-  const presets = [...BUILT_IN_PRESETS, ...user.map((p) => ({ ...p, typography: { ...base, ...p.typography } }))];
+  const presets = [...BUILT_IN_PRESETS, ...user.map((p) => ({ ...p, typography: cleanTypography(p.typography) }))];
   const ids = new Set(presets.map((p) => p.id));
   const defaultPresetId = stored?.defaultPresetId && ids.has(stored.defaultPresetId) ? stored.defaultPresetId : 'classic';
+  const rules = Object.values(stored?.siteRules ?? {});
+  const oldTypos: (OldTypography | undefined)[] = [stored?.defaultTypography, ...Object.values(stored?.pageTypography ?? {}), ...rules.map((r) => r.typography), ...user.map((p) => p.typography)];
+  const keep = (t: OldTypography | undefined) => !!t && !isRemovedPreset({ ...base, ...t });
+  // Paragraph focus was on somewhere (by a saved choice or the old preset): use the Focus guide.
+  const hadFocus = oldTypos.some((t) => t?.focus) || stored?.defaultPresetId === 'focus'
+    || rules.some((r) => r.presetId === 'focus');
+  const ruler = normalizeRuler(stored?.ruler as OldRuler | undefined);
+  if (hadFocus) ruler.style = 'focus';
   return {
     presets, defaultPresetId,
     siteRules: Object.fromEntries(Object.entries(stored?.siteRules ?? {}).map(([k, r]): [string, SiteRule] => {
       const rule: SiteRule = { ...r };
       if (rule.presetId && !ids.has(rule.presetId)) delete rule.presetId;
-      if (rule.typography) rule.typography = { ...base, ...rule.typography };
-      if (isRemovedPreset(rule.typography)) delete rule.typography;
+      if (rule.typography) {
+        if (keep(rule.typography)) rule.typography = cleanTypography(rule.typography);
+        else delete rule.typography;
+      }
       return [k, rule];
     }).filter(([, r]) => r.presetId || r.typography || r.autoOpen)),
-    ruler: normalizeRuler(stored?.ruler as OldRuler | undefined),
+    ruler,
     dock: normalizeDock(stored?.dock),
     reduceMotion: !!stored?.reduceMotion,
     rememberPlace: stored?.rememberPlace !== false,
-    ...(stored?.defaultTypography && !isRemovedPreset({ ...base, ...stored.defaultTypography }) ? { defaultTypography: { ...base, ...stored.defaultTypography } } : {}),
-    pageTypography: Object.fromEntries(Object.entries(stored?.pageTypography ?? {}).map(([k, t]) => [k, { ...base, ...t }]).filter(([, t]) => !isRemovedPreset(t as Typography))),
+    ...(keep(stored?.defaultTypography) ? { defaultTypography: cleanTypography(stored!.defaultTypography!) } : {}),
+    pageTypography: Object.fromEntries(Object.entries(stored?.pageTypography ?? {}).filter(([, t]) => keep(t)).map(([k, t]) => [k, cleanTypography(t)])),
   };
 }
 

@@ -93,7 +93,7 @@ export function buildControls(
     return h('label', { class: 'lucid-row' }, h('span', {}, 'Font'), sel);
   }
 
-  function toggle(label: string, key: 'anchors' | 'focus', hint: string): HTMLElement {
+  function toggle(label: string, key: 'anchors', hint: string): HTMLElement {
     return h('label', { class: 'lucid-row lucid-check', title: hint },
       h('span', {}, label),
       h('input', {
@@ -163,7 +163,6 @@ export function buildControls(
       slider('Paragraph spacing', 'paraSpacing', (v) => `${v.toFixed(1)}×`),
       themePicker(t.theme),
       toggle('Word anchors', 'anchors', 'Bolds the start of each word to guide your eye.'),
-      toggle('Paragraph focus', 'focus', 'Dims everything except the paragraph you’re reading. j / k to step.'),
       ...rulerControls(),
       h('hr'),
       ...saveArea(),

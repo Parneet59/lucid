@@ -319,7 +319,4 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-anchor { font-weight: inherit; }
 .lucid-anchors-on .lucid-anchor { font-weight: 700; }
 
-/* Paragraph focus */
-.lucid-focus-on .lucid-block { opacity: .28; transition: opacity .18s ease; }
-.lucid-focus-on .lucid-block.lucid-focused { opacity: 1; }
 `;

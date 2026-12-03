@@ -2,7 +2,7 @@ import type { Article } from './extract';
 import { MOTION_CSS, watchMotion } from './motion';
 import { READER_CSS } from './styles';
 import { buildControls, typographyVars, type ControlsState } from './controls';
-import { addWordAnchors, ParagraphFocus } from './aids';
+import { addWordAnchors } from './aids';
 import { ensureFonts } from './fonts';
 import { ArticleMap, articleKey, flash, ResumeTracker } from './nav';
 import { removeWhenScrolledPast, RESUME_BAR_CSS, resumeBar } from './resumebar';
@@ -30,7 +30,6 @@ let refreshControls: (() => void) | null = null;
 let savedOverflow = '';
 let savedScrollY = 0;
 let listening = false;
-let focus: ParagraphFocus | null = null;
 let map: ArticleMap | null = null;
 let resume: ResumeTracker | null = null;
 let tools: SelectionTools<Highlights> | null = null;
@@ -72,7 +71,6 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   ensureFonts();
   const articleEl = renderArticle(article);
   const body = articleEl.querySelector('.lucid-body') as HTMLElement;
-  focus = new ParagraphFocus(scroller, body);
 
   map = new ArticleMap(scroller, body, article.title);
   map.setMinutes(Number(articleEl.querySelector<HTMLElement>('.lucid-time')?.dataset.minutes) || 0);
@@ -297,7 +295,6 @@ export function closeOverlay(): void {
   host = null;
   state = null;
   refreshControls = null;
-  focus = null;
   document.documentElement.style.overflow = savedOverflow;
   window.removeEventListener('keydown', onKeyDown, true);
   readerClosed();
@@ -369,8 +366,6 @@ function applyStyle(scroller: HTMLElement, body: HTMLElement, t: Typography): vo
   scroller.dataset.theme = t.theme;
   if (t.anchors) addWordAnchors(body);
   scroller.classList.toggle('lucid-anchors-on', t.anchors);
-  // Let layout settle so focus measures the restyled text.
-  requestAnimationFrame(() => focus?.setEnabled(t.focus));
 }
 
 function onPageHide(): void {
@@ -406,7 +401,6 @@ function onKeyDown(e: KeyboardEvent): void {
     else closeOverlay();
     return;
   }
-  // j / k step through paragraphs while paragraph focus is on.
   const typing = (e.composedPath()[0] as HTMLElement)?.matches?.('input, textarea, select, [contenteditable]');
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (tools?.hasSelection() && tools.handleKey(e.key)) {
@@ -419,12 +413,6 @@ function onKeyDown(e: KeyboardEvent): void {
     e.stopPropagation();
     side.toggle();
     return;
-  }
-  if (!focus?.isEnabled()) return;
-  if (e.key === 'j' || e.key === 'k') {
-    e.preventDefault();
-    e.stopPropagation();
-    focus.step(e.key === 'j' ? 1 : -1);
   }
 }
 
