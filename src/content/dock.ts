@@ -107,11 +107,11 @@ const CSS = `
 .dock:not(.expanded) .items { opacity: 0; pointer-events: none; }
 .tool { position: relative; flex: none; width: ${SIZE - 2 * PAD}px; height: ${SIZE - 2 * PAD}px; }
 .tool > button.more {
-  position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%; opacity: 0;
-  background: var(--surface); color: var(--muted); box-shadow: 0 1px 4px rgba(15,23,42,.25); transition: opacity .15s ease;
+  position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--surface); color: var(--muted); box-shadow: 0 1px 4px rgba(15,23,42,.25); transition: background .15s ease, color .15s ease;
 }
 .tool > button.more svg { width: 10px; height: 10px; }
-.tool:hover > button.more, .tool > button.more:focus-visible, .tool > button.more.open { opacity: 1; }
+.tool > button.more.open { background: var(--accent); color: #fff; }
 .tool > button.more:hover { background: var(--accent); color: #fff; }
 .items button svg { width: 21px; height: 21px; }
 .items button {
@@ -417,7 +417,7 @@ function removeHost(): void {
   window.removeEventListener('pointerdown', onOutside, true);
 }
 
-// The reading view and line guide are appended later; keep the dock on top.
+// The reading view and reading guide are appended later; keep the dock on top.
 export function raiseDock(): void {
   if (host && host.isConnected) document.documentElement.appendChild(host);
 }
@@ -467,8 +467,9 @@ function list(): Item[] {
   return [...shown, byKey.get('settings')!];
 }
 
-// Tools with a mini panel of their own settings (arrow, or right-click).
-const MINI: Record<string, string> = { ruler: 'Line guide', aa: 'Text', listen: 'Listen' };
+// Tools with a mini panel of their own settings, opened from the small arrow
+// on the tool. (No right-click: it was hidden, and it took over the browser's menu.)
+const MINI: Record<string, string> = { ruler: 'Reading guide', aa: 'Text', listen: 'Listen' };
 
 // Read aloud works in both: the article in reading view, or on the page itself.
 function lState(): 'playing' | 'paused' | null {
@@ -486,7 +487,7 @@ function allItems(): Item[] {
       run: async () => { if (isOpen()) closeOverlay(); else await openWith(); } },
     { key: 'listen', name: st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Listen to the article',
       icon: st === 'playing' ? ICONS.pause : ICONS.listen, on: () => lState() !== null, run: () => listenNow() },
-    { key: 'ruler', name: isRulerOn() ? 'Turn line guide off' : 'Line guide', hint: 'Alt+Shift+L', icon: ICONS.guide, on: () => isRulerOn(),
+    { key: 'ruler', name: isRulerOn() ? 'Turn reading guide off' : 'Reading guide', hint: 'Alt+Shift+L', icon: ICONS.guide, on: () => isRulerOn(),
       run: () => setRuler(!isRulerOn()) },
     { key: 'panel', name: 'Outline & notes', hint: 'M', icon: ICONS.outline, on: () => (isOpen() && isSideOpen()) || isPagePanelOpen(),
       // In reading view it's the docked side panel; on the page itself, a panel that moves the page over.
@@ -538,13 +539,12 @@ function render(): void {
     b.innerHTML = it.icon;
     b.addEventListener('click', () => void run(it.run));
     const mini = MINI[it.key];
-    const hint = mini ? (it.hint ? `${it.hint} · right-click for options` : 'right-click for options') : it.hint;
+    const hint = it.hint;
     b.addEventListener('mouseenter', () => showTip(b, it.name, hint));
     b.addEventListener('mouseleave', () => hideTip());
     b.addEventListener('focus', () => showTip(b, it.name, hint));
     b.addEventListener('blur', () => hideTip());
     if (!mini) return b;
-    b.addEventListener('contextmenu', (e) => { e.preventDefault(); toggleMini(it.key, b); });
     const more = h('button', { type: 'button', class: `more${miniFor === it.key ? ' open' : ''}`, 'data-more': it.key, 'aria-label': `${mini} options`, 'aria-haspopup': 'dialog' });
     more.innerHTML = ICONS.chevron;
     more.addEventListener('click', (e) => { e.stopPropagation(); toggleMini(it.key, b); });
@@ -567,7 +567,7 @@ function render(): void {
     buttons.push(more);
   }
   items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
-  // (Not the line guide's: re-rendering would interrupt a slider drag.)
+  // (Not the reading guide's: re-rendering would interrupt a slider drag.)
   if (!menu.hidden && miniFor && miniFor !== 'ruler') renderMini(miniFor);
   sizeItems();
 }
@@ -621,7 +621,6 @@ function seg<T extends string | number>(name: string, options: [T, string][], va
   }));
 }
 
-// withNone: a "No color" swatch too (the line guide, when dimming).
 function swatches<T extends string>(name: string, value: string, pick: (c: T) => void, withNone = false): HTMLElement {
   const opts: { id: string; name: string; rgb?: string }[] = [...TINTS, ...(withNone ? [{ id: 'none', name: 'No color (just dim the rest)' }] : [])];
   return h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': name }, ...opts.map((t) => {
@@ -647,9 +646,12 @@ function renderMini(key: string): void {
   else if (key === 'listen') void renderListenMini();
 }
 
+// Fine-tuning stays folded away until asked for.
+let guideMoreOpen = false;
+
 function renderRulerMini(): void {
   const r = settings!.ruler;
-  const word = r.style === 'word';
+  const focusStyle = r.style === 'focus';
   // Saves, updates the preview, and redraws the panel when its rows change.
   const set = (patch: Partial<RulerSettings>, redraw = false) => {
     Object.assign(r, patch);
@@ -666,41 +668,40 @@ function renderRulerMini(): void {
   // Live preview: move the pointer over the sample text to try it.
   const guide = h('div', { class: 'pv-guide' });
   const preview = h('div', { class: 'preview', 'aria-hidden': 'true' },
-    h('p', {}, 'Move your pointer over this text to try the guide. Changes below show here straight away.'), guide);
-  let px = 120, py = 30;
+    h('p', {}, 'Move your pointer over this text to try the guide.'), guide);
+  let py = 30;
   const paintPreview = () => {
     const look = guideLook(r);
-    const w = r.style === 'word' ? Math.min(r.wordWidth, 240) : 0;
-    const ht = r.style === 'word' ? r.wordHeight : Math.min(r.height, 60);
+    const ht = Math.min(r.height, 60);
     guide.style.background = look.background;
     guide.style.height = `${ht}px`;
-    guide.style.width = w ? `${w}px` : '';
-    guide.style.left = w ? `${Math.round(px - w / 2)}px` : '0';
-    guide.style.right = w ? 'auto' : '0';
-    guide.style.borderRadius = w ? '999px' : '0';
+    guide.style.left = '0';
+    guide.style.right = '0';
     guide.style.top = `${Math.round(py - ht / 2)}px`;
-    guide.style.boxShadow = r.dim ? `0 0 0 400px rgba(0,0,0,${look.dim})` : 'none';
+    guide.style.boxShadow = look.dim ? `0 0 0 400px rgba(0,0,0,${look.dim})` : 'none';
   };
   preview.addEventListener('mousemove', (e) => {
-    const b = preview.getBoundingClientRect();
-    px = e.clientX - b.left; py = e.clientY - b.top;
-    if (r.style === 'word' || r.mode === 'follow') paintPreview();
+    py = e.clientY - preview.getBoundingClientRect().top;
+    if (r.mode === 'follow') paintPreview();
   });
-  const colors = swatches<RulerSettings['color']>('Guide color', r.color, (color) => void set({ color }, true), r.dim);
+  const moreBtn = h('button', { type: 'button', class: 'link guide-more', 'aria-expanded': String(guideMoreOpen) }, guideMoreOpen ? 'Fewer options' : 'More options');
+  moreBtn.addEventListener('click', () => { guideMoreOpen = !guideMoreOpen; renderRulerMini(); });
+  const more = guideMoreOpen ? [
+    row('Follows pointer', switchInput('Follows pointer', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true))),
+    ...(r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
+    row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
+    ...(focusStyle
+      ? [row('Dimming', ...range('Dimming', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness })))]
+      : [row('Color', swatches<RulerSettings['color']>('Guide color', r.color, (color) => void set({ color }, true))),
+        row('Strength', ...range('Strength', RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity })))]),
+  ] : [];
   menu.replaceChildren(
-    h('div', { class: 'title' }, 'Line guide'),
-    row('On this page', switchInput('Line guide on', isRulerOn(), (on) => void run(() => setRuler(on)))),
-    row('Style', seg('Style', [['line', 'Line guide'], ['word', 'Reading guide']], r.style, (style) => void set({ style }, true))),
+    h('div', { class: 'title' }, 'Reading guide'),
+    row('On this page', switchInput('Reading guide on', isRulerOn(), (on) => void run(() => setRuler(on)))),
+    row('Style', seg('Style', [['ruler', 'Line ruler'], ['focus', 'Focus guide']], r.style, (style) => void set({ style }, true))),
     preview,
-    ...(word ? [] : [row('Follows cursor', switchInput('Follows cursor', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true)))]),
-    ...(!word && r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
-    ...(word
-      ? [row('Width', ...range('Width', RULER_LIMITS.wordWidth, r.wordWidth, 'px', (wordWidth) => void set({ wordWidth }))),
-        row('Height', ...range('Height', RULER_LIMITS.wordHeight, r.wordHeight, 'px', (wordHeight) => void set({ wordHeight })))]
-      : [row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height })))]),
-    row(r.color === 'none' && r.dim ? 'Dimming' : 'Opacity', ...range('Opacity', RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity }))),
-    row('Color', colors),
-    row('Dim outside', switchInput('Dim outside the guide', r.dim, (dim) => void set(dim || r.color !== 'none' ? { dim } : { dim, color: 'yellow' }, true))),
+    moreBtn,
+    ...more,
   );
   paintPreview();
 }

@@ -2,8 +2,8 @@ import { uiChanged } from './events';
 import { MOTION_CSS, reducedMotion, watchMotion } from './motion';
 import { DEFAULT_RULER, isTint, loadSettings, onSettingsChanged, tintRgb, type RulerSettings } from '../shared/settings';
 
-// Line guide (the reading ruler): a soft highlighted band across the window,
-// or, as a Reading guide, a small pill that follows the cursor over the words.
+// Reading guide: a band across the window, either a tinted Line ruler or a
+// clear Focus guide with everything around it dimmed.
 // It sits in its own shadow host above everything (the page and the reading
 // view) and ignores the mouse, so it never gets in the way of clicks or selection.
 
@@ -11,9 +11,6 @@ let host: HTMLElement | null = null;
 let band: HTMLElement | null = null;
 let opts: RulerSettings = DEFAULT_RULER;
 let mouseY = window.innerHeight * 0.4;
-let mouseX = window.innerWidth / 2;
-let currentX: number | null = null;
-let targetX = 0;
 let listening = false;
 // Eased following: the band glides toward its target once per frame, so it
 // moves with the cursor without stepping or lagging behind.
@@ -34,20 +31,14 @@ const CSS = `
   transition: height .15s ease;
 }
 .band.dim { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, var(--dim, .28)); }
-.band.word { right: auto; border-radius: 999px; transition: height .15s ease, width .15s ease; }
 `;
 
 // How the guide looks, shared with the live preview in its dock panel.
-export function guideLook(o: RulerSettings): { background: string; dim: string } {
-  const a = o.opacity / 100;
-  const clear = o.color === 'none' && o.dim;
+export function guideLook(o: RulerSettings): { background: string; dim: string | null } {
+  if (o.style === 'focus') return { background: 'transparent', dim: (0.1 + (o.dimness / 100) * 0.6).toFixed(2) };
+  const a = (o.opacity / 100).toFixed(2);
   const c = tintRgb(isTint(o.color) ? o.color : 'yellow');
-  const background = clear ? 'transparent'
-    : o.style === 'word' ? `rgba(${c}, ${a.toFixed(2)})`
-    : `linear-gradient(to bottom, rgba(${c}, 0) 0%, rgba(${c}, ${a.toFixed(2)}) 22%, rgba(${c}, ${a.toFixed(2)}) 78%, rgba(${c}, 0) 100%)`;
-  // With no colour, the slider sets how dark everything else gets.
-  const dim = clear ? (0.15 + a * 0.55).toFixed(2) : '0.28';
-  return { background, dim };
+  return { background: `linear-gradient(to bottom, rgba(${c}, 0) 0%, rgba(${c}, ${a}) 22%, rgba(${c}, ${a}) 78%, rgba(${c}, 0) 100%)`, dim: null };
 }
 
 export function isRulerOn(): boolean {
@@ -63,7 +54,6 @@ export async function setRuler(on: boolean): Promise<void> {
     cancelAnimationFrame(raf);
     raf = 0;
     currentY = null;
-    currentX = null;
     window.removeEventListener('mousemove', onMove, true);
     window.removeEventListener('resize', place);
     uiChanged();
@@ -98,33 +88,26 @@ export function raiseRuler(): void {
   if (host) document.documentElement.appendChild(host);
 }
 
-const follows = () => opts.style === 'word' || opts.mode === 'follow';
+const follows = () => opts.mode === 'follow';
 
 function onMove(e: MouseEvent): void {
   mouseY = e.clientY;
-  mouseX = e.clientX;
   if (follows()) place();
 }
 
 function place(): void {
   if (!band) return;
-  const word = opts.style === 'word';
-  const ht = word ? opts.wordHeight : opts.height;
+  const ht = opts.height;
   const centre = follows() ? mouseY : (window.innerHeight * opts.position) / 100;
   const look = guideLook(opts);
-  band.classList.toggle('word', word);
-  band.classList.toggle('dim', opts.dim);
+  band.classList.toggle('dim', look.dim !== null);
   band.style.height = `${ht}px`;
-  band.style.width = word ? `${opts.wordWidth}px` : '';
   band.style.background = look.background;
-  band.style.setProperty('--dim', look.dim);
-  band.style.setProperty('--c', tintRgb(isTint(opts.color) ? opts.color : 'yellow'));
+  if (look.dim) band.style.setProperty('--dim', look.dim);
   targetY = centre - ht / 2;
-  targetX = word ? mouseX - opts.wordWidth / 2 : 0;
   // First show, or a fixed band: jump straight there.
-  if (currentY === null || currentX === null || !follows() || reducedMotion()) {
+  if (currentY === null || !follows() || reducedMotion()) {
     currentY = targetY;
-    currentX = targetX;
     apply();
     return;
   }
@@ -133,14 +116,13 @@ function place(): void {
 
 function step(): void {
   raf = 0;
-  if (currentY === null || currentX === null) return;
-  const dy = targetY - currentY, dx = targetX - currentX;
+  if (currentY === null) return;
+  const dy = targetY - currentY;
   currentY = Math.abs(dy) < 0.5 ? targetY : currentY + dy * EASE;
-  currentX = Math.abs(dx) < 0.5 ? targetX : currentX + dx * EASE;
   apply();
-  if (currentY !== targetY || currentX !== targetX) raf = requestAnimationFrame(step);
+  if (currentY !== targetY) raf = requestAnimationFrame(step);
 }
 
 function apply(): void {
-  if (band && currentY !== null) band.style.transform = `translate3d(${(currentX ?? 0).toFixed(1)}px, ${currentY.toFixed(1)}px, 0)`;
+  if (band && currentY !== null) band.style.transform = `translate3d(0, ${currentY.toFixed(1)}px, 0)`;
 }

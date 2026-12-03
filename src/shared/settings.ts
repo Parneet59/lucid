@@ -34,21 +34,21 @@ export interface SiteRule {
 // Where saved text preferences apply. The most specific one wins.
 export type SaveScope = 'page' | 'site' | 'everywhere';
 
-// Reading ruler: a soft band across the page. Turned on per tab; these
-// options are remembered.
+// Reading guide: turned on per tab; these options are remembered.
+// Two styles: a Line ruler (a tinted band across the text) or a Focus guide
+// (a clear band with the text around it dimmed). The rest is fine-tuning.
+export type GuideStyle = 'ruler' | 'focus';
 export interface RulerSettings {
-  style: 'line' | 'word';   // a band across the window, or a small pill over the words
-  mode: 'follow' | 'fixed'; // line: follow the mouse, or stay put while you scroll
-  height: number;           // line: band height, px
-  position: number;         // fixed line: band centre, % of window height
-  dim: boolean;             // dim everything outside the guide
-  color: TintColor | 'none';// guide colour; 'none' (with dim) leaves it clear
-  opacity: number;          // colour strength (or, with no colour, how dark the dimming is), %
-  wordWidth: number;        // word guide: px
-  wordHeight: number;       // word guide: px
+  style: GuideStyle;
+  mode: 'follow' | 'fixed'; // follow the pointer, or stay put while you scroll
+  height: number;           // band height, px
+  position: number;         // fixed band centre, % of window height
+  color: TintColor;         // Line ruler tint
+  opacity: number;          // Line ruler: tint strength, %
+  dimness: number;          // Focus guide: how dark the rest gets, %
 }
 
-// Shared highlighter colours (line guide and highlights). RGB, used with alpha.
+// Shared highlighter colours (Line ruler and highlights). RGB, used with alpha.
 export type TintColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
 export const TINTS: { id: TintColor; name: string; rgb: string }[] = [
   { id: 'yellow', name: 'Yellow', rgb: '255, 226, 90' },
@@ -64,13 +64,33 @@ export const RULER_LIMITS = {
   height: { min: 16, max: 240, step: 4 },
   position: { min: 10, max: 90, step: 1 },
   opacity: { min: 10, max: 100, step: 5 },
-  wordWidth: { min: 60, max: 480, step: 10 },
-  wordHeight: { min: 14, max: 64, step: 2 },
+  dimness: { min: 10, max: 100, step: 5 },
 } as const;
 
 export const DEFAULT_RULER: RulerSettings = {
-  style: 'line', mode: 'follow', height: 56, position: 40, dim: false, color: 'yellow', opacity: 55, wordWidth: 180, wordHeight: 26,
+  style: 'ruler', mode: 'follow', height: 56, position: 40, color: 'yellow', opacity: 55, dimness: 45,
 };
+
+// Older versions had a line/word style plus separate dim and color options.
+// Dimming (or a word pill that dimmed) becomes the Focus guide; the rest a Line ruler.
+type OldRuler = Omit<Partial<RulerSettings>, 'style' | 'color'> & { style?: string; dim?: boolean; color?: string };
+export function normalizeRuler(r: OldRuler | undefined): RulerSettings {
+  const d = DEFAULT_RULER;
+  const num = (v: unknown, fb: number, lim: { min: number; max: number }) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(lim.min, Math.min(lim.max, v)) : fb;
+  const style: GuideStyle = r?.style === 'focus' || (r?.style !== 'ruler' && !!r?.dim) ? 'focus' : 'ruler';
+  // With "no color", the old opacity slider set how dark the dimming was.
+  const oldDim = r?.dim && r?.color === 'none' ? r.opacity : undefined;
+  return {
+    style,
+    mode: r?.mode === 'fixed' ? 'fixed' : 'follow',
+    height: num(r?.height, d.height, RULER_LIMITS.height),
+    position: num(r?.position, d.position, RULER_LIMITS.position),
+    color: isTint(r?.color) ? r!.color as TintColor : d.color,
+    opacity: num(r?.color === 'none' ? undefined : r?.opacity, d.opacity, RULER_LIMITS.opacity),
+    dimness: num(r?.dimness ?? oldDim, d.dimness, RULER_LIMITS.dimness),
+  };
+}
 
 export interface Settings {
   presets: Preset[];
@@ -92,7 +112,7 @@ export interface DockTools { order: DockToolId[]; hidden: DockToolId[] }
 export const DOCK_TOOLS: { id: DockToolId; name: string }[] = [
   { id: 'read', name: 'Reading view' },
   { id: 'listen', name: 'Listen' },
-  { id: 'ruler', name: 'Line guide' },
+  { id: 'ruler', name: 'Reading guide' },
   { id: 'panel', name: 'Outline & notes' },
 ];
 export const DEFAULT_DOCK: DockTools = { order: DOCK_TOOLS.map((t) => t.id), hidden: [] };
@@ -190,7 +210,7 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
   return {
     presets, defaultPresetId,
     siteRules: Object.fromEntries(Object.entries(stored?.siteRules ?? {}).map(([k, r]) => [k, r.typography ? { ...r, typography: { ...base, ...r.typography } } : { ...r }])),
-    ruler: { ...DEFAULT_RULER, ...(stored?.ruler ?? {}) },
+    ruler: normalizeRuler(stored?.ruler as OldRuler | undefined),
     dock: normalizeDock(stored?.dock),
     reduceMotion: !!stored?.reduceMotion,
     rememberPlace: stored?.rememberPlace !== false,

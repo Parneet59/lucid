@@ -1063,7 +1063,7 @@ try {
   await send({ type: 'lucid:close' });
   await sw.evaluate(async () => {
     const { settings } = await chrome.storage.local.get('settings');
-    settings.ruler = { mode: 'follow', height: 56, position: 40, dim: false };
+    settings.ruler = { style: 'ruler', mode: 'follow', height: 56, position: 40 };
     settings.siteRules = {};
     await chrome.storage.local.set({ settings });
   });
@@ -1083,27 +1083,28 @@ try {
   check(clickThrough, 'ruler never blocks clicks or selection');
   await sw.evaluate(async () => {
     const { settings } = await chrome.storage.local.get('settings');
-    settings.ruler = { mode: 'fixed', height: 100, position: 50, dim: true };
+    settings.ruler = { style: 'focus', mode: 'fixed', height: 100, position: 50 };
     await chrome.storage.local.set({ settings });
   });
   await page.waitForTimeout(200);
   await page.mouse.move(400, 100);
   await page.waitForTimeout(150);
   const b2 = await band();
-  check(b2 && Math.abs(b2.top - 310) <= 2 && b2.height === 100 && b2.dim, `fixed ruler stays put at its position, with new height and dimming (${JSON.stringify(b2)})`);
+  check(b2 && Math.abs(b2.top - 310) <= 2 && b2.height === 100 && b2.dim, `fixed guide stays put at its position; Focus guide dims the rest (${JSON.stringify(b2)})`);
   await send({ type: 'lucid:open' });
   const order = await page.evaluate(() => [...document.documentElement.children].map((e) => e.id).filter(Boolean).join(','));
   check(/lucid-reader-host,lucid-dock-host,lucid-ruler-host$/.test(order), `dock sits above reading view, ruler above both (${order})`);
   const panelRuler = await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     if (root.querySelector('.lucid-panel').hidden) document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
-    return { on: root.querySelector('.lucid-ruler-toggle').checked, pos: !!root.querySelector('input[data-ruler="position"]') };
+    const row = root.querySelector('.lucid-ruler-toggle').closest('.lucid-row').nextElementSibling;
+    return { on: root.querySelector('.lucid-ruler-toggle').checked, styles: [...row.querySelectorAll('button')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')), sliders: root.querySelectorAll('input[data-ruler]').length };
   });
-  check(panelRuler.on && panelRuler.pos, 'Aa panel shows the ruler and its options');
+  check(panelRuler.on && panelRuler.styles.join(',') === 'Line ruler,Focus guide*' && panelRuler.sliders === 0, `Aa panel shows the reading guide with just its two styles (${JSON.stringify(panelRuler)})`);
   await page.screenshot({ path: 'test-results/ruler.png' });
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ruler-toggle').click());
   await page.waitForTimeout(150);
-  check(!(await page.$('#lucid-ruler-host')), 'ruler turns off from the Aa panel');
+  check(!(await page.$('#lucid-ruler-host')), 'reading guide turns off from the Aa panel');
   await send({ type: 'lucid:close' });
 
   // --- Dock ---
@@ -1161,7 +1162,7 @@ try {
     if (!textOpen) await dockClick('aa');
     await page.waitForTimeout(100);
     const p1 = await popups();
-    await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })));
+    await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="ruler"]').click());
     await page.waitForTimeout(100);
     const p2 = await popups();
     await dockClick('aa');
@@ -1196,11 +1197,11 @@ try {
     && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close reading view',
     `reading view: a header bar with the logo, the dock's tools in the same order plus Text settings, and close (${JSON.stringify(rl)})`);
   await page.screenshot({ path: 'test-results/reader-header.png' });
-  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })));
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="ruler"]').click());
   await page.waitForTimeout(150);
   const railMini = await page.evaluate(() => { const m = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu'); return !m.hidden && m.querySelector('.title')?.textContent; });
   const rlm = await railInfo();
-  check(railMini === "Line guide" && rlm.menuTop >= rlm.bottom, `tool panels open below the header (${railMini}, ${JSON.stringify(rlm)})`);
+  check(railMini === "Reading guide" && rlm.menuTop >= rlm.bottom, `tool panels open below the header (${railMini}, ${JSON.stringify(rlm)})`);
   await page.mouse.click(200, 650);
   await page.mouse.move(200, 400);
   await page.mouse.wheel(0, 300);
@@ -1477,12 +1478,12 @@ try {
   const spyTop = await frame.evaluate(() => document.querySelector('nav.side button.on')?.dataset.pane);
   check(spyTop === 'ai', `scrolling marks the section you're in (${spyTop})`);
   await frame.selectOption('#g-default', 'night');
-  await frame.selectOption('#g-guide-color', 'blue');
+  await frame.selectOption('#g-guide-style', 'focus');
   await page.waitForTimeout(200);
   const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo', 'settings']); return [x.translateTo, x.settings.defaultPresetId]; });
-  const guideColor = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler.color);
-  check(fromFrame[0] === 'German' && fromFrame[1] === 'night' && guideColor === 'blue', `changes in dock settings are saved (${fromFrame.join(', ')}, guide ${guideColor})`);
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.defaultPresetId = 'classic'; settings.ruler.color = 'yellow'; await chrome.storage.local.set({ settings, translateTo: 'English' }); });
+  const guideStyle = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler.style);
+  check(fromFrame[0] === 'German' && fromFrame[1] === 'night' && guideStyle === 'focus', `changes in dock settings are saved (${fromFrame.join(', ')}, guide ${guideStyle})`);
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.defaultPresetId = 'classic'; settings.ruler.style = 'ruler'; await chrome.storage.local.set({ settings, translateTo: 'English' }); });
   await page.screenshot({ path: 'test-results/dock-settings.png' });
   await page.mouse.click(300, 400);
   await page.waitForTimeout(200);
@@ -1787,22 +1788,35 @@ try {
     cc = await openPopup();
     check(ccErrors.length === 0, `popup and settings have no errors ${ccErrors.join('; ')}`);
 
-    // Each tool's own settings: right-click (or the small arrow) opens a mini panel.
+    // Each tool's own settings: the small arrow opens a mini panel.
     const dockEval = (fn, arg) => pc.evaluate(fn, arg);
     await dockEval(() => {
       const r = document.getElementById('lucid-dock-host').shadowRoot;
       r.querySelector('.dot').click(); // expand
     });
     await pc.waitForTimeout(400);
-    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler = { style: 'line', mode: 'follow', height: 56, position: 50, dim: false, color: 'yellow', opacity: 55, wordWidth: 180, wordHeight: 26 }; await chrome.storage.local.set({ settings }); });
-    await pc.waitForTimeout(200);
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })));
-    await pc.waitForTimeout(150);
-    const mini1 = await dockEval(() => {
-      const m = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu');
-      return { shown: !m.hidden && m.classList.contains('mini'), title: m.querySelector('.title')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent) };
+    const rc = await dockEval(() => {
+      const r = document.getElementById('lucid-dock-host').shadowRoot;
+      const ev = new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true });
+      r.querySelector('[data-dock="ruler"]').dispatchEvent(ev);
+      const arrows = [...r.querySelectorAll('[data-more]')].map((m) => [m.dataset.more, getComputedStyle(m).opacity]);
+      return { browserMenu: !ev.defaultPrevented, mini: !r.querySelector('.menu.mini:not([hidden])'), arrows };
     });
-    check(mini1.shown && mini1.title === 'Line guide' && ['On this page', 'Style', 'Follows cursor', 'Height', 'Opacity', 'Color', 'Dim outside'].every((x) => mini1.rows.includes(x)), `right-click Line guide opens its own settings (${JSON.stringify(mini1)})`);
+    check(rc.browserMenu && rc.mini && rc.arrows.some(([k]) => k === 'ruler') && rc.arrows.every(([, o]) => o === '1'),
+      `right-click leaves the browser's menu alone; each tool with settings shows its arrow (${JSON.stringify(rc)})`);
+    // Old saved settings map onto the two styles: dimming → Focus guide, the rest → Line ruler.
+    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler = { style: 'word', mode: 'follow', height: 56, position: 50, dim: true, color: 'none', opacity: 70, wordWidth: 180, wordHeight: 26 }; await chrome.storage.local.set({ settings }); });
+    await pc.waitForTimeout(200);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="ruler"]').click());
+    await pc.waitForTimeout(150);
+    const miniRows = () => dockEval(() => {
+      const m = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu');
+      return { shown: !m.hidden && m.classList.contains('mini'), title: m.querySelector('.title')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent),
+        styles: [...m.querySelectorAll('.seg button')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')), more: m.querySelector('.guide-more')?.textContent };
+    });
+    const mini1 = await miniRows();
+    check(mini1.shown && mini1.title === 'Reading guide' && mini1.rows.join(',') === 'On this page,Style' && mini1.styles.join(',') === 'Line ruler,Focus guide*' && mini1.more === 'More options',
+      `the Reading guide panel shows just on/off and two styles, with fine-tuning under More options; an old dimmed guide became Focus guide (${JSON.stringify(mini1)})`);
     const menuEval = (fn, arg) => dockEval(fn, arg);
     const slide = (label, v) => menuEval(([label, v]) => {
       const i = document.getElementById('lucid-dock-host').shadowRoot.querySelector(`.menu input[aria-label="${label}"]`);
@@ -1814,57 +1828,39 @@ try {
       const b = document.getElementById('lucid-ruler-host')?.shadowRoot.querySelector('.band');
       if (!b) return null;
       const r = b.getBoundingClientRect();
-      return { bg: b.style.background, dim: b.classList.contains('dim'), word: b.classList.contains('word'), w: Math.round(r.width), h: Math.round(r.height), dimDepth: b.style.getPropertyValue('--dim') };
+      return { bg: b.style.background, dim: b.classList.contains('dim'), w: Math.round(r.width), h: Math.round(r.height), dimDepth: b.style.getPropertyValue('--dim') };
     });
-    await toggle('Line guide on');
+    await toggle('Reading guide on');
     await pc.waitForTimeout(200);
-    // "Follows cursor" is a switch now.
-    await toggle('Follows cursor');
+    const b3 = await bandNow();
+    check(b3.dim && /transparent|rgba\(0, 0, 0, 0\)/.test(b3.bg) && b3.dimDepth === '0.52' && b3.w > 1000,
+      `Focus guide: a clear band across the text, the rest dimmed as dark as before (${JSON.stringify(b3)})`);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .guide-more').click());
+    await pc.waitForTimeout(150);
+    const focusMore = await miniRows();
+    check(['Follows pointer', 'Height', 'Dimming'].every((x) => focusMore.rows.includes(x)) && !focusMore.rows.includes('Color') && focusMore.more === 'Fewer options',
+      `More options for the Focus guide: follows pointer, height, dimming (${focusMore.rows.join(', ')})`);
+    await toggle('Follows pointer');
     await pc.waitForTimeout(300);
     await slide('Height', 96);
     await pc.waitForTimeout(300);
     const ruler = await savedRuler();
-    const posRow = await dockEval(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu .row > span:first-child')].some((x) => x.textContent === 'Position'));
-    check(ruler.mode === 'fixed' && ruler.height === 96 && posRow, `line guide options change from its panel (${JSON.stringify(ruler)})`);
+    const posRow = (await miniRows()).rows.includes('Position');
+    check(ruler.mode === 'fixed' && ruler.height === 96 && posRow, `fine-tuning changes from More options (${JSON.stringify(ruler)})`);
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg [data-value="ruler"]').click());
+    await pc.waitForTimeout(300);
+    const rulerMore = await miniRows();
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .swatches .sw[data-color="pink"]').click());
     await pc.waitForTimeout(300);
-    await slide('Opacity', 30);
+    await slide('Strength', 30);
     await pc.waitForTimeout(300);
     const r2 = await savedRuler();
     const b2 = await bandNow();
-    check(r2.color === 'pink' && r2.opacity === 30 && /255, 150, 200, 0\.3/.test(b2?.bg ?? ''), `line guide color and opacity (${r2.color}, ${r2.opacity}%, ${b2?.bg})`);
-    // No color: only with Dim on, so the band is clear and the rest dims.
-    const noneBefore = await dockEval(() => !!document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .sw[data-color="none"]'));
-    await toggle('Dim outside the guide');
-    await pc.waitForTimeout(300);
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .sw[data-color="none"]').click());
-    await pc.waitForTimeout(300);
-    const b3 = await bandNow();
-    check(!noneBefore && (await savedRuler()).color === 'none' && b3.dim && /transparent|rgba\(0, 0, 0, 0\)/.test(b3.bg) && Number(b3.dimDepth) > 0.2,
-      `with Dim on there's a No color choice: the line is clear and the rest dims (${JSON.stringify(b3)})`);
-    await toggle('Dim outside the guide');
-    await pc.waitForTimeout(300);
-    check((await savedRuler()).color === 'yellow', 'turning Dim off puts a color back');
-    // Reading guide: a pill that follows the cursor over the words.
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg [data-value="word"]').click());
-    await pc.waitForTimeout(300);
-    await slide('Width', 200);
-    await slide('Height', 24);
-    await pc.waitForTimeout(300);
-    const wordRows = await dockEval(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu .row > span:first-child')].map((x) => x.textContent));
-    await pc.bringToFront(); // animation frames run at full speed only in the front tab
-    await pc.mouse.move(600, 500, { steps: 3 });
-    await pc.mouse.move(400, 300, { steps: 5 });
-    await pc.waitForTimeout(500);
-    const b4 = await bandNow();
-    const pv = await dockEval(() => { const g = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .preview .pv-guide'); return g && { w: g.style.width, r: g.style.borderRadius }; });
-    const r4 = await savedRuler();
-    check(r4.style === 'word' && b4.word && b4.w === 200 && b4.h === 24 && wordRows.includes('Width') && !wordRows.includes('Follows cursor') && pv?.r === '999px',
-      `Reading guide: a ${b4.w}x${b4.h} pill with width, height and opacity, and a live preview (${JSON.stringify({ rows: wordRows, pv })})`);
-    const pill = await pc.evaluate(() => { const r = document.getElementById('lucid-ruler-host').shadowRoot.querySelector('.band').getBoundingClientRect(); return { cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) }; });
-    check(Math.abs(pill.cx - 400) < 4 && Math.abs(pill.cy - 300) < 4, `it follows the cursor (${JSON.stringify(pill)})`);
+    check(r2.style === 'ruler' && r2.color === 'pink' && r2.opacity === 30 && /255, 150, 200, 0\.3/.test(b2?.bg ?? '') && !b2.dim && rulerMore.rows.includes('Color') && !rulerMore.rows.includes('Dimming'),
+      `Line ruler: a tinted band with color and strength under More options (${r2.color}, ${r2.opacity}%, ${b2?.bg})`);
     await pc.screenshot({ path: 'test-results/reading-guide.png' });
-    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler = { ...settings.ruler, style: 'line', mode: 'follow', opacity: 55, color: 'yellow' }; await chrome.storage.local.set({ settings }); });
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .guide-more').click());
+    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler = { ...settings.ruler, style: 'ruler', mode: 'follow', opacity: 55, color: 'yellow' }; await chrome.storage.local.set({ settings }); });
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').click());
     await pc.waitForTimeout(150);
 
@@ -1919,7 +1915,7 @@ try {
     await pc.waitForTimeout(150);
 
     // Listen panel: speed is saved for read aloud.
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="listen"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true })));
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="listen"]').click());
     await pc.waitForTimeout(300);
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg [data-value="1.5"]').click());
     await pc.waitForTimeout(300);

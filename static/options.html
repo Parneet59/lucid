@@ -156,16 +156,11 @@
     </section>
     <section class="pane" id="pane-reading">
   <h2>Reading defaults</h2>
-  <p class="note">Used everywhere unless a site has its own preset (set it in the popup). You can also change the line guide from its own options on the dock (right-click it).</p>
+  <p class="note">Used everywhere unless a site has its own preset (set it in the popup). Fine-tune the reading guide from More options in its panel (the small arrow on its dock button).</p>
   <label for="g-default">Default preset</label>
   <select id="g-default"></select>
-  <label for="g-guide-mode">Line guide follows cursor</label>
-  <select id="g-guide-mode"><option value="follow">Yes</option><option value="fixed">No, stays put</option></select>
-  <label for="g-guide-height">Line guide height <output id="g-guide-height-out"></output></label>
-  <input type="range" id="g-guide-height" />
-  <label for="g-guide-color">Line guide color</label>
-  <select id="g-guide-color"></select>
-  <label class="switch"><span>Dim outside the line guide</span> <input type="checkbox" id="g-guide-dim" /></label>
+  <label for="g-guide-style">Reading guide</label>
+  <select id="g-guide-style"><option value="ruler">Line ruler: a band across the text</option><option value="focus">Focus guide: dims the text around the line</option></select>
   <h3>Motion</h3>
   <label class="switch"><span>Reduce motion</span> <input type="checkbox" id="g-reduce-motion" /></label>
   <p class="note">Turns off Lucid's animations, gliding and smooth scrolling. Lucid already does this when your system's "reduce motion" setting is on.</p>
@@ -186,7 +181,7 @@
   <h2>About</h2>
   <p>Lucid <span id="version"></span> · a calmer way to read on the web.</p>
   <h3>Shortcuts</h3>
-  <p class="note"><b>Alt+Shift+R</b> reading view · <b>Alt+Shift+L</b> line guide · in reading view: <b>m</b> outline &amp; notes, <b>j</b>/<b>k</b> next/previous paragraph with focus on, and on selected text <b>e</b> explain, <b>s</b> simplify, <b>a</b> ask, <b>t</b> translate, <b>h</b> highlight, <b>r</b> read aloud.</p>
+  <p class="note"><b>Alt+Shift+R</b> reading view · <b>Alt+Shift+L</b> reading guide · in reading view: <b>m</b> outline &amp; notes, <b>j</b>/<b>k</b> next/previous paragraph with focus on, and on selected text <b>e</b> explain, <b>s</b> simplify, <b>a</b> ask, <b>t</b> translate, <b>h</b> highlight, <b>r</b> read aloud.</p>
   <h3>Privacy</h3>
   <p class="note">Everything Lucid saves (presets, reading positions, highlights, notes, keys) stays in this browser and isn't synced. Text you send to Explain, Key points and the other AI tools, and text read by premium voices, goes only to the provider whose key you added.</p>
     </section>
