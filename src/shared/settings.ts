@@ -27,8 +27,12 @@ export interface Preset {
 
 export interface SiteRule {
   presetId?: string;
+  typography?: Typography; // "Save these preferences" → This site
   autoOpen?: boolean;
 }
+
+// Where saved text preferences apply. The most specific one wins.
+export type SaveScope = 'page' | 'site' | 'everywhere';
 
 // Reading ruler: a soft band across the page. Turned on per tab; these
 // options are remembered.
@@ -75,6 +79,8 @@ export interface Settings {
   ruler: RulerSettings;
   dock: DockTools;
   reduceMotion: boolean;  // on: no animations anywhere (off: follow the system setting)
+  defaultTypography?: Typography;            // "Save these preferences" → Everywhere
+  pageTypography: Record<string, Typography>; // "Save these preferences" → This page (by article URL)
 }
 
 // Which tools the dock shows on the page, in what order. Settings (the gear)
@@ -146,6 +152,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ruler: DEFAULT_RULER,
   dock: DEFAULT_DOCK,
   reduceMotion: false,
+  pageTypography: {},
 };
 
 const KEY = 'settings';
@@ -180,10 +187,12 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
   const defaultPresetId = stored?.defaultPresetId && ids.has(stored.defaultPresetId) ? stored.defaultPresetId : 'classic';
   return {
     presets, defaultPresetId,
-    siteRules: { ...(stored?.siteRules ?? {}) },
+    siteRules: Object.fromEntries(Object.entries(stored?.siteRules ?? {}).map(([k, r]) => [k, r.typography ? { ...r, typography: { ...base, ...r.typography } } : { ...r }])),
     ruler: { ...DEFAULT_RULER, ...(stored?.ruler ?? {}) },
     dock: normalizeDock(stored?.dock),
     reduceMotion: !!stored?.reduceMotion,
+    ...(stored?.defaultTypography ? { defaultTypography: { ...base, ...stored.defaultTypography } } : {}),
+    pageTypography: Object.fromEntries(Object.entries(stored?.pageTypography ?? {}).map(([k, t]) => [k, { ...base, ...t }])),
   };
 }
 
@@ -194,6 +203,43 @@ export function presetById(s: Settings, id: string | undefined): Preset | undefi
 // The preset a page should open with: its site rule, else the default.
 export function presetForHost(s: Settings, host: string): Preset {
   return presetById(s, s.siteRules[host]?.presetId) ?? presetById(s, s.defaultPresetId) ?? s.presets[0];
+}
+
+// The text settings a page opens with, and where they come from: saved for
+// this page, else this site, else everywhere, else a preset (site's or default).
+export function typographyFor(s: Settings, host: string, pageKey: string): { presetId: string; typography: Typography; source: SaveScope | null } {
+  const preset = presetForHost(s, host);
+  const saved: [SaveScope, Typography | undefined][] = [['page', s.pageTypography[pageKey]], ['site', s.siteRules[host]?.typography], ['everywhere', s.defaultTypography]];
+  for (const [source, t] of saved) if (t) return { presetId: matchingPreset(s, t) ?? preset.id, typography: { ...t }, source };
+  return { presetId: preset.id, typography: { ...preset.typography }, source: null };
+}
+
+// The preset these settings are exactly, if any.
+export function matchingPreset(s: Settings, t: Typography): string | undefined {
+  return s.presets.find((p) => sameTypography(p.typography, t))?.id;
+}
+
+// Saves text preferences for this page, this site or everywhere.
+export async function saveTypography(scope: SaveScope, t: Typography, host: string, pageKey: string): Promise<Settings> {
+  return updateSettings((s) => {
+    if (scope === 'page') {
+      s.pageTypography[pageKey] = { ...t };
+      const keys = Object.keys(s.pageTypography);
+      for (const k of keys.slice(0, Math.max(0, keys.length - 300))) delete s.pageTypography[k]; // keep the newest 300
+    } else if (scope === 'site') (s.siteRules[host] ??= {}).typography = { ...t };
+    else s.defaultTypography = { ...t };
+  });
+}
+
+// Forgets saved text preferences at one level.
+export async function forgetTypography(scope: SaveScope, host: string, pageKey: string): Promise<Settings> {
+  return updateSettings((s) => {
+    if (scope === 'page') delete s.pageTypography[pageKey];
+    else if (scope === 'site') {
+      const r = s.siteRules[host];
+      if (r) { delete r.typography; if (!r.presetId && !r.autoOpen) delete s.siteRules[host]; }
+    } else delete s.defaultTypography;
+  });
 }
 
 export function newPresetId(): string {

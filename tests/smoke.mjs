@@ -122,36 +122,85 @@ try {
   v = await readerVars();
   check(v?.style.includes('--lucid-size: 26px') && v.theme === 'sepia', 'switching preset restyles live');
 
-  // Open the Aa panel, change size, save as a new preset.
+  // Text settings: choose a preset, adjust, changes show at once; one "Save these preferences".
   await shadow(() => {
     document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
     const root = document.getElementById('lucid-reader-host').shadowRoot;
+    root.querySelector('[data-preset-choice="classic"]').click();
     const r = root.querySelector('input[data-key="fontSize"]');
     r.value = '31'; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));
   });
   v = await readerVars();
-  const label = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-panel-head strong').textContent);
-  check(v.style.includes('--lucid-size: 31px') && label.includes('(modified)'), `slider changes size and marks preset modified (${label})`);
-  await shadow(() => {
+  const panelNow = await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
-    root.querySelector('.lucid-name').value = 'Test preset';
-    [...root.querySelectorAll('button')].find((b) => b.textContent === 'Save as new').click();
+    const p = root.querySelector('.lucid-panel');
+    return {
+      buttons: [...p.querySelectorAll('button')].map((b) => b.textContent).filter((t) => /Update|Save as new|Revert|default|Delete/.test(t)),
+      siteRule: !!p.querySelector('.lucid-site-rule'), save: p.querySelector('[data-act="save-prefs"]')?.textContent,
+      chipOn: p.querySelector('[data-preset-choice].on')?.dataset.presetChoice ?? null,
+    };
   });
+  check(v.style.includes('--lucid-size: 31px') && panelNow.save === 'Save these preferences' && !panelNow.buttons.length && !panelNow.siteRule && panelNow.chipOn === null,
+    `changes apply at once; the only action is "Save these preferences" (${JSON.stringify(panelNow)})`);
+  const ask = await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    root.querySelector('[data-act="save-prefs"]').click();
+    return [...root.querySelectorAll('[data-save]')].map((b) => b.textContent);
+  });
+  check(ask.join(',') === 'This page,This site,Everywhere', `it asks where: ${ask.join(', ')}`);
+  await page.screenshot({ path: 'test-results/text-save.png' });
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-save="site"]').click());
   await page.waitForTimeout(200);
   const stored = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
-  const mine = stored?.presets.find((p) => p.name === 'Test preset');
-  check(mine?.typography.fontSize === 31, 'Save as new stores the preset');
-
-  // Site rule: tick "Always use on this site", reopen and expect it.
+  const savedMsg = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-saved')?.textContent);
+  check(stored.siteRules.localhost?.typography?.fontSize === 31 && /Saved for this site/.test(savedMsg ?? ''), `This site saves them for the site (${savedMsg})`);
+  await send({ type: 'lucid:close' });
+  await send({ type: 'lucid:open' });
+  v = await readerVars();
+  const again = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-saved')?.textContent);
+  check(v.style.includes('--lucid-size: 31px') && /Saved for this site/.test(again ?? ''), `reopening on this site uses them (${again})`);
+  // This page beats this site; Everywhere is the fallback.
   await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
-    root.querySelector('.lucid-site-rule').click();
+    if (root.querySelector('.lucid-panel').hidden) document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
+    const r = root.querySelector('input[data-key="fontSize"]');
+    r.value = '24'; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));
+    root.querySelector('[data-act="save-prefs"]').click();
+    root.querySelector('[data-save="page"]').click();
   });
   await page.waitForTimeout(200);
   await send({ type: 'lucid:close' });
-  const reopened = await send({ type: 'lucid:open' });
-  check(reopened.presetId === mine.id, 'per-site rule picks the saved preset on reopen');
+  await send({ type: 'lucid:open' });
+  v = await readerVars();
+  check(v.style.includes('--lucid-size: 24px'), 'This page wins over this site');
+  // "Stop using" forgets them.
+  await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    if (root.querySelector('.lucid-panel').hidden) document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
+    root.querySelector('[data-forget="page"]').click();
+  });
+  await page.waitForTimeout(200);
   await send({ type: 'lucid:close' });
+  await send({ type: 'lucid:open' });
+  v = await readerVars();
+  check(v.style.includes('--lucid-size: 31px'), '"Stop using" forgets this page\'s settings, and the site\'s apply again');
+  await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    if (root.querySelector('.lucid-panel').hidden) document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
+    root.querySelector('[data-forget="site"]').click();
+  });
+  await page.waitForTimeout(200);
+  await send({ type: 'lucid:close' });
+  await sw.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    settings.defaultTypography = { ...settings.presets[0].typography, fontSize: 22 };
+    await chrome.storage.local.set({ settings });
+  });
+  await send({ type: 'lucid:open' });
+  v = await readerVars();
+  check(v.style.includes('--lucid-size: 22px'), 'Everywhere applies on pages and sites without their own');
+  await send({ type: 'lucid:close' });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); delete settings.defaultTypography; await chrome.storage.local.set({ settings }); });
 
   // Default preset applies on sites without a rule.
   await sw.evaluate(async (id) => {

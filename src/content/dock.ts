@@ -483,7 +483,7 @@ function allItems(): Item[] {
   const st = lState();
   return [
     { key: 'read', name: 'Reading view', hint: 'Alt+Shift+R', icon: ICONS.read, on: () => isOpen(),
-      run: async () => { if (isOpen()) closeOverlay(); else await openWith(currentPreset()); } },
+      run: async () => { if (isOpen()) closeOverlay(); else await openWith(); } },
     { key: 'listen', name: st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Listen to the article',
       icon: st === 'playing' ? ICONS.pause : ICONS.listen, on: () => lState() !== null, run: () => listenNow() },
     { key: 'ruler', name: isRulerOn() ? 'Turn line guide off' : 'Line guide', hint: 'Alt+Shift+L', icon: ICONS.guide, on: () => isRulerOn(),
@@ -724,7 +724,7 @@ function renderTextMini(): void {
   const t = currentTypography();
   if (!t) {
     const b = h('button', { type: 'button', class: 'link' }, 'Open reading view');
-    b.addEventListener('click', () => void run(async () => { await openWith(currentPreset()); renderMini('aa'); }));
+    b.addEventListener('click', () => void run(async () => { await openWith(); renderMini('aa'); }));
     menu.replaceChildren(h('div', { class: 'title' }, 'Text'), h('div', { class: 'note' }, 'Text settings apply in reading view.'), b);
     return;
   }
@@ -812,8 +812,8 @@ function closeSettings(): void {
   settingsFrame = null;
 }
 
-async function openWith(presetId: string): Promise<void> {
-  if (isOpen()) { applyPreset(presetId); return; }
+async function openWith(presetId?: string): Promise<void> {
+  if (isOpen()) { if (presetId) applyPreset(presetId); return; }
   const article = extractArticle();
   if (!article) throw new Error("Couldn't find an article on this page.");
   await openOverlay(article, presetId);

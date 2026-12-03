@@ -91,16 +91,11 @@ Providers are pluggable: see `src/background/providers/`.
 - **Zoom and narrow windows:** at 200% zoom or in a narrow window, the reading-view header folds extra tools into a **⋯** More menu, the side panel opens as an overlay (and starts closed), and the selection toolbar wraps.
 - **Structure:** reading view puts the article in a main landmark and keeps the page's language (for screen readers and hyphenation).
 
-### Presets
+### Presets and saving your text settings
 
-- **One click:** Presets in the dock opens reading view with that preset, or restyles it if it's already open.
-- **Read aloud follows the words:** while Lucid reads aloud, the word being spoken is highlighted (browser voices report each word; with OpenAI or ElevenLabs voices the highlight follows the audio).
-- **One popup at a time:** opening a dock menu, a tool panel, the full text panel or a selection card closes whichever was open.
-- **Tweak:** click **Text settings** in the dock for font, size, line height, line length (shown in characters per line; past 80 it suggests shorter lines), letter, word and paragraph spacing (up to 2x the font size), and theme: Light, Sepia, Dark, High contrast or Low glare. Changes show live and apply to this page only until you save.
-- **Save:** **Save as new** stores your tweaks as a preset. **Update** overwrites one of your own presets (built-ins stay fixed). **Make default** sets the preset every site opens with.
-- **Per site:** tick **Always use … on this site** in the Aa panel, or pick a preset under the site's name in the popup.
-- **Built-ins:** Classic, Night, Compact, Dyslexia (OpenDyslexic, wider spacing, warm background), Bionic reading (word anchors on), Focus (Atkinson Hyperlegible with paragraph focus on), Large print.
-- **Auto-open:** in the popup, tick **Open in reading view automatically** for a site. Chrome asks for permission to run on that site only.
+- **Choose a preset** at the top of Text settings (Classic, Night, Compact, Dyslexia, Bionic reading, Focus, Large print). It applies at once.
+- **Adjust** font, size, spacing, line length and theme below it. Every change shows straight away.
+- **Save these preferences**, then pick where: **This page**, **This site** or **Everywhere**. The most specific one wins when you open reading view (this page, then this site, then everywhere, then the default preset). The panel says where the settings on screen are saved, with **Stop using** to forget them.
 
 ## Develop
 

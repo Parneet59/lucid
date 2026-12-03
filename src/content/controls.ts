@@ -1,6 +1,6 @@
 import {
-  COMFY_LINE, FONT_STACKS, LIMITS, THEMES, newPresetId, presetById, sameTypography, updateSettings,
-  type FontFamily, type Settings, type Theme, type Typography,
+  COMFY_LINE, FONT_STACKS, LIMITS, THEMES, forgetTypography, presetById, sameTypography, saveTypography, updateSettings,
+  type FontFamily, type SaveScope, type Settings, type Theme, type Typography,
 } from '../shared/settings';
 import { h } from './dom';
 import { isRulerOn, setRuler } from './ruler';
@@ -8,9 +8,11 @@ import { RULER_LIMITS, type RulerSettings } from '../shared/settings';
 
 export interface ControlsState {
   settings: Settings;
-  presetId: string;      // preset the reader is based on
-  typography: Typography; // what's on screen (may be modified from the preset)
+  presetId: string;      // preset last chosen (what's on screen may be adjusted from it)
+  typography: Typography; // what's on screen; changes apply at once
   host: string;
+  pageKey: string;        // this article, for "Save … for this page"
+  source: SaveScope | null; // where the settings on screen were saved, if they were
 }
 
 // Builds the typography (Aa) panel, opened from the dock.
@@ -24,17 +26,18 @@ export function buildControls(
 
   const refresh = () => {
     panel.replaceChildren(h('div', { class: 'lucid-panel-head' },
-      h('strong', {}, `Text settings · ${preset().name}${modified() ? ' (modified)' : ''}`),
+      h('strong', {}, 'Text settings'),
       h('button', { type: 'button', class: 'lucid-panel-close lucid-x', 'aria-label': 'Close', onclick: () => { panel.hidden = true; onHide?.(); } }, '×'),
     ), ...panelContents());
   };
   let onHide: (() => void) | undefined;
 
-  const preset = () => presetById(state.settings, state.presetId) ?? state.settings.presets[0];
-  const modified = () => !sameTypography(preset().typography, state.typography);
+  let asking = false;  // "Save these preferences" is asking where
+  let justSaved: SaveScope | null = null;
 
   const setTypo = (patch: Partial<Typography>) => {
     state.typography = { ...state.typography, ...patch };
+    justSaved = null;
     apply(state.typography);
     refresh();
   };
@@ -44,6 +47,7 @@ export function buildControls(
     if (!p) return;
     state.presetId = id;
     state.typography = { ...p.typography };
+    justSaved = null;
     apply(state.typography);
     refresh();
   };
@@ -57,6 +61,7 @@ export function buildControls(
       oninput: (e: Event) => {
         const v = Number((e.target as HTMLInputElement).value);
         state.typography = { ...state.typography, [key]: v };
+        justSaved = null;
         apply(state.typography);
         out.textContent = fmt(v);
         after?.();
@@ -163,15 +168,11 @@ export function buildControls(
   function panelContents(): Node[] {
     const t = state.typography;
     window.setTimeout(syncHint, 0);
-    const p = preset();
-    const nameInput = h('input', { type: 'text', placeholder: 'New preset name', class: 'lucid-name' });
-    const siteRule = state.settings.siteRules[state.host];
-    const usesForSite = siteRule?.presetId === state.presetId;
-
-    // Presets first: one click sets everything below.
+    const on = (x: { typography: Typography }) => sameTypography(x.typography, t);
+    // 1. Choose a preset (2. adjust below; changes show at once).
     const presets = h('div', { class: 'lucid-row lucid-preset-row' }, h('span', {}, 'Preset'),
       h('div', { class: 'lucid-presets', role: 'radiogroup', 'aria-label': 'Preset' }, ...state.settings.presets.map((x) => h('button', {
-        type: 'button', role: 'radio', 'aria-checked': String(x.id === p.id), class: x.id === p.id ? 'on' : '', 'data-preset-choice': x.id,
+        type: 'button', role: 'radio', 'aria-checked': String(on(x)), class: on(x) ? 'on' : '', 'data-preset-choice': x.id,
         onclick: () => choosePreset(x.id),
       }, x.name))));
     return [
@@ -189,72 +190,46 @@ export function buildControls(
       toggle('Paragraph focus', 'focus', 'Dims everything except the paragraph you’re reading. j / k to step.'),
       ...rulerControls(),
       h('hr'),
-      h('div', { class: 'lucid-row lucid-actions' },
-        h('button', {
-          type: 'button', disabled: p.builtIn || !modified(),
-          title: p.builtIn ? 'Built-in presets can’t be changed. Save as a new preset instead.' : '',
-          onclick: async () => {
-            state.settings = await updateSettings((s) => {
-              const target = presetById(s, p.id);
-              if (target && !target.builtIn) target.typography = { ...state.typography };
-            });
-            refresh();
-          },
-        }, `Update “${p.name}”`),
-        h('button', {
-          type: 'button', disabled: !modified(),
-          onclick: () => choosePreset(p.id),
-        }, 'Revert'),
-      ),
-      h('div', { class: 'lucid-row lucid-actions' },
-        nameInput,
-        h('button', {
-          type: 'button',
-          onclick: async () => {
-            const name = nameInput.value.trim() || `My preset ${state.settings.presets.filter((x) => !x.builtIn).length + 1}`;
-            const id = newPresetId();
-            state.settings = await updateSettings((s) => { s.presets.push({ id, name, typography: { ...state.typography } }); });
-            state.presetId = id;
-            refresh();
-          },
-        }, 'Save as new'),
-      ),
-      h('div', { class: 'lucid-row lucid-actions' },
-        h('button', {
-          type: 'button', disabled: state.settings.defaultPresetId === p.id,
-          onclick: async () => {
-            state.settings = await updateSettings((s) => { s.defaultPresetId = p.id; });
-            refresh();
-          },
-        }, state.settings.defaultPresetId === p.id ? 'This is your default' : `Make “${p.name}” the default`),
-        p.builtIn ? null : h('button', {
-          type: 'button', class: 'lucid-danger',
-          onclick: async () => {
-            state.settings = await updateSettings((s) => {
-              s.presets = s.presets.filter((x) => x.id !== p.id);
-              if (s.defaultPresetId === p.id) s.defaultPresetId = 'classic';
-              for (const r of Object.values(s.siteRules)) if (r.presetId === p.id) delete r.presetId;
-            });
-            choosePreset(state.settings.defaultPresetId);
-          },
-        }, 'Delete preset'),
-      ),
-      h('label', { class: 'lucid-row lucid-check' },
-        h('input', {
-          type: 'checkbox', class: 'lucid-site-rule', checked: usesForSite,
-          onchange: async (e: Event) => {
-            const on = (e.target as HTMLInputElement).checked;
-            state.settings = await updateSettings((s) => {
-              const rule = (s.siteRules[state.host] ??= {});
-              if (on) rule.presetId = state.presetId; else delete rule.presetId;
-              if (!rule.presetId && !rule.autoOpen) delete s.siteRules[state.host];
-            });
-            refresh();
-          },
-        }),
-        h('span', {}, `Always use “${p.name}” on ${state.host}`),
-      ),
-      modified() ? h('p', { class: 'lucid-note' }, 'Unsaved changes apply to this page only.') : null,
+      ...saveArea(),
+    ].filter(Boolean) as Node[];
+  }
+
+  // One action: "Save these preferences", then where: this page, this site or everywhere.
+  function saveArea(): Node[] {
+    const label: Record<SaveScope, string> = { page: 'this page', site: 'this site', everywhere: 'all websites' };
+    const saveTo = async (scope: SaveScope) => {
+      state.settings = await saveTypography(scope, state.typography, state.host, state.pageKey);
+      state.source = scope;
+      asking = false;
+      justSaved = scope;
+      refresh();
+    };
+    if (asking) {
+      return [h('div', { class: 'lucid-save-ask', role: 'group', 'aria-label': 'Save for' },
+        h('p', { class: 'lucid-save-q' }, 'Use these settings on:'),
+        h('div', { class: 'lucid-save-scopes' },
+          h('button', { type: 'button', 'data-save': 'page', onclick: () => void saveTo('page') }, 'This page'),
+          h('button', { type: 'button', 'data-save': 'site', onclick: () => void saveTo('site') }, 'This site'),
+          h('button', { type: 'button', 'data-save': 'everywhere', onclick: () => void saveTo('everywhere') }, 'Everywhere'),
+        ),
+        h('button', { type: 'button', class: 'lucid-link', onclick: () => { asking = false; refresh(); } }, 'Cancel'),
+      )];
+    }
+    // "Saved for …" only while what's on screen is what was saved there.
+    const savedAt = (sc: SaveScope) => sc === 'page' ? state.settings.pageTypography[state.pageKey]
+      : sc === 'site' ? state.settings.siteRules[state.host]?.typography : state.settings.defaultTypography;
+    const src = state.source && savedAt(state.source) && sameTypography(savedAt(state.source)!, state.typography) ? state.source : null;
+    const savedLine = justSaved
+      ? h('p', { class: 'lucid-note lucid-saved', role: 'status' }, `Saved for ${label[justSaved]}.`)
+      : src ? h('p', { class: 'lucid-note lucid-saved' }, `Saved for ${label[src]}. `,
+        h('button', { type: 'button', class: 'lucid-link', 'data-forget': src, onclick: async () => {
+          state.settings = await forgetTypography(src, state.host, state.pageKey);
+          state.source = null;
+          refresh();
+        } }, 'Stop using')) : null;
+    return [
+      h('button', { type: 'button', class: 'lucid-save', 'data-act': 'save-prefs', onclick: () => { asking = true; refresh(); } }, 'Save these preferences'),
+      savedLine,
     ].filter(Boolean) as Node[];
   }
 

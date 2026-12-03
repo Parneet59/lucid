@@ -4,7 +4,7 @@ import { READER_CSS } from './styles';
 import { buildControls, typographyVars, type ControlsState } from './controls';
 import { addWordAnchors, ParagraphFocus } from './aids';
 import { ensureFonts } from './fonts';
-import { ArticleMap, flash, ResumeTracker } from './nav';
+import { ArticleMap, articleKey, flash, ResumeTracker } from './nav';
 import { hidePausePrompt, readerClosed } from './pause';
 import { closePagePanel } from './pagepanel';
 import { h } from './dom';
@@ -19,7 +19,7 @@ import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { ICONS } from './icons';
 import { besideRect, dockAnchor, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
-import { loadSettings, onSettingsChanged, presetById, presetForHost, type Typography } from '../shared/settings';
+import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
 
 const HOST_ID = 'lucid-reader-host';
 
@@ -46,8 +46,12 @@ export function isOpen(): boolean {
 export async function openOverlay(article: Article, presetId?: string): Promise<void> {
   if (isOpen()) return;
   const settings = await loadSettings();
-  const preset = presetById(settings, presetId) ?? presetForHost(settings, location.hostname);
-  state = { settings, presetId: preset.id, typography: { ...preset.typography }, host: location.hostname };
+  // A preset asked for by name (one click from the dock), else whatever was
+  // saved for this page, this site or everywhere, else the default preset.
+  const pageKey = articleKey();
+  const chosen = presetById(settings, presetId);
+  const start = chosen ? { presetId: chosen.id, typography: { ...chosen.typography }, source: null } : typographyFor(settings, location.hostname, pageKey);
+  state = { settings, ...start, host: location.hostname, pageKey };
 
   savedScrollY = window.scrollY;
   savedOverflow = document.documentElement.style.overflow;

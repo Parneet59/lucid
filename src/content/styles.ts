@@ -84,7 +84,7 @@ export const READER_CSS = `
 .lucid-preset-row { align-items: flex-start; }
 .lucid-presets { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
 .lucid-presets button { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--ui-border, var(--border)); background: transparent; color: inherit; cursor: pointer; }
-.lucid-presets button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.lucid-presets button.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .lucid-line-hint { margin: -4px 0 4px 106px; font-size: 12px; }
 .lucid-choices { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--ui-soft); flex: 1; }
 .lucid-panel .lucid-choices button { flex: 1; border: 0; background: transparent; padding: 6px 8px; border-radius: 8px; color: var(--ui-muted); }
@@ -108,6 +108,15 @@ export const READER_CSS = `
 .lucid-note { color: var(--ui-muted); margin: 8px 0 0; }
 .lucid-panel .lucid-danger { color: #dc2626; }
 .lucid-panel hr { border: 0; border-top: 1px solid var(--ui-border); margin: 14px 0; }
+/* Save these preferences: one button, then where. */
+.lucid-panel .lucid-save { width: 100%; padding: 10px 12px; border-radius: 10px; border: 0; background: var(--accent); color: var(--bg); font: 600 14px/1.2 var(--ui-font); cursor: pointer; }
+.lucid-panel .lucid-save:hover { filter: brightness(1.07); }
+.lucid-save-q { margin: 0 0 8px; font-weight: 600; color: var(--ui-fg); }
+.lucid-save-scopes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.lucid-panel .lucid-save-scopes button { padding: 9px 6px; border-radius: 10px; border: 1.5px solid var(--accent); background: transparent; color: var(--accent); font: 600 13px/1.2 var(--ui-font); cursor: pointer; }
+.lucid-panel .lucid-save-scopes button:hover { background: var(--accent); color: var(--bg); }
+.lucid-panel .lucid-link { all: unset; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; margin-top: 8px; display: inline-block; }
+.lucid-saved .lucid-link { margin-top: 0; display: inline; }
 
 /* ---------- article ---------- */
 .lucid-article {

@@ -31,7 +31,7 @@ export async function initGeneral(): Promise<void> {
   everywhere.checked = await isDockEverywhere();
 
   const setGuide = async (patch: Partial<RulerSettings>) => { s = await updateSettings((x) => { x.ruler = { ...x.ruler, ...patch }; }); render(); };
-  defSel.addEventListener('change', async () => { s = await updateSettings((x) => { x.defaultPresetId = defSel.value; }); render(); });
+  defSel.addEventListener('change', async () => { s = await updateSettings((x) => { x.defaultPresetId = defSel.value; delete x.defaultTypography; }); render(); });
   mode.addEventListener('change', () => void setGuide({ mode: mode.value as RulerSettings['mode'] }));
   height.addEventListener('input', () => void setGuide({ height: Number(height.value) }));
   dim.addEventListener('change', () => void setGuide({ dim: dim.checked }));
