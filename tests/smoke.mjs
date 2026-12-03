@@ -1625,7 +1625,7 @@ try {
       `images stay where they were in the text (${got.order.join(' ')})`);
     check(got.captions.includes('The lead image caption.'), `figure captions are kept (${got.captions.join(' | ')})`);
     check(/By Jane Writer/.test(got.meta) && /Example Science/.test(got.meta) && /2026/.test(got.meta), `info line shows author, site and date (${got.meta})`);
-    check(/^\d+ min read\s*·\s*[\d,]+ words\s*·\s*5 images$/.test(got.stats), `info line shows reading time, words and images (${got.stats})`);
+    check(/^\d+ min read$/.test(got.stats.trim()), `info line shows just the reading time, no word or image count (${got.stats})`);
     await p6.screenshot({ path: 'test-results/reader-images.png' });
     await p6.evaluate(() => {
       const sc = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller');

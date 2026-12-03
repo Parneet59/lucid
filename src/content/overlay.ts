@@ -352,8 +352,6 @@ function articleInfo(article: Article, body: HTMLElement): HTMLElement {
   ]);
   const stats = join([
     h('span', { class: 'lucid-time', 'data-minutes': String(mins) }, `${mins} min read`),
-    h('span', {}, `${article.words.toLocaleString()} words`),
-    figures ? h('span', {}, `${figures} ${figures === 1 ? 'image' : 'images'}`) : null,
   ]);
   return h('div', { class: 'lucid-info' },
     h('p', { class: 'lucid-meta' }, ...who),
