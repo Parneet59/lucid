@@ -48,7 +48,7 @@ export const chromeAiProvider: Provider = {
   describeError(err) {
     if (err instanceof ChromeAiError) return { error: err.message, needsKey: true };
     const msg = String((err as Error)?.message ?? err);
-    if ((err as Error)?.name === 'NotAllowedError') return { error: "Chrome hasn't downloaded its built-in model yet. Open Lucid settings and press Test to start the download.", needsKey: true };
+    if ((err as Error)?.name === 'NotAllowedError') return { error: `${builtInAiName()} needs a one-time download. Start it in Lucid Settings.`, needsKey: true };
     if (/quota|too large|context/i.test(msg)) return { error: "That's too much text for the built-in AI. Try a shorter selection." };
     return { error: `${builtInAiName()}: ${msg}` };
   },

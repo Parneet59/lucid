@@ -41,12 +41,17 @@ function fillProvider(provider: ProviderId, cfg?: ExplainConfig | null): void {
   baseInput.value = cfg?.provider === provider ? cfg.baseUrl ?? '' : baseInput.value;
   $('test').textContent = info.key === 'none' ? 'Check it works' : 'Test';
   // The built-in AI's one-time download starts here, when the reader asks for it.
-  if (provider === 'chrome') void builtInState().then((st) => { if (st === 'downloadable' && providerSel.value === 'chrome') $('test').textContent = 'Download (one time)'; });
+  if (provider === 'chrome') void builtInState().then((st) => {
+    if (providerSel.value !== 'chrome') return;
+    if (st === 'downloadable') $('test').textContent = 'Download (one time)';
+    else if (st === 'downloading') $('test').textContent = 'Downloading…';
+  });
 }
 
 function current(): ExplainConfig {
   const provider = providerSel.value as ProviderId;
-  const model = modelSel.hidden || modelSel.value === OTHER ? modelName.value.trim() : modelSel.value;
+  const model = provider === 'chrome' ? providerInfo('chrome').defaultModel
+    : modelSel.hidden || modelSel.value === OTHER ? modelName.value.trim() : modelSel.value;
   const cfg: ExplainConfig = { provider, apiKey: providerInfo(provider).key === 'none' ? '' : keyInput.value.trim(), model };
   if (provider === 'custom') cfg.baseUrl = baseInput.value.trim();
   return cfg;
@@ -74,10 +79,37 @@ async function allow(cfg: ExplainConfig): Promise<boolean> {
   return false;
 }
 
-type Lm = { availability(): Promise<string> };
+type Lm = { availability(): Promise<string>; create(o?: { monitor?: (m: EventTarget) => void }): Promise<{ destroy(): void }> };
+const lm = () => (globalThis as unknown as { LanguageModel?: Lm }).LanguageModel;
 const builtInState = async (): Promise<string> => {
-  try { return (await (globalThis as unknown as { LanguageModel?: Lm }).LanguageModel?.availability()) ?? 'unavailable'; } catch { return 'unavailable'; }
+  try { return (await lm()?.availability()) ?? 'unavailable'; } catch { return 'unavailable'; }
 };
+
+// The built-in AI's one-time download. It runs here, in the page, because Chrome
+// only starts it after a click. Also used to follow a download already under way.
+let downloading = false;
+async function downloadBuiltIn(): Promise<void> {
+  const api = lm();
+  if (!api || downloading) return;
+  downloading = true;
+  $<HTMLButtonElement>('test').disabled = true;
+  status('Downloading… This can take a few minutes. You can leave this page; the download carries on.');
+  try {
+    const s = await api.create({ monitor: (m) => m.addEventListener('downloadprogress', (e) => {
+      status(`Downloading… ${Math.round(((e as unknown as { loaded: number }).loaded ?? 0) * 100)}%. You can leave this page; the download carries on.`);
+    }) });
+    s.destroy();
+    await saveExplainConfig({ provider: 'chrome', apiKey: '', model: 'gemini-nano' });
+    status(`${builtInAiName()} is ready. Explain will use it.`);
+  } catch {
+    status("The download didn't start. Check your connection and free disk space, then try again.", false);
+  } finally {
+    downloading = false;
+    $<HTMLButtonElement>('test').disabled = false;
+    fillProvider(providerSel.value as ProviderId, await loadExplainConfig());
+    void showCurrent();
+  }
+}
 
 // "Using Chrome built-in AI · Free, on this device": which AI answers right now.
 async function showCurrent(): Promise<void> {
@@ -92,7 +124,9 @@ async function showCurrent(): Promise<void> {
     const model = info.models.find((m) => m.id === cfg.model)?.label.replace(/ \(.*\)$/, '') ?? cfg.model;
     el.append('Using ', b(name), ` · model: ${model}`);
   } else if (state === 'available') el.append('Using ', b(builtInAiName()), ' · Free, runs on this computer');
-  else if (state === 'downloadable' || state === 'downloading') el.append(b(builtInAiName()), state === 'downloading' ? ' is downloading.' : ' needs a one-time download. Choose it below and click Download.');
+  else if (state === 'downloading') el.append(b(builtInAiName()), ' is getting ready (one-time download in progress).');
+  else if (state === 'downloadable') el.append(b(builtInAiName()), ' needs a one-time download. Click ', b('Download (one time)'), ' below.');
+  else if (cfg?.provider === 'chrome') { el.append(b(builtInAiName()), " isn't available here. Choose another provider below."); el.classList.add('warn'); return; }
   else { el.append('No AI set up yet. Choose one below to use Explain.'); el.classList.add('warn'); return; }
   el.classList.remove('warn');
 }
@@ -108,6 +142,8 @@ async function init(): Promise<void> {
   fillProvider(providerSel.value as ProviderId, cfg);
   keyInput.value = cfg?.apiKey ?? '';
   await showCurrent();
+  // A download already under way (started here earlier, or by Chrome): show its progress.
+  if (providerSel.value === 'chrome' && (await builtInState()) === 'downloading') void downloadBuiltIn();
 }
 
 providerSel.addEventListener('change', () => { keyInput.value = ''; fillProvider(providerSel.value as ProviderId); status(''); });
@@ -128,7 +164,8 @@ $('test').addEventListener('click', async () => {
   const why = missing(cfg);
   if (why) return status(why, false);
   if (!(await allow(cfg))) return;
-  status(cfg.provider === 'chrome' ? 'Checking. The first time, this downloads the built-in AI, which can take a few minutes…' : 'Testing…');
+  if (cfg.provider === 'chrome' && (await builtInState()) !== 'available') return void downloadBuiltIn();
+  status('Testing…');
   const res = await chrome.runtime.sendMessage({ type: 'lucid:testKey', cfg });
   if (res?.ok) { status(cfg.provider === 'chrome' ? `${builtInAiName()} is ready.` : 'It works with this model.'); void showCurrent(); }
   else status(res?.error ?? 'Test failed.', false);

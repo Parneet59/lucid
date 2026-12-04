@@ -56,9 +56,9 @@ export function aiSetup(builtIn: BuiltInState, onReady: (label: string) => void)
       return block('downloadable', 'download', `${name} needs a one-time download`,
         "It's free and runs on your device.", 'Download it in Settings');
     case 'downloading': {
-      const el = block('downloading', 'busy', `${name} is downloading`, 'Your answer appears when it’s ready.', 'Change provider in Settings');
+      const el = block('downloading', 'busy', `${name} is getting ready`, 'One-time download in progress. Your answer will appear here.', 'Change provider in Settings');
       const sub = el.querySelector('.lucid-ai-sub')!;
-      watchDownload((pct) => { sub.textContent = `Downloading… ${pct}%`; }, onReady);
+      watchDownload((pct) => { sub.textContent = `One-time download in progress · ${pct}%. Your answer will appear here.`; }, onReady);
       return el;
     }
     case 'unavailable':

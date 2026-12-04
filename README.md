@@ -71,7 +71,7 @@ The key lives in this browser's extension storage (unencrypted, not synced) and 
 
 Providers are pluggable: see `src/background/providers/`.
 
-- **Providers:** pick one in Settings → AI keys. **Claude (Anthropic)**, **OpenAI** and **Google Gemini** use your own API key. **Chrome's built-in AI** (Gemini Nano on your device) needs no key and nothing leaves your computer; it needs a recent desktop Chrome on a capable device. **Other (OpenAI-compatible)** covers everything else: OpenRouter, Mistral, Groq, DeepSeek, Together, or a local model with Ollama or LM Studio. Enter its base URL, a key if it needs one, and the model name. Each listed provider also has **Other model…** for any model name. Lucid asks Chrome for permission to reach a provider the first time you save it.
+- **Providers:** Explain works with no setup when the browser has a built-in AI: **Chrome built-in AI** (free, no key, runs on your device) is used automatically when it's ready, and the card shows which AI answered with a link to change it. If it needs its one-time download, start it in Settings → AI (**Download (one time)**); the card only reports the state and never downloads by itself. Settings → AI also offers **Claude (Anthropic)**, **OpenAI** and **Google Gemini** with your own API key, and **Other OpenAI-compatible service** (OpenRouter, Mistral, Groq, DeepSeek, Together, or a local model with Ollama or LM Studio: base URL, a key if needed, model name). The built-in option is listed only in browsers that have one. Lucid asks Chrome for permission to reach a provider the first time you save it.
 
 ### Navigation
 

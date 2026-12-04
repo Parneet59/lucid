@@ -625,12 +625,20 @@ try {
     await page.screenshot({ path: `test-results/ai-state-${state}.png` });
     await page.keyboard.press('Escape');
   }
+  // Built-in AI chosen in Settings but not downloaded yet: the same block, not an error.
+  await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'chrome', apiKey: '', model: 'gemini-nano' } }));
+  await fakeAi('downloadable');
+  await selectAndExplain();
+  const chosenDl = await aiBlock();
+  check(chosenDl?.state === 'downloadable' && chosenDl.link === 'Download it in Settings', `built-in AI chosen but not downloaded: the card points to Settings for the download (${JSON.stringify(chosenDl?.state)})`);
+  await page.keyboard.press('Escape');
+  await sw.evaluate(() => chrome.storage.local.remove('explain'));
   // Downloading: progress shows, and the answer follows when it's done.
   await fakeAi('downloading');
   await selectAndExplain();
   await page.waitForTimeout(250);
   const dl = await aiBlock();
-  check(dl?.state === 'downloading' && /Chrome built-in AI is downloading/.test(dl.title) && /Downloading… 45%/.test(dl.sub ?? '') && dl.link === 'Change provider in Settings',
+  check(dl?.state === 'downloading' && /Chrome built-in AI is getting ready/.test(dl.title) && /One-time download in progress · 45%\. Your answer will appear here\./.test(dl.sub ?? '') && dl.link === 'Change provider in Settings',
     `built-in AI downloading: shows progress (${JSON.stringify({ title: dl?.title, sub: dl?.sub })})`);
   await page.screenshot({ path: 'test-results/ai-state-downloading.png' });
   await page.waitForTimeout(3000);
@@ -1216,6 +1224,28 @@ try {
     `with built-in AI, settings list it first as Free and pick it by default (${JSON.stringify(bOpts)})`);
   await opts2.screenshot({ path: 'test-results/settings-ai.png', fullPage: false, clip: undefined });
   await opts2.close();
+  // Needs the download: Settings is where it starts, with progress, and it says when it's done.
+  const opts3 = await ctx.newPage();
+  await opts3.addInitScript(() => {
+    let st = 'downloadable';
+    globalThis.LanguageModel = {
+      availability: async () => st,
+      create: async (o = {}) => { const t = new EventTarget(); o.monitor?.(t); const e = new Event('downloadprogress'); e.loaded = 0.3; t.dispatchEvent(e); await new Promise((r) => setTimeout(r, 400)); st = 'available'; return { destroy() {} }; },
+    };
+  });
+  await opts3.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
+  await opts3.waitForTimeout(300);
+  const dl0 = await opts3.evaluate(() => ({ btn: document.getElementById('test').textContent, current: document.getElementById('ai-current').textContent }));
+  await opts3.click('#test');
+  await opts3.waitForTimeout(150);
+  const dl1 = await opts3.textContent('#status');
+  await opts3.waitForTimeout(600);
+  const dl2 = await opts3.evaluate(() => ({ status: document.getElementById('status').textContent, btn: document.getElementById('test').textContent, current: document.getElementById('ai-current').textContent }));
+  const dlCfg = await sw.evaluate(async () => (await chrome.storage.local.get('explain')).explain);
+  check(dl0.btn === 'Download (one time)' && /needs a one-time download\. Click Download \(one time\) below\./.test(dl0.current)
+    && /Downloading… 30%/.test(dl1) && /Chrome built-in AI is ready\. Explain will use it\./.test(dl2.status) && dl2.btn === 'Check it works' && /Using Chrome built-in AI/.test(dl2.current) && dlCfg?.provider === 'chrome',
+    `Settings starts the one-time download, shows progress, then says it's ready (${JSON.stringify({ dl0, dl1, dl2 })})`);
+  await opts3.close();
   await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'anthropic', apiKey: 'sk-ant-test', model: 'claude-opus-5-5' } }));
 
   // Bionic reading preset turns word anchors on in one click.
