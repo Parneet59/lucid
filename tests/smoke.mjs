@@ -558,12 +558,26 @@ try {
     const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
     const st = c.querySelector('.lucid-setup');
     return st && { builtin: st.dataset.builtin, mainOpt: !!st.querySelector('[data-setup="builtin"]'), keyForm: !st.querySelector('.lucid-setup-keybody').hidden,
-      providers: [...st.querySelectorAll('[data-provider]')].map((b) => b.textContent).join(','), link: st.querySelector('.lucid-setup-link')?.href, composer: c.querySelector(':scope > .lucid-ask-form').hidden };
+      providers: [...st.querySelector('[data-setup="provider"]').options].map((o) => o.value).join(','), connect: st.querySelector('[data-setup="connect"]').textContent, link: st.querySelector('.lucid-setup-link')?.href, composer: c.querySelector(':scope > .lucid-ask-form').hidden };
   });
   check(/Choose how Lucid answers/.test(noKey.card ?? '') && setupNoBuiltIn?.builtin === 'unavailable' && !setupNoBuiltIn.mainOpt && setupNoBuiltIn.keyForm
-    && setupNoBuiltIn.providers === 'Claude,ChatGPT,Gemini' && /console\.anthropic\.com/.test(setupNoBuiltIn.link) && setupNoBuiltIn.composer,
+    && setupNoBuiltIn.providers === 'anthropic,openai,gemini,custom' && setupNoBuiltIn.connect === 'Connect and test' && /console\.anthropic\.com/.test(setupNoBuiltIn.link) && setupNoBuiltIn.composer,
     `no AI yet, and no built-in AI in this browser: the card offers to connect a key right there (${JSON.stringify(setupNoBuiltIn)})`);
   await page.screenshot({ path: 'test-results/ai-setup-key.png' });
+  // Another service: the card asks for its address and model too, and checks them before connecting.
+  const other = await shadow(async () => {
+    const st = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-setup');
+    const sel = st.querySelector('[data-setup="provider"]');
+    sel.value = 'custom'; sel.dispatchEvent(new Event('change'));
+    const shown = !st.querySelector('.lucid-setup-custom').hidden && /if the service needs one/.test(st.textContent);
+    st.querySelector('[data-setup="base-url"]').value = 'https://ai.example.test/v1';
+    st.querySelector('[data-setup="connect"]').click();
+    await new Promise((r) => setTimeout(r, 600));
+    const err = st.querySelector('.lucid-setup-err:not([hidden])')?.textContent ?? '';
+    sel.value = 'anthropic'; sel.dispatchEvent(new Event('change'));
+    return { shown, err, hiddenAgain: st.querySelector('.lucid-setup-custom').hidden };
+  });
+  check(other.shown && /model name/.test(other.err) && other.hiddenAgain, `"Other" asks for the server address and model name, and says what's missing (${JSON.stringify(other)})`);
   await page.keyboard.press('Escape');
   const stillOpen = await page.$('#lucid-reader-host');
   check(!!stillOpen, 'Esc closes the explain card before the reader');
@@ -611,7 +625,7 @@ try {
   const builtInCard = await selectAndExplain();
   const bi = await shadow(() => {
     const st = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-setup');
-    return st && { builtin: st.dataset.builtin, main: st.querySelector('[data-setup="builtin"]')?.textContent, keyHidden: st.querySelector('.lucid-setup-keybody').hidden, reveal: st.querySelector('[data-setup="key"]')?.textContent };
+    return st && { builtin: st.dataset.builtin, main: st.querySelector('[data-setup="builtin"]')?.textContent, keyHidden: st.querySelector('.lucid-setup-keybody').hidden, reveal: st.querySelector('[data-setup="reveal"]')?.textContent };
   });
   check(/Use your browser's built-in AI/.test(builtInCard.card ?? '') && bi?.builtin === 'downloadable' && bi.main === 'Download and use' && bi.keyHidden && bi.reveal === 'Connect a key',
     `the browser's own AI is the main choice; connecting a key is the second, folded away (${JSON.stringify(bi)})`);

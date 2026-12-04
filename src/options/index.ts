@@ -73,11 +73,17 @@ async function allow(cfg: ExplainConfig): Promise<boolean> {
 
 async function init(): Promise<void> {
   providerSel.replaceChildren(...PROVIDERS.map((p) => new Option(p.label, p.id)));
-  const cfg = await loadExplainConfig();
+  // A service started from the AI card that needs Chrome's OK arrives here filled in.
+  const draft = (await chrome.storage.session.get('aiDraft').catch(() => ({})) as { aiDraft?: ExplainConfig }).aiDraft;
+  if (draft) await chrome.storage.session.remove('aiDraft').catch(() => {});
+  const cfg = draft ?? await loadExplainConfig();
   providerSel.value = cfg?.provider ?? PROVIDERS[0].id;
   fillProvider(providerSel.value as ProviderId, cfg);
   keyInput.value = cfg?.apiKey ?? '';
-  if (!cfg) status('No AI provider set up yet.', false);
+  if (draft) {
+    status('Almost done. Click Save, then let Chrome allow Lucid to reach this address.');
+    providerSel.scrollIntoView({ block: 'center' });
+  } else if (!cfg) status('No AI provider set up yet.', false);
 }
 
 providerSel.addEventListener('change', () => { keyInput.value = ''; fillProvider(providerSel.value as ProviderId); status(''); });

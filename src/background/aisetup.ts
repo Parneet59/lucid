@@ -1,6 +1,6 @@
 // First-use AI setup, asked for from the AI card in a page: is an AI set up,
 // can the browser's built-in model be used, and connecting a key inline.
-import { loadExplainConfig, providerInfo, saveExplainConfig, type ExplainConfig } from '../shared/explain';
+import { loadExplainConfig, originPattern, baseUrlOf, providerInfo, saveExplainConfig, type ExplainConfig } from '../shared/explain';
 import { getProvider } from './providers';
 
 export type BuiltInState = 'available' | 'downloadable' | 'downloading' | 'unavailable';
@@ -8,13 +8,13 @@ export type BuiltInState = 'available' | 'downloadable' | 'downloading' | 'unava
 export type SetupRequest =
   | { type: 'status' }
   | { type: 'useBuiltIn' }
-  | { type: 'connect'; provider: 'anthropic' | 'openai' | 'gemini'; apiKey: string };
+  | { type: 'connect'; provider: 'anthropic' | 'openai' | 'gemini' | 'custom'; apiKey: string; baseUrl?: string; model?: string };
 
 export type SetupEvent =
   | { type: 'status'; ready: boolean; builtIn: BuiltInState }
   | { type: 'progress'; pct: number }
   | { type: 'connected'; label: string }
-  | { type: 'error'; error: string; gesture?: boolean };
+  | { type: 'error'; error: string; gesture?: boolean; permission?: boolean };
 
 interface Lm {
   availability(): Promise<BuiltInState>;
@@ -60,15 +60,29 @@ export function handleSetupPort(port: chrome.runtime.Port): void {
       return;
     }
     if (req.type === 'connect') {
+      const custom = req.provider === 'custom';
       const info = providerInfo(req.provider);
       const apiKey = String(req.apiKey ?? '').trim();
-      if (!apiKey) { send({ type: 'error', error: 'Paste your key first.' }); return; }
-      const cfg: ExplainConfig = { provider: req.provider, apiKey, model: info.defaultModel };
+      const cfg: ExplainConfig = { provider: req.provider, apiKey, model: custom ? String(req.model ?? '').trim() : info.defaultModel };
+      if (custom) {
+        cfg.baseUrl = String(req.baseUrl ?? '').trim();
+        if (!originPattern(cfg.baseUrl)) { send({ type: 'error', error: 'Enter the server address, starting with https:// or http://.' }); return; }
+        if (!cfg.model) { send({ type: 'error', error: 'Enter the model name your service uses.' }); return; }
+      } else if (!apiKey) { send({ type: 'error', error: 'Paste your key first.' }); return; }
+      // A service Lucid doesn't know yet needs Chrome's OK, which only Settings can ask for.
+      if (custom) {
+        const origin = originPattern(baseUrlOf(cfg))!;
+        if (!(await chrome.permissions.contains({ origins: [origin] }))) {
+          await chrome.storage.session.set({ aiDraft: cfg }).catch(() => {});
+          send({ type: 'error', permission: true, error: 'Chrome needs your OK before Lucid can reach this address.' });
+          return;
+        }
+      }
       const provider = getProvider(cfg.provider);
       try {
         await provider.test(cfg);
         await saveExplainConfig(cfg);
-        send({ type: 'connected', label: info.label.replace(/ \(.*\)$/, '') });
+        send({ type: 'connected', label: custom ? new URL(cfg.baseUrl!).hostname : info.label.replace(/ \(.*\)$/, '') });
       } catch (err) {
         const d = provider.describeError(err);
         send({ type: 'error', error: d.needsKey ? "That key didn't work. Check that you copied all of it, then try again." : d.error });
