@@ -31,20 +31,6 @@ export function aiSetup(builtIn: BuiltInState, onReady: (label: string) => void)
   const hasBuiltIn = builtIn !== 'unavailable';
   const el = h('div', { class: 'lucid-setup', 'data-builtin': builtIn });
 
-  // --- Option 1: the browser's own AI (only when this browser has it) ---
-  const builtInOpt = (() => {
-    if (!hasBuiltIn) return null;
-    const needsDownload = builtIn !== 'available';
-    const status = h('p', { class: 'lucid-setup-status', role: 'status' });
-    const btn = h('button', { type: 'button', class: 'lucid-setup-primary', 'data-setup': 'builtin' }, needsDownload ? 'Download and use' : 'Use built-in AI') as HTMLButtonElement;
-    btn.addEventListener('click', () => void useBuiltIn(btn, status, onReady));
-    return h('div', { class: 'lucid-setup-opt lucid-setup-main' },
-      h('div', { class: 'lucid-setup-title' }, h('strong', {}, "Use your browser's built-in AI"), h('span', { class: 'lucid-badge' }, 'Free')),
-      h('p', {}, 'Runs on this computer, so your text stays private. No key needed.'),
-      ...(needsDownload ? [h('p', { class: 'lucid-muted' }, 'Chrome downloads it the first time, which can take a few minutes.')] : []),
-      btn, status);
-  })();
-
   // --- Option 2: your own key, pasted right here ---
   let provider: KeyProvider = 'anthropic';
   const field = (label: string, input: HTMLElement, ...after: Node[]) =>
@@ -92,28 +78,38 @@ export function aiSetup(builtIn: BuiltInState, onReady: (label: string) => void)
   });
   pick('anthropic');
 
-  const keyBody = h('div', { class: 'lucid-setup-keybody', hidden: hasBuiltIn }, form);
-  const reveal = h('button', { type: 'button', class: 'lucid-setup-secondary', 'data-setup': 'reveal', 'aria-expanded': String(!hasBuiltIn) }, 'Connect a key') as HTMLButtonElement;
+  // Browser can't run built-in AI: the form is all there is.
+  if (!hasBuiltIn) {
+    el.append(
+      h('h4', { class: 'lucid-ai-h' }, 'Connect an AI service'),
+      h('p', { class: 'lucid-muted' }, 'To get answers, connect an AI service you use, like Claude, ChatGPT or Gemini.'),
+      form,
+    );
+    return el;
+  }
+
+  // Built-in AI needs a one-time download: ask now, in the moment, and say what it means.
+  const needsDownload = builtIn !== 'available';
+  const status = h('p', { class: 'lucid-setup-status', role: 'status' });
+  const btn = h('button', { type: 'button', class: 'lucid-setup-primary', 'data-setup': 'builtin' }, needsDownload ? 'Download' : 'Use it') as HTMLButtonElement;
+  btn.addEventListener('click', () => void useBuiltIn(btn, status, onReady));
+  const keyBody = h('div', { class: 'lucid-setup-keybody', hidden: true }, form);
+  const reveal = h('button', { type: 'button', class: 'lucid-link lucid-setup-alt', 'data-setup': 'reveal', 'aria-expanded': 'false' }, 'Use my own AI service instead') as HTMLButtonElement;
   reveal.addEventListener('click', () => {
     keyBody.hidden = !keyBody.hidden;
     reveal.setAttribute('aria-expanded', String(!keyBody.hidden));
     if (!keyBody.hidden) select.focus();
   });
-  const keyOpt = h('div', { class: 'lucid-setup-opt' },
-    h('div', { class: 'lucid-setup-title' }, h('strong', {}, hasBuiltIn ? 'Or connect your own AI account' : 'Connect your AI account')),
-    h('p', {}, 'Use Claude, ChatGPT, Gemini or another AI service with your own API key. Answers are often more detailed.'),
-    ...(hasBuiltIn ? [reveal] : []),
+  el.append(
+    h('h4', { class: 'lucid-ai-h' }, needsDownload ? "Download Chrome's built-in AI?" : "Use Chrome's built-in AI?"),
+    h('p', {}, "Lucid can answer with the AI built into Chrome. It's free, and your text stays on this computer."),
+    ...(needsDownload ? [h('p', { class: 'lucid-muted' }, builtIn === 'downloading'
+      ? 'Chrome is already downloading it. Your answer appears when it finishes.'
+      : 'Chrome downloads it once. It can take a few minutes, and your answer appears when it finishes.')] : []),
+    h('div', { class: 'lucid-setup-actions' }, btn, reveal),
+    status,
     keyBody,
   );
-
-  el.append(
-    h('h4', { class: 'lucid-ai-h' }, 'Choose how Lucid answers'),
-    h('p', { class: 'lucid-muted' }, hasBuiltIn
-      ? 'Pick one to get your answer. You can change it later in Settings.'
-      : "Connect an AI service to get answers. This browser doesn't include one."),
-    ...(builtInOpt ? [builtInOpt] : []),
-    keyOpt,
-      );
   return el;
 }
 
@@ -140,7 +136,7 @@ async function useBuiltIn(btn: HTMLButtonElement, status: HTMLElement, onReady: 
     else if (e.type === 'connected') { port.disconnect(); onReady(e.label); }
     else if (e.type === 'error') {
       port.disconnect();
-      fail(e.gesture ? "Chrome didn't allow the download from here. Try again, or connect your own key instead." : e.error);
+      fail(e.gesture ? "Chrome didn't allow the download from here. Try again, or use your own AI service instead." : e.error);
     }
   });
   port.postMessage({ type: 'useBuiltIn' } satisfies SetupRequest);

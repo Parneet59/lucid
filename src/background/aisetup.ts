@@ -35,13 +35,17 @@ export function handleSetupPort(port: chrome.runtime.Port): void {
 
   port.onMessage.addListener(async (req: SetupRequest) => {
     if (req.type === 'status') {
-      send({ type: 'status', ready: !!(await loadExplainConfig()), builtIn: await builtInState() });
+      // Built-in AI already on this computer: just use it, no setup screen.
+      const builtIn = await builtInState();
+      let ready = !!(await loadExplainConfig());
+      if (!ready && builtIn === 'available') { await saveExplainConfig(BUILT_IN); ready = true; }
+      send({ type: 'status', ready, builtIn });
       return;
     }
     if (req.type === 'useBuiltIn') {
       const api = lm();
       if (!api || (await builtInState()) === 'unavailable') {
-        send({ type: 'error', error: "This browser can't run built-in AI. Connect your own key instead." });
+        send({ type: 'error', error: "This browser can't run built-in AI. Use your own AI service instead." });
         return;
       }
       try {
@@ -55,7 +59,7 @@ export function handleSetupPort(port: chrome.runtime.Port): void {
       } catch (err) {
         // Chrome wants the download started from a click in the page; the page side does that.
         if ((err as Error)?.name === 'NotAllowedError') { send({ type: 'error', error: 'gesture', gesture: true }); return; }
-        send({ type: 'error', error: "Couldn't start the built-in AI. Try again, or connect your own key instead." });
+        send({ type: 'error', error: "Couldn't start the built-in AI. Try again, or use your own AI service instead." });
       }
       return;
     }

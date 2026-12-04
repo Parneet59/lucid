@@ -557,10 +557,10 @@ try {
   const setupNoBuiltIn = await shadow(() => {
     const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
     const st = c.querySelector('.lucid-setup');
-    return st && { builtin: st.dataset.builtin, mainOpt: !!st.querySelector('[data-setup="builtin"]'), keyForm: !st.querySelector('.lucid-setup-keybody').hidden,
+    return st && { builtin: st.dataset.builtin, mainOpt: !!st.querySelector('[data-setup="builtin"]'), keyForm: !!st.querySelector('.lucid-setup-form'),
       providers: [...st.querySelector('[data-setup="provider"]').options].map((o) => o.value).join(','), connect: st.querySelector('[data-setup="connect"]').textContent, link: st.querySelector('.lucid-setup-link')?.href, composer: c.querySelector(':scope > .lucid-ask-form').hidden };
   });
-  check(/Choose how Lucid answers/.test(noKey.card ?? '') && setupNoBuiltIn?.builtin === 'unavailable' && !setupNoBuiltIn.mainOpt && setupNoBuiltIn.keyForm
+  check(/Connect an AI service/.test(noKey.card ?? '') && setupNoBuiltIn?.builtin === 'unavailable' && !setupNoBuiltIn.mainOpt && setupNoBuiltIn.keyForm
     && setupNoBuiltIn.providers === 'anthropic,openai,gemini,custom' && setupNoBuiltIn.connect === 'Connect and test' && /console\.anthropic\.com/.test(setupNoBuiltIn.link) && setupNoBuiltIn.composer,
     `no AI yet, and no built-in AI in this browser: the card offers to connect a key right there (${JSON.stringify(setupNoBuiltIn)})`);
   await page.screenshot({ path: 'test-results/ai-setup-key.png' });
@@ -627,8 +627,8 @@ try {
     const st = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-setup');
     return st && { builtin: st.dataset.builtin, main: st.querySelector('[data-setup="builtin"]')?.textContent, keyHidden: st.querySelector('.lucid-setup-keybody').hidden, reveal: st.querySelector('[data-setup="reveal"]')?.textContent };
   });
-  check(/Use your browser's built-in AI/.test(builtInCard.card ?? '') && bi?.builtin === 'downloadable' && bi.main === 'Download and use' && bi.keyHidden && bi.reveal === 'Connect a key',
-    `the browser's own AI is the main choice; connecting a key is the second, folded away (${JSON.stringify(bi)})`);
+  check(/Download Chrome's built-in AI\?/.test(builtInCard.card ?? '') && /downloads it once/.test(builtInCard.card) && bi?.builtin === 'downloadable' && bi.main === 'Download' && bi.keyHidden && bi.reveal === 'Use my own AI service instead',
+    `built-in AI that needs downloading: the card asks first and explains the one-time download; your own service is one click away (${JSON.stringify(bi)})`);
   await page.screenshot({ path: 'test-results/ai-setup-builtin.png' });
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-setup="builtin"]').click());
   await page.waitForTimeout(1200);
@@ -636,6 +636,13 @@ try {
   const biCfg = await sw.evaluate(async () => (await chrome.storage.local.get('explain')).explain);
   check(/Connected to your browser's built-in AI/.test(biDone) && /From the built-in model\./.test(biDone) && biCfg?.provider === 'chrome',
     `one click sets up the built-in AI and the answer follows (${biDone.slice(-90)})`);
+  await page.keyboard.press('Escape');
+  // Built-in AI already on the computer: no setup screen, the answer just comes.
+  await sw.evaluate(async () => { await chrome.storage.local.remove('explain'); });
+  const silent = await selectAndExplain();
+  const silentCfg = await sw.evaluate(async () => (await chrome.storage.local.get('explain')).explain);
+  check(!/Download|Connect an AI service/.test(silent.card ?? '') && /From the built-in model\./.test(silent.card ?? '') && silentCfg?.provider === 'chrome',
+    `built-in AI already available: it's used straight away, with no setup screen (${(silent.card ?? '').slice(-80)})`);
   await page.keyboard.press('Escape');
   await sw.evaluate(async () => { delete globalThis.LanguageModel; await chrome.storage.local.remove('explain'); });
 

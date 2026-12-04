@@ -322,14 +322,11 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-setup { display: flex; flex-direction: column; gap: 8px; }
 .lucid-setup > p { margin: 0; }
 .lucid-setup .lucid-ai-h { margin: 0; font-size: 14px; }
-.lucid-setup-opt { padding: 12px; border-radius: 12px; border: 1px solid var(--ui-border); display: flex; flex-direction: column; gap: 6px; }
-.lucid-setup-main { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 5%, var(--ui-surface)); }
-.lucid-setup-opt p { margin: 0; }
-.lucid-setup-title { display: flex; align-items: center; gap: 8px; }
-.lucid-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, #16a34a 14%, transparent); color: #15803d; }
 .lucid-explain-card .lucid-setup-primary { align-self: flex-start; background: var(--accent) !important; color: #fff !important; border-color: transparent !important; font-weight: 600; }
 .lucid-explain-card .lucid-setup-primary:disabled, .lucid-keypoints .lucid-setup-primary:disabled { opacity: .6; cursor: default; }
-.lucid-explain-card .lucid-setup-secondary { align-self: flex-start; }
+.lucid-setup-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.lucid-setup .lucid-setup-alt { text-decoration: none; font-weight: 600; font-size: 13px; }
+.lucid-setup .lucid-setup-alt:hover { text-decoration: underline; }
 .lucid-setup-status { font-size: 13px; color: var(--ui-muted); }
 .lucid-setup-status:empty { display: none; }
 .lucid-setup-keybody[hidden] { display: none; }
