@@ -1,6 +1,7 @@
 import { loadSettings, updateSettings, type RulerSettings } from '../shared/settings';
 import { ALL_SITES, isDockEverywhere, setDockEverywhere } from '../shared/autoopen';
 import { requestOrigins } from './permissions';
+import { setStatus } from './status';
 
 // General: default preset, reading guide, and whether the dock shows on every site.
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -39,16 +40,14 @@ export async function initGeneral(): Promise<void> {
       const granted = await requestOrigins([ALL_SITES]);
       if (granted !== true) {
         everywhere.checked = false;
-        status.textContent = granted === 'unsupported'
+        setStatus(status, granted === 'unsupported'
           ? 'Chrome needs you to allow this from the full settings page (the open-in-tab button above).'
-          : 'Permission declined, so the dock only shows where you use Lucid.';
-        status.className = 'err';
+          : 'Permission declined, so the dock only shows where you use Lucid.', granted === 'unsupported' ? 'warn' : 'err');
         return;
       }
     }
     await setDockEverywhere(on);
     if (!on) await chrome.permissions.remove({ origins: [ALL_SITES] }).catch(() => {});
-    status.textContent = on ? 'The dock will show on every site.' : 'The dock shows only where you use Lucid.';
-    status.className = 'ok';
+    setStatus(status, on ? 'The dock will show on every site.' : 'The dock shows only where you use Lucid.', 'ok');
   });
 }

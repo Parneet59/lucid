@@ -3,6 +3,7 @@ import {
   parseVoice, rankVoices, saveTtsKey, saveVoiceSettings, voiceTier, TIER_LABEL, type TtsProvider,
 } from '../shared/voices';
 import { requestOrigins } from './permissions';
+import { setStatus } from './status';
 
 // Options: the voice picker (browser + premium voices), speed, preview, and premium keys.
 
@@ -14,8 +15,7 @@ const ttsStatus = $<HTMLDivElement>('tts-status');
 const lang = navigator.language;
 
 function status(el: HTMLElement, text: string, ok = true): void {
-  el.textContent = text;
-  el.className = ok ? 'ok' : 'err';
+  setStatus(el, text, ok);
 }
 
 function group(label: string, options: [string, string][]): HTMLOptGroupElement {

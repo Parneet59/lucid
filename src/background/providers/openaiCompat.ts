@@ -19,7 +19,7 @@ async function call(cfg: ExplainConfig, body: Record<string, unknown>, signal?: 
   const origin = originPattern(base);
   if (!origin) throw new ApiError('The base URL looks wrong. It should start with https:// (or http:// for a model on this computer).', 0);
   if (!(await chrome.permissions.contains({ origins: [origin] }))) {
-    throw new ApiError(`Lucid needs permission to reach ${nameOf(cfg)}. Save the AI settings again in Lucid options.`, 403);
+    throw new ApiError(`Lucid needs permission to reach ${nameOf(cfg)}. Save the AI settings again in Lucid Settings.`, 403);
   }
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (cfg.apiKey) headers.authorization = `Bearer ${cfg.apiKey}`;
@@ -81,11 +81,12 @@ export const openAiCompatProvider: Provider = {
   describeError(err) {
     if (err instanceof ApiError) {
       if (err.status === 0) return { error: err.message };
-      if (err.status === 401) return { error: `Your API key was rejected. Check it in Lucid options.`, needsKey: true };
+      if (err.status === 401) return { error: `Your API key was rejected. Check it in Lucid Settings.`, needsKey: true };
       if (err.status === 403) return { error: err.message || "Your API key doesn't have access to this model.", needsKey: /permission/i.test(err.message) };
-      if (err.status === 404) return { error: `Model not found${err.message ? ` (${err.message})` : ''}. Check the model name in Lucid options.` };
+      if (err.status === 404) return { error: `Model not found${err.message ? ` (${err.message})` : ''}. Check the model name in Lucid Settings.` };
       if (err.status === 429) return { error: 'Rate limited or out of credits. Try again in a moment, or check your plan.' };
-      return { error: `Error ${err.status}${err.message ? `: ${err.message}` : ''}` };
+      if (err.status >= 500) return { error: 'The AI service is busy right now. Try again in a moment.' };
+      return { error: `The AI service couldn't answer (error ${err.status}${err.message ? `: ${err.message}` : ''}). Try again.` };
     }
     return { error: String((err as Error)?.message ?? err) };
   },

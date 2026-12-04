@@ -5,6 +5,7 @@
 import type { AiAction, AiTurn, ExplainEvent, ExplainRequest } from '../shared/explain';
 import { LANGUAGES, builtInAiName, loadTranslateTo, saveTranslateTo } from '../shared/explain';
 import { h } from './dom';
+import { msg } from './msg';
 import { aiSetup, aiStatus, aiVia, openSettings } from './aisetup';
 
 export const AI_LABEL: Record<AiAction, string> = {
@@ -227,20 +228,23 @@ export class AiChat {
   }
 
   // A clear error with a way forward: Retry, or Open options when a key is missing.
-  private fail(answer: HTMLElement, req: ExplainRequest, msg: string, needsKey?: boolean): void {
-    answer.replaceChildren(h('span', { class: 'lucid-error' }, msg));
+  private fail(answer: HTMLElement, req: ExplainRequest, text: string, needsKey?: boolean): void {
+    const box = msg('err', text);
+    box.classList.add('lucid-error');
+    const act = (el: Node) => box.append(h('span', { class: 'lucid-msg-actions' }, el));
+    answer.replaceChildren(box);
     if (needsKey) {
       // No AI ready: the short notice, then try again. A key that stopped working: Settings.
       void aiStatus().then(({ ready, builtIn }) => {
         if (ready) {
-          answer.append(' ', h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Open Settings'));
+          act(h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Open Settings'));
           return;
         }
         answer.remove();
         this.showSetup(builtIn, () => this.request());
       });
     } else {
-      answer.append(' ', h('button', { type: 'button', class: 'lucid-retry', onclick: () => this.stream(req, answer) }, 'Retry'));
+      act(h('button', { type: 'button', class: 'lucid-retry', onclick: () => this.stream(req, answer) }, 'Retry'));
     }
   }
 

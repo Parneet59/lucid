@@ -5,6 +5,7 @@ import type { ExplainEvent } from '../shared/explain';
 import { scrollBehavior } from './motion';
 import { h } from './dom';
 import { aiSetup, aiStatus, openSettings } from './aisetup';
+import { msg } from './msg';
 import { readingBlocks } from './aids';
 import { articleKey, flash } from './nav';
 
@@ -82,6 +83,13 @@ export class KeyPoints {
     return out.slice(0, MAX_CHARS);
   }
 
+  // Something went wrong: say so, with a way to try again.
+  private failMsg(text: string): HTMLElement {
+    const m = msg('err', text, h('button', { type: 'button', class: 'lucid-link lucid-retry', onclick: () => this.generate() }, 'Try again'));
+    m.classList.add('lucid-error');
+    return m;
+  }
+
   private generate(): void {
     this.port?.disconnect();
     this.list.replaceChildren(h('p', { class: 'lucid-muted' }, 'Reading the article…'));
@@ -98,17 +106,17 @@ export class KeyPoints {
         port.disconnect();
         this.port = null;
         const p = parse(raw);
-        if (!p.points.length) { this.list.replaceChildren(h('p', { class: 'lucid-error' }, "Couldn't summarize this article.")); return; }
+        if (!p.points.length) { this.list.replaceChildren(this.failMsg("Couldn't summarize this article.")); return; }
         const entry = { ...p, at: Date.now() };
         this.render(entry, true);
         void save(entry);
       } else if (e.type === 'error') {
-        this.list.replaceChildren(h('p', { class: 'lucid-error' }, e.error));
         // No AI ready: the short built-in AI notice. A key that stopped working: Settings.
         if (e.needsKey) void aiStatus().then(({ ready, builtIn }) => {
-          if (ready) this.list.append(h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Open Settings'));
+          if (ready) this.list.replaceChildren(msg('err', e.error, h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Open Settings')));
           else this.list.replaceChildren(aiSetup(builtIn, () => this.generate()));
         });
+        else this.list.replaceChildren(this.failMsg(e.error));
         port.disconnect();
         this.port = null;
       }

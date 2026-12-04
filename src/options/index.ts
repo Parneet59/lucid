@@ -3,6 +3,8 @@ import { initGeneral } from './general';
 import { initDockTools } from './docktools';
 import { LANGUAGES, PROVIDERS, baseUrlOf, builtInAiName, hasBuiltInAi, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 import { requestOrigins } from './permissions';
+import { setStatus, setStatusParts } from './status';
+import type { Tone } from '../shared/tone';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const providerSel = $<HTMLSelectElement>('provider');
@@ -14,9 +16,8 @@ const keyLink = $<HTMLAnchorElement>('key-link');
 const statusEl = $<HTMLDivElement>('status');
 const OTHER = '__other';
 
-function status(text: string, ok = true): void {
-  statusEl.textContent = text;
-  statusEl.className = ok ? 'ok' : 'err';
+function status(text: string, ok: boolean | Tone = true): void {
+  setStatus(statusEl, text, ok);
 }
 
 // Shows the fields this provider needs: a key (or not), a base URL (custom),
@@ -93,10 +94,13 @@ async function downloadBuiltIn(): Promise<void> {
   if (!api || downloading) return;
   downloading = true;
   $<HTMLButtonElement>('test').disabled = true;
-  status('Downloading… This can take a few minutes. You can leave this page; the download carries on.');
+  $('test').textContent = 'Downloading…';
+  // The line at the top follows the download too.
+  setStatusParts($('ai-current'), 'info', 'progress', [Object.assign(document.createElement('b'), { textContent: builtInAiName() }), ' is getting ready (one-time download in progress).']);
+  status('Downloading… This can take a few minutes. You can leave this page; the download carries on.', 'info');
   try {
     const s = await api.create({ monitor: (m) => m.addEventListener('downloadprogress', (e) => {
-      status(`Downloading… ${Math.round(((e as unknown as { loaded: number }).loaded ?? 0) * 100)}%. You can leave this page; the download carries on.`);
+      status(`Downloading… ${Math.round(((e as unknown as { loaded: number }).loaded ?? 0) * 100)}%. You can leave this page; the download carries on.`, 'info');
     }) });
     s.destroy();
     await saveExplainConfig({ provider: 'chrome', apiKey: '', model: 'gemini-nano' });
@@ -116,19 +120,17 @@ async function showCurrent(): Promise<void> {
   const el = $('ai-current');
   const cfg = await loadExplainConfig();
   const state = hasBuiltInAi() ? await builtInState() : 'unavailable';
-  el.replaceChildren();
   const b = (t: string) => Object.assign(document.createElement('b'), { textContent: t });
   if (cfg && cfg.provider !== 'chrome') {
     const info = providerInfo(cfg.provider);
     const name = info.label.replace(/ · .*$/, '');
     const model = info.models.find((m) => m.id === cfg.model)?.label.replace(/ \(.*\)$/, '') ?? cfg.model;
-    el.append('Using ', b(name), ` · model: ${model}`);
-  } else if (state === 'available') el.append('Using ', b(builtInAiName()), ' · Free, runs on this computer');
-  else if (state === 'downloading') el.append(b(builtInAiName()), ' is getting ready (one-time download in progress).');
-  else if (state === 'downloadable') el.append(b(builtInAiName()), ' needs a one-time download. Click ', b('Download (one time)'), ' below.');
-  else if (cfg?.provider === 'chrome') { el.append(b(builtInAiName()), " isn't available here. Choose another provider below."); el.classList.add('warn'); return; }
-  else { el.append('No AI set up yet. Choose one below to use Explain.'); el.classList.add('warn'); return; }
-  el.classList.remove('warn');
+    setStatusParts(el, 'ok', 'check', ['Using ', b(name), ` · model: ${model}`]);
+  } else if (state === 'available') setStatusParts(el, 'ok', 'check', ['Using ', b(builtInAiName()), ' · Free, runs on this computer']);
+  else if (state === 'downloading') setStatusParts(el, 'info', 'progress', [b(builtInAiName()), ' is getting ready (one-time download in progress).']);
+  else if (state === 'downloadable') setStatusParts(el, 'warn', 'download', [b(builtInAiName()), ' needs a one-time download. Click ', b('Download (one time)'), ' below.']);
+  else if (cfg?.provider === 'chrome') setStatusParts(el, 'err', 'cross', [b(builtInAiName()), " isn't available here. Choose another provider below."]);
+  else setStatusParts(el, 'warn', 'alert', ['No AI set up yet. Choose one below to use Explain.']);
 }
 
 async function init(): Promise<void> {

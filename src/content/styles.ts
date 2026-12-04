@@ -9,6 +9,7 @@ export const READER_CSS = `
   --ui-hover: rgba(15,23,42,.05); --ui-soft: #f4f4f6; --accent: #4f46e5; --accent-soft: rgba(79,70,229,.12);
   --ui-shadow: 0 18px 44px rgba(15,23,42,.14), 0 2px 6px rgba(15,23,42,.06);
   --bar: #111827; --bar-fg: #f9fafb; --bar-hover: rgba(255,255,255,.12);
+  --ok: #15803d; --info: #1d4ed8; --warn: #b45309; --err: #b91c1c;
   position: fixed; inset: 0; overflow-y: auto; outline: none;
   background: var(--bg); color: var(--fg);
 }
@@ -16,18 +17,21 @@ export const READER_CSS = `
   --bg: #f4ecd8; --fg: #3b2f1e; --muted: #66573f; --line: #e0d3b5; --link: #8a4b0f; --code: #ebe0c6;
   --ui-surface: #fbf6ea; --ui-fg: #3b2f1e; --ui-muted: #66573f; --ui-border: rgba(59,47,30,.12);
   --ui-hover: rgba(59,47,30,.06); --ui-soft: #f1e8d3; --accent: #9a5b13; --accent-soft: rgba(154,91,19,.13);
+  --ok: #166534; --info: #1e40af; --warn: #92400e; --err: #991b1b;
 }
 .lucid-scroller[data-theme="dark"] {
   --bg: #18191b; --fg: #dcdcdc; --muted: #9a9a9a; --line: #2e3033; --link: #8ab4f8; --code: #25272a;
   --ui-surface: #222327; --ui-fg: #ececf1; --ui-muted: #9ca3af; --ui-border: rgba(255,255,255,.1);
   --ui-hover: rgba(255,255,255,.07); --ui-soft: #2b2c31; --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.16);
   --ui-shadow: 0 18px 44px rgba(0,0,0,.5); --bar: #2d2e33; --bar-fg: #f4f4f5;
+  --ok: #4ade80; --info: #93c5fd; --warn: #fbbf24; --err: #fca5a5;
 }
 /* High contrast: black on white, strong outlines, underlined links. */
 .lucid-scroller[data-theme="contrast"] {
   --bg: #ffffff; --fg: #000000; --muted: #3a3a3a; --line: #000000; --link: #0b3fc0; --code: #f0f0f0;
   --ui-surface: #ffffff; --ui-fg: #000000; --ui-muted: #3a3a3a; --ui-border: rgba(0,0,0,.65);
   --ui-hover: rgba(0,0,0,.08); --ui-soft: #f2f2f2; --accent: #0b3fc0; --accent-soft: rgba(11,63,192,.14);
+  --ok: #0f5f2a; --info: #0b3fc0; --warn: #7a3d00; --err: #9b0c0c;
 }
 .lucid-scroller[data-theme="contrast"] .lucid-body a { text-decoration-thickness: 2px; }
 /* Low glare: dim, warm and softer than Dark, still well above 4.5:1. */
@@ -36,6 +40,7 @@ export const READER_CSS = `
   --ui-surface: #33312e; --ui-fg: #d1ccc0; --ui-muted: #a39d90; --ui-border: rgba(255,255,255,.1);
   --ui-hover: rgba(255,255,255,.06); --ui-soft: #3a3835; --accent: #c9a46a; --accent-soft: rgba(201,164,106,.16);
   --ui-shadow: 0 18px 44px rgba(0,0,0,.45); --bar: #3a3835; --bar-fg: #ece7db;
+  --ok: #4ade80; --info: #93c5fd; --warn: #fbbf24; --err: #fca5a5;
 }
 
 /* ---------- shared UI bits ---------- */
@@ -117,6 +122,7 @@ export const READER_CSS = `
 .lucid-panel .lucid-save-scopes button:hover { background: var(--accent); color: var(--bg); }
 .lucid-panel .lucid-link { all: unset; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; margin-top: 8px; display: inline-block; }
 .lucid-saved .lucid-link { margin-top: 0; display: inline; }
+.lucid-saved .lucid-ico { vertical-align: -3px; margin-right: 6px; }
 
 /* ---------- article ---------- */
 .lucid-article {
@@ -323,20 +329,29 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-ai-status { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ui-border); display: flex; flex-direction: column; gap: 3px; }
 .lucid-ai-status p { margin: 0; }
 .lucid-ai-title { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ui-fg); }
-.lucid-ai-icon { display: inline-flex; flex: none; }
-.lucid-ai-ok .lucid-ai-icon { color: #1f8a4c; }
-.lucid-ai-download .lucid-ai-icon, .lucid-ai-busy .lucid-ai-icon { color: var(--accent); }
-.lucid-ai-info .lucid-ai-icon { color: var(--ui-muted); }
 .lucid-ai-sub { font-size: 13px; color: var(--ui-muted); padding-left: 24px; }
 .lucid-ai-status .lucid-ai-link { all: unset; align-self: flex-start; margin: 2px 0 0 24px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; min-height: 0 !important; height: auto !important; font: 500 13px/1.4 var(--ui-font) !important; color: var(--accent) !important; cursor: pointer; }
 .lucid-ai-status .lucid-ai-link:hover, .lucid-ai-status .lucid-ai-link:focus-visible { text-decoration: underline; }
 .lucid-explain-card .lucid-link, .lucid-keypoints .lucid-link { padding: 0 !important; border: 0 !important; background: none !important; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
-.lucid-spin { animation: lucid-spin 1s linear infinite; }
 @keyframes lucid-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .lucid-spin { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lucid-ico .spin { animation: none; } }
 ::highlight(lucid-active) { background-color: color-mix(in srgb, var(--accent) 22%, transparent); }
 .lucid-muted { color: var(--ui-muted); }
-.lucid-error { color: #dc2626; }
+.lucid-error { color: var(--err); }
+/* Message types: green done, blue in progress or info, amber needs you, red failed.
+   Always an icon and words too, never colour alone. */
+.lucid-tone-ok { --tone: var(--ok); } .lucid-tone-info { --tone: var(--info); }
+.lucid-tone-warn { --tone: var(--warn); } .lucid-tone-err { --tone: var(--err); }
+.lucid-ico { display: inline-flex; flex: none; color: var(--tone, var(--ui-muted)); }
+.lucid-ico svg .g { stroke: var(--ui-surface); }
+.lucid-ico .spin { animation: lucid-spin 1s linear infinite; }
+.lucid-ai-status, .lucid-msg { border-color: color-mix(in srgb, var(--tone) 30%, var(--ui-border)) !important; background: color-mix(in srgb, var(--tone) 7%, var(--ui-surface)); }
+.lucid-msg { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; padding: 9px 12px; border-radius: 12px; border: 1px solid; font-size: 13.5px; line-height: 1.45; color: var(--ui-fg); }
+.lucid-msg .lucid-ico { margin-top: 1px; }
+.lucid-msg-text { flex: 1; min-width: 0; }
+.lucid-msg-actions { flex-basis: 100%; padding-left: 24px; display: flex; gap: 12px; }
+.lucid-msg .lucid-retry, .lucid-msg .lucid-link { all: unset; cursor: pointer; color: var(--accent) !important; font-weight: 600; font-size: 13px; padding: 0 !important; border: 0 !important; background: none !important; }
+.lucid-msg .lucid-retry:hover, .lucid-msg .lucid-link:hover { text-decoration: underline; }
 .lucid-ask-form { display: flex; gap: 8px; margin: 8px 0; }
 .lucid-ask-input { flex: 1; min-width: 0; }
 .lucid-ask-form button[type=submit], .lucid-note-save { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; }

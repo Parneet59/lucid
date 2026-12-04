@@ -5,10 +5,12 @@
   <title>Lucid options</title>
   <style>
     :root { --bg: #f6f6f8; --card: #fff; --fg: #1f2328; --muted: #6b7280; --border: rgba(15,23,42,.1);
-      --accent: #4f46e5; --accent-soft: rgba(79,70,229,.14); --hover: rgba(15,23,42,.05); color-scheme: light; }
+      --accent: #4f46e5; --accent-soft: rgba(79,70,229,.14); --hover: rgba(15,23,42,.05); color-scheme: light;
+      --ok: #15803d; --info: #1d4ed8; --warn: #b45309; --err: #b91c1c; }
     @media (prefers-color-scheme: dark) {
       :root { --bg: #18191c; --card: #222327; --fg: #ececf1; --muted: #9ca3af; --border: rgba(255,255,255,.12);
-        --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.18); --hover: rgba(255,255,255,.07); color-scheme: dark; }
+        --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.18); --hover: rgba(255,255,255,.07); color-scheme: dark;
+        --ok: #4ade80; --info: #93c5fd; --warn: #fbbf24; --err: #fca5a5; }
     }
     * { box-sizing: border-box; }
     body { font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 860px; margin: 0 auto;
@@ -30,10 +32,17 @@
     a { color: var(--accent); }
     .tts-key { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 2px 16px 16px; margin: 12px 0; }
     #status, #voice-status, #tts-status { margin-top: 12px; min-height: 1.2em; font-size: 13px; }
-    .ok { color: #16a34a; } .err { color: #dc2626; }
-    .current { margin: 12px 0 4px; padding: 10px 14px; border-radius: 10px; font-size: 14px; background: color-mix(in srgb, #4f46e5 8%, transparent); }
+    /* Message types: green done, blue in progress or info, amber needs you, red failed. Icon + words, never colour alone. */
+    .tone-ok { --tone: var(--ok); } .tone-info { --tone: var(--info); } .tone-warn { --tone: var(--warn); } .tone-err { --tone: var(--err); }
+    .msg { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border));
+      background: color-mix(in srgb, var(--tone) 7%, var(--card)); color: var(--fg); }
+    .msg .ico { display: inline-flex; flex: none; margin-top: 2px; color: var(--tone); }
+    .msg .ico svg .g { stroke: var(--card); }
+    .msg .ico .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .msg .ico .spin { animation: none; } }
+    .current { margin: 12px 0 4px; padding: 10px 14px; font-size: 14px; }
     .current:empty { display: none; }
-    .current.warn { background: color-mix(in srgb, #d97706 10%, transparent); }
     #general-status { margin-top: 12px; min-height: 1.2em; font-size: 13px; }
     input[type=range] { padding: 0; accent-color: var(--accent); border: 0; box-shadow: none !important; }
     output { color: var(--muted); font-weight: 400; margin-left: 6px; }

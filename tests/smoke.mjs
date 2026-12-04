@@ -557,8 +557,8 @@ try {
   const aiBlock = () => shadow(() => {
     const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
     const st = c?.querySelector('.lucid-ai-status');
-    return st && { state: st.dataset.state, title: st.querySelector('.lucid-ai-title')?.textContent, sub: st.querySelector('.lucid-ai-sub')?.textContent ?? null,
-      link: st.querySelector('.lucid-ai-link')?.textContent, buttons: st.querySelectorAll('button').length, icon: !!st.querySelector('.lucid-ai-icon svg'), composer: c.querySelector(':scope > .lucid-ask-form').hidden, card: c.textContent };
+    return st && { state: st.dataset.state, tone: st.dataset.tone, toneIcon: !!st.querySelector('.lucid-ico svg'), title: st.querySelector('.lucid-ai-title')?.textContent, sub: st.querySelector('.lucid-ai-sub')?.textContent ?? null,
+      link: st.querySelector('.lucid-ai-link')?.textContent, buttons: st.querySelectorAll('button').length, icon: !!st.querySelector('.lucid-ico svg'), composer: c.querySelector(':scope > .lucid-ask-form').hidden, card: c.textContent };
   });
   const firstBlock = await aiBlock();
   check(firstBlock && ['missing', 'unavailable', 'error'].includes(firstBlock.state) && firstBlock.icon && firstBlock.buttons === 1 && /Settings$/.test(firstBlock.link) && firstBlock.composer,
@@ -620,7 +620,7 @@ try {
     await fakeAi(state);
     await selectAndExplain();
     const b = await aiBlock();
-    check(b?.state === state && want.title.test(b.title) && want.sub.test(b.sub ?? '') && b.link === want.link && b.buttons === 1 && b.composer,
+    check(b?.state === state && b.tone === { downloadable: 'warn', unavailable: 'err', missing: 'err', error: 'err' }[state] && b.toneIcon && want.title.test(b.title) && want.sub.test(b.sub ?? '') && b.link === want.link && b.buttons === 1 && b.composer,
       `built-in AI ${state}: "${b?.title}" / "${b?.sub}" / ${b?.link}`);
     await page.screenshot({ path: `test-results/ai-state-${state}.png` });
     await page.keyboard.press('Escape');
@@ -638,7 +638,7 @@ try {
   await selectAndExplain();
   await page.waitForTimeout(250);
   const dl = await aiBlock();
-  check(dl?.state === 'downloading' && /Chrome built-in AI is getting ready/.test(dl.title) && /One-time download in progress · 45%\. Your answer will appear here\./.test(dl.sub ?? '') && dl.link === 'Change provider in Settings',
+  check(dl?.state === 'downloading' && dl.tone === 'info' && /Chrome built-in AI is getting ready/.test(dl.title) && /One-time download in progress · 45%\. Your answer will appear here\./.test(dl.sub ?? '') && dl.link === 'Change provider in Settings',
     `built-in AI downloading: shows progress (${JSON.stringify({ title: dl?.title, sub: dl?.sub })})`);
   await page.screenshot({ path: 'test-results/ai-state-downloading.png' });
   await page.waitForTimeout(3000);
@@ -650,7 +650,7 @@ try {
   await selectAndExplain();
   await page.waitForTimeout(400);
   const used = await aiBlock();
-  check(used?.state === 'in-use' && used.title === 'Using Chrome built-in AI' && used.sub === 'Runs on your device · No API key needed' && used.link === 'Change provider in Settings' && /From the built-in model\./.test(used.card),
+  check(used?.state === 'in-use' && used.tone === 'ok' && used.title === 'Using Chrome built-in AI' && used.sub === 'Runs on your device · No API key needed' && used.link === 'Change provider in Settings' && /From the built-in model\./.test(used.card),
     `built-in AI available: used straight away; "Using Chrome built-in AI" / "Runs on your device · No API key needed" / Change provider in Settings (${JSON.stringify({ title: used?.title, sub: used?.sub })})`);
   await page.screenshot({ path: 'test-results/ai-state-available.png' });
   await page.keyboard.press('Escape');
@@ -868,12 +868,14 @@ try {
   await page.waitForTimeout(2500);
   const failed = await shadow(() => {
     const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
-    return { err: c.querySelector('.lucid-error')?.textContent ?? '', retry: !!c.querySelector('.lucid-retry') };
+    const m = c.querySelector('.lucid-msg');
+    return { err: c.querySelector('.lucid-error')?.textContent ?? '', retry: !!c.querySelector('.lucid-retry'), tone: m?.dataset.tone, icon: !!m?.querySelector('.lucid-ico svg') };
   });
+  await page.screenshot({ path: 'test-results/msg-error-retry.png' });
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-retry')?.click());
   await page.waitForTimeout(800);
   const retried = await cardState();
-  check(failed.err.length > 0 && failed.retry && /It means the web is noisy/.test(retried?.text ?? ''), `an error offers Retry, which tries again (${JSON.stringify(failed)})`);
+  check(failed.err.length > 0 && failed.retry && failed.tone === 'err' && failed.icon && /It means the web is noisy/.test(retried?.text ?? ''), `an error offers Retry, which tries again (${JSON.stringify(failed)})`);
   await page.keyboard.press('Escape');
   // Translate: the original and the translation together; the language changes in the card and is remembered.
   await selectP(2, 0, 60);
@@ -1239,11 +1241,15 @@ try {
   await opts3.click('#test');
   await opts3.waitForTimeout(150);
   const dl1 = await opts3.textContent('#status');
+  const dl1Tone = await opts3.evaluate(() => ({ status: document.getElementById('status').dataset.tone, current: document.getElementById('ai-current').dataset.tone }));
+  await opts3.screenshot({ path: 'test-results/settings-downloading.png' });
   await opts3.waitForTimeout(600);
   const dl2 = await opts3.evaluate(() => ({ status: document.getElementById('status').textContent, btn: document.getElementById('test').textContent, current: document.getElementById('ai-current').textContent }));
+  const dl2Tone = await opts3.evaluate(() => ({ status: document.getElementById('status').dataset.tone, current: document.getElementById('ai-current').dataset.tone }));
+  await opts3.screenshot({ path: 'test-results/settings-ready.png' });
   const dlCfg = await sw.evaluate(async () => (await chrome.storage.local.get('explain')).explain);
   check(dl0.btn === 'Download (one time)' && /needs a one-time download\. Click Download \(one time\) below\./.test(dl0.current)
-    && /Downloading… 30%/.test(dl1) && /Chrome built-in AI is ready\. Explain will use it\./.test(dl2.status) && dl2.btn === 'Check it works' && /Using Chrome built-in AI/.test(dl2.current) && dlCfg?.provider === 'chrome',
+    && /Downloading… 30%/.test(dl1) && /Chrome built-in AI is ready\. Explain will use it\./.test(dl2.status) && dl2.btn === 'Check it works' && /Using Chrome built-in AI/.test(dl2.current) && dlCfg?.provider === 'chrome' && dl1Tone.status === 'info' && dl2Tone.status === 'ok' && dl2Tone.current === 'ok',
     `Settings starts the one-time download, shows progress, then says it's ready (${JSON.stringify({ dl0, dl1, dl2 })})`);
   await opts3.close();
   await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'anthropic', apiKey: 'sk-ant-test', model: 'claude-opus-5-5' } }));

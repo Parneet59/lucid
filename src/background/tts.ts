@@ -45,7 +45,7 @@ async function describe(provider: TtsProvider, res: Response): Promise<TtsError>
     const d = body?.error?.message ?? body?.detail?.message ?? body?.detail ?? body?.error ?? '';
     detail = (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 160);
   } catch { /* not JSON */ }
-  if (res.status === 401 || res.status === 403) return new TtsError(`${label} rejected the API key. Check it in Lucid options.`, true);
+  if (res.status === 401 || res.status === 403) return new TtsError(`${label} rejected the API key. Check it in Lucid Settings.`, true);
   if (res.status === 429) return new TtsError(`${label} says you're over the rate limit or out of credits.`);
   return new TtsError(`${label} voice failed (${res.status})${detail ? `: ${detail}` : ''}.`);
 }
@@ -53,9 +53,9 @@ async function describe(provider: TtsProvider, res: Response): Promise<TtsError>
 async function keyFor(provider: TtsProvider): Promise<string> {
   const key = (await loadTtsKeys())[provider];
   const label = TTS_INFO[provider].label;
-  if (!key) throw new TtsError(`Add your ${label} key in Lucid options to use this voice.`, true);
+  if (!key) throw new TtsError(`Add your ${label} key in Lucid Settings to use this voice.`, true);
   if (!(await chrome.permissions.contains({ origins: [TTS_ORIGINS[provider]] }))) {
-    throw new TtsError(`Lucid needs permission to reach ${label}. Save the key again in Lucid options.`, true);
+    throw new TtsError(`Lucid needs permission to reach ${label}. Save the key again in Lucid Settings.`, true);
   }
   return key;
 }

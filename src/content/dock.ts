@@ -2,6 +2,7 @@ import { h } from './dom';
 import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
 import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
+import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
 import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { guideLook, isRulerOn, setRuler } from './ruler';
@@ -202,6 +203,9 @@ const CSS = `
   background: #111827; color: #fff; font: 500 12px/1.35 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.25);
 }
 .msg[hidden] { display: none; }
+.msg { display: flex; align-items: flex-start; gap: 7px; }
+.msg .ico { display: inline-flex; flex: none; margin-top: -1px; color: #fca5a5; }
+.msg .ico svg .g { stroke: #111827; }
 @media (prefers-color-scheme: dark) {
   .dock { --surface: rgba(30,31,36,.86); --border: rgba(255,255,255,.1); --fg: #ececf1; --muted: #9ca3af;
     --hover: rgba(255,255,255,.08); --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.16); --shadow: 0 10px 30px rgba(0,0,0,.45); }
@@ -830,9 +834,12 @@ async function run(fn: () => void | Promise<unknown>): Promise<void> {
   render();
 }
 
+// Dock messages are problems (no article here, and so on): a red icon with the words.
 function say(text: string): void {
   hideTip();
-  msg.textContent = text;
+  const ico = h('span', { class: 'ico' });
+  ico.innerHTML = TONE_ICONS.alert; // fixed markup
+  msg.replaceChildren(ico, h('span', {}, text));
   msg.hidden = false;
   placeBeside(msg, dock);
   window.clearTimeout(msgTimer);

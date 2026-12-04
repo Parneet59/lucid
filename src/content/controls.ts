@@ -3,6 +3,7 @@ import {
   type FontFamily, type SaveScope, type Settings, type Theme, type Typography,
 } from '../shared/settings';
 import { h } from './dom';
+import { toneIcon } from './msg';
 import { isRulerOn, setRuler } from './ruler';
 import type { RulerSettings } from '../shared/settings';
 
@@ -195,7 +196,7 @@ export function buildControls(
       : sc === 'site' ? state.settings.siteRules[state.host]?.typography : state.settings.defaultTypography;
     const src = state.source && savedAt(state.source) && sameTypography(savedAt(state.source)!, state.typography) ? state.source : null;
     const savedLine = justSaved
-      ? h('p', { class: 'lucid-note lucid-saved', role: 'status' }, `Saved for ${label[justSaved]}.`)
+      ? h('p', { class: 'lucid-note lucid-saved lucid-tone-ok', role: 'status' }, toneIcon('check'), `Saved for ${label[justSaved]}.`)
       : src ? h('p', { class: 'lucid-note lucid-saved' }, `Saved for ${label[src]}. `,
         h('button', { type: 'button', class: 'lucid-link', 'data-forget': src, onclick: async () => {
           state.settings = await forgetTypography(src, state.host, state.pageKey);

@@ -41,11 +41,12 @@ export const anthropicProvider: Provider = {
 };
 
 function describeError(err: unknown): { error: string; needsKey?: boolean } {
-  if (err instanceof Anthropic.AuthenticationError) return { error: 'Your API key was rejected. Check it in Lucid options.', needsKey: true };
+  if (err instanceof Anthropic.AuthenticationError) return { error: 'Your API key was rejected. Check it in Lucid Settings.', needsKey: true };
   if (err instanceof Anthropic.PermissionDeniedError) return { error: "Your API key doesn't have access to this model." };
-  if (err instanceof Anthropic.NotFoundError) return { error: 'Model not found. Pick another in Lucid options.' };
+  if (err instanceof Anthropic.NotFoundError) return { error: 'Model not found. Pick another in Lucid Settings.' };
   if (err instanceof Anthropic.RateLimitError) return { error: 'Rate limited by Anthropic. Try again in a moment.' };
   if (err instanceof Anthropic.APIConnectionError) return { error: "Couldn't reach Anthropic. Check your connection." };
-  if (err instanceof Anthropic.APIError) return { error: `Anthropic error ${err.status ?? ''}: ${err.message}` };
+  if (err instanceof Anthropic.APIError && (err.status ?? 0) >= 500) return { error: 'Claude is busy right now. Try again in a moment.' };
+  if (err instanceof Anthropic.APIError) return { error: `Claude couldn't answer (error ${err.status ?? 'unknown'}). Try again.` };
   return { error: String((err as Error)?.message ?? err) };
 }
