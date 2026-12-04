@@ -721,10 +721,10 @@ try {
     await page.keyboard.press('Escape');
     return card;
   };
-  check(/go beyond paraphrasing/.test(apiRequest.body.system) && /## In simple terms/.test(apiRequest.body.system) && /## Example/.test(apiRequest.body.system) && /## Key terms/.test(apiRequest.body.system) && /## In context/.test(apiRequest.body.system),
-    'Explain asks for plain meaning, an example, key terms and the link to the paragraph, where they help');
+  check(/Explain only what the reader needs/.test(apiRequest.body.system) && !/## /.test(apiRequest.body.system) && /No headings/.test(apiRequest.body.system) && /answer in one or two sentences, under 45 words|keep your answer under \d+ words/.test(apiRequest.body.messages[0].content),
+    'Explain asks for only what the reader needs, with no fixed sections, and a length in proportion to the selection');
   const simp = await runAction('s');
-  check(simp?.action === 'simplify' && /Don't just swap hard words for synonyms/.test(apiRequest.body.system) && /shorter|Split long sentences/.test(apiRequest.body.system) && simp.text.length > 0, `s simplifies the selection (${simp?.title})`);
+  check(simp?.action === 'simplify' && /Restructure, don't just swap words/.test(apiRequest.body.system) && /about as long as the original/.test(apiRequest.body.system) && simp.text.length > 0, `s simplifies the selection (${simp?.title})`);
   await sw.evaluate(() => chrome.storage.local.set({ translateTo: 'French' }));
   const tr = await runAction('t');
   check(tr?.action === 'translate' && /into French/.test(apiRequest.body.messages[0].content), `t translates into the language from Options (${tr?.title})`);
@@ -801,7 +801,7 @@ try {
   await page.keyboard.press('d');
   await page.waitForTimeout(800);
   const defCard = await cardState();
-  check(defCard?.action === 'define' && defCard.title === 'Define' && /as it is used here/.test(apiRequest.body.system) && /Section: The problem/.test(apiRequest.body.messages[0].content),
+  check(defCard?.action === 'define' && defCard.title === 'Define' && /what it means as used here/.test(apiRequest.body.system) && /Section: The problem/.test(apiRequest.body.messages[0].content),
     `Define gives the meaning in context, with the section it sits in (${defCard?.title})`);
   await page.keyboard.press('Escape');
   await shadow(() => {
@@ -818,7 +818,7 @@ try {
   await page.keyboard.press('u');
   await page.waitForTimeout(800);
   const sum = await cardState();
-  check(sum?.action === 'summarize' && /## Main idea/.test(apiRequest.body.system) && sum.text.length > 0, `Summarize gives the main idea of a long passage (${sum?.title})`);
+  check(sum?.action === 'summarize' && /main idea of the selected passage in one sentence/.test(apiRequest.body.system) && sum.text.length > 0, `Summarize gives the main idea of a long passage (${sum?.title})`);
   await page.keyboard.press('Escape');
   // Tiny selections don't bring up the toolbar.
   await selectP(2, 0, 1);
@@ -835,7 +835,7 @@ try {
     const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
     return { chips: [...c.querySelectorAll('.lucid-chip')].map((b) => b.textContent), input: c.querySelector('.lucid-ask-input')?.placeholder, active: CSS.highlights?.has('lucid-active') };
   });
-  check(chat1.chips.includes('Give another example') && chat1.input === 'Ask a follow-up question…' && chat1.active,
+  check(chat1.chips.includes('Go deeper') && chat1.input === 'Ask a follow-up question…' && chat1.active,
     `Explain's card offers suggestions and a follow-up box, and keeps the selection marked (${JSON.stringify(chat1)})`);
   await shadow(() => {
     const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');

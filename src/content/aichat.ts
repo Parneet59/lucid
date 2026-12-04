@@ -12,13 +12,14 @@ export const AI_LABEL: Record<AiAction, string> = {
   explain: 'Explain', define: 'Define', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Summary',
 };
 
-// A few next steps after the first answer. Typing your own works too.
+// A few next steps after the first answer, for when the reader wants more.
+// The first answer stays short; going deeper is the reader's choice.
 const CHIPS: Partial<Record<AiAction, string[]>> = {
-  explain: ['Give another example', 'Break it down further', 'How does this fit the article?'],
-  define: ['Use it in a sentence', 'Why is it used here?'],
-  simplify: ['Make it even simpler', 'What is the main point?'],
-  summarize: ['What is the evidence?', 'Why does it matter?'],
-  translate: ['Explain the meaning', 'Translate more literally'],
+  explain: ['Explain more simply', 'Go deeper', 'Give an example'],
+  define: ['Use it in a sentence'],
+  simplify: ['Make it even simpler'],
+  summarize: ['Why does it matter?'],
+  translate: ['Explain the meaning'],
 };
 
 export interface ChatSeed {
