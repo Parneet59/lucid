@@ -494,7 +494,7 @@ function allItems(): Item[] {
       run: async () => { if (isOpen()) toggleSide(); else await togglePagePanel(); } },
     { key: 'aa', name: 'Text settings & presets', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
       run: () => toggleTypography() },
-    { key: 'settings', name: 'Settings', hint: 'AI keys, voices, translate', icon: ICONS.settings, on: () => !settingsBox.hidden,
+    { key: 'settings', name: 'Settings', hint: 'AI, voices, translate', icon: ICONS.settings, on: () => !settingsBox.hidden,
       run: () => toggleSettings() },
   ];
 }

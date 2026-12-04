@@ -1,5 +1,6 @@
 import type { Provider } from './index';
 import { conversation, systemFor } from './index';
+import { browserName, builtInAiName } from '../../shared/explain';
 
 // Chrome's built-in AI (the Prompt API, Gemini Nano on the device). No key, and
 // nothing leaves the computer. Works in the extension's service worker.
@@ -14,14 +15,14 @@ class ChromeAiError extends Error {}
 
 function api(): LmStatic {
   const lm = (globalThis as unknown as { LanguageModel?: LmStatic }).LanguageModel;
-  if (!lm) throw new ChromeAiError("Chrome's built-in AI isn't available in this browser. It needs desktop Chrome 138 or newer. Pick another provider in Lucid options.");
+  if (!lm) throw new ChromeAiError(`This browser doesn't have built-in AI. Choose another AI in Lucid Settings.`);
   return lm;
 }
 
 async function ready(): Promise<LmStatic> {
   const lm = api();
   const a = await lm.availability();
-  if (a === 'unavailable') throw new ChromeAiError("Chrome's built-in AI can't run on this device (it needs enough memory and disk space). Pick another provider in Lucid options.");
+  if (a === 'unavailable') throw new ChromeAiError(`${browserName()}'s built-in AI can't run on this device. It needs more memory or free disk space. Choose another AI in Lucid Settings.`);
   return lm;
 }
 
@@ -48,7 +49,7 @@ export const chromeAiProvider: Provider = {
     if (err instanceof ChromeAiError) return { error: err.message, needsKey: true };
     const msg = String((err as Error)?.message ?? err);
     if ((err as Error)?.name === 'NotAllowedError') return { error: "Chrome hasn't downloaded its built-in model yet. Open Lucid settings and press Test to start the download.", needsKey: true };
-    if (/quota|too large|context/i.test(msg)) return { error: "That's too much text for Chrome's built-in model. Try a shorter selection, or a cloud provider." };
-    return { error: `Chrome's built-in AI: ${msg}` };
+    if (/quota|too large|context/i.test(msg)) return { error: "That's too much text for the built-in AI. Try a shorter selection." };
+    return { error: `${builtInAiName()}: ${msg}` };
   },
 };

@@ -4,7 +4,7 @@
 import type { ExplainEvent } from '../shared/explain';
 import { scrollBehavior } from './motion';
 import { h } from './dom';
-import { aiSetup, aiStatus } from './aisetup';
+import { aiSetup, aiStatus, openSettings } from './aisetup';
 import { readingBlocks } from './aids';
 import { articleKey, flash } from './nav';
 
@@ -104,8 +104,11 @@ export class KeyPoints {
         void save(entry);
       } else if (e.type === 'error') {
         this.list.replaceChildren(h('p', { class: 'lucid-error' }, e.error));
-        // No AI yet: set one up right here, then summarize.
-        if (e.needsKey) void aiStatus().then(({ builtIn }) => this.list.replaceChildren(aiSetup(builtIn, () => this.generate())));
+        // No AI ready: the short built-in AI notice. A key that stopped working: Settings.
+        if (e.needsKey) void aiStatus().then(({ ready, builtIn }) => {
+          if (ready) this.list.append(h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Open Settings'));
+          else this.list.replaceChildren(aiSetup(builtIn, () => this.generate()));
+        });
         port.disconnect();
         this.port = null;
       }

@@ -1,7 +1,7 @@
 import { initVoices } from './voices';
 import { initGeneral } from './general';
 import { initDockTools } from './docktools';
-import { LANGUAGES, PROVIDERS, baseUrlOf, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
+import { LANGUAGES, PROVIDERS, baseUrlOf, builtInAiName, hasBuiltInAi, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 import { requestOrigins } from './permissions';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -32,7 +32,8 @@ function fillProvider(provider: ProviderId, cfg?: ExplainConfig | null): void {
   const listed = info.models.map((m) => new Option(m.label, m.id));
   if (info.models.length && provider !== 'chrome') listed.push(new Option('Other model…', OTHER));
   modelSel.replaceChildren(...listed);
-  modelSel.hidden = !info.models.length;
+  modelSel.hidden = !info.models.length || provider === 'chrome';
+  $('model-label').hidden = modelSel.hidden && provider !== 'custom';
   const want = cfg?.provider === provider ? cfg.model : undefined;
   if (want && !info.models.some((m) => m.id === want) && info.models.length) { modelSel.value = OTHER; modelName.value = want; }
   else { modelSel.value = want ?? info.defaultModel; modelName.value = provider === 'custom' ? want ?? '' : ''; }
@@ -71,19 +72,40 @@ async function allow(cfg: ExplainConfig): Promise<boolean> {
   return false;
 }
 
+type Lm = { availability(): Promise<string> };
+const builtInState = async (): Promise<string> => {
+  try { return (await (globalThis as unknown as { LanguageModel?: Lm }).LanguageModel?.availability()) ?? 'unavailable'; } catch { return 'unavailable'; }
+};
+
+// "Using Chrome built-in AI · Free, on this device": which AI answers right now.
+async function showCurrent(): Promise<void> {
+  const el = $('ai-current');
+  const cfg = await loadExplainConfig();
+  const state = hasBuiltInAi() ? await builtInState() : 'unavailable';
+  el.replaceChildren();
+  const b = (t: string) => Object.assign(document.createElement('b'), { textContent: t });
+  if (cfg && cfg.provider !== 'chrome') {
+    const info = providerInfo(cfg.provider);
+    const name = info.label.replace(/ · .*$/, '');
+    const model = info.models.find((m) => m.id === cfg.model)?.label.replace(/ \(.*\)$/, '') ?? cfg.model;
+    el.append('Using ', b(name), ` · model: ${model}`);
+  } else if (state === 'available') el.append('Using ', b(builtInAiName()), ' · Free, runs on this computer');
+  else if (state === 'downloadable' || state === 'downloading') el.append(b(builtInAiName()), state === 'downloading' ? ' is downloading.' : ' downloads once, the first time you use Explain.');
+  else { el.append('No AI set up yet. Choose one below to use Explain.'); el.classList.add('warn'); return; }
+  el.classList.remove('warn');
+}
+
 async function init(): Promise<void> {
-  providerSel.replaceChildren(...PROVIDERS.map((p) => new Option(p.label, p.id)));
-  // A service started from the AI card that needs Chrome's OK arrives here filled in.
-  const draft = (await chrome.storage.session.get('aiDraft').catch(() => ({})) as { aiDraft?: ExplainConfig }).aiDraft;
-  if (draft) await chrome.storage.session.remove('aiDraft').catch(() => {});
-  const cfg = draft ?? await loadExplainConfig();
-  providerSel.value = cfg?.provider ?? PROVIDERS[0].id;
+  // The built-in option appears only when this browser has a built-in AI that can run here.
+  const builtIn = hasBuiltInAi() && (await builtInState()) !== 'unavailable';
+  const cfg0 = await loadExplainConfig();
+  const shown = PROVIDERS.filter((p) => p.id !== 'chrome' || builtIn || cfg0?.provider === 'chrome');
+  providerSel.replaceChildren(...shown.map((p) => new Option(p.label, p.id)));
+  const cfg = cfg0;
+  providerSel.value = cfg?.provider ?? shown[0].id;
   fillProvider(providerSel.value as ProviderId, cfg);
   keyInput.value = cfg?.apiKey ?? '';
-  if (draft) {
-    status('Almost done. Click Save, then let Chrome allow Lucid to reach this address.');
-    providerSel.scrollIntoView({ block: 'center' });
-  } else if (!cfg) status('No AI provider set up yet.', false);
+  await showCurrent();
 }
 
 providerSel.addEventListener('change', () => { keyInput.value = ''; fillProvider(providerSel.value as ProviderId); status(''); });
@@ -96,6 +118,7 @@ $('save').addEventListener('click', async () => {
   if (!(await allow(cfg))) return;
   await saveExplainConfig(cfg);
   status('Saved.');
+  void showCurrent();
 });
 
 $('test').addEventListener('click', async () => {
@@ -103,9 +126,9 @@ $('test').addEventListener('click', async () => {
   const why = missing(cfg);
   if (why) return status(why, false);
   if (!(await allow(cfg))) return;
-  status(cfg.provider === 'chrome' ? 'Checking (the first time, Chrome may download its model)…' : 'Testing…');
+  status(cfg.provider === 'chrome' ? 'Checking. The first time, this downloads the built-in AI, which can take a few minutes…' : 'Testing…');
   const res = await chrome.runtime.sendMessage({ type: 'lucid:testKey', cfg });
-  if (res?.ok) status(cfg.provider === 'chrome' ? "Chrome's built-in AI is ready." : 'It works with this model.');
+  if (res?.ok) { status(cfg.provider === 'chrome' ? `${builtInAiName()} is ready.` : 'It works with this model.'); void showCurrent(); }
   else status(res?.error ?? 'Test failed.', false);
 });
 
@@ -113,6 +136,7 @@ $('clear').addEventListener('click', async () => {
   await saveExplainConfig(null);
   keyInput.value = '';
   status('AI settings removed.');
+  void showCurrent();
 });
 
 async function initLang(): Promise<void> {

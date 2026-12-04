@@ -1,5 +1,17 @@
 // Explain-selection config: bring your own API key, stored only in this browser.
 
+// Which browser this is, for naming its built-in AI. (Whether it has one is
+// checked separately, by looking for the API itself, never by the name.)
+export function browserName(): string {
+  const nav = globalThis.navigator as (Navigator & { userAgentData?: { brands?: { brand: string }[] } }) | undefined;
+  const brands = nav?.userAgentData?.brands?.map((b) => b.brand) ?? [];
+  if (brands.includes('Microsoft Edge') || /\bEdg\//.test(nav?.userAgent ?? '')) return 'Edge';
+  return 'Chrome';
+}
+export const builtInAiName = () => `${browserName()} built-in AI`;
+// Does this browser have a built-in AI at all?
+export const hasBuiltInAi = () => 'LanguageModel' in globalThis;
+
 export type ProviderId = 'anthropic' | 'openai' | 'gemini' | 'chrome' | 'custom';
 
 export interface ExplainConfig {
@@ -23,8 +35,18 @@ export interface ProviderInfo {
 
 export const PROVIDERS: ProviderInfo[] = [
   {
+    id: 'chrome',
+    label: `${builtInAiName()} (Free, no key needed)`,
+    key: 'none',
+    keyHint: '',
+    keyUrl: 'https://developer.chrome.com/docs/ai/get-started',
+    note: `Free and private. It runs on this computer, so there's no key and your text isn't sent anywhere. ${browserName()} downloads it once, the first time you use it. Answers are shorter and simpler than the cloud services give.`,
+    models: [{ id: 'gemini-nano', label: 'Built-in model (on this device)' }],
+    defaultModel: 'gemini-nano',
+  },
+  {
     id: 'anthropic',
-    label: 'Claude (Anthropic)',
+    label: 'Claude (Anthropic) · your own API key',
     key: 'required',
     keyHint: 'sk-ant-…',
     keyUrl: 'https://console.anthropic.com/settings/keys',
@@ -38,7 +60,7 @@ export const PROVIDERS: ProviderInfo[] = [
   },
   {
     id: 'openai',
-    label: 'OpenAI (ChatGPT models)',
+    label: 'OpenAI (ChatGPT models) · your own API key',
     key: 'required',
     keyHint: 'sk-…',
     keyUrl: 'https://platform.openai.com/api-keys',
@@ -53,7 +75,7 @@ export const PROVIDERS: ProviderInfo[] = [
   },
   {
     id: 'gemini',
-    label: 'Google Gemini',
+    label: 'Google Gemini · your own API key',
     key: 'required',
     keyHint: 'AIza…',
     keyUrl: 'https://aistudio.google.com/app/apikey',
@@ -67,18 +89,8 @@ export const PROVIDERS: ProviderInfo[] = [
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
   },
   {
-    id: 'chrome',
-    label: "Chrome's built-in AI (no key)",
-    key: 'none',
-    keyHint: '',
-    keyUrl: 'https://developer.chrome.com/docs/ai/get-started',
-    note: 'Free and private: runs Gemini Nano on this computer. Needs a recent desktop Chrome and a capable device; Chrome downloads the model the first time. Answers are simpler than the cloud models.',
-    models: [{ id: 'gemini-nano', label: 'Gemini Nano (on this device)' }],
-    defaultModel: 'gemini-nano',
-  },
-  {
     id: 'custom',
-    label: 'Other (OpenAI-compatible)',
+    label: 'Other OpenAI-compatible service · your own server or key',
     key: 'optional',
     keyHint: 'Key, if the service needs one',
     keyUrl: '',

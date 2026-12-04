@@ -31,6 +31,9 @@
     .tts-key { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 2px 16px 16px; margin: 12px 0; }
     #status, #voice-status, #tts-status { margin-top: 12px; min-height: 1.2em; font-size: 13px; }
     .ok { color: #16a34a; } .err { color: #dc2626; }
+    .current { margin: 12px 0 4px; padding: 10px 14px; border-radius: 10px; font-size: 14px; background: color-mix(in srgb, #4f46e5 8%, transparent); }
+    .current:empty { display: none; }
+    .current.warn { background: color-mix(in srgb, #d97706 10%, transparent); }
     #general-status { margin-top: 12px; min-height: 1.2em; font-size: 13px; }
     input[type=range] { padding: 0; accent-color: var(--accent); border: 0; box-shadow: none !important; }
     output { color: var(--muted); font-weight: 400; margin-left: 6px; }
@@ -80,7 +83,7 @@
   <h1>Lucid settings</h1>
   <div class="layout">
     <nav class="side" aria-label="Settings sections">
-      <button type="button" data-pane="ai">AI keys</button>
+      <button type="button" data-pane="ai">AI</button>
       <button type="button" data-pane="voice">Voice</button>
       <button type="button" data-pane="lang">Language</button>
       <button type="button" data-pane="reading">Reading defaults</button>
@@ -90,9 +93,10 @@
     <main class="panes">
     <section class="pane" id="pane-ai">
   <h2>AI on selected text</h2>
-  <p class="note">Select text in reading view to use <b>Explain</b> (e), <b>Simplify</b> (s), <b>Ask</b> (a), <b>Translate</b> (t) and, on a long passage, <b>Summarize</b> (u). Pick the AI that answers: a cloud provider with your own key (you pay the provider), Chrome's built-in AI (free, no key), or any other OpenAI-compatible service.</p>
+  <p class="note">Select text to use <b>Explain</b>, <b>Simplify</b>, <b>Ask</b>, <b>Translate</b> and, on a long passage, <b>Summarize</b>.</p>
+  <div id="ai-current" class="current" role="status"></div>
 
-  <label for="provider">Provider</label>
+  <label for="provider">Choose your AI</label>
   <select id="provider"></select>
   <p class="note" id="provider-note"></p>
 
@@ -108,7 +112,7 @@
     <p class="note"><span id="key-get">Get a key: <a id="key-link" target="_blank" rel="noopener">provider console</a>. </span>The key is stored in this browser's extension storage, unencrypted, and is sent only to the provider. It is not synced.</p>
   </div>
 
-  <label for="model">Model</label>
+  <label for="model" id="model-label">Model</label>
   <select id="model"></select>
   <input id="model-name" type="text" autocomplete="off" spellcheck="false" placeholder="Model name, e.g. mistral-small-latest" hidden />
 

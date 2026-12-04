@@ -3,9 +3,9 @@
 // after it, the reader can keep asking about the same selection without
 // selecting it again. Ask is the same card, starting with an empty question.
 import type { AiAction, AiTurn, ExplainEvent, ExplainRequest } from '../shared/explain';
-import { LANGUAGES, loadTranslateTo, saveTranslateTo } from '../shared/explain';
+import { LANGUAGES, builtInAiName, loadTranslateTo, saveTranslateTo } from '../shared/explain';
 import { h } from './dom';
-import { aiSetup, aiStatus } from './aisetup';
+import { aiSetup, aiStatus, aiVia, openSettings } from './aisetup';
 
 export const AI_LABEL: Record<AiAction, string> = {
   explain: 'Explain', define: 'Define', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Summary',
@@ -105,12 +105,18 @@ export class AiChat {
   }
 
   // Explain and the rest answer straight away; Ask waits for the question.
-  // With no AI set up yet, the card first offers a way to set one up.
+  // Chrome's built-in AI is used on its own when it's ready; a quiet line says which AI answers.
   start(): void {
-    void aiStatus().then(({ ready, builtIn }) => {
-      if (ready) { this.begin(); return; }
-      this.showSetup(builtIn);
+    void aiStatus().then((st) => {
+      if (st.ready) { this.showVia(st.using, st.onDevice); this.begin(); return; }
+      this.showSetup(st.builtIn);
     });
+  }
+
+  private showVia(name?: string, onDevice?: boolean): void {
+    if (!name) return;
+    this.el.querySelector('.lucid-ai-via')?.remove();
+    this.el.append(aiVia(name, onDevice));
   }
 
   private begin(): void {
@@ -123,14 +129,14 @@ export class AiChat {
     this.request();
   }
 
-  // The setup panel sits in the card until an AI is connected, then the card carries on.
+  // No AI ready: a short notice in the card (download Chrome's AI, or go to Settings).
   private showSetup(builtIn: Parameters<typeof aiSetup>[0], retry?: () => void): void {
     this.form.hidden = true;
     this.chips.hidden = true;
     const panel = aiSetup(builtIn, (label) => {
       panel.remove();
       this.form.hidden = false;
-      this.thread.append(h('p', { class: 'lucid-muted lucid-setup-done' }, `Connected to ${label}. You can change this in Settings.`));
+      this.showVia(label, label === builtInAiName());
       if (retry) retry(); else this.begin();
     });
     this.thread.append(panel);
@@ -224,10 +230,10 @@ export class AiChat {
   private fail(answer: HTMLElement, req: ExplainRequest, msg: string, needsKey?: boolean): void {
     answer.replaceChildren(h('span', { class: 'lucid-error' }, msg));
     if (needsKey) {
-      // No AI (or a key that stopped working): offer setup right here, then try again.
+      // No AI ready: the short notice, then try again. A key that stopped working: Settings.
       void aiStatus().then(({ ready, builtIn }) => {
-        if (ready && !/key|permission/i.test(msg)) {
-          answer.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open settings'));
+        if (ready) {
+          answer.append(' ', h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Open Settings'));
           return;
         }
         answer.remove();

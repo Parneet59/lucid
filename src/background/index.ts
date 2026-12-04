@@ -1,9 +1,9 @@
 import { sendToTab } from '../shared/inject';
 import { syncAutoOpenScripts } from '../shared/autoopen';
 import { onSettingsChanged } from '../shared/settings';
-import { loadExplainConfig, loadTranslateTo, type ExplainEvent, type ExplainRequest } from '../shared/explain';
+import { loadTranslateTo, type ExplainEvent, type ExplainRequest } from '../shared/explain';
 import { getProvider } from './providers';
-import { builtInState, handleSetupPort, saveBuiltIn } from './aisetup';
+import { activeConfig, builtInState, handleSetupPort, saveBuiltIn } from './aisetup';
 import { elevenLabsVoices, handleOffscreenEvent, handleTtsPort, synth } from './tts';
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
@@ -89,9 +89,9 @@ chrome.runtime.onConnect.addListener((port) => {
   const send = (e: ExplainEvent) => { if (!closed) port.postMessage(e); };
 
   port.onMessage.addListener(async (req: ExplainRequest) => {
-    const cfg = await loadExplainConfig();
+    const cfg = await activeConfig();
     if (!cfg) {
-      send({ type: 'error', error: 'Choose an AI provider in Lucid options (Claude, OpenAI, Gemini, Chrome\'s built-in AI or another service) to use Explain, Simplify, Ask, Translate and Summary.', needsKey: true });
+      send({ type: 'error', error: 'Choose an AI in Lucid Settings to use Explain, Simplify, Ask, Translate and Summary.', needsKey: true });
       return;
     }
     if (req.action === 'translate') req.language = typeof req.language === 'string' && req.language.trim() ? req.language.trim().slice(0, 60) : await loadTranslateTo();

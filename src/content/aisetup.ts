@@ -1,114 +1,53 @@
-// The first time someone uses an AI feature with no AI set up, this shows in
-// the card instead of an error: use the browser's built-in AI (no setup, when
-// the browser has it), or connect your own key right here. Either way, the
-// answer they asked for comes straight after.
+// When no AI is ready yet. There's no setup screen: Chrome's built-in AI is
+// used on its own when it's ready. If Chrome still has to download it, the card
+// asks once, in a line or two; if this device can't run it, it points to Settings.
 import type { BuiltInState, SetupEvent, SetupRequest } from '../background/aisetup';
-import { providerInfo } from '../shared/explain';
+import { browserName, builtInAiName } from '../shared/explain';
 import { h } from './dom';
 
-type KeyProvider = 'anthropic' | 'openai' | 'gemini' | 'custom';
-// Every service you can connect with a key. (The browser's own AI is the option above.)
-const KEY_PROVIDERS: { id: KeyProvider; name: string; option: string; company?: string }[] = [
-  { id: 'anthropic', name: 'Claude', option: 'Claude (Anthropic)', company: 'Anthropic' },
-  { id: 'openai', name: 'ChatGPT', option: 'ChatGPT (OpenAI)', company: 'OpenAI' },
-  { id: 'gemini', name: 'Gemini', option: 'Gemini (Google)', company: 'Google' },
-  { id: 'custom', name: 'your service', option: 'Other (OpenRouter, Groq, Ollama…)' },
-];
+export interface AiStatus { ready: boolean; builtIn: BuiltInState; using?: string; onDevice?: boolean }
 
-// Is an AI ready? If not, what can the browser offer?
-export function aiStatus(): Promise<{ ready: boolean; builtIn: BuiltInState }> {
+// Is an AI ready (the one chosen in Settings, or Chrome's built-in AI)?
+export function aiStatus(): Promise<AiStatus> {
   return new Promise((resolve) => {
     const port = chrome.runtime.connect({ name: 'lucid-ai-setup' });
     port.onMessage.addListener((e: SetupEvent) => {
-      if (e.type === 'status') { port.disconnect(); resolve({ ready: e.ready, builtIn: e.builtIn }); }
+      if (e.type === 'status') { port.disconnect(); resolve({ ready: e.ready, builtIn: e.builtIn, using: e.using, onDevice: e.onDevice }); }
     });
     port.postMessage({ type: 'status' } satisfies SetupRequest);
   });
 }
 
-// The setup panel. onReady runs once an AI is connected; the caller then asks again.
+export const openSettings = () => void chrome.runtime.sendMessage({ type: 'lucid:openOptions' });
+
+// "Using Chrome built-in AI · on your device · Change": a quiet line under an answer.
+export function aiVia(name: string, onDevice?: boolean): HTMLElement {
+  return h('p', { class: 'lucid-ai-via' },
+    h('span', { class: 'lucid-ai-dot', 'aria-hidden': 'true' }),
+    `Using ${name}${onDevice ? ' · on your device' : ''} · `,
+    h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Change'));
+}
+
+// The short inline notice. onReady runs once the built-in AI is downloaded.
 export function aiSetup(builtIn: BuiltInState, onReady: (label: string) => void): HTMLElement {
-  const hasBuiltIn = builtIn !== 'unavailable';
+  const settings = (label: string) => h('button', { type: 'button', class: 'lucid-link lucid-setup-alt', 'data-setup': 'settings', onclick: openSettings }, label);
   const el = h('div', { class: 'lucid-setup', 'data-builtin': builtIn });
-
-  // --- Option 2: your own key, pasted right here ---
-  let provider: KeyProvider = 'anthropic';
-  const field = (label: string, input: HTMLElement, ...after: Node[]) =>
-    h('label', { class: 'lucid-setup-field' }, h('span', { class: 'lucid-setup-label' }, label), input, ...after);
-  const select = h('select', { class: 'lucid-input lucid-setup-input', 'data-setup': 'provider' }) as HTMLSelectElement;
-  select.append(...KEY_PROVIDERS.map((p) => new Option(p.option, p.id)));
-  const baseUrl = h('input', { type: 'url', class: 'lucid-input lucid-setup-input', 'data-setup': 'base-url', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://openrouter.ai/api/v1' }) as HTMLInputElement;
-  const model = h('input', { type: 'text', class: 'lucid-input lucid-setup-input', 'data-setup': 'model', autocomplete: 'off', spellcheck: 'false', placeholder: 'e.g. llama3.2' }) as HTMLInputElement;
-  const customFields = h('div', { class: 'lucid-setup-custom', hidden: true },
-    h('p', { class: 'lucid-muted lucid-setup-small' }, 'Any service that works with the OpenAI API, including a model running on your computer.'),
-    field('Server address', baseUrl),
-    field('Model name', model));
-  const input = h('input', { type: 'password', class: 'lucid-input lucid-setup-input', 'data-setup': 'key', autocomplete: 'off', spellcheck: 'false' }) as HTMLInputElement;
-  const keyLabel = h('span', { class: 'lucid-setup-label' });
-  const link = h('a', { class: 'lucid-setup-link', target: '_blank', rel: 'noopener noreferrer' });
-  const help = h('p', { class: 'lucid-muted lucid-setup-small' });
-  const err = h('p', { class: 'lucid-error lucid-setup-err', role: 'alert', hidden: true });
-  const connect = h('button', { type: 'submit', class: 'lucid-setup-primary lucid-setup-wide', 'data-setup': 'connect' }, 'Connect and test') as HTMLButtonElement;
-  const pick = (id: KeyProvider) => {
-    provider = id;
-    const info = providerInfo(id);
-    const p = KEY_PROVIDERS.find((x) => x.id === id)!;
-    const custom = id === 'custom';
-    customFields.hidden = !custom;
-    keyLabel.textContent = custom ? 'API key (if the service needs one)' : 'API key';
-    input.placeholder = custom ? 'Paste your key' : `Paste your key (${info.keyHint})`;
-    help.replaceChildren(...(info.keyUrl && p.company
-      ? ["Don't have one? ", Object.assign(link, { href: info.keyUrl, textContent: `Get a key from ${p.company} ↗` })]
-      : ["Find it in your service's account or developer settings."]));
-    err.hidden = true;
-  };
-  select.addEventListener('change', () => { pick(select.value as KeyProvider); input.value = ''; });
-  const form = h('form', { class: 'lucid-setup-form' },
-    field('AI service', select),
-    customFields,
-    h('label', { class: 'lucid-setup-field' }, keyLabel, input),
-    help,
-    err,
-    connect,
-    h('p', { class: 'lucid-muted lucid-setup-small' }, 'Your key is saved only in this browser. Usage and billing are handled by your AI service.'),
-  ) as HTMLFormElement;
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    void connectKey({ type: 'connect', provider, apiKey: input.value, baseUrl: baseUrl.value, model: model.value }, connect, err, onReady);
-  });
-  pick('anthropic');
-
-  // Browser can't run built-in AI: the form is all there is.
-  if (!hasBuiltIn) {
+  if (builtIn === 'unavailable') {
     el.append(
-      h('h4', { class: 'lucid-ai-h' }, 'Connect an AI service'),
-      h('p', { class: 'lucid-muted' }, 'To get answers, connect an AI service you use, like Claude, ChatGPT or Gemini.'),
-      form,
+      h('p', {}, `${browserName()}'s built-in AI isn't available here. To use Explain, choose an AI in Settings.`),
+      h('div', { class: 'lucid-setup-actions' }, settings('Open Settings')),
     );
     return el;
   }
-
-  // Built-in AI needs a one-time download: ask now, in the moment, and say what it means.
-  const needsDownload = builtIn !== 'available';
   const status = h('p', { class: 'lucid-setup-status', role: 'status' });
-  const btn = h('button', { type: 'button', class: 'lucid-setup-primary', 'data-setup': 'builtin' }, needsDownload ? 'Download' : 'Use it') as HTMLButtonElement;
+  const btn = h('button', { type: 'button', class: 'lucid-setup-primary', 'data-setup': 'builtin' }, 'Download') as HTMLButtonElement;
   btn.addEventListener('click', () => void useBuiltIn(btn, status, onReady));
-  const keyBody = h('div', { class: 'lucid-setup-keybody', hidden: true }, form);
-  const reveal = h('button', { type: 'button', class: 'lucid-link lucid-setup-alt', 'data-setup': 'reveal', 'aria-expanded': 'false' }, 'Use my own AI service instead') as HTMLButtonElement;
-  reveal.addEventListener('click', () => {
-    keyBody.hidden = !keyBody.hidden;
-    reveal.setAttribute('aria-expanded', String(!keyBody.hidden));
-    if (!keyBody.hidden) select.focus();
-  });
   el.append(
-    h('h4', { class: 'lucid-ai-h' }, needsDownload ? "Download Chrome's built-in AI?" : "Use Chrome's built-in AI?"),
-    h('p', {}, "Lucid can answer with the AI built into Chrome. It's free, and your text stays on this computer."),
-    ...(needsDownload ? [h('p', { class: 'lucid-muted' }, builtIn === 'downloading'
-      ? 'Chrome is already downloading it. Your answer appears when it finishes.'
-      : 'Chrome downloads it once. It can take a few minutes, and your answer appears when it finishes.')] : []),
-    h('div', { class: 'lucid-setup-actions' }, btn, reveal),
+    h('p', {}, builtIn === 'downloading'
+      ? `Lucid uses ${browserName()}'s free built-in AI. ${browserName()} is downloading it now. Your answer appears when it's done.`
+      : `Lucid uses ${browserName()}'s free built-in AI. ${browserName()} needs to download it once, which can take a few minutes.`),
+    h('div', { class: 'lucid-setup-actions' }, btn, settings('Use another AI')),
     status,
-    keyBody,
   );
   return el;
 }
@@ -127,7 +66,7 @@ async function useBuiltIn(btn: HTMLButtonElement, status: HTMLElement, onReady: 
       }) });
       s.destroy();
       const r = await chrome.runtime.sendMessage({ type: 'lucid:useBuiltInAi' }) as { ok?: boolean } | undefined;
-      if (r?.ok) { onReady("your browser's built-in AI"); return; }
+      if (r?.ok) { onReady(builtInAiName()); return; }
     } catch { /* fall back to the extension doing it */ }
   }
   const port = chrome.runtime.connect({ name: 'lucid-ai-setup' });
@@ -136,29 +75,8 @@ async function useBuiltIn(btn: HTMLButtonElement, status: HTMLElement, onReady: 
     else if (e.type === 'connected') { port.disconnect(); onReady(e.label); }
     else if (e.type === 'error') {
       port.disconnect();
-      fail(e.gesture ? "Chrome didn't allow the download from here. Try again, or use your own AI service instead." : e.error);
+      fail(e.gesture ? `${browserName()} didn't start the download. Try again, or choose another AI in Settings.` : e.error);
     }
   });
   port.postMessage({ type: 'useBuiltIn' } satisfies SetupRequest);
-}
-
-async function connectKey(req: Extract<SetupRequest, { type: 'connect' }>, btn: HTMLButtonElement, err: HTMLElement, onReady: (label: string) => void): Promise<void> {
-  const show = (msg: string, settings = false) => {
-    err.replaceChildren(msg, ...(settings ? [' ', h('button', { type: 'button', class: 'lucid-link', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Finish in Settings')] : []));
-    err.hidden = false;
-  };
-  btn.disabled = true;
-  btn.textContent = 'Testing…';
-  err.hidden = true;
-  const port = chrome.runtime.connect({ name: 'lucid-ai-setup' });
-  port.onMessage.addListener((e: SetupEvent) => {
-    if (e.type === 'connected') { port.disconnect(); onReady(e.label); }
-    else if (e.type === 'error') {
-      port.disconnect();
-      btn.disabled = false;
-      btn.textContent = 'Connect and test';
-      show(e.error, e.permission);
-    }
-  });
-  port.postMessage(req);
 }
