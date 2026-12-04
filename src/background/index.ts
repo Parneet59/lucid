@@ -3,7 +3,7 @@ import { syncAutoOpenScripts } from '../shared/autoopen';
 import { onSettingsChanged } from '../shared/settings';
 import { loadTranslateTo, type ExplainEvent, type ExplainRequest } from '../shared/explain';
 import { getProvider } from './providers';
-import { activeConfig, builtInState, handleSetupPort, saveBuiltIn } from './aisetup';
+import { activeConfig, handleSetupPort } from './aisetup';
 import { elevenLabsVoices, handleOffscreenEvent, handleTtsPort, synth } from './tts';
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
@@ -55,14 +55,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   // The page started the built-in model itself (Chrome wanted the click there).
-  if (msg?.type === 'lucid:useBuiltInAi') {
-    builtInState().then(async (st) => {
-      if (st !== 'available') { sendResponse({ ok: false }); return; }
-      await saveBuiltIn();
-      sendResponse({ ok: true });
-    });
-    return true;
-  }
   if (msg?.type === 'lucid:openOptions') {
     chrome.runtime.openOptionsPage();
     sendResponse({ ok: true });

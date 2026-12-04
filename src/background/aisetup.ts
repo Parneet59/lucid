@@ -1,13 +1,15 @@
 // First-use AI setup, asked for from the AI card in a page: is an AI set up,
 // can the browser's built-in model be used, and starting its one-time download.
-import { browserName, builtInAiName, loadExplainConfig, providerInfo, saveExplainConfig, type ExplainConfig } from '../shared/explain';
+import { builtInAiName, loadExplainConfig, providerInfo, type ExplainConfig } from '../shared/explain';
 import { getProvider } from './providers';
 
-export type BuiltInState = 'available' | 'downloadable' | 'downloading' | 'unavailable';
+// What the browser's own AI can do right now. 'missing': this browser has no built-in AI.
+// 'error': it has one, but checking it failed.
+export type BuiltInState = 'available' | 'downloadable' | 'downloading' | 'unavailable' | 'missing' | 'error';
 
 export type SetupRequest =
   | { type: 'status' }
-  | { type: 'useBuiltIn' };
+  | { type: 'watchDownload' };
 
 export type SetupEvent =
   | { type: 'status'; ready: boolean; builtIn: BuiltInState; using?: string; onDevice?: boolean }
@@ -22,7 +24,9 @@ interface Lm {
 const lm = () => (globalThis as unknown as { LanguageModel?: Lm }).LanguageModel;
 
 export async function builtInState(): Promise<BuiltInState> {
-  try { return (await lm()?.availability()) ?? 'unavailable'; } catch { return 'unavailable'; }
+  const api = lm();
+  if (!api) return 'missing';
+  try { return await api.availability(); } catch { return 'error'; }
 }
 
 const BUILT_IN: ExplainConfig = { provider: 'chrome', apiKey: '', model: 'gemini-nano' };
@@ -53,31 +57,20 @@ export function handleSetupPort(port: chrome.runtime.Port): void {
       send({ type: 'status', ready: !!cfg, builtIn, using: cfg ? aiName(cfg) : undefined, onDevice: cfg?.provider === 'chrome' });
       return;
     }
-    if (req.type === 'useBuiltIn') {
+    // Chrome is already downloading its AI: report progress, and say when it's ready.
+    // (Starting a download is left to Settings, where the reader chooses it.)
+    if (req.type === 'watchDownload') {
       const api = lm();
-      if (!api || (await builtInState()) === 'unavailable') {
-        send({ type: 'error', error: `${browserName()}'s built-in AI isn't available on this device. Choose another AI in Settings.` });
-        return;
-      }
+      if (!api || (await builtInState()) !== 'downloading') { send({ type: 'error', error: 'not downloading' }); return; }
       try {
-        // Downloads the model the first time; reports progress as it goes.
         const s = await api.create({
           monitor: (m) => m.addEventListener('downloadprogress', (e) => send({ type: 'progress', pct: Math.round(((e as unknown as { loaded: number }).loaded ?? 0) * 100) })),
         });
         s.destroy();
-        await saveExplainConfig(BUILT_IN);
         send({ type: 'connected', label: builtInAiName() });
-      } catch (err) {
-        // Chrome wants the download started from a click in the page; the page side does that.
-        if ((err as Error)?.name === 'NotAllowedError') { send({ type: 'error', error: 'gesture', gesture: true }); return; }
-        send({ type: 'error', error: "Couldn't start the built-in AI. Try again, or choose another AI in Settings." });
+      } catch {
+        send({ type: 'error', error: 'download failed' });
       }
-      return;
     }
   });
-}
-
-// Built-in AI was started from the page (it needed the click): save the choice.
-export async function saveBuiltIn(): Promise<void> {
-  await saveExplainConfig(BUILT_IN);
 }

@@ -115,7 +115,7 @@ export class AiChat {
 
   private showVia(name?: string, onDevice?: boolean): void {
     if (!name) return;
-    this.el.querySelector('.lucid-ai-via')?.remove();
+    this.el.querySelector(':scope > .lucid-ai-status')?.remove();
     this.el.append(aiVia(name, onDevice));
   }
 

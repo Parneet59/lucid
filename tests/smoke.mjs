@@ -554,14 +554,15 @@ try {
   const cardState0 = () => shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card')?.textContent ?? '');
   const noKey = await selectAndExplain();
   check(noKey.btnVisible, 'selecting text shows six actions with icons and labels: Explain, Simplify, Ask, Listen, Highlight, Translate');
-  const setupNoBuiltIn = await shadow(() => {
+  const aiBlock = () => shadow(() => {
     const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
-    const st = c.querySelector('.lucid-setup');
-    return st && { builtin: st.dataset.builtin, text: st.textContent, settings: st.querySelector('[data-setup="settings"]')?.textContent, download: !!st.querySelector('[data-setup="builtin"]'), form: !!st.querySelector('form'), composer: c.querySelector(':scope > .lucid-ask-form').hidden };
+    const st = c?.querySelector('.lucid-ai-status');
+    return st && { state: st.dataset.state, title: st.querySelector('.lucid-ai-title')?.textContent, sub: st.querySelector('.lucid-ai-sub')?.textContent ?? null,
+      link: st.querySelector('.lucid-ai-link')?.textContent, buttons: st.querySelectorAll('button').length, icon: !!st.querySelector('.lucid-ai-icon svg'), composer: c.querySelector(':scope > .lucid-ask-form').hidden, card: c.textContent };
   });
-  check(setupNoBuiltIn?.builtin === 'unavailable' && /built-in AI isn't available here/.test(setupNoBuiltIn.text) && setupNoBuiltIn.settings === 'Open Settings' && !setupNoBuiltIn.download && !setupNoBuiltIn.form && setupNoBuiltIn.composer,
-    `no AI and no built-in AI in this browser: one short line in the card and a way to Settings, no setup form (${JSON.stringify(setupNoBuiltIn)})`);
-  await page.screenshot({ path: 'test-results/ai-setup-unavailable.png' });
+  const firstBlock = await aiBlock();
+  check(firstBlock && ['missing', 'unavailable', 'error'].includes(firstBlock.state) && firstBlock.icon && firstBlock.buttons === 1 && /Settings$/.test(firstBlock.link) && firstBlock.composer,
+    `no AI ready: a short status block with a title, one line and a Settings link, nothing to download or fill in (${JSON.stringify(firstBlock)})`);
   await page.keyboard.press('Escape');
   const stillOpen = await page.$('#lucid-reader-host');
   check(!!stillOpen, 'Esc closes the explain card before the reader');
@@ -593,39 +594,57 @@ try {
     ].join('');
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body });
   });
-  // First use, browser with built-in AI: it's the main choice, and the answer follows straight away.
-  await sw.evaluate(() => {
-    let state = 'downloadable';
+  // Each state of the browser's built-in AI gets its own short status block.
+  const fakeAi = (state) => sw.evaluate((state) => {
+    if (state === 'missing') { delete globalThis.LanguageModel; return; }
+    let st = state;
     globalThis.LanguageModel = {
-      availability: async () => state,
+      availability: async () => { if (st === 'error') throw new Error('boom'); return st; },
       create: async (o = {}) => {
         const t = new EventTarget(); o.monitor?.(t);
-        const ev = new Event('downloadprogress'); ev.loaded = 0.5; t.dispatchEvent(ev);
-        state = 'available';
+        await new Promise((r) => setTimeout(r, 300));
+        const ev = new Event('downloadprogress'); ev.loaded = 0.45; t.dispatchEvent(ev);
+        await new Promise((r) => setTimeout(r, st === 'downloading' ? 2500 : 0));
+        st = 'available';
         return { destroy() {}, async *promptStreaming() { yield 'From the built-in '; yield 'model.'; } };
       },
     };
-  });
-  const builtInCard = await selectAndExplain();
-  const bi = await shadow(() => {
-    const st = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-setup');
-    return st && { builtin: st.dataset.builtin, text: st.textContent, main: st.querySelector('[data-setup="builtin"]')?.textContent, alt: st.querySelector('[data-setup="settings"]')?.textContent };
-  });
-  check(bi?.builtin === 'downloadable' && /free built-in AI/.test(bi.text) && /download it once/.test(bi.text) && bi.main === 'Download' && bi.alt === 'Use another AI',
-    `built-in AI that needs downloading: a short line asks first; nothing downloads without the click (${JSON.stringify(bi)})`);
-  await page.screenshot({ path: 'test-results/ai-setup-download.png' });
-  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-setup="builtin"]').click());
-  await page.waitForTimeout(1200);
-  const biDone = await cardState0();
-  const biCfg = await sw.evaluate(async () => (await chrome.storage.local.get('explain')).explain);
-  check(/Using Chrome built-in AI · on your device · Change/.test(biDone) && /From the built-in model\./.test(biDone) && biCfg?.provider === 'chrome',
-    `after the download the answer follows, with a quiet line saying which AI answered (${biDone.slice(-90)})`);
+  }, state);
+  const expectBlock = {
+    downloadable: { title: /Chrome built-in AI needs a one-time download/, sub: /free and runs on your device/, link: 'Download it in Settings' },
+    unavailable: { title: /Chrome built-in AI can't run on this device/, sub: /your own API key/, link: 'Change provider in Settings' },
+    missing: { title: /This browser has no built-in AI/, sub: /your own API key/, link: 'Choose a provider in Settings' },
+    error: { title: /Couldn't check Chrome's built-in AI/, sub: /your own API key/, link: 'Change provider in Settings' },
+  };
+  for (const [state, want] of Object.entries(expectBlock)) {
+    await fakeAi(state);
+    await selectAndExplain();
+    const b = await aiBlock();
+    check(b?.state === state && want.title.test(b.title) && want.sub.test(b.sub ?? '') && b.link === want.link && b.buttons === 1 && b.composer,
+      `built-in AI ${state}: "${b?.title}" / "${b?.sub}" / ${b?.link}`);
+    await page.screenshot({ path: `test-results/ai-state-${state}.png` });
+    await page.keyboard.press('Escape');
+  }
+  // Downloading: progress shows, and the answer follows when it's done.
+  await fakeAi('downloading');
+  await selectAndExplain();
+  await page.waitForTimeout(250);
+  const dl = await aiBlock();
+  check(dl?.state === 'downloading' && /Chrome built-in AI is downloading/.test(dl.title) && /Downloading… 45%/.test(dl.sub ?? '') && dl.link === 'Change provider in Settings',
+    `built-in AI downloading: shows progress (${JSON.stringify({ title: dl?.title, sub: dl?.sub })})`);
+  await page.screenshot({ path: 'test-results/ai-state-downloading.png' });
+  await page.waitForTimeout(3000);
+  const dlDone = await aiBlock();
+  check(dlDone?.state === 'in-use' && /From the built-in model\./.test(dlDone.card) && !dlDone.composer, `when the download finishes, the answer follows (${dlDone?.card.slice(-90)})`);
   await page.keyboard.press('Escape');
-  // Built-in AI already on the computer: no setup screen, the answer just comes.
+  // Available: no setup at all. The answer comes, with the status block saying which AI answered.
   await sw.evaluate(async () => { await chrome.storage.local.remove('explain'); });
-  const silent = await selectAndExplain();
-  check(!/Download|Settings/.test(silent.card ?? '') && /From the built-in model\./.test(silent.card ?? '') && /Using Chrome built-in AI/.test(silent.card ?? ''),
-    `built-in AI already available: it's used straight away, with no setup screen (${(silent.card ?? '').slice(-80)})`);
+  await selectAndExplain();
+  await page.waitForTimeout(400);
+  const used = await aiBlock();
+  check(used?.state === 'in-use' && used.title === 'Using Chrome built-in AI' && used.sub === 'Runs on your device · No API key needed' && used.link === 'Change provider in Settings' && /From the built-in model\./.test(used.card),
+    `built-in AI available: used straight away; "Using Chrome built-in AI" / "Runs on your device · No API key needed" / Change provider in Settings (${JSON.stringify({ title: used?.title, sub: used?.sub })})`);
+  await page.screenshot({ path: 'test-results/ai-state-available.png' });
   await page.keyboard.press('Escape');
   await sw.evaluate(async () => { delete globalThis.LanguageModel; await chrome.storage.local.remove('explain'); });
 
@@ -634,7 +653,7 @@ try {
   await selectAndExplain();
   await page.waitForTimeout(700);
   const withKey = { card: await cardState0() };
-  check(/Using Claude · Change/.test(withKey.card) && !/on your device/.test(withKey.card), `a key-based AI is named in the quiet line under the answer (${withKey.card.slice(-60)})`);
+  check(/Using Claude/.test(withKey.card) && /Uses your API key/.test(withKey.card) && !/on your device/.test(withKey.card), `a key-based AI is named in the status under the answer (${withKey.card.slice(-60)})`);
   check(/It means the web is noisy\./.test(withKey.card ?? ''), `streams the explanation into the card (${withKey.card})`);
   check((apiRequest?.headers['x-api-key'] === 'sk-ant-test' || apiRequest?.headers.authorization === 'Bearer sk-ant-test') && apiRequest.body.model === 'claude-opus-5-5', 'calls Anthropic with the saved key and model');
   check(/web is full of distractions/.test(apiRequest?.body.messages[0].content ?? '') && /<selection>/.test(apiRequest.body.messages[0].content), 'sends the selection with its paragraph as context');

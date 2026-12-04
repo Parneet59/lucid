@@ -40,6 +40,8 @@ function fillProvider(provider: ProviderId, cfg?: ExplainConfig | null): void {
   modelName.hidden = !(provider === 'custom' || modelSel.value === OTHER);
   baseInput.value = cfg?.provider === provider ? cfg.baseUrl ?? '' : baseInput.value;
   $('test').textContent = info.key === 'none' ? 'Check it works' : 'Test';
+  // The built-in AI's one-time download starts here, when the reader asks for it.
+  if (provider === 'chrome') void builtInState().then((st) => { if (st === 'downloadable' && providerSel.value === 'chrome') $('test').textContent = 'Download (one time)'; });
 }
 
 function current(): ExplainConfig {
@@ -90,7 +92,7 @@ async function showCurrent(): Promise<void> {
     const model = info.models.find((m) => m.id === cfg.model)?.label.replace(/ \(.*\)$/, '') ?? cfg.model;
     el.append('Using ', b(name), ` · model: ${model}`);
   } else if (state === 'available') el.append('Using ', b(builtInAiName()), ' · Free, runs on this computer');
-  else if (state === 'downloadable' || state === 'downloading') el.append(b(builtInAiName()), state === 'downloading' ? ' is downloading.' : ' downloads once, the first time you use Explain.');
+  else if (state === 'downloadable' || state === 'downloading') el.append(b(builtInAiName()), state === 'downloading' ? ' is downloading.' : ' needs a one-time download. Choose it below and click Download.');
   else { el.append('No AI set up yet. Choose one below to use Explain.'); el.classList.add('warn'); return; }
   el.classList.remove('warn');
 }
