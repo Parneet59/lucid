@@ -1,5 +1,5 @@
 import type { Provider } from './index';
-import { SYSTEM_PROMPTS, userPrompt } from './index';
+import { conversation, systemFor } from './index';
 import { baseUrlOf, originPattern, providerInfo, type ExplainConfig } from '../../shared/explain';
 
 // OpenAI, Gemini (through Google's OpenAI-compatible endpoint) and any other
@@ -43,10 +43,11 @@ async function call(cfg: ExplainConfig, body: Record<string, unknown>, signal?: 
 }
 
 const messages = (system: string, user: string) => [{ role: 'system', content: system }, { role: 'user', content: user }];
+const chat = (req: Parameters<typeof conversation>[0]) => [{ role: 'system', content: systemFor(req) }, ...conversation(req)];
 
 export const openAiCompatProvider: Provider = {
   async explain(cfg, req, onText, signal) {
-    const res = await call(cfg, { stream: true, messages: messages(SYSTEM_PROMPTS[req.action] ?? SYSTEM_PROMPTS.explain, userPrompt(req)) }, signal);
+    const res = await call(cfg, { stream: true, messages: chat(req) }, signal);
     if (!res.body) throw new ApiError('Empty response.', 0);
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buf = '';

@@ -36,20 +36,22 @@ Lucid leaves pages alone until you turn something on.
 
 ### Selection toolbar
 
-Select text in reading view and a toolbar appears (the keys work while text is selected):
+Select text and a toolbar appears above it, in reading view and on the page. It always has the same six actions, in the same order, each with an icon and a label: **Explain · Simplify · Ask · Listen · Highlight · Translate**. Two slots adapt to what you selected: a single word gets **Define** in Explain's place, and a long passage (about 60 words or more) gets **Summarize** in Simplify's place. A stray selection of a letter or two, or only punctuation, doesn't bring it up. The keys work while the toolbar is showing; once a button has focus, the arrow keys move between them.
 
 | Action | Key | What it does |
 |---|---|---|
-| Explain | e | Adapts to what you selected: a word gets its meaning in this context, a name or reference gets background, a passage gets explained. |
-| Simplify | s | Rewrites the selection in plain, easy words. |
-| Ask | a | Type any question about the selection. |
-| Translate | t | Into the language set in Options (defaults to your browser language). |
-| Highlight | h | Saved per article and restored when you come back, in one of five colors (new ones use the last color). Click a highlight, or select its text again, to change its color, add or edit a note, read aloud from it, or remove it. |
-| Read aloud | r | Starts at the selection and continues through the article, paragraph by paragraph. The current paragraph is tinted; the toast shows the voice and a speed control; Stop or Esc ends it. |
-| More → Summarize | | The main points of the selection as bullets. |
-| More → Copy as quote | | Copies “text” — Title, link. |
+| Explain | e | Goes beyond paraphrasing: what it means in plain words, plus, where they help, an example or analogy, the key terms, and how it connects to the paragraph around it. |
+| Define (one word) | d | The word's meaning as it's used here, not a list of dictionary senses. |
+| Simplify | s | Rewrites the selection with familiar words, shorter sentences and clearer structure, keeping every idea and caveat. |
+| Summarize (long passage) | u | The main idea in one sentence, then a few key points. |
+| Ask | a | Opens the same card with an empty question box: you ask, it answers. |
+| Listen | l | Reads aloud from the selection on, through the rest of the article, in the same player as the article's Listen. |
+| Highlight | h | Saved per article and restored when you come back, in one of five colors. Afterwards the toolbar offers **Add note**; ignore it for a plain highlight. Click a highlight, or select its text again, to change its color, add or edit a note, listen from it, or remove it. |
+| Translate | t | Shows the original and the translation together. The language is a menu in the card; your choice is remembered for next time. |
 
-Explain, Simplify, Ask, Translate and Summarize use your own API key (below). Highlight, Read aloud and Copy as quote work without one. The toolbar works in reading view and on the original page (wherever Lucid is running on the tab). On the page, highlights are painted over the text without changing the site's HTML, and they're the same highlights as in reading view: make one in either place and it shows in both, and in Outline & notes. Selecting text in a form field or editor doesn't bring the toolbar up, and its shortcut keys only apply while it's showing.
+Explain, Define, Simplify, Summarize, Ask and Translate open one **conversation card**. The first answer streams in (Ask waits for your question); then you can ask follow-up questions, or tap a suggestion such as *Give another example*, without selecting the text again. The selection stays tinted while the card is open. The AI gets the selection, the paragraphs around it and the section heading, so it can say how the passage fits the argument. Loading shows *Thinking…*; errors say what went wrong, with **Retry** (or **Open options** when no AI is set up). These use your own AI provider (below); Listen and Highlight work without one. Copying is left to the browser: the toolbar never takes the selection away, so Ctrl+C works as usual.
+
+On the page, highlights are painted over the text without changing the site's HTML, and they're the same highlights as in reading view: make one in either place and it shows in both, and in Outline & notes. Selecting text in a form field or editor doesn't bring the toolbar up, and its shortcut keys only apply while it's showing.
 
 ### Read-aloud voices
 

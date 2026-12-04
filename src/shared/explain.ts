@@ -127,14 +127,20 @@ export async function saveExplainConfig(c: ExplainConfig | null): Promise<void> 
 }
 
 // What the content script sends over the 'lucid-explain' port.
-export type AiAction = 'explain' | 'simplify' | 'ask' | 'translate' | 'summarize' | 'keypoints';
+export type AiAction = 'explain' | 'define' | 'simplify' | 'ask' | 'translate' | 'summarize' | 'keypoints';
+
+// Earlier turns of a conversation about one selection: the first answer, then
+// each follow-up question and its answer. The newest question is last.
+export interface AiTurn { role: 'user' | 'assistant'; content: string }
 
 export interface ExplainRequest {
   action: AiAction;
   question?: string;  // ask
-  language?: string;  // translate (filled in by the background from settings)
+  language?: string;  // translate (the card's choice; the background falls back to the saved one)
   selection: string;
   context: string;   // surrounding paragraph(s)
+  section?: string;  // the heading the selection sits under
+  turns?: AiTurn[];  // follow-ups: everything after the first question
   title: string;
   url: string;
 }

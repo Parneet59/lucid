@@ -1,4 +1,6 @@
-import type { AiAction, ExplainEvent, ExplainRequest } from '../shared/explain';
+import type { AiAction } from '../shared/explain';
+import { loadTranslateTo } from '../shared/explain';
+import { AiChat } from './aichat';
 import { scrollBehavior } from './motion';
 import { h } from './dom';
 import { Highlights, type MarkStore } from './highlights';
@@ -16,8 +18,25 @@ type QueueItem = { text: string; block: HTMLElement | null; from?: Range };
 
 const BLOCK = 'p, li, blockquote, h1, h2, h3, h4, h5, h6, dd, dt, td, th, figcaption, pre';
 
-const AI_LABEL: Record<AiAction, string> = {
-  explain: 'Explain', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Summary',
+// What counts as a selection worth a toolbar, a single word (Define instead
+// of Explain), and a passage long enough to be worth summarizing.
+const WORDISH = /[\p{L}\p{N}]/u;
+const SUMMARY_WORDS = 60;
+const singleWord = (t: string) => /^[\p{L}\p{N}][\p{L}\p{N}'’\-]*$/u.test(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''));
+const wordCount = (t: string) => (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
+
+// Toolbar icons: small strokes beside each label.
+const svg = (body: string) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const TOOL_ICONS = {
+  explain: svg('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>'),
+  define: svg('<path d="M4 19V6a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2"/><path d="M8.5 13 11 7l2.5 6M9.3 11h3.4"/>'),
+  simplify: svg('<path d="M4 6h16M4 12h11M4 18h7"/>'),
+  summarize: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>'),
+  ask: svg('<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/><path d="M9.8 9.5a2.3 2.3 0 0 1 4.4.8c0 1.5-2.2 1.9-2.2 3.2M12 16.5h.01"/>'),
+  listen: svg('<path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+  highlight: svg('<path d="m14.5 4.5 5 5L10 19H5v-5z"/><path d="M4 21h16"/>'),
+  translate: svg('<path d="M4 5h8M8 3v2M5.5 5c.8 3 3 5.5 6 7M10.5 5c-.8 3-3 5.5-6 7"/><path d="m13 21 4-9 4 9M14.3 18h5.4"/>'),
+  note: svg('<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>'),
 };
 
 // Where the toolbar lives: reading view (a shadow root with its own
@@ -38,12 +57,15 @@ export interface ToolsSetup<S extends MarkStore = MarkStore> {
 }
 
 // The toolbar that appears over selected text, in reading view and on the page.
-// Main: Explain, Simplify, Ask, Translate (AI, your key), Highlight (local), Read aloud (browser voice).
-// More: Summarize, Copy as quote.
+// Always the same six, in the same order: Explain, Simplify, Ask, Listen,
+// Highlight, Translate. Two slots change with the selection: one word gets
+// Define in Explain's place, and a long passage gets Summarize in Simplify's. Copying is
+// left to the browser (the toolbar never takes the selection away).
 export class SelectionTools<S extends MarkStore = MarkStore> {
   private bar: HTMLElement;
   private card: HTMLElement | null = null;
-  private port: chrome.runtime.Port | null = null;
+  private chat: AiChat | null = null;
+  private translateTo = '';
   private pending: { text: string; range: Range } | null = null;
   private speaking: HTMLElement | null = null;
   private reading: HTMLElement | null = null; // block being read aloud
@@ -112,6 +134,23 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       }, 250);
     });
     on(setup.scrollTarget, 'scroll', () => this.placeBar(), { passive: true });
+    // Arrow keys move between the toolbar's buttons once one has focus.
+    on(this.bar, 'keydown', (e) => {
+      const k = (e as KeyboardEvent).key;
+      if (k !== 'ArrowRight' && k !== 'ArrowLeft' && k !== 'Home' && k !== 'End') return;
+      const btns = [...this.bar.querySelectorAll<HTMLButtonElement>('button')];
+      const i = btns.indexOf(this.root.activeElement as HTMLButtonElement);
+      const next = k === 'Home' ? 0 : k === 'End' ? btns.length - 1 : (i + (k === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
+      btns[next]?.focus();
+      e.preventDefault();
+    });
+    // Translate's tooltip names the language you chose last.
+    void loadTranslateTo().then((l) => { this.translateTo = l; });
+    const onStore = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === 'local' && changes.translateTo) this.translateTo = String(changes.translateTo.newValue ?? '');
+    };
+    chrome.storage.onChanged.addListener(onStore);
+    this.cleanup.push(() => chrome.storage.onChanged.removeListener(onStore));
     // Another popup opened (a dock menu, the text panel): this card closes.
     this.cleanup.push(onPopupOpened((who) => { if (who !== 'card' && this.card) this.closeCard(); }));
   }
@@ -130,13 +169,14 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     return true;
   }
 
-  // Keyboard shortcuts while text is selected.
+  // Keyboard shortcuts while text is selected (the same letters the toolbar's tooltips show).
   handleKey(key: string): boolean {
     if (!this.pending) return false;
     const map: Record<string, () => void> = {
-      e: () => this.ask('explain'), s: () => this.ask('simplify'), a: () => this.openAsk(),
-      t: () => this.ask('translate'), h: () => void this.highlight(), r: () => this.readAloud(),
+      e: () => this.explain(), d: () => this.explain(), s: () => this.ask('simplify'), a: () => this.openAsk(),
+      l: () => this.readAloud(), r: () => this.readAloud(), h: () => void this.highlight(), t: () => this.ask('translate'),
     };
+    if (wordCount(this.pending.text) >= SUMMARY_WORDS) map.u = () => this.ask('summarize');
     if (this.bar.dataset.mode === 'mark' && this.bar.dataset.hl) {
       const id = this.bar.dataset.hl;
       map.h = () => {}; // already highlighted
@@ -148,78 +188,33 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     return true;
   }
 
-  // Opens a card for the current selection; returns its answer area.
-  private openCard(action: string, label: string): { card: HTMLElement; answer: HTMLElement; text: string; range: Range } | null {
-    if (!this.pending) return null;
+  // Explain, or Define when the selection is a single word.
+  explain(): void {
+    if (!this.pending) return;
+    this.ask(singleWord(this.pending.text) ? 'define' : 'explain');
+  }
+
+  // Opens the conversation card for the current selection. The selection stays
+  // marked on the page while the card is open, so follow-ups have something to point at.
+  ask(action: AiAction): void {
+    if (!this.pending) return;
     const { text, range } = this.pending;
     this.closeCard();
     this.hideBar();
-    const answer = h('div', { class: 'lucid-explain-text' });
-    const card = h('div', { class: 'lucid-explain-card', role: 'dialog', 'aria-label': label },
-      h('div', { class: 'lucid-explain-head' },
-        h('strong', {}, label),
-        h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close', onclick: () => this.closeCard() }, '×'),
-      ),
-      h('blockquote', { class: 'lucid-explain-quote' }, text.length > 180 ? text.slice(0, 180) + '…' : text),
-      answer,
-    );
-    card.dataset.action = action;
-    this.card = card;
+    const chat = new AiChat({ action, text: clip(text), context: contextFor(range, this.body), section: sectionFor(range, this.body), title: this.title, url: location.href },
+      () => this.closeCard());
+    this.chat = chat;
+    this.card = chat.el;
     popupOpened('card');
-    this.ui.append(card);
-    this.positionNear(card, range.getBoundingClientRect(), 8);
-    return { card, answer, text, range };
+    this.ui.append(chat.el);
+    this.positionNear(chat.el, range.getBoundingClientRect(), 8);
+    setActive(range);
+    chat.start();
   }
 
-  ask(action: AiAction, question?: string): void {
-    const c = this.openCard(action, AI_LABEL[action]);
-    if (!c) return;
-    if (question) c.answer.before(h('p', { class: 'lucid-ask-q' }, question));
-    this.stream({ action, question, selection: clip(c.text), context: contextFor(c.range, this.body), title: this.title, url: location.href }, c.answer);
-  }
-
-  // Ask: a question box in the card, answered about the selection.
+  // Ask: the same card, starting with an empty question box.
   openAsk(): void {
-    const c = this.openCard('ask', 'Ask');
-    if (!c) return;
-    const input = h('input', { type: 'text', class: 'lucid-ask-input', placeholder: 'Ask about this text…', 'aria-label': 'Your question' }) as HTMLInputElement;
-    const form = h('form', { class: 'lucid-ask-form' }, input, h('button', { type: 'submit' }, 'Ask'));
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const q = input.value.trim();
-      if (!q) return;
-      form.replaceWith(h('p', { class: 'lucid-ask-q' }, q));
-      this.stream({ action: 'ask', question: q, selection: clip(c.text), context: contextFor(c.range, this.body), title: this.title, url: location.href }, c.answer);
-    });
-    c.answer.before(form);
-    input.focus();
-  }
-
-  private stream(req: ExplainRequest, answer: HTMLElement): void {
-    answer.replaceChildren(h('span', { class: 'lucid-muted' }, 'Thinking…'));
-    const port = chrome.runtime.connect({ name: 'lucid-explain' });
-    this.port = port;
-    let started = false;
-    port.onMessage.addListener((e: ExplainEvent) => {
-      if (this.port !== port) return;
-      if (e.type === 'text') {
-        if (!started) { answer.textContent = ''; started = true; }
-        answer.append(e.text);
-      } else if (e.type === 'done') {
-        port.disconnect();
-        this.port = null;
-      } else if (e.type === 'error') {
-        answer.replaceChildren(h('span', { class: 'lucid-error' }, e.error));
-        if (e.needsKey) {
-          answer.append(' ', h('button', {
-            type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }),
-          }, 'Open options'));
-        }
-        port.disconnect();
-        this.port = null;
-      }
-    });
-    port.postMessage(req);
+    this.ask('ask');
   }
 
   async highlight(): Promise<void> {
@@ -258,24 +253,6 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.ui.append(card);
     this.positionNear(card, mark.getBoundingClientRect(), 8);
     area.focus();
-  }
-
-  async copyQuote(): Promise<void> {
-    if (!this.pending) return;
-    const text = this.pending.text;
-    this.clearSelection();
-    const quote = `“${text}”\n— ${this.title}, ${location.href}`;
-    let ok = true;
-    try { await navigator.clipboard.writeText(quote); } catch {
-      // Fallback for pages where the async clipboard is blocked.
-      const ta = document.createElement('textarea');
-      ta.value = quote;
-      this.root.append(ta);
-      ta.select();
-      ok = document.execCommand('copy');
-      ta.remove();
-    }
-    this.toast(ok ? 'Copied as quote' : 'Couldn\'t copy');
   }
 
   // Reads from the selection onward: the rest of its block, then each block after it,
@@ -534,10 +511,11 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   }
 
   closeCard(): void {
-    this.port?.disconnect();
-    this.port = null;
+    this.chat?.stop();
+    this.chat = null;
     this.card?.remove();
     this.card = null;
+    setActive(null);
   }
 
   destroy(): void {
@@ -590,7 +568,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const range = this.currentRange();
     const text = range?.toString().replace(/\s+/g, ' ').trim() ?? '';
 
-    if (!text || !range) {
+    // A stray click-drag (a letter or two, only punctuation) isn't a selection to act on.
+    if (!text || !range || text.length < 2 || !WORDISH.test(text)) {
       this.pending = null;
       // A click on an existing highlight offers its actions.
       const id = target ? this.highlights.idAt(target, pt?.x ?? -1, pt?.y ?? -1) : null;
@@ -606,41 +585,41 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     else this.showSelectionBar();
   }
 
-  private button(label: string, key: string, title: string, fn: () => void, action?: string): HTMLButtonElement {
-    return h('button', {
-      type: 'button', title: key ? `${title} (${key})` : title,
+  // An icon and a label; the tooltip names the shortcut letter.
+  private button(label: string, key: string, title: string, fn: () => void, action?: string, icon?: string): HTMLButtonElement {
+    const b = h('button', {
+      type: 'button', title: key ? `${title} (${key.toUpperCase()})` : title, ...(key ? { 'aria-keyshortcuts': key } : {}),
       'data-action': action ?? label.toLowerCase().replace(/\s+/g, '-'), onclick: fn,
-    }, label);
+    }) as HTMLButtonElement;
+    if (icon) b.insertAdjacentHTML('afterbegin', icon);
+    b.append(h('span', {}, label));
+    return b;
   }
 
   private showSelectionBar(): void {
-    const menu = h('div', { class: 'lucid-more-menu', role: 'menu', hidden: true },
-      this.button('Summarize', '', 'The main points as bullets', () => this.ask('summarize')),
-      this.button('Copy as quote', '', 'Copy with the title and link', () => void this.copyQuote()),
-    );
-    const more = h('button', {
-      type: 'button', class: 'lucid-more', 'data-action': 'more', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: 'More actions',
-      onclick: () => {
-        menu.hidden = !menu.hidden;
-        more.setAttribute('aria-expanded', String(!menu.hidden));
-      },
-    }, 'More ▾');
+    const text = this.pending?.text ?? '';
+    const word = singleWord(text);
+    const long = wordCount(text) >= SUMMARY_WORDS;
     this.bar.dataset.mode = 'selection';
     delete this.bar.dataset.hl;
     this.bar.replaceChildren(
-      this.button('Explain', 'e', 'Explain in context', () => this.ask('explain')),
-      this.button('Simplify', 's', 'Rewrite in plain, easy words', () => this.ask('simplify')),
-      this.button('Ask', 'a', 'Ask a question about this text', () => this.openAsk()),
-      this.button('Translate', 't', 'Translate (language set in Options)', () => this.ask('translate')),
-      this.button('Highlight', 'h', 'Highlight and save, with an optional note', () => void this.highlight()),
-      this.button('Read aloud', 'r', 'Read aloud from here', () => this.readAloud()),
-      h('span', { class: 'lucid-more-wrap' }, more, menu),
+      word
+        ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
+        : this.button('Explain', 'e', 'Explain in context, with follow-up questions', () => this.explain(), 'explain', TOOL_ICONS.explain),
+      // A long passage: Summarize takes Simplify's place, so the row keeps six buttons (S still simplifies).
+      long
+        ? this.button('Summarize', 'u', 'The main idea of this passage', () => this.ask('summarize'), 'summarize', TOOL_ICONS.summarize)
+        : this.button('Simplify', 's', 'Rewrite in shorter, clearer sentences', () => this.ask('simplify'), 'simplify', TOOL_ICONS.simplify),
+      this.button('Ask', 'a', 'Ask your own question about this text', () => this.openAsk(), 'ask', TOOL_ICONS.ask),
+      this.button('Listen', 'l', 'Read aloud from here', () => this.readAloud(), 'listen', TOOL_ICONS.listen),
+      this.button('Highlight', 'h', 'Highlight; add a note if you like', () => void this.highlight(), 'highlight', TOOL_ICONS.highlight),
+      this.button('Translate', 't', this.translateTo ? `Translate to ${this.translateTo}` : 'Translate', () => this.ask('translate'), 'translate', TOOL_ICONS.translate),
     );
     this.bar.hidden = false;
     this.placeBar();
   }
 
-  // Actions for an existing highlight: color, note, read aloud, remove
+  // Actions for an existing highlight: color, note, listen, remove
   // (and Explain, when it was reached by selecting its text).
   private showMarkBar(id: string, selected = false): void {
     const whole = this.highlights.rangeOf(id);
@@ -657,11 +636,14 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       b.style.setProperty('--c', t.rgb);
       return b;
     }));
+    const word = selected && this.pending && singleWord(this.pending.text);
     this.bar.replaceChildren(
       colors,
-      this.button(hasNote ? 'Edit note' : 'Add note', 'n', 'Attach a note to this highlight', () => this.editNote(id), 'note'),
-      ...(selected && this.pending ? [this.button('Explain', 'e', 'Explain in context', () => this.ask('explain'))] : []),
-      this.button('Read aloud', '', 'Read aloud from here', () => this.readAloud(range)),
+      this.button(hasNote ? 'Edit note' : 'Add note', 'n', 'Attach a note to this highlight', () => this.editNote(id), 'note', TOOL_ICONS.note),
+      ...(selected && this.pending ? [word
+        ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
+        : this.button('Explain', 'e', 'Explain in context', () => this.explain(), 'explain', TOOL_ICONS.explain)] : []),
+      this.button('Listen', '', 'Read aloud from here', () => this.readAloud(range), 'listen', TOOL_ICONS.listen),
       this.button('Remove highlight', '', 'Remove this highlight', () => { void this.highlights.remove(id); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight'),
     );
     this.bar.dataset.mode = 'mark';
@@ -688,9 +670,10 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const width = Math.min(420, window.innerWidth - 24);
     el.style.width = `${width}px`;
     el.style.left = `${Math.max(12, Math.min(window.innerWidth - width - 12, r.left))}px`;
-    const below = r.bottom + gap;
+    // Below the selection, else above it; never off screen (the selection may be scrolled away).
+    const below = Math.max(12, r.bottom + gap);
     if (below + 220 < window.innerHeight) el.style.top = `${below}px`;
-    else el.style.bottom = `${Math.max(12, window.innerHeight - r.top + gap)}px`;
+    else el.style.bottom = `${Math.min(window.innerHeight - 232, Math.max(12, window.innerHeight - r.top + gap))}px`;
   }
 }
 
@@ -699,15 +682,41 @@ function clip(text: string): string {
   return text.length > MAX_SELECTION ? text.slice(0, MAX_SELECTION) + '…' : text;
 }
 
-// The block holding the selection, plus its neighbours, as plain text.
+// The blocks the selection covers, plus one before and one after, as plain
+// text: enough to say how the selection fits the paragraph and the argument.
 function contextFor(range: Range, body: HTMLElement): string {
-  const start = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
-  const block = start?.closest(BLOCK);
-  if (!block || !body.contains(block)) return (range.commonAncestorContainer.textContent ?? '').slice(0, MAX_CONTEXT);
+  const blockOf = (n: Node) => (n instanceof Element ? n : n.parentElement)?.closest(BLOCK) ?? null;
+  const first = blockOf(range.startContainer);
+  const last = blockOf(range.endContainer) ?? first;
+  if (!first || !body.contains(first)) return (range.commonAncestorContainer.textContent ?? '').slice(0, MAX_CONTEXT);
   const all = [...body.querySelectorAll(BLOCK)];
-  const i = all.indexOf(block);
-  const parts = [all[i - 1], block, all[i + 1]].filter(Boolean).map((el) => (el!.textContent ?? '').trim());
-  return parts.join('\n\n').slice(0, MAX_CONTEXT);
+  const i = all.indexOf(first);
+  const j = last && body.contains(last) ? Math.max(i, all.indexOf(last)) : i;
+  const parts = all.slice(Math.max(0, i - 1), j + 2).map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  let out = parts.join('\n\n');
+  // A very long stretch: keep the start, where the selection is.
+  if (out.length > MAX_CONTEXT) out = out.slice(0, MAX_CONTEXT) + '…';
+  return out;
+}
+
+// The heading the selection sits under, if any.
+function sectionFor(range: Range, body: HTMLElement): string | undefined {
+  const heads = [...body.querySelectorAll<HTMLElement>('h1, h2, h3, h4')];
+  let found: HTMLElement | undefined;
+  for (const hd of heads) {
+    if (range.comparePoint(hd, 0) < 0) found = hd; else break;
+  }
+  return found?.textContent?.replace(/\s+/g, ' ').trim().slice(0, 200) || undefined;
+}
+
+// The selection a card is about, kept marked while the card is open (focusing
+// the question box would otherwise clear the browser's own selection).
+function setActive(r: Range | null): void {
+  const g = globalThis as unknown as { CSS?: { highlights?: HighlightRegistry }; Highlight?: new (...r: Range[]) => unknown };
+  const reg = g.CSS?.highlights;
+  if (!reg || !g.Highlight) return;
+  if (!r) { reg.delete('lucid-active'); return; }
+  reg.set('lucid-active', new g.Highlight(r.cloneRange()));
 }
 
 // The word being read aloud, painted with the CSS Custom Highlight API.

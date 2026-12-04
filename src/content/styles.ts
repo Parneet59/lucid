@@ -236,19 +236,12 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 .lucid-selbar[hidden] { display: none; }
 .lucid-selbar { max-width: calc(100vw - 16px); flex-wrap: wrap; box-sizing: border-box; }
 .lucid-selbar button {
-  font: inherit; padding: 8px 10px; cursor: pointer; border: 0; border-radius: 8px;
+  font: inherit; padding: 7px 9px; cursor: pointer; border: 0; border-radius: 8px;
   background: transparent; color: var(--bar-fg); white-space: nowrap; transition: background .12s ease;
 }
 .lucid-selbar button:hover, .lucid-selbar button:focus-visible { background: var(--bar-hover); outline: none; }
-.lucid-selbar[data-mode="selection"] > button:nth-child(4) { margin-right: 4px; position: relative; }
-.lucid-selbar[data-mode="selection"] > button:nth-child(4)::after { content: ""; position: absolute; right: -4px; top: 7px; bottom: 7px; width: 1px; background: rgba(255,255,255,.16); }
-.lucid-more-wrap { position: relative; display: inline-block; }
-.lucid-more-menu {
-  position: absolute; right: 0; top: calc(100% + 8px); display: flex; flex-direction: column; gap: 2px; padding: 4px;
-  min-width: 170px; border-radius: 12px; background: var(--bar); box-shadow: 0 10px 28px rgba(0,0,0,.24); animation: lucid-pop .12s ease;
-}
-.lucid-more-menu[hidden] { display: none; }
-.lucid-more-menu button { text-align: left; }
+.lucid-selbar button { display: inline-flex; align-items: center; gap: 6px; }
+.lucid-selbar button svg { flex: none; opacity: .85; }
 mark.lucid-hl { --hl: 255, 226, 90; background: rgba(var(--hl), .55); color: inherit; cursor: pointer; border-radius: 2px; }
 .lucid-scroller[data-theme="dark"] mark.lucid-hl, .lucid-scroller[data-theme="lowglare"] mark.lucid-hl { background: rgba(var(--hl), .32); }
 .lucid-swatches { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 6px; margin-right: 2px; border-right: 1px solid rgba(255,255,255,.16); }
@@ -295,7 +288,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 
 /* ---------- AI cards ---------- */
 .lucid-explain-card {
-  position: fixed; z-index: 5; max-height: 50vh; overflow-y: auto; box-sizing: border-box; padding: 12px 16px 16px; border-radius: 16px;
+  position: fixed; z-index: 5; max-height: 60vh; overflow-y: auto; box-sizing: border-box; padding: 12px 16px 16px; border-radius: 16px;
   background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border); box-shadow: var(--ui-shadow);
   font: 14px/1.55 var(--ui-font); animation: lucid-pop .16s ease;
 }
@@ -305,7 +298,28 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
   margin: 6px 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--ui-soft); color: var(--ui-muted);
   font-size: 13px; border-left: 3px solid var(--accent);
 }
-.lucid-explain-text { white-space: pre-wrap; }
+.lucid-explain-text { overflow-wrap: anywhere; }
+.lucid-explain-text p { margin: 0 0 8px; white-space: pre-wrap; }
+.lucid-explain-text p:last-child, .lucid-explain-text ul:last-child { margin-bottom: 0; }
+.lucid-ai-h { margin: 12px 0 4px; font-size: 12px; font-weight: 700; color: var(--ui-fg); }
+.lucid-explain-text > .lucid-ai-h:first-child { margin-top: 0; }
+.lucid-ai-list { margin: 0 0 8px; padding-left: 18px; }
+.lucid-ai-list li { margin: 2px 0; }
+.lucid-thread > * + * { margin-top: 10px; }
+.lucid-original > div { max-height: 30vh; overflow-y: auto; color: var(--ui-fg); white-space: pre-wrap; }
+.lucid-quote-label { display: block; font-size: 11px; font-weight: 600; color: var(--ui-muted); margin-bottom: 2px; }
+.lucid-explain-head .lucid-lang { margin-left: auto; margin-right: 6px; max-width: 46%; padding: 3px 6px; font: 12px var(--ui-font); border-radius: 8px;
+  border: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-fg); }
+.lucid-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.lucid-chips[hidden] { display: none; }
+.lucid-explain-card .lucid-chip { padding: 5px 10px; border-radius: 999px; font-size: 12.5px; background: var(--ui-soft); border: 1px solid var(--ui-border); }
+.lucid-loading { display: inline-flex; align-items: center; gap: 8px; color: var(--ui-muted); }
+.lucid-dots { width: 18px; height: 6px; background: radial-gradient(circle, var(--accent) 2.5px, transparent 3px) 0 0 / 6px 6px repeat-x; animation: lucid-dots 1s steps(3) infinite; }
+@keyframes lucid-dots { from { width: 6px; } to { width: 24px; } }
+.lucid-explain-card .lucid-retry { margin-left: 4px; }
+.lucid-explain-card .lucid-ask-form { margin: 12px 0 0; position: sticky; bottom: -16px; padding-bottom: 2px; background: var(--ui-surface); }
+.lucid-explain-card .lucid-send { width: 34px; padding: 0 !important; font-size: 16px; font-weight: 700; }
+::highlight(lucid-active) { background-color: color-mix(in srgb, var(--accent) 22%, transparent); }
 .lucid-muted { color: var(--ui-muted); }
 .lucid-error { color: #dc2626; }
 .lucid-ask-form { display: flex; gap: 8px; margin: 8px 0; }

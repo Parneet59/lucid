@@ -542,9 +542,9 @@ try {
     await page.waitForTimeout(100);
     const btnVisible = await shadow(() => {
       const bar = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar');
-      const main = [...bar.querySelectorAll(':scope > button, :scope > .lucid-more-wrap > button')].map((b) => b.textContent).join('|');
-      const more = [...bar.querySelectorAll('.lucid-more-menu button')].map((b) => b.textContent).join('|');
-      return !bar.hidden && main === 'Explain|Simplify|Ask|Translate|Highlight|Read aloud|More ▾' && more === 'Summarize|Copy as quote';
+      const main = [...bar.querySelectorAll(':scope > button')].map((b) => b.textContent).join('|');
+      const icons = bar.querySelectorAll(':scope > button svg').length;
+      return !bar.hidden && main === 'Explain|Simplify|Ask|Listen|Highlight|Translate' && icons === 6;
     });
     await page.keyboard.press('e');
     await page.waitForTimeout(800);
@@ -552,7 +552,7 @@ try {
   };
 
   const noKey = await selectAndExplain();
-  check(noKey.btnVisible, 'selecting text shows the toolbar (Explain, Simplify, Ask, Translate, Highlight, Read aloud, More: Summarize, Copy as quote)');
+  check(noKey.btnVisible, 'selecting text shows six actions with icons and labels: Explain, Simplify, Ask, Listen, Highlight, Translate');
   check(/Choose an AI provider/.test(noKey.card ?? '') && /Open options/.test(noKey.card), `no key: explains how to add one (${noKey.card})`);
   await page.keyboard.press('Escape');
   const stillOpen = await page.$('#lucid-reader-host');
@@ -620,6 +620,7 @@ try {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     root.querySelector('.lucid-toast')?.remove();
     const p = root.querySelectorAll('.lucid-body p')[i];
+    p.scrollIntoView({ block: 'center' });
     const range = document.createRange();
     range.setStart(p.firstChild, from); range.setEnd(p.firstChild, to);
     const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(range);
@@ -638,9 +639,10 @@ try {
     await page.keyboard.press('Escape');
     return card;
   };
-  check(/name, place, event/.test(apiRequest.body.system) && /in this article's context/.test(apiRequest.body.system), 'Explain adapts to words, names and passages');
+  check(/go beyond paraphrasing/.test(apiRequest.body.system) && /## In simple terms/.test(apiRequest.body.system) && /## Example/.test(apiRequest.body.system) && /## Key terms/.test(apiRequest.body.system) && /## In context/.test(apiRequest.body.system),
+    'Explain asks for plain meaning, an example, key terms and the link to the paragraph, where they help');
   const simp = await runAction('s');
-  check(simp?.action === 'simplify' && /plain, easy words/.test(apiRequest.body.system) && simp.text.length > 0, `s simplifies the selection (${simp?.title})`);
+  check(simp?.action === 'simplify' && /Don't just swap hard words for synonyms/.test(apiRequest.body.system) && /shorter|Split long sentences/.test(apiRequest.body.system) && simp.text.length > 0, `s simplifies the selection (${simp?.title})`);
   await sw.evaluate(() => chrome.storage.local.set({ translateTo: 'French' }));
   const tr = await runAction('t');
   check(tr?.action === 'translate' && /into French/.test(apiRequest.body.messages[0].content), `t translates into the language from Options (${tr?.title})`);
@@ -701,27 +703,116 @@ try {
     await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-act[data-act="keypoints"]').click());
   }
 
-  // More menu: Summarize, Copy as quote.
-  await selectP(2, 0, 60);
-  await page.waitForTimeout(100);
+  // The toolbar adapts: one word gets Define instead of Explain; a long passage adds Summarize.
+  const barLabels = () => shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-selbar > button')].map((b) => b.textContent).join('|'));
   await shadow(() => {
-    const bar = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar');
-    bar.querySelector('[data-action="more"]').click();
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const p = root.querySelectorAll('.lucid-body p')[2];
+    const t = p.firstChild; const i = t.data.indexOf('Reading');
+    const range = document.createRange(); range.setStart(t, i); range.setEnd(t, i + 7);
+    const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   });
-  await page.screenshot({ path: 'test-results/selbar-more.png' });
-  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar [data-action="summarize"]').click());
+  await page.waitForTimeout(100);
+  const oneWord = await barLabels();
+  check(oneWord === 'Define|Simplify|Ask|Listen|Highlight|Translate', `one word: Define takes Explain's place, the rest stay put (${oneWord})`);
+  await page.keyboard.press('d');
+  await page.waitForTimeout(800);
+  const defCard = await cardState();
+  check(defCard?.action === 'define' && defCard.title === 'Define' && /as it is used here/.test(apiRequest.body.system) && /Section: The problem/.test(apiRequest.body.messages[0].content),
+    `Define gives the meaning in context, with the section it sits in (${defCard?.title})`);
+  await page.keyboard.press('Escape');
+  await shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const ps = root.querySelectorAll('.lucid-body p');
+    const range = document.createRange(); range.setStart(ps[2].firstChild, 0); range.setEnd(ps[4].firstChild, 20);
+    const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    ps[4].dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.waitForTimeout(100);
+  const longBar = await barLabels();
+  check(longBar === 'Explain|Summarize|Ask|Listen|Highlight|Translate', `a long passage: Summarize takes Simplify's place, still six buttons (${longBar})`);
+  await page.screenshot({ path: 'test-results/selbar-long.png' });
+  await page.keyboard.press('u');
   await page.waitForTimeout(800);
   const sum = await cardState();
-  check(sum?.action === 'summarize' && /bullet points/.test(apiRequest.body.system) && sum.text.length > 0, `More > Summarize gives the main points (${sum?.title})`);
+  check(sum?.action === 'summarize' && /## Main idea/.test(apiRequest.body.system) && sum.text.length > 0, `Summarize gives the main idea of a long passage (${sum?.title})`);
   await page.keyboard.press('Escape');
-  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
-  await selectP(2, 0, 30);
+  // Tiny selections don't bring up the toolbar.
+  await selectP(2, 0, 1);
   await page.waitForTimeout(100);
-  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar [data-action="copy-as-quote"]').click());
-  await page.waitForTimeout(300);
-  const copied = await page.evaluate(() => navigator.clipboard.readText().catch((e) => 'ERR ' + e.message));
-  const copyToast = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-toast-msg')?.textContent);
-  check(/^“.+”\n— .+, http/.test(copied) && copyToast === 'Copied as quote', `Copy as quote adds the title and link (${JSON.stringify(copied)})`);
+  const tiny = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar').hidden);
+  check(tiny, 'a one-letter selection shows no toolbar');
+
+  // One conversation: Explain answers, then follow-ups (typed or a suggestion) keep the same selection.
+  await selectP(2, 0, 60);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(800);
+  const chat1 = await shadow(() => {
+    const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
+    return { chips: [...c.querySelectorAll('.lucid-chip')].map((b) => b.textContent), input: c.querySelector('.lucid-ask-input')?.placeholder, active: CSS.highlights?.has('lucid-active') };
+  });
+  check(chat1.chips.includes('Give another example') && chat1.input === 'Ask a follow-up question…' && chat1.active,
+    `Explain's card offers suggestions and a follow-up box, and keeps the selection marked (${JSON.stringify(chat1)})`);
+  await shadow(() => {
+    const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
+    const i = c.querySelector('.lucid-ask-input'); i.focus();
+  });
+  await page.keyboard.type('Is this always true?');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(800);
+  const chat2 = await shadow(() => {
+    const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
+    return { qs: [...c.querySelectorAll('.lucid-ask-q')].map((x) => x.textContent), answers: c.querySelectorAll('.lucid-explain-text').length, chips: !c.querySelector('.lucid-chips').hidden };
+  });
+  const msgs = apiRequest.body.messages;
+  check(chat2.qs[0] === 'Is this always true?' && chat2.answers === 2 && !chat2.chips && msgs.length === 3 && msgs[1].role === 'assistant' && /It means the web is noisy/.test(msgs[1].content)
+    && msgs[2].content === 'Is this always true?' && /<selection>/.test(msgs[0].content),
+    `a follow-up goes into the same conversation, with the selection and the first answer (${JSON.stringify(chat2)}, ${msgs.length} messages)`);
+  await page.screenshot({ path: 'test-results/reader-explain-chat.png' });
+  await page.keyboard.press('Escape');
+  // Errors say what went wrong and offer Retry.
+  // (The client retries once by itself, so fail twice.)
+  let failures = 2;
+  await ctx.route('https://api.anthropic.com/**', async (route) => {
+    if (failures <= 0) return route.fallback();
+    failures--;
+    await route.fulfill({ status: 529, headers: { 'content-type': 'application/json', 'retry-after-ms': '10' }, body: JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }) });
+  });
+  await selectP(2, 0, 60);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(2500);
+  const failed = await shadow(() => {
+    const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
+    return { err: c.querySelector('.lucid-error')?.textContent ?? '', retry: !!c.querySelector('.lucid-retry') };
+  });
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-retry')?.click());
+  await page.waitForTimeout(800);
+  const retried = await cardState();
+  check(failed.err.length > 0 && failed.retry && /It means the web is noisy/.test(retried?.text ?? ''), `an error offers Retry, which tries again (${JSON.stringify(failed)})`);
+  await page.keyboard.press('Escape');
+  // Translate: the original and the translation together; the language changes in the card and is remembered.
+  await selectP(2, 0, 60);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('t');
+  await page.waitForTimeout(800);
+  const trCard = await shadow(() => {
+    const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
+    return { original: c.querySelector('.lucid-original')?.textContent ?? '', lang: c.querySelector('.lucid-lang')?.value, text: c.querySelector('.lucid-explain-text')?.textContent ?? '' };
+  });
+  await shadow(() => {
+    const s = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-lang');
+    s.value = 'German'; s.dispatchEvent(new Event('change'));
+  });
+  await page.waitForTimeout(800);
+  const savedLang = await sw.evaluate(async () => (await chrome.storage.local.get('translateTo')).translateTo);
+  check(/^Original/.test(trCard.original) && trCard.lang === 'French' && trCard.text.length > 0 && /into German/.test(apiRequest.body.messages[0].content) && savedLang === 'German',
+    `Translate shows the original with the translation; changing the language re-translates and is remembered (${JSON.stringify({ ...trCard, savedLang })})`);
+  await page.screenshot({ path: 'test-results/reader-translate.png' });
+  await page.keyboard.press('Escape');
+  await sw.evaluate(() => chrome.storage.local.set({ translateTo: 'French' }));
 
   // Highlight: saved, restored on reopen, removable.
   await shadow(() => {
@@ -1344,7 +1435,7 @@ try {
   const spot = await selectOnPage();
   await page.waitForTimeout(150);
   const pb1 = await pageBar();
-  check(pb1 && !pb1.hidden && pb1.mode === 'selection' && ['explain', 'simplify', 'ask', 'translate', 'highlight', 'read-aloud', 'more'].every((x) => pb1.actions.includes(x)),
+  check(pb1 && !pb1.hidden && pb1.mode === 'selection' && pb1.actions.join(',') === 'explain,simplify,ask,listen,highlight,translate',
     `selection toolbar shows on the page itself, with all its actions (${JSON.stringify(pb1)})`);
   await page.screenshot({ path: 'test-results/page-selbar.png' });
   await page.keyboard.press('e');

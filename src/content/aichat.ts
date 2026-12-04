@@ -1,0 +1,215 @@
+// One conversation card for every AI action on a selection (Explain, Define,
+// Simplify, Summarize, Translate, Ask). The first answer comes from the action;
+// after it, the reader can keep asking about the same selection without
+// selecting it again. Ask is the same card, starting with an empty question.
+import type { AiAction, AiTurn, ExplainEvent, ExplainRequest } from '../shared/explain';
+import { LANGUAGES, loadTranslateTo, saveTranslateTo } from '../shared/explain';
+import { h } from './dom';
+
+export const AI_LABEL: Record<AiAction, string> = {
+  explain: 'Explain', define: 'Define', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Summary',
+};
+
+// A few next steps after the first answer. Typing your own works too.
+const CHIPS: Partial<Record<AiAction, string[]>> = {
+  explain: ['Give another example', 'Break it down further', 'How does this fit the article?'],
+  define: ['Use it in a sentence', 'Why is it used here?'],
+  simplify: ['Make it even simpler', 'What is the main point?'],
+  summarize: ['What is the evidence?', 'Why does it matter?'],
+  translate: ['Explain the meaning', 'Translate more literally'],
+};
+
+export interface ChatSeed {
+  action: AiAction;
+  text: string;      // the selection
+  context: string;   // text around it
+  section?: string;  // its heading
+  title: string;
+  url: string;
+}
+
+// Plain text with "## " labels, "- " items and **bold**, built as DOM (never HTML).
+export function renderRich(raw: string): Node[] {
+  const out: Node[] = [];
+  let list: HTMLElement | null = null;
+  const inline = (s: string): Node[] => s.split(/(\*\*[^*]+\*\*)/g).filter(Boolean)
+    .map((part) => (/^\*\*[^*]+\*\*$/.test(part) ? h('strong', {}, part.slice(2, -2)) : document.createTextNode(part)));
+  for (const line of raw.replace(/\r/g, '').split('\n')) {
+    const t = line.trim();
+    if (!t) { list = null; continue; }
+    const head = /^#{1,4}\s+(.+)$/.exec(t);
+    const item = /^[-*•]\s+(.+)$/.exec(t);
+    if (head) { list = null; out.push(h('h4', { class: 'lucid-ai-h' }, ...inline(head[1].replace(/\*\*/g, '')))); }
+    else if (item) {
+      if (!list) { list = h('ul', { class: 'lucid-ai-list' }); out.push(list); }
+      list.append(h('li', {}, ...inline(item[1])));
+    } else { list = null; out.push(h('p', {}, ...inline(t))); }
+  }
+  return out;
+}
+
+export class AiChat {
+  readonly el: HTMLElement;
+  private thread: HTMLElement;
+  private chips: HTMLElement;
+  private form: HTMLFormElement;
+  private input: HTMLInputElement;
+  private turns: AiTurn[] = [];
+  private firstQuestion: string | undefined;
+  private port: chrome.runtime.Port | null = null;
+  private language: string | undefined;
+  private busy = false;
+
+  constructor(private seed: ChatSeed, onClose: () => void) {
+    const { action, text } = seed;
+    const label = AI_LABEL[action];
+    const head = h('div', { class: 'lucid-explain-head' }, h('strong', {}, label));
+    const close = h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close', title: 'Close (Esc)', onclick: onClose }, '×');
+    // Translate shows the original and the translation together; the language is one click away.
+    const quote = action === 'translate'
+      ? h('div', { class: 'lucid-explain-quote lucid-original' }, h('span', { class: 'lucid-quote-label' }, 'Original'), h('div', {}, text))
+      : h('blockquote', { class: 'lucid-explain-quote' }, text.length > 180 ? text.slice(0, 180) + '…' : text);
+    if (action === 'translate') {
+      const sel = h('select', { class: 'lucid-lang', 'aria-label': 'Translate to' }) as HTMLSelectElement;
+      head.append(sel);
+      void loadTranslateTo().then((cur) => {
+        this.language = cur;
+        const list = LANGUAGES.includes(cur) ? LANGUAGES : [cur, ...LANGUAGES];
+        sel.replaceChildren(...list.map((l) => new Option(l, l, false, l === cur)));
+      });
+      sel.addEventListener('change', () => {
+        this.language = sel.value;
+        void saveTranslateTo(sel.value); // remembered for next time
+        this.restart();
+      });
+    }
+    head.append(close);
+    this.thread = h('div', { class: 'lucid-thread', 'aria-live': 'polite' });
+    this.chips = h('div', { class: 'lucid-chips', hidden: true });
+    this.input = h('input', {
+      type: 'text', class: 'lucid-ask-input', 'aria-label': action === 'ask' ? 'Your question' : 'Follow-up question',
+      placeholder: action === 'ask' ? 'Ask about this text…' : 'Ask a follow-up question…',
+    }) as HTMLInputElement;
+    const send = h('button', { type: 'submit', class: 'lucid-send', 'aria-label': 'Send', title: 'Send (Enter)' }, '↑');
+    this.form = h('form', { class: 'lucid-ask-form' }, this.input, send) as HTMLFormElement;
+    this.form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = this.input.value.trim();
+      if (!q || this.busy) return;
+      this.input.value = '';
+      this.followUp(q);
+    });
+    this.el = h('div', { class: 'lucid-explain-card', role: 'dialog', 'aria-label': label }, head, quote, this.thread, this.chips, this.form);
+    this.el.dataset.action = action;
+  }
+
+  // Explain and the rest answer straight away; Ask waits for the question.
+  start(): void {
+    if (this.seed.action === 'ask') { this.input.focus(); return; }
+    // Translate needs the remembered language first.
+    if (this.seed.action === 'translate' && !this.language) {
+      void loadTranslateTo().then((l) => { this.language ??= l; this.request(); });
+      return;
+    }
+    this.request();
+  }
+
+  focusInput(): void { this.input.focus(); }
+
+  stop(): void {
+    this.port?.disconnect();
+    this.port = null;
+  }
+
+  private restart(): void {
+    this.stop();
+    this.turns = [];
+    this.thread.replaceChildren();
+    this.chips.hidden = true;
+    this.request();
+  }
+
+  private followUp(q: string): void {
+    this.chips.hidden = true;
+    this.thread.append(h('p', { class: 'lucid-ask-q' }, q));
+    if (this.seed.action === 'ask' && this.firstQuestion === undefined) this.firstQuestion = q;
+    else {
+      // Keep turns alternating: a question whose answer failed is replaced,
+      // and a first answer that failed still leaves a turn to answer after.
+      if (this.turns.at(-1)?.role === 'user') this.turns.pop();
+      if (!this.turns.length) this.turns.push({ role: 'assistant', content: '(No answer.)' });
+      this.turns.push({ role: 'user', content: q });
+    }
+    this.request();
+  }
+
+  // Sends the conversation so far and streams the answer into a new bubble.
+  private request(): void {
+    this.stop();
+    const answer = h('div', { class: 'lucid-explain-text' });
+    this.thread.append(answer);
+    const req: ExplainRequest = {
+      action: this.seed.action, selection: this.seed.text, context: this.seed.context, section: this.seed.section,
+      title: this.seed.title, url: this.seed.url, question: this.firstQuestion, language: this.language,
+      turns: this.turns.length ? [...this.turns] : undefined,
+    };
+    this.stream(req, answer);
+  }
+
+  private stream(req: ExplainRequest, answer: HTMLElement): void {
+    this.busy = true;
+    this.el.classList.add('lucid-busy');
+    answer.replaceChildren(h('span', { class: 'lucid-loading', role: 'status' }, h('span', { class: 'lucid-dots', 'aria-hidden': 'true' }), 'Thinking…'));
+    const port = chrome.runtime.connect({ name: 'lucid-explain' });
+    this.port = port;
+    let raw = '';
+    const finish = () => {
+      this.busy = false;
+      this.el.classList.remove('lucid-busy');
+      port.disconnect();
+      if (this.port === port) this.port = null;
+    };
+    port.onMessage.addListener((e: ExplainEvent) => {
+      if (this.port !== port) return;
+      if (e.type === 'text') {
+        raw += e.text;
+        answer.replaceChildren(...renderRich(raw));
+        this.keepInView(answer);
+      } else if (e.type === 'done') {
+        finish();
+        if (!raw.trim()) { this.fail(answer, req, 'No answer came back.'); return; }
+        this.turns.push({ role: 'assistant', content: raw });
+        // Suggestions only after the first answer, so the card stays calm.
+        const chips = CHIPS[this.seed.action];
+        if (chips && this.turns.length === 1) {
+          this.chips.replaceChildren(...chips.map((c) => h('button', { type: 'button', class: 'lucid-chip', onclick: () => this.followUp(c) }, c)));
+          this.chips.hidden = false;
+        }
+      } else if (e.type === 'error') {
+        finish();
+        this.fail(answer, req, e.error, e.needsKey);
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      if (this.port !== port || !this.busy) return;
+      finish();
+      this.fail(answer, req, 'The connection closed before the answer finished.');
+    });
+    port.postMessage(req);
+  }
+
+  // A clear error with a way forward: Retry, or Open options when a key is missing.
+  private fail(answer: HTMLElement, req: ExplainRequest, msg: string, needsKey?: boolean): void {
+    answer.replaceChildren(h('span', { class: 'lucid-error' }, msg));
+    if (needsKey) {
+      answer.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open options'));
+    } else {
+      answer.append(' ', h('button', { type: 'button', class: 'lucid-retry', onclick: () => this.stream(req, answer) }, 'Retry'));
+    }
+  }
+
+  private keepInView(el: HTMLElement): void {
+    const card = this.el;
+    if (card.scrollHeight > card.clientHeight) card.scrollTop = Math.max(card.scrollTop, el.offsetTop + el.offsetHeight - card.clientHeight + 60);
+  }
+}

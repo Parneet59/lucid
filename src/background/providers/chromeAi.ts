@@ -1,5 +1,5 @@
 import type { Provider } from './index';
-import { SYSTEM_PROMPTS, userPrompt } from './index';
+import { conversation, systemFor } from './index';
 
 // Chrome's built-in AI (the Prompt API, Gemini Nano on the device). No key, and
 // nothing leaves the computer. Works in the extension's service worker.
@@ -28,9 +28,11 @@ async function ready(): Promise<LmStatic> {
 export const chromeAiProvider: Provider = {
   async explain(_cfg, req, onText, signal) {
     const lm = await ready();
-    const session = await lm.create({ initialPrompts: [{ role: 'system', content: SYSTEM_PROMPTS[req.action] ?? SYSTEM_PROMPTS.explain }], signal });
+    const turns = conversation(req);
+    const last = turns.pop()!;
+    const session = await lm.create({ initialPrompts: [{ role: 'system', content: systemFor(req) }, ...turns], signal });
     try {
-      for await (const chunk of session.promptStreaming(userPrompt(req), { signal })) onText(chunk);
+      for await (const chunk of session.promptStreaming(last.content, { signal })) onText(chunk);
     } finally {
       session.destroy();
     }
