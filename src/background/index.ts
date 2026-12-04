@@ -3,6 +3,7 @@ import { syncAutoOpenScripts } from '../shared/autoopen';
 import { onSettingsChanged } from '../shared/settings';
 import { loadExplainConfig, loadTranslateTo, type ExplainEvent, type ExplainRequest } from '../shared/explain';
 import { getProvider } from './providers';
+import { builtInState, handleSetupPort, saveBuiltIn } from './aisetup';
 import { elevenLabsVoices, handleOffscreenEvent, handleTtsPort, synth } from './tts';
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
@@ -53,6 +54,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     });
     return true;
   }
+  // The page started the built-in model itself (Chrome wanted the click there).
+  if (msg?.type === 'lucid:useBuiltInAi') {
+    builtInState().then(async (st) => {
+      if (st !== 'available') { sendResponse({ ok: false }); return; }
+      await saveBuiltIn();
+      sendResponse({ ok: true });
+    });
+    return true;
+  }
   if (msg?.type === 'lucid:openOptions') {
     chrome.runtime.openOptionsPage();
     sendResponse({ ok: true });
@@ -71,6 +81,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 // One port per explanation; the content script disconnects to cancel.
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name === 'lucid-tts') { handleTtsPort(port); return; }
+  if (port.name === 'lucid-ai-setup') { handleSetupPort(port); return; }
   if (port.name !== 'lucid-explain') return;
   const abort = new AbortController();
   let closed = false;

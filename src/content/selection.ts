@@ -205,6 +205,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       () => this.closeCard());
     this.chat = chat;
     this.card = chat.el;
+    chat.el.dataset.text = text;
     popupOpened('card');
     this.ui.append(chat.el);
     this.positionNear(chat.el, range.getBoundingClientRect(), 8);
@@ -598,6 +599,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   private showSelectionBar(): void {
     const text = this.pending?.text ?? '';
+    // The card for this very selection is open: the toolbar would only cover it.
+    if (this.card && this.card.dataset.text === text) return;
     const word = singleWord(text);
     const long = wordCount(text) >= SUMMARY_WORDS;
     this.bar.dataset.mode = 'selection';

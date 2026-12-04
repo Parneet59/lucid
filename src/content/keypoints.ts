@@ -4,6 +4,7 @@
 import type { ExplainEvent } from '../shared/explain';
 import { scrollBehavior } from './motion';
 import { h } from './dom';
+import { aiSetup, aiStatus } from './aisetup';
 import { readingBlocks } from './aids';
 import { articleKey, flash } from './nav';
 
@@ -103,9 +104,8 @@ export class KeyPoints {
         void save(entry);
       } else if (e.type === 'error') {
         this.list.replaceChildren(h('p', { class: 'lucid-error' }, e.error));
-        if (e.needsKey) {
-          this.list.append(h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open options'));
-        }
+        // No AI yet: set one up right here, then summarize.
+        if (e.needsKey) void aiStatus().then(({ builtIn }) => this.list.replaceChildren(aiSetup(builtIn, () => this.generate())));
         port.disconnect();
         this.port = null;
       }

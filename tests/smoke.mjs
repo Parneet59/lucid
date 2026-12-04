@@ -551,16 +551,33 @@ try {
     return { btnVisible, card: await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card')?.textContent ?? null) };
   };
 
+  const cardState0 = () => shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card')?.textContent ?? '');
   const noKey = await selectAndExplain();
   check(noKey.btnVisible, 'selecting text shows six actions with icons and labels: Explain, Simplify, Ask, Listen, Highlight, Translate');
-  check(/Choose an AI provider/.test(noKey.card ?? '') && /Open options/.test(noKey.card), `no key: explains how to add one (${noKey.card})`);
+  const setupNoBuiltIn = await shadow(() => {
+    const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
+    const st = c.querySelector('.lucid-setup');
+    return st && { builtin: st.dataset.builtin, mainOpt: !!st.querySelector('[data-setup="builtin"]'), keyForm: !st.querySelector('.lucid-setup-keybody').hidden,
+      providers: [...st.querySelectorAll('[data-provider]')].map((b) => b.textContent).join(','), link: st.querySelector('.lucid-setup-link')?.href, composer: c.querySelector(':scope > .lucid-ask-form').hidden };
+  });
+  check(/Choose how Lucid answers/.test(noKey.card ?? '') && setupNoBuiltIn?.builtin === 'unavailable' && !setupNoBuiltIn.mainOpt && setupNoBuiltIn.keyForm
+    && setupNoBuiltIn.providers === 'Claude,ChatGPT,Gemini' && /console\.anthropic\.com/.test(setupNoBuiltIn.link) && setupNoBuiltIn.composer,
+    `no AI yet, and no built-in AI in this browser: the card offers to connect a key right there (${JSON.stringify(setupNoBuiltIn)})`);
+  await page.screenshot({ path: 'test-results/ai-setup-key.png' });
   await page.keyboard.press('Escape');
   const stillOpen = await page.$('#lucid-reader-host');
   check(!!stillOpen, 'Esc closes the explain card before the reader');
 
   let apiRequest = null;
+  let keyChecks = 0;
   let apiCalls = 0;
   await ctx.route('https://api.anthropic.com/**', async (route) => {
+    // Checking a key: the models endpoint.
+    if (route.request().method() === 'GET' && /\/v1\/models\//.test(route.request().url())) {
+      // (Headers from the service worker aren't visible here, so the first check fails and later ones pass.)
+      if (keyChecks++ === 0) return route.fulfill({ status: 401, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }) });
+      return route.fulfill({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'claude-opus-5-5', type: 'model', display_name: 'Claude Opus 5.5', created_at: '2026-01-01T00:00:00Z' }) });
+    }
     apiRequest = { url: route.request().url(), headers: await route.request().allHeaders(), body: route.request().postDataJSON() };
     apiCalls++;
     const ev = (type, data) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
@@ -578,8 +595,53 @@ try {
     ].join('');
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body });
   });
-  await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'anthropic', apiKey: 'sk-ant-test', model: 'claude-opus-5-5' } }));
-  const withKey = await selectAndExplain();
+  // First use, browser with built-in AI: it's the main choice, and the answer follows straight away.
+  await sw.evaluate(() => {
+    let state = 'downloadable';
+    globalThis.LanguageModel = {
+      availability: async () => state,
+      create: async (o = {}) => {
+        const t = new EventTarget(); o.monitor?.(t);
+        const ev = new Event('downloadprogress'); ev.loaded = 0.5; t.dispatchEvent(ev);
+        state = 'available';
+        return { destroy() {}, async *promptStreaming() { yield 'From the built-in '; yield 'model.'; } };
+      },
+    };
+  });
+  const builtInCard = await selectAndExplain();
+  const bi = await shadow(() => {
+    const st = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-setup');
+    return st && { builtin: st.dataset.builtin, main: st.querySelector('[data-setup="builtin"]')?.textContent, keyHidden: st.querySelector('.lucid-setup-keybody').hidden, reveal: st.querySelector('[data-setup="key"]')?.textContent };
+  });
+  check(/Use your browser's built-in AI/.test(builtInCard.card ?? '') && bi?.builtin === 'downloadable' && bi.main === 'Download and use' && bi.keyHidden && bi.reveal === 'Connect a key',
+    `the browser's own AI is the main choice; connecting a key is the second, folded away (${JSON.stringify(bi)})`);
+  await page.screenshot({ path: 'test-results/ai-setup-builtin.png' });
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-setup="builtin"]').click());
+  await page.waitForTimeout(1200);
+  const biDone = await cardState0();
+  const biCfg = await sw.evaluate(async () => (await chrome.storage.local.get('explain')).explain);
+  check(/Connected to your browser's built-in AI/.test(biDone) && /From the built-in model\./.test(biDone) && biCfg?.provider === 'chrome',
+    `one click sets up the built-in AI and the answer follows (${biDone.slice(-90)})`);
+  await page.keyboard.press('Escape');
+  await sw.evaluate(async () => { delete globalThis.LanguageModel; await chrome.storage.local.remove('explain'); });
+
+  // No built-in AI: paste a key in the card. A wrong key says so; the right one connects and answers.
+  await selectAndExplain();
+  const typeKey = (k) => shadow((k) => {
+    const st = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-setup');
+    const i = st.querySelector('input[type=password]'); i.value = k;
+    st.querySelector('[data-setup="connect"]').click();
+  }, k);
+  await typeKey('sk-ant-wrong');
+  await page.waitForTimeout(1200);
+  const wrongKey = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-setup-err:not([hidden])')?.textContent ?? '');
+  check(/That key didn't work/.test(wrongKey), `a wrong key says so, plainly (${wrongKey})`);
+  await typeKey('sk-ant-test');
+  await page.waitForTimeout(1500);
+  const withKey = { card: await cardState0() };
+  const keyCfg = await sw.evaluate(async () => (await chrome.storage.local.get('explain')).explain);
+  check(/Connected to Claude/.test(withKey.card) && keyCfg?.provider === 'anthropic' && keyCfg.apiKey === 'sk-ant-test' && keyCfg.model === 'claude-opus-5-5',
+    `the right key connects in place, with the default model (${JSON.stringify(keyCfg)})`);
   check(/It means the web is noisy\./.test(withKey.card ?? ''), `streams the explanation into the card (${withKey.card})`);
   check((apiRequest?.headers['x-api-key'] === 'sk-ant-test' || apiRequest?.headers.authorization === 'Bearer sk-ant-test') && apiRequest.body.model === 'claude-opus-5-5', 'calls Anthropic with the saved key and model');
   check(/web is full of distractions/.test(apiRequest?.body.messages[0].content ?? '') && /<selection>/.test(apiRequest.body.messages[0].content), 'sends the selection with its paragraph as context');

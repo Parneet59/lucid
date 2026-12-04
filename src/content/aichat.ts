@@ -5,6 +5,7 @@
 import type { AiAction, AiTurn, ExplainEvent, ExplainRequest } from '../shared/explain';
 import { LANGUAGES, loadTranslateTo, saveTranslateTo } from '../shared/explain';
 import { h } from './dom';
+import { aiSetup, aiStatus } from './aisetup';
 
 export const AI_LABEL: Record<AiAction, string> = {
   explain: 'Explain', define: 'Define', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Summary',
@@ -104,7 +105,15 @@ export class AiChat {
   }
 
   // Explain and the rest answer straight away; Ask waits for the question.
+  // With no AI set up yet, the card first offers a way to set one up.
   start(): void {
+    void aiStatus().then(({ ready, builtIn }) => {
+      if (ready) { this.begin(); return; }
+      this.showSetup(builtIn);
+    });
+  }
+
+  private begin(): void {
     if (this.seed.action === 'ask') { this.input.focus(); return; }
     // Translate needs the remembered language first.
     if (this.seed.action === 'translate' && !this.language) {
@@ -112,6 +121,19 @@ export class AiChat {
       return;
     }
     this.request();
+  }
+
+  // The setup panel sits in the card until an AI is connected, then the card carries on.
+  private showSetup(builtIn: Parameters<typeof aiSetup>[0], retry?: () => void): void {
+    this.form.hidden = true;
+    this.chips.hidden = true;
+    const panel = aiSetup(builtIn, (label) => {
+      panel.remove();
+      this.form.hidden = false;
+      this.thread.append(h('p', { class: 'lucid-muted lucid-setup-done' }, `Connected to ${label}. You can change this in Settings.`));
+      if (retry) retry(); else this.begin();
+    });
+    this.thread.append(panel);
   }
 
   focusInput(): void { this.input.focus(); }
@@ -202,7 +224,15 @@ export class AiChat {
   private fail(answer: HTMLElement, req: ExplainRequest, msg: string, needsKey?: boolean): void {
     answer.replaceChildren(h('span', { class: 'lucid-error' }, msg));
     if (needsKey) {
-      answer.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open options'));
+      // No AI (or a key that stopped working): offer setup right here, then try again.
+      void aiStatus().then(({ ready, builtIn }) => {
+        if (ready && !/key|permission/i.test(msg)) {
+          answer.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open settings'));
+          return;
+        }
+        answer.remove();
+        this.showSetup(builtIn, () => this.request());
+      });
     } else {
       answer.append(' ', h('button', { type: 'button', class: 'lucid-retry', onclick: () => this.stream(req, answer) }, 'Retry'));
     }

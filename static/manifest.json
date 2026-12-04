@@ -17,7 +17,9 @@
     "offscreen"
   ],
   "host_permissions": [
-    "https://api.anthropic.com/*"
+    "https://api.anthropic.com/*",
+    "https://api.openai.com/*",
+    "https://generativelanguage.googleapis.com/*"
   ],
   "options_page": "options.html",
   "optional_host_permissions": [
