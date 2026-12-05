@@ -51,6 +51,7 @@ export interface ToolsSetup<S extends MarkStore = MarkStore> {
   highlights: S;
   isOwnUi: (target: Element) => boolean; // clicks in Lucid's own UI aren't selections
   scrollTop: () => number;
+  topInset?: () => number; // space at the top the toolbar shouldn't go under (reading view's header)
   scrollTarget: HTMLElement | Window;
   active?: () => boolean;           // false: ignore selections (e.g. reading view is over the page)
   readRoot?: () => HTMLElement;     // Listen reads the blocks in here (default: body)
@@ -84,7 +85,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     return new SelectionTools({
       selRoot: root, ui: scroller, events: scroller, body, title, highlights: new Highlights(body),
       isOwnUi: (t) => t !== scroller && !(t as HTMLElement).classList?.contains('lucid-main') && !article.contains(t),
-      scrollTop: () => scroller.scrollTop, scrollTarget: scroller,
+      scrollTop: () => scroller.scrollTop, scrollTarget: scroller, topInset: () => 56,
     });
   }
 
@@ -133,8 +134,28 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
         if (!same && (live || this.pending)) this.onSelection();
       }, 250);
     });
-    on(setup.scrollTarget, 'scroll', () => { this.placeBar(); this.placeCard(); }, { passive: true });
-    on(window, 'resize', () => this.placeCard());
+    // Page scrolls (the reader's scroller, the window, or any scrolling box the
+    // article sits in) and window resizes: one update per frame at most.
+    let frame = 0;
+    const onMove = (e: Event) => {
+      // Scrolling inside the card itself moves nothing else.
+      if (this.card && e.composedPath().includes(this.card)) return;
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; this.followPage(e.type === 'resize'); });
+    };
+    on(setup.scrollTarget, 'scroll', onMove, { passive: true });
+    on(document, 'scroll', onMove, { passive: true, capture: true });
+    on(window, 'resize', onMove);
+    this.cleanup.push(() => cancelAnimationFrame(frame));
+    // A click outside the card closes it (a click in the card, or on the toolbar that opens one, doesn't).
+    on(window, 'click', (e) => {
+      if (!this.card) return;
+      const path = e.composedPath();
+      if (path.includes(this.card) || path.includes(this.bar)) return;
+      // Finishing a text selection isn't a click away.
+      if (this.currentRange()) return;
+      this.closeCard();
+    }, true);
     // Arrow keys move between the toolbar's buttons once one has focus.
     on(this.bar, 'keydown', (e) => {
       const k = (e as KeyboardEvent).key;
@@ -546,6 +567,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   private hideBar(): void {
     this.bar.hidden = true;
+    this.barRange = null;
   }
 
   // The selection, trimmed to the article text. A triple-click or a drag
@@ -656,21 +678,57 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.bar.dataset.mode = 'mark';
     this.bar.dataset.hl = id;
     this.bar.hidden = false;
-    this.placeBar(whole.getBoundingClientRect());
+    this.placeBar(whole);
   }
 
-  private placeBar(rect?: DOMRect): void {
+  // The toolbar sits above the selection's first line, centred on it; below
+  // the last line when there's no room above; always inside the window.
+  private barRange: Range | null = null;
+  private barTop = 0;
+
+  private placeBar(range?: Range): void {
     if (this.bar.hidden) return;
-    const r = rect ?? (this.pending ? this.pending.range.getBoundingClientRect() : null);
+    const r = range ?? this.pending?.range;
     if (!r) return;
-    const w = this.bar.offsetWidth || 320;
-    // Above the selection; below it if there's no room; and always on screen,
-    // even when the selection is taller than the window.
-    let top = r.top - 44;
-    if (top < 56) top = r.bottom + 8 < window.innerHeight - 48 && r.top >= 0 ? r.bottom + 8 : 56;
-    top = Math.min(top, window.innerHeight - 52);
-    this.bar.style.top = `${Math.max(8, top)}px`;
-    this.bar.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+    this.barRange = r;
+    const { first, last, all } = lineRects(r);
+    if (!all) return;
+    // Measure at the left edge, so the old spot doesn't squeeze it onto two rows.
+    this.bar.style.left = '0px';
+    // Layout size, unaffected by the pop-in animation's scale (border-box, so padding included).
+    const cs = getComputedStyle(this.bar);
+    const w = parseFloat(cs.width) || 320;
+    const hgt = parseFloat(cs.height) || 40;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const topInset = this.setup.topInset?.() ?? BAR_EDGE;
+    let top = first.top - hgt - BAR_GAP;
+    let line = first;
+    if (top < topInset) {
+      // No room above: below the last line, if that's on screen; else at the top.
+      const below = last.bottom + BAR_GAP;
+      if (below + hgt <= vh - BAR_EDGE) { top = below; line = last; } else top = topInset;
+    }
+    top = Math.max(BAR_EDGE, Math.min(top, vh - hgt - BAR_EDGE));
+    const left = Math.max(BAR_EDGE, Math.min(vw - w - BAR_EDGE, line.left + line.width / 2 - w / 2));
+    this.bar.style.top = `${top}px`;
+    this.bar.style.left = `${left}px`;
+    this.barTop = all.top;
+  }
+
+  // The page moved under the toolbar or the card.
+  private followPage(resized: boolean): void {
+    // The toolbar goes away once the page scrolls (a small nudge doesn't count); on a resize it follows.
+    if (!this.bar.hidden && this.barRange) {
+      const moved = Math.abs(this.barRange.getBoundingClientRect().top - this.barTop);
+      if (!resized && moved > BAR_SCROLL_SLACK) this.hideBar();
+      else this.placeBar(this.barRange);
+    }
+    if (this.card && this.cardAnchor) {
+      const r = this.cardAnchor.range.getBoundingClientRect();
+      // The text it's about has left the window: the card goes too.
+      if (!resized && (r.bottom <= 0 || r.top >= window.innerHeight || (!r.width && !r.height))) { this.closeCard(); return; }
+      this.placeCard();
+    }
   }
 
   // Cards sit next to the text they're about and move with it as you scroll,
@@ -687,7 +745,16 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     // Below unless there's clearly more room above.
     const side = roomBelow >= CARD_COMFORT || roomBelow >= roomAbove ? 'below' : 'above';
     this.cardAnchor = { range, side };
+    el.dataset.side = side;
     this.placeCard();
+    // What happens in the card stays in the card: the page's own key and click
+    // handlers never see it. Esc closes it from anywhere inside.
+    for (const type of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'wheel', 'touchstart', 'contextmenu']) {
+      el.addEventListener(type, (e) => {
+        if (type === 'keydown' && (e as KeyboardEvent).key === 'Escape') { e.preventDefault(); this.closeCard(); }
+        e.stopPropagation();
+      }, type === 'wheel' || type === 'touchstart' ? { passive: true } : undefined);
+    }
     // An answer streaming in changes the card's height; keep it placed.
     this.cardObserver?.disconnect();
     this.cardObserver = new ResizeObserver(() => this.placeCard());
@@ -709,7 +776,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     // If the text is taller than the window, the card overlaps it rather than leave the screen.
     let room = a.side === 'below' ? vh - r.bottom - CARD_GAP - CARD_EDGE : r.top - CARD_GAP - CARD_EDGE;
     const visible = r.bottom > 0 && r.top < vh;
-    el.style.maxHeight = `${Math.max(CARD_MIN, Math.min(room, vh * 0.8))}px`;
+    el.style.maxHeight = `${Math.max(CARD_MIN, Math.min(room, vh * CARD_MAX_VH))}px`;
     if (a.side === 'below') {
       let top = r.bottom + CARD_GAP;
       if (visible && room < CARD_MIN) top = Math.max(CARD_EDGE, vh - CARD_MIN - CARD_EDGE);
@@ -742,12 +809,30 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   }
 }
 
-const CARD_WIDTH = 420;
+const CARD_WIDTH = 400;
+const CARD_MAX_VH = 0.7;  // never taller than 70% of the window
+const BAR_GAP = 8;
+const BAR_EDGE = 8;
+const BAR_SCROLL_SLACK = 24; // px the page can move before the toolbar goes away
 const CARD_GAP = 8;      // between the text and the card
 const CARD_EDGE = 12;    // between the card and the window's edge
 const CARD_MIN = 200;    // the card is never squeezed smaller than this
 const CARD_MIN_WIDTH = 260;
 const CARD_COMFORT = 320; // room below that's plenty, even if there's more above
+
+// The first and last line boxes of a range (a multi-line selection's union box
+// is much wider and taller than either), plus the whole box.
+function lineRects(r: Range): { first: DOMRect; last: DOMRect; all: DOMRect | null } {
+  const all = r.getBoundingClientRect();
+  const lines = [...r.getClientRects()].filter((x) => x.width > 1 && x.height > 1);
+  if (!lines.length) return { first: all, last: all, all: all.width || all.height ? all : null };
+  let first = lines[0], last = lines[0];
+  for (const x of lines) {
+    if (x.top < first.top - 1 || (Math.abs(x.top - first.top) <= 1 && x.left < first.left)) first = x;
+    if (x.bottom > last.bottom + 1 || (Math.abs(x.bottom - last.bottom) <= 1 && x.right > last.right)) last = x;
+  }
+  return { first, last, all };
+}
 
 // Very long selections still get the toolbar; AI actions get the first part.
 function clip(text: string): string {

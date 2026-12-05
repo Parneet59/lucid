@@ -938,7 +938,12 @@ try {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     root.querySelector('.lucid-toast')?.remove();
     const m = root.querySelector('mark.lucid-hl');
-    m.scrollIntoView();
+    m.scrollIntoView({ block: 'center' });
+  });
+  // (Scrolling past the resume prompt removes it and shifts the page once; let that settle.)
+  await page.waitForTimeout(200);
+  await shadow(() => {
+    const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('mark.lucid-hl');
     m.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true }));
   });
   await page.waitForTimeout(100);
@@ -1591,7 +1596,7 @@ try {
     const cr = c.getBoundingClientRect(), fr = c.querySelector(':scope > .lucid-ask-form').getBoundingClientRect();
     const dock = document.getElementById('lucid-dock-host')?.shadowRoot?.querySelector('.dock')?.getBoundingClientRect();
     const hit = dock && dock.width && cr.left < dock.right && cr.right > dock.left && cr.top < dock.bottom && cr.bottom > dock.top;
-    return { top: cr.top, bottom: cr.bottom, left: cr.left, right: cr.right, formBottom: fr.bottom, vh: innerHeight, vw: innerWidth, pTop: p.getBoundingClientRect().top, dockHit: !!hit, scrollable: c.scrollHeight > c.clientHeight };
+    return { top: cr.top, bottom: cr.bottom, left: cr.left, right: cr.right, formBottom: fr.bottom, vh: innerHeight, vw: innerWidth, pTop: p.getBoundingClientRect().top, dockHit: !!hit, scrollable: (() => { const b = c.querySelector('.lucid-card-body'); return !!b && b.scrollHeight > b.clientHeight; })(), width: cr.width, maxH: parseFloat(c.style.maxHeight) };
   });
   const g0 = await cardGeo();
   await page.mouse.wheel(0, 120);
@@ -1608,7 +1613,21 @@ try {
   await page.waitForTimeout(300);
   const g2 = await cardGeo();
   check(g2 && g2.bottom <= g2.vh - 10 && g2.formBottom <= g2.vh - 10 && g2.scrollable, `a long answer scrolls inside the card; the card and its question box stay on screen (${JSON.stringify(g2)})`);
+  check(g2 && Math.round(g2.width) === 400 && g2.maxH <= g2.vh * 0.7 + 1, `the card is 400px wide and at most 70% of the window tall (${JSON.stringify(g2 && { width: g2.width, maxH: g2.maxH, vh: g2.vh })})`);
   await page.screenshot({ path: 'test-results/card-page-long.png' });
+  // Scrolling the answer moves only the answer: not the card, not the page.
+  const inScroll = await page.evaluate(() => { const b = document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-card-body').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, sy: scrollY }; });
+  await page.mouse.move(inScroll.x, inScroll.y);
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(300);
+  const g2b = await cardGeo();
+  const afterIn = await page.evaluate(() => ({ sy: scrollY, bodyTop: document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-card-body').scrollTop }));
+  check(g2b && Math.abs(g2b.top - g2.top) < 1 && afterIn.sy === inScroll.sy && afterIn.bodyTop > 0 && g2b.formBottom <= g2b.vh - 10,
+    `scrolling inside the card scrolls the answer only; the card, the page and the question box stay put (${JSON.stringify({ before: g2.top, after: g2b?.top, ...afterIn, sy0: inScroll.sy })})`);
+  // The page scrolls the selected text out of the window: the card closes.
+  await page.evaluate(() => window.scrollBy(0, innerHeight * 2));
+  await page.waitForTimeout(300);
+  check(!(await cardGeo()), 'the card closes once the selected text scrolls out of the window');
   await page.keyboard.press('Escape');
   // Text near the bottom of the window: the card opens above it instead.
   await page.evaluate(() => {
@@ -1627,7 +1646,18 @@ try {
   const g3 = await cardGeo();
   check(g3 && g3.bottom <= g3.pTop + 2 && g3.top >= 10 && g3.formBottom <= g3.vh, `text near the bottom: the card opens above it, fully on screen (${JSON.stringify(g3)})`);
   await page.screenshot({ path: 'test-results/card-page-above.png' });
+  // Esc from inside the card (typing a follow-up) closes it, and the page never hears the keys.
+  await page.evaluate(() => {
+    window.__lucidPageKeys = 0;
+    window.__lucidKeyFn = () => { window.__lucidPageKeys++; };
+    document.addEventListener('keydown', window.__lucidKeyFn);
+    document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-explain-card .lucid-ask-form input, .lucid-explain-card .lucid-ask-form textarea').focus();
+  });
+  await page.keyboard.type('hi');
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  const escKeys = await page.evaluate(() => { document.removeEventListener('keydown', window.__lucidKeyFn); return window.__lucidPageKeys; });
+  check(!(await cardGeo()) && escKeys === 0, `typing in the card stays in the card; Esc there closes it (page saw ${escKeys} keys)`);
   // A narrow window: the card fits across.
   const vp = page.viewportSize();
   await page.setViewportSize({ width: 380, height: 700 });
@@ -1639,9 +1669,75 @@ try {
   const g4 = await cardGeo();
   check(g4 && g4.left >= 10 && g4.right <= g4.vw - 10 && g4.bottom <= g4.vh - 10 && !g4.dockHit, `narrow window: the card fits inside, beside the dock (${JSON.stringify(g4)})`);
   await page.screenshot({ path: 'test-results/card-page-narrow.png' });
-  await page.keyboard.press('Escape');
+  // Widening the window: the card follows and stays inside.
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.waitForTimeout(300);
+  const g5 = await cardGeo();
+  check(g5 && g5.left >= 10 && g5.right <= g5.vw - 10 && g5.top > g5.pTop && g5.bottom <= g5.vh - 10, `on resize the card stays next to its text and inside the window (${JSON.stringify(g5)})`);
+  // A click away from the card closes it.
+  await page.mouse.click(g5.right + 40 < 900 ? g5.right + 40 : 20, Math.max(20, g5.pTop - 40));
+  await page.waitForTimeout(200);
+  check(!(await cardGeo()), 'a click outside the card closes it');
   await page.setViewportSize(vp);
   await page.evaluate(() => { delete window.__lucidGeoP; });
+  // The toolbar: above the selection's first line, centred on it, inside the window.
+  const barGeo = () => page.evaluate(() => {
+    const bar = document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-selbar');
+    const sel = getSelection(); const range = sel.rangeCount ? sel.getRangeAt(0) : null;
+    const lines = range ? [...range.getClientRects()].filter((x) => x.width > 1) : [];
+    const b = bar.getBoundingClientRect();
+    return { hidden: bar.hidden, top: b.top, bottom: b.bottom, left: b.left, right: b.right, vw: innerWidth, vh: innerHeight,
+      first: lines[0] && { top: lines[0].top, mid: lines[0].left + lines[0].width / 2 }, last: lines.at(-1) && { bottom: lines.at(-1).bottom } };
+  });
+  const inside = (b) => b.left >= 8 && b.right <= b.vw - 8 && b.top >= 8 && b.bottom <= b.vh - 8;
+  // Centred on the line, unless that would push it past the window's edge.
+  const centred = (b) => Math.abs((b.left + b.right) / 2 - b.first.mid) < 2 || Math.abs(b.left - 8) < 1 || Math.abs(b.right - (b.vw - 8)) < 1;
+  await selectOnPage();
+  await page.waitForTimeout(150);
+  const tb0 = await barGeo();
+  check(!tb0.hidden && tb0.bottom <= tb0.first.top && tb0.first.top - tb0.bottom < 16 && centred(tb0) && inside(tb0),
+    `the toolbar sits just above the selection, centred on it (${JSON.stringify(tb0)})`);
+  // Several lines: it goes above the first line.
+  await page.evaluate(() => {
+    const ps = [...document.querySelectorAll('p')];
+    const a = ps.find((x) => x.textContent.startsWith('Paragraph 2.')), z = ps.find((x) => x.textContent.startsWith('Paragraph 3.'));
+    a.scrollIntoView({ block: 'center' });
+    const range = document.createRange(); range.setStart(a.firstChild, 13); range.setEnd(z.firstChild, 30);
+    getSelection().removeAllRanges(); getSelection().addRange(range);
+    z.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.waitForTimeout(150);
+  const tb1 = await barGeo();
+  check(!tb1.hidden && tb1.bottom <= tb1.first.top && centred(tb1) && inside(tb1), `a selection over several lines: the toolbar sits above its first line (${JSON.stringify(tb1)})`);
+  // Scrolling the page dismisses it.
+  await page.mouse.move(640, 300);
+  await page.mouse.wheel(0, 150);
+  await page.waitForTimeout(300);
+  check((await barGeo()).hidden, 'scrolling the page dismisses the toolbar');
+  // Selections at each corner of the window: the toolbar stays fully inside.
+  for (const [name, css] of [['top left', 'top:2px;left:2px'], ['top right', 'top:2px;right:2px'], ['bottom left', 'bottom:2px;left:2px'], ['bottom right', 'bottom:2px;right:2px']]) {
+    await page.evaluate((css) => {
+      document.getElementById('edge-test')?.remove();
+      const s = Object.assign(document.createElement('span'), { id: 'edge-test', textContent: 'Edge words to select' });
+      s.style.cssText = `position:fixed;${css};font-size:16px;background:#fff;z-index:1`;
+      document.body.append(s);
+      const range = document.createRange(); range.selectNodeContents(s);
+      getSelection().removeAllRanges(); getSelection().addRange(range);
+      s.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    }, css);
+    await page.waitForTimeout(150);
+    const be = await barGeo();
+    const top = name.startsWith('top');
+    check(!be.hidden && inside(be) && (top ? be.top >= be.last.bottom : be.bottom <= be.first.top), `selection at the ${name}: the toolbar is ${top ? 'below' : 'above'} it and inside the window (${JSON.stringify(be)})`);
+  }
+  // The window resizes: the toolbar follows.
+  await page.setViewportSize({ width: 700, height: 600 });
+  await page.waitForTimeout(300);
+  const br = await barGeo();
+  check(!br.hidden && inside(br) && br.bottom <= br.first.top, `on resize the toolbar follows its text and stays inside (${JSON.stringify(br)})`);
+  await page.setViewportSize(vp);
+  await page.evaluate(() => { document.getElementById('edge-test')?.remove(); getSelection().removeAllRanges(); });
+  await page.keyboard.press('Escape');
   await selectOnPage();
   await page.waitForTimeout(150);
   await page.evaluate(() => document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-selbar [data-action="highlight"]').click());

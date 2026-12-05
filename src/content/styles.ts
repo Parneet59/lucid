@@ -324,6 +324,16 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 @keyframes lucid-dots { from { width: 6px; } to { width: 24px; } }
 .lucid-explain-card .lucid-retry { margin-left: 4px; }
 .lucid-explain-card .lucid-ask-form { margin: 12px 0 0; position: sticky; bottom: -16px; padding-bottom: 2px; background: var(--ui-surface); }
+/* Conversation cards: header and question box stay put; only the answer scrolls. */
+.lucid-explain-card.lucid-chat-card { display: flex; flex-direction: column; overflow: hidden; }
+.lucid-chat-card > .lucid-explain-head, .lucid-chat-card > .lucid-ask-form { flex: none; }
+.lucid-chat-card > .lucid-ask-form { position: static; margin-top: 10px; padding-bottom: 0; }
+.lucid-card-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -16px; padding: 0 16px 2px; }
+/* The toolbar turns into the card: a short fade and scale from the text's side. */
+@keyframes lucid-card-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+.lucid-explain-card[data-side] { animation: lucid-card-in .18s cubic-bezier(.2,.8,.2,1); }
+.lucid-explain-card[data-side="below"] { transform-origin: top left; }
+.lucid-explain-card[data-side="above"] { transform-origin: bottom left; }
 .lucid-explain-card .lucid-send { width: 34px; padding: 0 !important; font-size: 16px; font-weight: 700; }
 .lucid-explain-card .lucid-ask-form[hidden] { display: none; }
 .lucid-ai-status { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ui-border); display: flex; flex-direction: column; gap: 3px; }

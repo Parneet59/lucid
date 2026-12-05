@@ -53,6 +53,7 @@ export function renderRich(raw: string): Node[] {
 
 export class AiChat {
   readonly el: HTMLElement;
+  private body: HTMLElement;
   private thread: HTMLElement;
   private chips: HTMLElement;
   private form: HTMLFormElement;
@@ -102,7 +103,9 @@ export class AiChat {
       this.input.value = '';
       this.followUp(q);
     });
-    this.el = h('div', { class: 'lucid-explain-card', role: 'dialog', 'aria-label': label }, head, quote, this.thread, this.chips, this.form);
+    // The answer scrolls on its own; the header stays at the top and the question box at the bottom.
+    this.body = h('div', { class: 'lucid-card-body' }, quote, this.thread, this.chips);
+    this.el = h('div', { class: 'lucid-explain-card lucid-chat-card', role: 'dialog', 'aria-label': label }, head, this.body, this.form);
     this.el.dataset.action = action;
   }
 
@@ -207,7 +210,7 @@ export class AiChat {
         finish();
         if (!raw.trim()) { this.fail(answer, req, 'No answer came back.'); return; }
         this.turns.push({ role: 'assistant', content: raw });
-        if (this.turns.length === 1 && this.ai) void confirmAiOnce(this.el, this.ai.aiKey, this.ai.using, this.ai.onDevice);
+        if (this.turns.length === 1 && this.ai) void confirmAiOnce(this.body, this.ai.aiKey, this.ai.using, this.ai.onDevice);
         // Suggestions only after the first answer, so the card stays calm.
         const chips = CHIPS[this.seed.action];
         if (chips && this.turns.length === 1) {
@@ -249,7 +252,9 @@ export class AiChat {
   }
 
   private keepInView(el: HTMLElement): void {
-    const card = this.el;
-    if (card.scrollHeight > card.clientHeight) card.scrollTop = Math.max(card.scrollTop, el.offsetTop + el.offsetHeight - card.clientHeight + 60);
+    const box = this.body;
+    if (box.scrollHeight <= box.clientHeight) return;
+    const past = el.getBoundingClientRect().bottom + 60 - box.getBoundingClientRect().bottom;
+    if (past > 0) box.scrollTop += past;
   }
 }
