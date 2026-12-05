@@ -45,7 +45,7 @@ async function describe(provider: TtsProvider, res: Response): Promise<TtsError>
     const d = body?.error?.message ?? body?.detail?.message ?? body?.detail ?? body?.error ?? '';
     detail = (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 160);
   } catch { /* not JSON */ }
-  if (res.status === 401 || res.status === 403) return new TtsError(`${label} rejected the API key. Check it in Lucid options.`, true);
+  if (res.status === 401 || res.status === 403) return new TtsError(`${label} rejected the API key. Check it in Lucid Settings.`, true);
   if (res.status === 429) return new TtsError(`${label} says you're over the rate limit or out of credits.`);
   return new TtsError(`${label} voice failed (${res.status})${detail ? `: ${detail}` : ''}.`);
 }
@@ -53,9 +53,9 @@ async function describe(provider: TtsProvider, res: Response): Promise<TtsError>
 async function keyFor(provider: TtsProvider): Promise<string> {
   const key = (await loadTtsKeys())[provider];
   const label = TTS_INFO[provider].label;
-  if (!key) throw new TtsError(`Add your ${label} key in Lucid options to use this voice.`, true);
+  if (!key) throw new TtsError(`Add your ${label} key in Lucid Settings to use this voice.`, true);
   if (!(await chrome.permissions.contains({ origins: [TTS_ORIGINS[provider]] }))) {
-    throw new TtsError(`Lucid needs permission to reach ${label}. Save the key again in Lucid options.`, true);
+    throw new TtsError(`Lucid needs permission to reach ${label}. Save the key again in Lucid Settings.`, true);
   }
   return key;
 }
@@ -107,7 +107,7 @@ async function ensureOffscreen(): Promise<void> {
 const toOffscreen = (msg: Record<string, unknown>) => chrome.runtime.sendMessage({ target: 'lucid-offscreen', ...msg }).catch(() => {});
 
 // Ports from the reader: one per read-aloud session.
-type Listener = (e: { id: number; event: 'end' | 'error'; error?: string }) => void;
+type Listener = (e: { id: number; event: 'end' | 'error' | 'progress'; error?: string; t?: number }) => void;
 const sessions = new Map<string, Listener>();
 let nextSession = 1;
 
@@ -115,7 +115,7 @@ export function handleTtsPort(port: chrome.runtime.Port): void {
   const session = `s${nextSession++}`;
   let closed = false;
   const post = (m: unknown) => { if (!closed) port.postMessage(m); };
-  sessions.set(session, (e) => post({ type: e.event, id: e.id, error: e.error }));
+  sessions.set(session, (e) => post({ type: e.event, id: e.id, error: e.error, t: e.t }));
   port.onDisconnect.addListener(() => {
     closed = true;
     sessions.delete(session);
@@ -138,6 +138,6 @@ export function handleTtsPort(port: chrome.runtime.Port): void {
 }
 
 // Offscreen document reports when a clip ends or fails.
-export function handleOffscreenEvent(msg: { session: string; id: number; event: 'end' | 'error'; error?: string }): void {
+export function handleOffscreenEvent(msg: { session: string; id: number; event: 'end' | 'error' | 'progress'; error?: string; t?: number }): void {
   sessions.get(msg.session)?.(msg);
 }

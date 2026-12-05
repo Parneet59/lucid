@@ -5,13 +5,15 @@
   <title>Lucid options</title>
   <style>
     :root { --bg: #f6f6f8; --card: #fff; --fg: #1f2328; --muted: #6b7280; --border: rgba(15,23,42,.1);
-      --accent: #4f46e5; --accent-soft: rgba(79,70,229,.14); --hover: rgba(15,23,42,.05); color-scheme: light; }
+      --accent: #4f46e5; --accent-soft: rgba(79,70,229,.14); --hover: rgba(15,23,42,.05); color-scheme: light;
+      --ok: #15803d; --info: #1d4ed8; --warn: #b45309; --err: #b91c1c; }
     @media (prefers-color-scheme: dark) {
       :root { --bg: #18191c; --card: #222327; --fg: #ececf1; --muted: #9ca3af; --border: rgba(255,255,255,.12);
-        --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.18); --hover: rgba(255,255,255,.07); color-scheme: dark; }
+        --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.18); --hover: rgba(255,255,255,.07); color-scheme: dark;
+        --ok: #4ade80; --info: #93c5fd; --warn: #fbbf24; --err: #fca5a5; }
     }
     * { box-sizing: border-box; }
-    body { font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 620px; margin: 0 auto;
+    body { font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 860px; margin: 0 auto;
       padding: 32px 20px 64px; background: var(--bg); color: var(--fg); }
     h1 { font-size: 22px; margin: 0 0 20px; }
     h2 { font-size: 16px; margin: 32px 0 6px; }
@@ -30,32 +32,108 @@
     a { color: var(--accent); }
     .tts-key { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 2px 16px 16px; margin: 12px 0; }
     #status, #voice-status, #tts-status { margin-top: 12px; min-height: 1.2em; font-size: 13px; }
-    .ok { color: #16a34a; } .err { color: #dc2626; }
+    /* Message types: green done, blue in progress or info, amber needs you, red failed. Icon + words, never colour alone. */
+    .tone-ok { --tone: var(--ok); } .tone-info { --tone: var(--info); } .tone-warn { --tone: var(--warn); } .tone-err { --tone: var(--err); }
+    .msg { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border));
+      background: color-mix(in srgb, var(--tone) 7%, var(--card)); color: var(--fg); }
+    .msg .ico { display: inline-flex; flex: none; margin-top: 2px; color: var(--tone); }
+    .msg .ico svg .g { stroke: var(--card); }
+    .msg .ico .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .msg .ico .spin { animation: none; } }
+    .current { margin: 12px 0 4px; padding: 10px 14px; font-size: 14px; }
+    .current:empty { display: none; }
+    #general-status { margin-top: 12px; min-height: 1.2em; font-size: 13px; }
+    input[type=range] { padding: 0; accent-color: var(--accent); border: 0; box-shadow: none !important; }
+    output { color: var(--muted); font-weight: 400; margin-left: 6px; }
+    label.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 500; margin: 16px 0; }
+    label.switch input { appearance: none; -webkit-appearance: none; width: 36px; height: 21px; padding: 0; flex: none; border-radius: 999px; cursor: pointer;
+      background: var(--border); position: relative; border: 0; transition: background .18s ease; }
+    label.switch input::after { content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 16px; height: 16px; border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
+    label.switch input:checked { background: var(--accent); }
+    label.switch input:checked::after { transform: translateX(15px); }
+    /* Compact layout inside the dock's settings frame */
+    .embed body { padding: 4px 16px 32px; max-width: none; background: transparent; }
+    .embed h1 { display: none; }
+    .embed h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 4px; }
+    .embed h3 { font-size: 13px; }
+    .layout { display: grid; grid-template-columns: 170px 1fr; gap: 24px; align-items: start; }
+    nav.side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; }
+    nav.side button { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 9px; color: var(--muted); font-weight: 500; font-size: 13px; }
+    nav.side button:hover { background: var(--hover); color: var(--fg); }
+    nav.side button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    [hidden] { display: none !important; }
+    .pane { scroll-margin-top: 12px; padding-bottom: 8px; }
+    .pane + .pane { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 4px; }
+    .pane > h2:first-child { margin-top: 4px; }
+    /* Room after the last section, so the nav can jump to it. */
+    .panes { padding-bottom: 40vh; }
+    nav.side button { white-space: nowrap; }
+    .embed .layout { grid-template-columns: 124px minmax(0, 1fr); gap: 12px; }
+    .embed nav.side { top: 8px; padding-top: 8px; }
+    .embed nav.side button { padding: 7px 8px; font-size: 12px; }
+    .embed .pane > h2:first-child { margin-top: 12px; }
+    /* Narrow: the nav stays one vertical list, one item per line. */
+    @media (max-width: 360px) { .layout, .embed .layout { grid-template-columns: 1fr; } nav.side { position: static; } }
+    #tools { list-style: none; margin: 4px 0 8px; padding: 0; max-width: 360px; }
+    #tools li { display: flex; align-items: center; gap: 8px; padding: 8px 4px; }
+    #tools li + li { border-top: 1px solid var(--border); }
+    #tools li.dragging { opacity: .5; }
+    #tools li.over { box-shadow: inset 0 2px 0 var(--accent); }
+    #tools .grip { cursor: grab; color: var(--muted); letter-spacing: -2px; user-select: none; padding: 0 2px; }
+    #tools li > span.name { flex: 1; }
+    #tools li.off > span.name { color: var(--muted); }
+    #tools .fixed { color: var(--muted); font-size: 12px; }
+    #tools input[type=checkbox] { width: 18px; height: 18px; padding: 0; margin: 0; flex: none; accent-color: var(--accent); box-shadow: none; }
   </style>
 </head>
 <body>
   <h1>Lucid settings</h1>
-
+  <div class="layout">
+    <nav class="side" aria-label="Settings sections">
+      <button type="button" data-pane="ai">AI</button>
+      <button type="button" data-pane="voice">Voice</button>
+      <button type="button" data-pane="lang">Language</button>
+      <button type="button" data-pane="reading">Reading defaults</button>
+      <button type="button" data-pane="dock">Dock</button>
+      <button type="button" data-pane="about">About</button>
+    </nav>
+    <main class="panes">
+    <section class="pane" id="pane-ai">
   <h2>AI on selected text</h2>
-  <p class="note">Select text in reading view to use <b>Explain</b> (e), <b>Simplify</b> (s), <b>Ask</b> (a), <b>Translate</b> (t) and <b>Summarize</b> (under More). Lucid calls the AI provider directly with your own API key. You pay the provider for usage.</p>
+  <p class="note">Select text to use <b>Explain</b>, <b>Simplify</b>, <b>Ask</b>, <b>Translate</b> and, on a long passage, <b>Summarize</b>.</p>
+  <div id="ai-current" class="current" role="status"></div>
 
-  <label for="provider">Provider</label>
+  <label for="provider">Choose your AI</label>
   <select id="provider"></select>
+  <p class="note" id="provider-note"></p>
 
-  <label for="key">API key</label>
-  <input id="key" type="password" autocomplete="off" spellcheck="false" />
-  <p class="note">Get a key: <a id="key-link" target="_blank" rel="noopener">provider console</a>. The key is stored in this browser's extension storage, unencrypted, and is sent only to the provider. It is not synced.</p>
+  <div id="base-row" hidden>
+    <label for="base-url">Base URL</label>
+    <input id="base-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://openrouter.ai/api/v1" />
+    <p class="note">Examples: OpenRouter <code>https://openrouter.ai/api/v1</code>, Mistral <code>https://api.mistral.ai/v1</code>, Groq <code>https://api.groq.com/openai/v1</code>, Ollama <code>http://localhost:11434/v1</code>, LM Studio <code>http://localhost:1234/v1</code>.</p>
+  </div>
 
-  <label for="model">Model</label>
+  <div id="key-row">
+    <label for="key">API key</label>
+    <input id="key" type="password" autocomplete="off" spellcheck="false" />
+    <p class="note"><span id="key-get">Get a key: <a id="key-link" target="_blank" rel="noopener">provider console</a>. </span>The key is stored in this browser's extension storage, unencrypted, and is sent only to the provider. It is not synced.</p>
+  </div>
+
+  <label for="model" id="model-label">Model</label>
   <select id="model"></select>
+  <input id="model-name" type="text" autocomplete="off" spellcheck="false" placeholder="Model name, e.g. mistral-small-latest" hidden />
 
   <div class="row">
     <button id="save" type="button">Save</button>
-    <button id="test" type="button">Test key</button>
-    <button id="clear" type="button">Remove key</button>
+    <button id="test" type="button">Test</button>
+    <button id="clear" type="button">Remove</button>
   </div>
   <div id="status"></div>
 
+    </section>
+    <section class="pane" id="pane-voice">
   <h2>Read aloud</h2>
   <p class="note">Automatic picks the best voice this browser has for your language (Edge's Natural voices, then Chrome's Google voices, then the rest). Premium voices appear once you add a key below.</p>
   <label for="voice">Voice</label>
@@ -81,11 +159,49 @@
   </div>
   <div id="tts-status"></div>
 
+    </section>
+    <section class="pane" id="pane-lang">
   <h2>Translate</h2>
   <label for="lang">Translate selected text into</label>
   <select id="lang"></select>
   <p class="note">Saved as soon as you change it.</p>
 
+    </section>
+    <section class="pane" id="pane-reading">
+  <h2>Reading defaults</h2>
+  <p class="note">Used everywhere unless a site has its own preset (set it in the popup). Fine-tune the reading guide from More options in its panel (the small arrow on its dock button).</p>
+  <label for="g-default">Default preset</label>
+  <select id="g-default"></select>
+  <label for="g-guide-style">Reading guide</label>
+  <select id="g-guide-style"><option value="ruler">Line ruler: a band across the text</option><option value="focus">Focus guide: dims the text around the line</option></select>
+  <h3>Motion</h3>
+  <label class="switch"><span>Reduce motion</span> <input type="checkbox" id="g-reduce-motion" /></label>
+  <p class="note">Turns off Lucid's animations, gliding and smooth scrolling. Lucid already does this when your system's "reduce motion" setting is on.</p>
+  <h3>Your place</h3>
+  <label class="switch"><span>Remember my place in articles</span> <input type="checkbox" id="g-remember-place" /></label>
+  <p class="note">When you come back to an article, Lucid offers to take you to where you left off. Stored only on this device. Turning this off also forgets the places already saved.</p>
+    </section>
+    <section class="pane" id="pane-dock">
+  <h2>Dock</h2>
+  <label class="switch"><span>Show the dock on every site</span> <input type="checkbox" id="g-dock-everywhere" /></label>
+  <p class="note">Off: the dock appears when you choose Original Webpage after clicking the Lucid icon.</p>
+  <h3>Tools on the dock</h3>
+  <p class="note">Turn tools on or off, and drag to reorder. Reading view's header uses the same order.</p>
+  <ul id="tools"></ul>
+  <div id="general-status"></div>
+    </section>
+    <section class="pane" id="pane-about">
+  <h2>About</h2>
+  <p>Lucid <span id="version"></span> · a calmer way to read on the web.</p>
+  <h3>Shortcuts</h3>
+  <p class="note"><b>Alt+Shift+R</b> reading view · <b>Alt+Shift+L</b> reading guide · in reading view: <b>m</b> outline &amp; notes, and on selected text <b>e</b> explain (<b>d</b> define), <b>s</b> simplify, <b>u</b> summarize, <b>a</b> ask, <b>l</b> listen, <b>h</b> highlight, <b>t</b> translate.</p>
+  <h3>Privacy</h3>
+  <p class="note">Everything Lucid saves (presets, reading positions, highlights, notes, keys) stays in this browser and isn't synced. Text you send to Explain, Summary and the other AI tools, and text read by premium voices, goes only to the provider whose key you added.</p>
+    </section>
+    </main>
+  </div>
+
   <script src="options.js"></script>
+
 </body>
 </html>

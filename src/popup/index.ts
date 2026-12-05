@@ -1,127 +1,137 @@
 import { sendToTab } from '../shared/inject';
-import { loadSettings, RULER_LIMITS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
-import { ALL_SITES, isDockEverywhere, originPattern, setDockEverywhere, syncAutoOpenScripts } from '../shared/autoopen';
+import type { LucidResponse } from '../shared/messages';
+import { loadSettings, updateSettings, type Settings } from '../shared/settings';
+import { originPattern } from '../shared/autoopen';
 
-// The popup is for settings and site rules. Opening it also brings up the
-// on-page dock (by injecting Lucid into the tab), which holds the quick controls.
+// The entry point: what you see when you click the Lucid icon. One question,
+// two choices (Reader View or the original page with Lucid's tools), and a
+// button that does it. It starts on what's on now, else the choice you made
+// last, so switching is one click away. Kept deliberately minimal.
+
+type Choice = 'reader' | 'original';
+const CHOICE_KEY = 'entryChoice';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const cards = { reader: $<HTMLButtonElement>('card-reader'), original: $<HTMLButtonElement>('card-original') };
+const always = $<HTMLInputElement>('always');
+const go = $<HTMLButtonElement>('go');
 const statusEl = $<HTMLDivElement>('status');
-const dockHint = $<HTMLElement>('dock-hint');
-const rulerMode = $<HTMLSelectElement>('ruler-mode');
-const rulerHeight = $<HTMLInputElement>('ruler-height');
-const rulerPosition = $<HTMLInputElement>('ruler-position');
-const rulerPosRow = $<HTMLElement>('ruler-pos-row');
-const rulerDim = $<HTMLInputElement>('ruler-dim');
-const defaultSelect = $<HTMLSelectElement>('default-preset');
-const siteSection = $<HTMLElement>('site-section');
-const siteTitle = $<HTMLElement>('site-title');
-const sitePreset = $<HTMLSelectElement>('site-preset');
-const autoOpen = $<HTMLInputElement>('auto-open');
-const dockEverywhere = $<HTMLInputElement>('dock-everywhere');
+const inTest = new URLSearchParams(location.search).has('tab');
 
 let settings: Settings;
+let tabId: number | undefined;
+let page: Extract<LucidResponse, { ok: true }> | null = null;
 let host = '';
+let choice: Choice = 'reader';
+let canRun = true;
+
+const hasArticle = () => !!page?.article || !!page?.open;
 
 async function init(): Promise<void> {
   settings = await loadSettings();
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id !== undefined) {
-    const res = await sendToTab(tab.id, { type: 'lucid:status' });
-    if (res.ok) host = res.host ?? '';
-    else { dockHint.hidden = true; statusEl.textContent = res.error; }
-  }
-  dockEverywhere.checked = await isDockEverywhere();
+  const saved = (await chrome.storage.local.get(CHOICE_KEY))[CHOICE_KEY] as Choice | undefined;
+  // ?tab=<id> lets tests point the popup at a tab.
+  const forced = Number(new URLSearchParams(location.search).get('tab'));
+  tabId = forced || (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+  if (tabId !== undefined) {
+    const res = await sendToTab(tabId, { type: 'lucid:status' });
+    if (res.ok) { page = res; host = res.host ?? ''; }
+    else { canRun = false; statusEl.textContent = res.error; }
+  } else canRun = false;
+  // Start on what's on now, else what you chose last, else Reader View.
+  choice = page?.open ? 'reader' : page?.dock ? 'original' : saved ?? 'reader';
+  if (choice === 'reader' && !hasArticle()) choice = 'original';
+  always.checked = !!settings.siteRules[host]?.autoOpen;
   render();
+  go.focus({ focusVisible: false } as FocusOptions); // Enter continues, without a ring until you use the keyboard
 }
 
 function render(): void {
-  const r = settings.ruler;
-  rulerMode.value = r.mode;
-  Object.assign(rulerHeight, { min: RULER_LIMITS.height.min, max: RULER_LIMITS.height.max, step: RULER_LIMITS.height.step, value: r.height });
-  Object.assign(rulerPosition, { min: RULER_LIMITS.position.min, max: RULER_LIMITS.position.max, step: RULER_LIMITS.position.step, value: r.position });
-  $('ruler-height-out').textContent = `${r.height}px`;
-  $('ruler-position-out').textContent = `${r.position}%`;
-  rulerPosRow.hidden = r.mode !== 'fixed';
-  rulerDim.checked = r.dim;
+  const readerOk = canRun && hasArticle();
+  cards.reader.setAttribute('aria-disabled', String(!readerOk));
+  cards.original.setAttribute('aria-disabled', String(!canRun));
+  $('reader-desc').textContent = readerOk || !canRun ? 'A focused, clutter-free reading space.'
+    : "Not available here: Lucid didn't find an article on this page.";
+  for (const c of ['reader', 'original'] as Choice[]) cards[c].setAttribute('aria-checked', String(choice === c));
 
-  fillSelect(defaultSelect, settings.defaultPresetId, false);
+  const alwaysOk = readerOk && choice === 'reader' && !!host;
+  always.disabled = !alwaysOk;
+  $('always-row').classList.toggle('off', !alwaysOk);
 
-  siteSection.hidden = !host;
-  if (host) {
-    siteTitle.textContent = host;
-    const rule = settings.siteRules[host];
-    fillSelect(sitePreset, rule?.presetId ?? '', true);
-    autoOpen.checked = !!rule?.autoOpen;
-  }
+  const label = choice === 'reader'
+    ? (page?.open ? 'Keep Reader View' : 'Continue with Reader View')
+    : (page?.open ? 'Back to Original Webpage' : 'Continue with Original Webpage');
+  $('go-label').textContent = label;
+  go.setAttribute('aria-disabled', String(!canRun));
 }
 
-function fillSelect(sel: HTMLSelectElement, value: string, withNone: boolean): void {
-  sel.replaceChildren();
-  if (withNone) sel.append(new Option('Use default', ''));
-  for (const p of settings.presets) sel.append(new Option(p.name, p.id));
-  sel.value = value;
-}
-
-async function setRulerOpt(patch: Partial<RulerSettings>): Promise<void> {
-  settings = await updateSettings((s) => { s.ruler = { ...s.ruler, ...patch }; });
+function pick(c: Choice): void {
+  if (cards[c].getAttribute('aria-disabled') === 'true') return;
+  choice = c;
   render();
 }
-rulerMode.addEventListener('change', () => setRulerOpt({ mode: rulerMode.value as RulerSettings['mode'] }));
-rulerHeight.addEventListener('input', () => setRulerOpt({ height: Number(rulerHeight.value) }));
-rulerPosition.addEventListener('input', () => setRulerOpt({ position: Number(rulerPosition.value) }));
-rulerDim.addEventListener('change', () => setRulerOpt({ dim: rulerDim.checked }));
 
-defaultSelect.addEventListener('change', async () => {
-  settings = await updateSettings((s) => { s.defaultPresetId = defaultSelect.value; });
-  render();
-});
-
-sitePreset.addEventListener('change', async () => {
-  settings = await updateSettings((s) => {
-    const rule = (s.siteRules[host] ??= {});
-    if (sitePreset.value) rule.presetId = sitePreset.value; else delete rule.presetId;
-    if (!rule.presetId && !rule.autoOpen) delete s.siteRules[host];
+for (const c of ['reader', 'original'] as Choice[]) {
+  cards[c].addEventListener('click', () => pick(c));
+  // Arrow keys move between the two choices, like radio buttons.
+  cards[c].addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const other: Choice = c === 'reader' ? 'original' : 'reader';
+    pick(other);
+    cards[choice].focus();
   });
-  render();
-});
+}
 
-autoOpen.addEventListener('change', async () => {
-  const on = autoOpen.checked;
-  if (on) {
-    // Auto-open needs permission to run on this site without a click.
-    const granted = await chrome.permissions.request({ origins: [originPattern(host)] });
-    if (!granted) {
-      autoOpen.checked = false;
-      statusEl.textContent = 'Permission declined, so auto-open stays off.';
-      return;
-    }
+async function send(req: Parameters<typeof sendToTab>[1]): Promise<boolean> {
+  if (tabId === undefined) return false;
+  const res = await sendToTab(tabId, req);
+  if (!res.ok) { statusEl.textContent = res.error; return false; }
+  page = { ...res, article: res.article ?? page?.article ?? null };
+  return true;
+}
+
+// "Always use Reader View on this website": needs permission to run there by itself.
+async function saveAlways(): Promise<boolean> {
+  const want = always.checked && !always.disabled;
+  const had = !!settings.siteRules[host]?.autoOpen;
+  if (want === had || !host) return true;
+  if (want && !(await chrome.permissions.request({ origins: [originPattern(host)] }))) {
+    always.checked = false;
+    statusEl.textContent = 'Chrome permission was declined, so Lucid will ask again next time.';
+    return false;
   }
   settings = await updateSettings((s) => {
     const rule = (s.siteRules[host] ??= {});
-    if (on) rule.autoOpen = true; else delete rule.autoOpen;
+    if (want) rule.autoOpen = true; else delete rule.autoOpen;
     if (!rule.presetId && !rule.autoOpen) delete s.siteRules[host];
   });
-  if (!on && !dockEverywhere.checked) await chrome.permissions.remove({ origins: [originPattern(host)] }).catch(() => {});
-  await syncAutoOpenScripts();
-  render();
-});
+  // (The background re-registers the auto-open script when settings change.)
+  return true;
+}
 
-dockEverywhere.addEventListener('change', async () => {
-  const on = dockEverywhere.checked;
-  if (on && !(await chrome.permissions.request({ origins: [ALL_SITES] }))) {
-    dockEverywhere.checked = false;
-    statusEl.textContent = 'Permission declined, so the dock only shows where you use Lucid.';
-    return;
-  }
-  await setDockEverywhere(on);
-  if (!on) await chrome.permissions.remove({ origins: [ALL_SITES] }).catch(() => {});
+go.addEventListener('click', async () => {
+  if (go.getAttribute('aria-disabled') === 'true') return;
   statusEl.textContent = '';
+  if (choice === 'reader' && !(await saveAlways())) return;
+  if (choice === 'original' && always.checked && settings.siteRules[host]?.autoOpen) { always.checked = false; always.disabled = false; await saveAlways(); }
+  await chrome.storage.local.set({ [CHOICE_KEY]: choice });
+  let ok: boolean;
+  if (choice === 'reader') ok = page?.open ? true : await send({ type: 'lucid:open' });
+  else {
+    ok = page?.open ? await send({ type: 'lucid:close' }) : true;
+    if (ok) ok = await send({ type: 'lucid:dock', on: true });
+  }
+  render();
+  if (ok && !inTest) window.close();
 });
 
-init();
-
-$<HTMLAnchorElement>('options').addEventListener('click', (e) => {
-  e.preventDefault();
-  chrome.runtime.openOptionsPage();
+$('info-btn').addEventListener('click', () => {
+  const info = $('info');
+  info.hidden = !info.hidden;
+  $('info-btn').setAttribute('aria-expanded', String(!info.hidden));
 });
+
+$('options').addEventListener('click', () => { chrome.runtime.openOptionsPage(); if (!inTest) window.close(); });
+
+void init();

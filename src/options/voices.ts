@@ -2,6 +2,8 @@ import {
   RATES, TTS_INFO, TTS_ORIGINS, OPENAI_VOICES, bestGroup, bestVoice, getBrowserVoices, loadTtsKeys, loadVoiceSettings,
   parseVoice, rankVoices, saveTtsKey, saveVoiceSettings, voiceTier, TIER_LABEL, type TtsProvider,
 } from '../shared/voices';
+import { requestOrigins } from './permissions';
+import { setStatus } from './status';
 
 // Options: the voice picker (browser + premium voices), speed, preview, and premium keys.
 
@@ -13,8 +15,7 @@ const ttsStatus = $<HTMLDivElement>('tts-status');
 const lang = navigator.language;
 
 function status(el: HTMLElement, text: string, ok = true): void {
-  el.textContent = text;
-  el.className = ok ? 'ok' : 'err';
+  setStatus(el, text, ok);
 }
 
 function group(label: string, options: [string, string][]): HTMLOptGroupElement {
@@ -112,8 +113,11 @@ export async function initVoices(): Promise<void> {
       const key = input.value.trim();
       if (!key) return status(ttsStatus, 'Enter a key first.', false);
       // Needs a click, so ask for the provider's host permission right here.
-      if (!(await chrome.permissions.request({ origins: [TTS_ORIGINS[provider]] }))) {
-        return status(ttsStatus, `Permission declined, so Lucid can't reach ${TTS_INFO[provider].label}.`, false);
+      const granted = await requestOrigins([TTS_ORIGINS[provider]]);
+      if (granted !== true) {
+        return status(ttsStatus, granted === 'unsupported'
+          ? `Chrome needs you to allow access to ${TTS_INFO[provider].label} from the full settings page (the open-in-tab button above).`
+          : `Permission declined, so Lucid can't reach ${TTS_INFO[provider].label}.`, false);
       }
       await saveTtsKey(provider, key);
       status(ttsStatus, `${TTS_INFO[provider].label} key saved. Its voices are in the list above.`);

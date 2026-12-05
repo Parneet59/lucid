@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Provider } from './index';
-import { SYSTEM_PROMPTS, userPrompt } from './index';
+import { conversation, systemFor } from './index';
 
 function client(apiKey: string): Anthropic {
   // The user supplies their own key and it never leaves their browser except
@@ -19,8 +19,8 @@ export const anthropicProvider: Provider = {
         // If the model declines, retry on a suitable fallback model server-side.
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
-        system: SYSTEM_PROMPTS[req.action] ?? SYSTEM_PROMPTS.explain,
-        messages: [{ role: 'user', content: userPrompt(req) }],
+        system: systemFor(req),
+        messages: conversation(req),
       },
       { signal },
     );
@@ -41,11 +41,12 @@ export const anthropicProvider: Provider = {
 };
 
 function describeError(err: unknown): { error: string; needsKey?: boolean } {
-  if (err instanceof Anthropic.AuthenticationError) return { error: 'Your API key was rejected. Check it in Lucid options.', needsKey: true };
+  if (err instanceof Anthropic.AuthenticationError) return { error: 'Your API key was rejected. Check it in Lucid Settings.', needsKey: true };
   if (err instanceof Anthropic.PermissionDeniedError) return { error: "Your API key doesn't have access to this model." };
-  if (err instanceof Anthropic.NotFoundError) return { error: 'Model not found. Pick another in Lucid options.' };
+  if (err instanceof Anthropic.NotFoundError) return { error: 'Model not found. Pick another in Lucid Settings.' };
   if (err instanceof Anthropic.RateLimitError) return { error: 'Rate limited by Anthropic. Try again in a moment.' };
   if (err instanceof Anthropic.APIConnectionError) return { error: "Couldn't reach Anthropic. Check your connection." };
-  if (err instanceof Anthropic.APIError) return { error: `Anthropic error ${err.status ?? ''}: ${err.message}` };
+  if (err instanceof Anthropic.APIError && (err.status ?? 0) >= 500) return { error: 'Claude is busy right now. Try again in a moment.' };
+  if (err instanceof Anthropic.APIError) return { error: `Claude couldn't answer (error ${err.status ?? 'unknown'}). Try again.` };
   return { error: String((err as Error)?.message ?? err) };
 }

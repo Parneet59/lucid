@@ -1,8 +1,11 @@
 import type { LucidRequest, LucidResponse } from '../shared/messages';
-import { extractArticle } from './extract';
-import { applyPreset, closeOverlay, currentPresetId, isOpen, openOverlay } from './overlay';
+import { extractArticle, looksReadable } from './extract';
+import { applyPreset, closeOverlay, currentPresetId, isOpen, openOverlay, readingMinutes } from './overlay';
 import { isRulerOn, setRuler } from './ruler';
-import { showDock } from './dock';
+import { hideDock, isDockShown, showDock } from './dock';
+import { startPageResume } from './pause';
+import { startPageTools } from './pagetools';
+import { startMotion } from './motion';
 
 declare global {
   interface Window { __lucidLoaded?: boolean }
@@ -14,6 +17,9 @@ export function install(): boolean {
   if (window.__lucidLoaded) return false;
   window.__lucidLoaded = true;
   void showDock();
+  startPageResume();
+  void startPageTools();
+  startMotion();
   chrome.runtime.onMessage.addListener((req: LucidRequest, _sender, sendResponse) => {
     handle(req).then(sendResponse);
     return true; // async response
@@ -21,14 +27,30 @@ export function install(): boolean {
   return true;
 }
 
+// Is this page an article, and how long is it? Worked out once per page, for the popup.
+let articleInfo: { url: string; info: { minutes: number; title: string } | null } | null = null;
+function pageArticle(): { minutes: number; title: string } | null {
+  if (articleInfo?.url === location.href) return articleInfo.info;
+  let info: { minutes: number; title: string } | null = null;
+  try {
+    if (looksReadable()) {
+      const a = extractArticle();
+      if (a) info = { minutes: readingMinutes(a.words, (a.contentHtml.match(/<img\b/g) ?? []).length), title: a.title };
+    }
+  } catch { info = null; }
+  articleInfo = { url: location.href, info };
+  return info;
+}
+
 const status = (): LucidResponse => ({
   ok: true, open: isOpen(), presetId: currentPresetId(), host: location.hostname, ruler: isRulerOn(),
+  dock: isDockShown(), article: pageArticle(),
 });
 
 async function handle(req: LucidRequest): Promise<LucidResponse> {
-  // Any request from the popup or a shortcut means the user is using Lucid here,
-  // so bring the dock back if it was hidden.
-  void showDock();
+  // Using Lucid here (a shortcut, a choice in the popup) brings the dock back
+  // and has it say hello. Just opening the popup (status) doesn't: you choose there.
+  if (req.type !== 'lucid:dock' && req.type !== 'lucid:status') void showDock(true);
   try {
     switch (req.type) {
       case 'lucid:status':
@@ -46,6 +68,9 @@ async function handle(req: LucidRequest): Promise<LucidResponse> {
         return open(req.presetId);
       case 'lucid:ruler':
         await setRuler(req.on ?? !isRulerOn());
+        return status();
+      case 'lucid:dock':
+        if (req.on) await showDock(true); else hideDock();
         return status();
       case 'lucid:applyPreset':
         if (isOpen()) applyPreset(req.presetId);

@@ -1,4 +1,4 @@
-// Reading aids that work on the rendered article: word anchors and paragraph focus.
+// Reading aids that work on the rendered article: word anchors, and the article's blocks in reading order.
 
 const SKIP = new Set(['PRE', 'CODE', 'KBD', 'SAMP', 'SCRIPT', 'STYLE', 'TEXTAREA', 'SVG', 'MATH']);
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
@@ -46,7 +46,7 @@ function anchorLength(word: string): number {
   return Math.ceil(len * 0.4);
 }
 
-// ---------- Paragraph focus ----------
+// ---------- Reading blocks ----------
 
 const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, figure, table, dt, dd';
 
@@ -60,77 +60,4 @@ export function readingBlocks(root: HTMLElement): HTMLElement[] {
     if (el.matches(ATOMIC)) return true;
     return !el.querySelector(BLOCKS) && (el.textContent ?? '').trim().length > 0;
   });
-}
-
-export class ParagraphFocus {
-  private blocks: HTMLElement[] = [];
-  private index = -1;
-  private enabled = false;
-  private raf = 0;
-
-  constructor(private scroller: HTMLElement, private body: HTMLElement) {
-    scroller.addEventListener('scroll', () => this.schedule(), { passive: true });
-    window.addEventListener('resize', () => this.schedule());
-  }
-
-  setEnabled(on: boolean): void {
-    if (on === this.enabled) return;
-    this.enabled = on;
-    this.scroller.classList.toggle('lucid-focus-on', on);
-    if (on) {
-      this.blocks = readingBlocks(this.body);
-      for (const b of this.blocks) b.classList.add('lucid-block');
-      this.index = -1;
-      this.update();
-    } else {
-      this.current()?.classList.remove('lucid-focused');
-      this.index = -1;
-    }
-  }
-
-  isEnabled(): boolean { return this.enabled; }
-
-  // Move focus one block forward/back and scroll it to the reading line.
-  step(delta: number): void {
-    if (!this.enabled || !this.blocks.length) return;
-    const next = Math.max(0, Math.min(this.blocks.length - 1, (this.index < 0 ? 0 : this.index) + delta));
-    this.setIndex(next);
-    const el = this.blocks[next];
-    const top = el.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top;
-    this.scroller.scrollBy({ top: top - this.lineY() + 8, behavior: 'smooth' });
-  }
-
-  private current(): HTMLElement | undefined { return this.blocks[this.index]; }
-
-  private lineY(): number { return this.scroller.clientHeight * 0.33; }
-
-  private schedule(): void {
-    if (!this.enabled || this.raf) return;
-    this.raf = requestAnimationFrame(() => { this.raf = 0; this.update(); });
-  }
-
-  // The focused block is the one crossing the reading line (a third down).
-  private update(): void {
-    const line = this.scroller.getBoundingClientRect().top + this.lineY();
-    let best = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < this.blocks.length; i++) {
-      const r = this.blocks[i].getBoundingClientRect();
-      if (r.top <= line && r.bottom >= line) { best = i; bestDist = 0; break; }
-      const d = Math.min(Math.abs(r.top - line), Math.abs(r.bottom - line));
-      if (d < bestDist) { bestDist = d; best = i; }
-    }
-    // At the very end, let the last block take focus.
-    if (this.scroller.scrollTop + this.scroller.clientHeight >= this.scroller.scrollHeight - 2) {
-      best = this.blocks.length - 1;
-    }
-    this.setIndex(best);
-  }
-
-  private setIndex(i: number): void {
-    if (i === this.index) return;
-    this.current()?.classList.remove('lucid-focused');
-    this.index = i;
-    this.current()?.classList.add('lucid-focused');
-  }
 }

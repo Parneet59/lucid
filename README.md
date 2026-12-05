@@ -21,28 +21,37 @@ After pulling new changes, run `npm run build` again and click the reload arrow 
 
 Lucid leaves pages alone until you turn something on.
 
-- **The dock** is Lucid's main control: a small dot at the edge of the page. Hover it to unfold its icon buttons (each one's name shows in a tooltip), or click the dot to lock it open: **Reading view**, **Presets**, **Line guide**, **Text settings** and **Outline & notes**. Drag the dot to any edge; it glides there and remembers. It fades while you read and comes back when you move the mouse. **×** hides it on this page. It appears once you use Lucid on a tab (the toolbar icon or a shortcut), or on every site if you turn that on in the popup.
-- **The popup** (toolbar icon) is for settings: this site's preset and auto-open rule, the default preset, ruler options, and whether the dock shows on every site.
+- **Clicking the Lucid icon** asks one question: "How would you like to read this webpage?" Pick **Reader View** (just the article) or **Original Webpage** (the page as it is, with Lucid's tools), optionally tick **Always use Reader View on this website**, and press the button, which names your choice. Nothing changes on the page until you press it. Next time it starts on what's on now, or on your last choice. Where Lucid finds no article, Reader View is greyed out and says why. The (i) icon explains the two choices; the gear opens Settings. Which tools the dock shows (and their order) is in Settings → Dock.
+- **The dock** is for the original page: a round dot. Click it to expand the toolbar. It only holds tools that work on the page as it is: **Reading view** (the filled button, the way in), **Listen** (reads the article aloud on the page, from where you are, highlighting each word), **Reading guide**, **Outline & notes**, and **Settings**. Drag the dot anywhere; near the top or bottom edge it lies flat. It stays fully visible (no fading). **×** hides it on this page.
+- **Reading view has no dock.** A header bar across the top, in the reader's colors, holds every tool: the dock's tools in the same order (Listen, Reading guide, Outline & notes), then **Text settings & presets**, Settings, and **×** to close reading view (the dock comes back on the page). It slides away as you scroll down and back when you scroll up or move the mouse. In a narrow window extra tools fold into a **⋯** menu. **Settings** opens all sections on one scrolling page with a side nav.
+- **The popup** (toolbar icon) is the control center. Clicking the icon also brings up the dock, which pops in with a glow and says hello. **This page:** an *Article · N min read* hint, and **Reading view** / **Show or hide dock** buttons; nothing turns on by itself. **This site:** its preset and *Open in reading view automatically*. **Everywhere:** *Show the dock on every site*. **Customize dock:** choose which tools the dock shows and drag to reorder them (the gear is always there).
+- **Each tool's own settings live with the tool:** the small arrow on a tool opens a mini panel. **Reading guide:** on/off and style (Line ruler or Focus guide); **More options** holds follows pointer, height, and color/strength or dimming. **Text** (reading view): preset, size, line spacing, line length, theme, and All text settings, which opens the full panel below the header with the presets as chips at the top. **Listen:** speed, current voice, change voice.
+- **Listen** (the headphones on the dock) reads the whole article aloud from where you are, with your chosen voice (or the best one in this browser). A player stays at the bottom: previous / pause-play / next paragraph, speed, voice and Stop. The paragraph being read is tinted and kept on screen. **Esc** stops.
+- **Summary** (under the headline) gives a one-line *In brief* and 4–6 bullets for skimming; click a bullet to jump to that part. Uses your AI key, like Explain, and is saved per article (**Redo** asks again).
+- **Images and diagrams** from the article stay in reading view, in place, with their captions (including lazy-loaded and responsive images). Ads, avatars, logos, icons and tracking pixels are left out. Click an image to see it full size; **Esc** closes it.
+- **Under the headline:** author, site and publish date, then the reading time. The reading time counts down as you read (also shown in the outline as "min left").
 - **Reading view** strips the page down to the article. Turn it on from the dock or **Alt+Shift+R**; **Esc** turns it off and returns you to where you were. A site rule can turn it on automatically for that site.
-- **Line guide** (the reading ruler) is a soft highlighted band that guides your eye along the line. It works on any page, with or without reading view. Turn it on from the dock or **Alt+Shift+L**. It can follow your cursor or stay put while you scroll; height, position and dimming outside the band are adjustable in the popup or Text settings. It glides smoothly with the cursor. It's on per tab; its options are remembered.
+- **Reading guide** helps your eye stay on the line. It works on any page, with or without reading view. Turn it on from the dock or **Alt+Shift+L**. Pick one of two styles: **Line ruler**, a soft tinted band across the text, or **Focus guide**, a clear band with the text around it dimmed. That's all most people need; **More options** in its panel (the small arrow on its button) lets you make it stay put instead of following the pointer, change its height, and change the ruler's color and strength or the focus guide's dimming, with a live preview. It's on per tab; its options are remembered. Older saved settings carry over: a guide that dimmed becomes the Focus guide, anything else the Line ruler.
 - Lucid only runs on the tab you invoke it on. Browser pages (`chrome://`, the Web Store) are off-limits.
 
 ### Selection toolbar
 
-Select text in reading view and a toolbar appears (the keys work while text is selected):
+Select text and a toolbar appears above it, in reading view and on the page. It always has the same six actions, in the same order, each with an icon and a label: **Explain · Simplify · Ask · Listen · Highlight · Translate**. Two slots adapt to what you selected: a single word gets **Define** in Explain's place, and a long passage (about 60 words or more) gets **Summarize** in Simplify's place. A stray selection of a letter or two, or only punctuation, doesn't bring it up. The keys work while the toolbar is showing; once a button has focus, the arrow keys move between them.
 
 | Action | Key | What it does |
 |---|---|---|
-| Explain | e | Adapts to what you selected: a word gets its meaning in this context, a name or reference gets background, a passage gets explained. |
-| Simplify | s | Rewrites the selection in plain, easy words. |
-| Ask | a | Type any question about the selection. |
-| Translate | t | Into the language set in Options (defaults to your browser language). |
-| Highlight | h | Saved per article and restored when you come back. Click a highlight to add or edit a note, read aloud from it, or remove it. |
-| Read aloud | r | Starts at the selection and continues through the article, paragraph by paragraph. The current paragraph is tinted; the toast shows the voice and a speed control; Stop or Esc ends it. |
-| More → Summarize | | Key points as bullets. |
-| More → Copy as quote | | Copies “text” — Title, link. |
+| Explain | e | Goes beyond paraphrasing: what it means in plain words, plus, where they help, an example or analogy, the key terms, and how it connects to the paragraph around it. |
+| Define (one word) | d | The word's meaning as it's used here, not a list of dictionary senses. |
+| Simplify | s | Rewrites the selection with familiar words, shorter sentences and clearer structure, keeping every idea and caveat. |
+| Summarize (long passage) | u | The main idea in one sentence, then a few key points. |
+| Ask | a | Opens the same card with an empty question box: you ask, it answers. |
+| Listen | l | Reads aloud from the selection on, through the rest of the article, in the same player as the article's Listen. |
+| Highlight | h | Saved per article and restored when you come back, in one of five colors. Afterwards the toolbar offers **Add note**; ignore it for a plain highlight. Click a highlight, or select its text again, to change its color, add or edit a note, listen from it, or remove it. |
+| Translate | t | Shows the original and the translation together. The language is a menu in the card; your choice is remembered for next time. |
 
-Explain, Simplify, Ask, Translate and Summarize use your own API key (below). Highlight, Read aloud and Copy as quote work without one. The toolbar is in reading view only for now.
+Explain, Define, Simplify, Summarize, Ask and Translate open one **conversation card**. The first answer streams in (Ask waits for your question); then you can ask follow-up questions, or tap a suggestion such as *Go deeper*, without selecting the text again. The selection stays tinted while the card is open. Answers say only what you need, in proportion to what you selected: a plain sentence gets a sentence or two, a dense passage a short paragraph. There are no fixed sections; a term is explained, or an example given, only when it helps. The AI also gets the paragraphs around the selection and the section heading, and uses them only when the selection needs them. Loading shows *Thinking…*; errors say what went wrong, with **Retry** (or a link to Settings when no AI is ready). These use your own AI provider (below); Listen and Highlight work without one. Copying is left to the browser: the toolbar never takes the selection away, so Ctrl+C works as usual.
+
+On the page, highlights are painted over the text without changing the site's HTML, and they're the same highlights as in reading view: make one in either place and it shows in both, and in Outline & notes. Selecting text in a form field or editor doesn't bring the toolbar up, and its shortcut keys only apply while it's showing.
 
 ### Read-aloud voices
 
@@ -54,7 +63,7 @@ Options → **Read aloud** has the voice picker, speed and a Preview button.
 
 ### AI actions (bring your own API key)
 
-1. Open Lucid **Options** (link at the bottom of the popup, or right-click the icon → Options).
+1. Open Lucid **Options** (the gear in the popup).
 2. Paste an Anthropic API key from https://console.anthropic.com/settings/keys, pick a model (Claude Opus 5.5 by default; Sonnet 5.5 and Haiku 5.5 are cheaper), click **Test key**, then **Save**.
 3. In the reader, select text and pick an action. The answer streams into a small card; **Esc** closes it.
 
@@ -62,26 +71,32 @@ The key lives in this browser's extension storage (unencrypted, not synced) and 
 
 Providers are pluggable: see `src/background/providers/`.
 
+- **Providers:** Explain works with no setup when the browser has a built-in AI: **Chrome built-in AI** (free, no key, runs on your device) is used automatically when it's ready. The first answer from an AI ends with a small line naming it (with **Change**), which fades after a few seconds; after that the card shows only the answer, until you switch to another AI. Download progress and problems always show. If it needs its one-time download, start it in Settings → AI (**Download (one time)**); the card only reports the state and never downloads by itself. Settings → AI also offers **Claude (Anthropic)**, **OpenAI** and **Google Gemini** with your own API key, and **Other OpenAI-compatible service** (OpenRouter, Mistral, Groq, DeepSeek, Together, or a local model with Ollama or LM Studio: base URL, a key if needed, model name). The built-in option is listed only in browsers that have one. Lucid asks Chrome for permission to reach a provider the first time you save it.
+
 ### Navigation
 
-- **Outline & notes** in the dock (or **m**) opens a side panel with two tabs. **Outline** is the article map: every section heading, the one you're in highlighted, and how far through you are; click a heading to jump. **Highlights** lists this article's highlights and notes in reading order; click one to jump to it. **Esc** closes the panel.
+- **Outline & notes** is a panel on the left of reading view, open by default (the text shifts right on wide windows so nothing is covered). It has two tabs. **Outline** is the article map: every section heading, the one you're in highlighted, and how far through you are; click a heading to jump. **Highlights** lists this article's highlights and notes in reading order; click one to jump, or add or edit its note, or remove it right there (change its color from the selection toolbar). Collapse it with **‹**, **m** or the dock; a slim handle on the left brings it back, and Lucid remembers which you prefer.
+- **On the original page**, the dock's Outline & notes button opens the same panel without reading view. By default it moves the page over to make room so it never covers the text; if a site's layout doesn't like that, switch it to float over the page from the panel's footer (remembered per site). Highlights made in reading view are shown on the page too, painted without changing the site's own code.
 - A thin progress bar under the top bar shows how far you've read.
-- **Resume:** Lucid remembers where you were in each article on this computer. Reopen it and you land back there, with a **Start from the top** option.
+- **Pick up where you left off:** Lucid remembers the paragraph you were reading in each article, on this device only, in reading view and on the page itself. When you come back, a slim bar above the headline asks **Pick up where you left off?** with the first few words of that paragraph. **Jump to it** takes you there; **×** starts you from the top and forgets the spot; scrolling past the bar just removes it. Nothing moves on its own, and there is no percentage or "last time". It only appears when the spot is between roughly 10% and 90% of the article. Turn it off under Settings → General → **Remember my place in articles** (that also forgets saved spots). On the page this works wherever Lucid is running: on every site if **Show the dock on every site** is on, otherwise once you've used Lucid on that tab.
 
 ### Reading aids (in the Aa panel, saved with presets)
 
 - **Word anchors** bold the first part of each word to guide your eye. Off by default; code blocks are left alone.
-- **Paragraph focus** dims everything except the paragraph at the reading line, a third of the way down. Scroll, or press **j** / **k** to step one paragraph at a time.
 - **Fonts:** Serif, Sans, Mono, Atkinson Hyperlegible and OpenDyslexic (both bundled, OFL licensed).
 
-### Presets
+### Accessibility
 
-- **One click:** Presets in the dock opens reading view with that preset, or restyles it if it's already open.
-- **Tweak:** click **Text settings** in the dock for font, size, line height, width, letter and word spacing, and theme. Changes show live and apply to this page only until you save.
-- **Save:** **Save as new** stores your tweaks as a preset. **Update** overwrites one of your own presets (built-ins stay fixed). **Make default** sets the preset every site opens with.
-- **Per site:** tick **Always use … on this site** in the Aa panel, or pick a preset under the site's name in the popup.
-- **Built-ins:** Classic, Night, Compact, Dyslexia (OpenDyslexic, wider spacing, warm background), Bionic reading (word anchors on), Focus (Atkinson Hyperlegible with paragraph focus on), Large print.
-- **Auto-open:** in the popup, tick **Turn reading view on automatically** for a site. Chrome asks for permission to run on that site only.
+- **Contrast:** text, labels and button outlines meet WCAG AA contrast in every theme. **High contrast** (black on white, strong borders) and **Low glare** (soft light text on warm dark grey) themes are built in.
+- **Motion:** Lucid follows your system's reduce-motion setting, and **Settings → Reading defaults → Reduce motion** turns animation and smooth scrolling off everywhere.
+- **Zoom and narrow windows:** at 200% zoom or in a narrow window, the reading-view header folds extra tools into a **⋯** More menu, the side panel opens as an overlay (and starts closed), and the selection toolbar wraps.
+- **Structure:** reading view puts the article in a main landmark and keeps the page's language (for screen readers and hyphenation).
+
+### Presets and saving your text settings
+
+- **Choose a preset** at the top of Text settings (Classic, Night, Compact, Dyslexia, Bionic reading, Large print). It applies at once.
+- **Adjust** font, size, spacing, line length and theme below it. Every change shows straight away.
+- **Save these preferences**, then pick where: **This page**, **This site** or **Everywhere**. The most specific one wins when you open reading view (this page, then this site, then everywhere, then the default preset). The panel says where the settings on screen are saved, with **Stop using** to forget them.
 
 ## Develop
 
@@ -98,7 +113,7 @@ Layout: `src/background` (service worker, shortcut), `src/content` (article extr
 
 1. Skeleton: reader view from the icon, bare popup
 2. Presets and typography: font, size, line height, width, theme; default preset; per-site rule
-3. Reading aids: dyslexia preset, word anchors (off by default), paragraph focus
+3. Reading aids: dyslexia preset, word anchors (off by default), reading guide (Line ruler or Focus guide)
 4. Navigation: article map, resume where you left off
 5. Explain selection with your own API key (Claude first, swappable)
 6. Hardening and a real-site test list (`tests/SITES.md`) ← **this**

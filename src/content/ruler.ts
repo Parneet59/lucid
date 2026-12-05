@@ -1,9 +1,11 @@
 import { uiChanged } from './events';
-import { DEFAULT_RULER, loadSettings, onSettingsChanged, type RulerSettings } from '../shared/settings';
+import { MOTION_CSS, reducedMotion, watchMotion } from './motion';
+import { DEFAULT_RULER, isTint, loadSettings, onSettingsChanged, tintRgb, type RulerSettings } from '../shared/settings';
 
-// Line guide (the reading ruler): a soft highlighted band across the window. It sits in its own
-// shadow host above everything (the page and the reading view) and ignores the
-// mouse, so it never gets in the way of clicks or selection.
+// Reading guide: a band across the window, either a tinted Line ruler or a
+// clear Focus guide with everything around it dimmed.
+// It sits in its own shadow host above everything (the page and the reading
+// view) and ignores the mouse, so it never gets in the way of clicks or selection.
 
 let host: HTMLElement | null = null;
 let band: HTMLElement | null = null;
@@ -22,13 +24,22 @@ const CSS = `
 .band {
   position: fixed; left: 0; right: 0; top: 0; pointer-events: none; will-change: transform;
   /* soft edges, like a highlighter swipe */
+  --c: 255, 226, 90;
   background: linear-gradient(to bottom,
-    rgba(255, 240, 120, 0) 0%, rgba(255, 240, 120, .55) 22%,
-    rgba(255, 240, 120, .55) 78%, rgba(255, 240, 120, 0) 100%);
+    rgba(var(--c), 0) 0%, rgba(var(--c), .55) 22%,
+    rgba(var(--c), .55) 78%, rgba(var(--c), 0) 100%);
   transition: height .15s ease;
 }
-.band.dim { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .28); }
+.band.dim { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, var(--dim, .28)); }
 `;
+
+// How the guide looks, shared with the live preview in its dock panel.
+export function guideLook(o: RulerSettings): { background: string; dim: string | null } {
+  if (o.style === 'focus') return { background: 'transparent', dim: (0.1 + (o.dimness / 100) * 0.6).toFixed(2) };
+  const a = (o.opacity / 100).toFixed(2);
+  const c = tintRgb(isTint(o.color) ? o.color : 'yellow');
+  return { background: `linear-gradient(to bottom, rgba(${c}, 0) 0%, rgba(${c}, ${a}) 22%, rgba(${c}, ${a}) 78%, rgba(${c}, 0) 100%)`, dim: null };
+}
 
 export function isRulerOn(): boolean {
   return host !== null && host.isConnected;
@@ -55,7 +66,8 @@ export async function setRuler(on: boolean): Promise<void> {
   // text stays dark and only the background turns yellow.
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; mix-blend-mode: multiply;';
   const root = host.attachShadow({ mode: 'open' });
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS }));
+  watchMotion(host);
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + MOTION_CSS }));
   band = document.createElement('div');
   band.className = 'band';
   root.append(band);
@@ -76,19 +88,25 @@ export function raiseRuler(): void {
   if (host) document.documentElement.appendChild(host);
 }
 
+const follows = () => opts.mode === 'follow';
+
 function onMove(e: MouseEvent): void {
   mouseY = e.clientY;
-  if (opts.mode === 'follow') place();
+  if (follows()) place();
 }
 
 function place(): void {
   if (!band) return;
-  const centre = opts.mode === 'follow' ? mouseY : (window.innerHeight * opts.position) / 100;
-  band.style.height = `${opts.height}px`;
-  band.classList.toggle('dim', opts.dim);
-  targetY = centre - opts.height / 2;
+  const ht = opts.height;
+  const centre = follows() ? mouseY : (window.innerHeight * opts.position) / 100;
+  const look = guideLook(opts);
+  band.classList.toggle('dim', look.dim !== null);
+  band.style.height = `${ht}px`;
+  band.style.background = look.background;
+  if (look.dim) band.style.setProperty('--dim', look.dim);
+  targetY = centre - ht / 2;
   // First show, or a fixed band: jump straight there.
-  if (currentY === null || opts.mode === 'fixed') {
+  if (currentY === null || !follows() || reducedMotion()) {
     currentY = targetY;
     apply();
     return;
@@ -99,8 +117,8 @@ function place(): void {
 function step(): void {
   raf = 0;
   if (currentY === null) return;
-  const d = targetY - currentY;
-  currentY = Math.abs(d) < 0.5 ? targetY : currentY + d * EASE;
+  const dy = targetY - currentY;
+  currentY = Math.abs(dy) < 0.5 ? targetY : currentY + dy * EASE;
   apply();
   if (currentY !== targetY) raf = requestAnimationFrame(step);
 }

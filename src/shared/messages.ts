@@ -5,8 +5,9 @@ export type LucidRequest =
   | { type: 'lucid:close' }
   | { type: 'lucid:status' }
   | { type: 'lucid:applyPreset'; presetId: string }
-  | { type: 'lucid:ruler'; on?: boolean }; // on omitted = toggle
+  | { type: 'lucid:ruler'; on?: boolean } // on omitted = toggle
+  | { type: 'lucid:dock'; on: boolean };
 
 export type LucidResponse =
-  | { ok: true; open: boolean; presetId?: string; host?: string; ruler?: boolean }
+  | { ok: true; open: boolean; presetId?: string; host?: string; ruler?: boolean; dock?: boolean; article?: { minutes: number; title: string } | null }
   | { ok: false; error: string };

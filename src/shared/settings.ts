@@ -1,7 +1,9 @@
 // Presets, the default preset and per-site rules, all in chrome.storage.local.
 
 export type FontFamily = 'serif' | 'sans' | 'mono' | 'hyperlegible' | 'dyslexic';
-export type Theme = 'light' | 'sepia' | 'dark';
+export type Theme = 'light' | 'sepia' | 'dark' | 'contrast' | 'lowglare';
+
+export const THEMES: [Theme, string][] = [['light', 'Light'], ['sepia', 'Sepia'], ['dark', 'Dark'], ['contrast', 'High contrast'], ['lowglare', 'Low glare']];
 
 export interface Typography {
   font: FontFamily;
@@ -11,8 +13,8 @@ export interface Typography {
   theme: Theme;
   letterSpacing: number; // em
   wordSpacing: number;   // em
+  paraSpacing: number;   // space after each paragraph, em (up to 2x the font size)
   anchors: boolean;      // bold the start of each word (Bionic-style)
-  focus: boolean;        // dim everything but the paragraph being read
 }
 
 export interface Preset {
@@ -24,30 +26,103 @@ export interface Preset {
 
 export interface SiteRule {
   presetId?: string;
+  typography?: Typography; // "Save these preferences" → This site
   autoOpen?: boolean;
 }
 
-// Reading ruler: a soft band across the page. Turned on per tab; these
-// options are remembered.
+// Where saved text preferences apply. The most specific one wins.
+export type SaveScope = 'page' | 'site' | 'everywhere';
+
+// Reading guide: turned on per tab; these options are remembered.
+// Two styles: a Line ruler (a tinted band across the text) or a Focus guide
+// (a clear band with the text around it dimmed). The rest is fine-tuning.
+export type GuideStyle = 'ruler' | 'focus';
 export interface RulerSettings {
-  mode: 'follow' | 'fixed'; // follow the mouse, or stay put while you scroll
+  style: GuideStyle;
+  mode: 'follow' | 'fixed'; // follow the pointer, or stay put while you scroll
   height: number;           // band height, px
-  position: number;         // fixed mode: band centre, % of window height
-  dim: boolean;             // dim everything outside the band
+  position: number;         // fixed band centre, % of window height
+  color: TintColor;         // Line ruler tint
+  opacity: number;          // Line ruler: tint strength, %
+  dimness: number;          // Focus guide: how dark the rest gets, %
 }
+
+// Shared highlighter colours (Line ruler and highlights). RGB, used with alpha.
+export type TintColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
+export const TINTS: { id: TintColor; name: string; rgb: string }[] = [
+  { id: 'yellow', name: 'Yellow', rgb: '255, 226, 90' },
+  { id: 'green', name: 'Green', rgb: '134, 220, 140' },
+  { id: 'blue', name: 'Blue', rgb: '120, 185, 255' },
+  { id: 'pink', name: 'Pink', rgb: '255, 150, 200' },
+  { id: 'purple', name: 'Purple', rgb: '190, 160, 255' },
+];
+export const isTint = (c: unknown): c is TintColor => TINTS.some((t) => t.id === c);
+export const tintRgb = (c: string | undefined) => (TINTS.find((t) => t.id === c) ?? TINTS[0]).rgb;
 
 export const RULER_LIMITS = {
   height: { min: 16, max: 240, step: 4 },
   position: { min: 10, max: 90, step: 1 },
+  opacity: { min: 10, max: 100, step: 5 },
+  dimness: { min: 10, max: 100, step: 5 },
 } as const;
 
-export const DEFAULT_RULER: RulerSettings = { mode: 'follow', height: 56, position: 40, dim: false };
+export const DEFAULT_RULER: RulerSettings = {
+  style: 'ruler', mode: 'follow', height: 56, position: 40, color: 'yellow', opacity: 55, dimness: 45,
+};
+
+// Older versions had a line/word style plus separate dim and color options.
+// Dimming (or a word pill that dimmed) becomes the Focus guide; the rest a Line ruler.
+type OldRuler = Omit<Partial<RulerSettings>, 'style' | 'color'> & { style?: string; dim?: boolean; color?: string };
+export function normalizeRuler(r: OldRuler | undefined): RulerSettings {
+  const d = DEFAULT_RULER;
+  const num = (v: unknown, fb: number, lim: { min: number; max: number }) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(lim.min, Math.min(lim.max, v)) : fb;
+  const style: GuideStyle = r?.style === 'focus' || (r?.style !== 'ruler' && !!r?.dim) ? 'focus' : 'ruler';
+  // With "no color", the old opacity slider set how dark the dimming was.
+  const oldDim = r?.dim && r?.color === 'none' ? r.opacity : undefined;
+  return {
+    style,
+    mode: r?.mode === 'fixed' ? 'fixed' : 'follow',
+    height: num(r?.height, d.height, RULER_LIMITS.height),
+    position: num(r?.position, d.position, RULER_LIMITS.position),
+    color: isTint(r?.color) ? r!.color as TintColor : d.color,
+    opacity: num(r?.color === 'none' ? undefined : r?.opacity, d.opacity, RULER_LIMITS.opacity),
+    dimness: num(r?.dimness ?? oldDim, d.dimness, RULER_LIMITS.dimness),
+  };
+}
 
 export interface Settings {
   presets: Preset[];
   defaultPresetId: string;
   siteRules: Record<string, SiteRule>; // keyed by hostname
   ruler: RulerSettings;
+  dock: DockTools;
+  reduceMotion: boolean;  // on: no animations anywhere (off: follow the system setting)
+  rememberPlace: boolean; // remember the paragraph you were reading in each article (this device only)
+  defaultTypography?: Typography;            // "Save these preferences" → Everywhere
+  pageTypography: Record<string, Typography>; // "Save these preferences" → This page (by article URL)
+}
+
+// Which tools the dock shows on the page, in what order. Settings (the gear)
+// is always there. Reading view's header shows the same tools in the same
+// order, plus Text settings (with presets) after them.
+export type DockToolId = 'read' | 'listen' | 'ruler' | 'panel';
+export interface DockTools { order: DockToolId[]; hidden: DockToolId[] }
+export const DOCK_TOOLS: { id: DockToolId; name: string }[] = [
+  { id: 'read', name: 'Reading view' },
+  { id: 'listen', name: 'Listen' },
+  { id: 'ruler', name: 'Reading guide' },
+  { id: 'panel', name: 'Outline & notes' },
+];
+export const DEFAULT_DOCK: DockTools = { order: DOCK_TOOLS.map((t) => t.id), hidden: [] };
+
+// Saved order, with any tools added since appended, and unknown ids dropped.
+function normalizeDock(d: Partial<DockTools> | undefined): DockTools {
+  const known = new Set<string>(DOCK_TOOLS.map((t) => t.id));
+  const order = (d?.order ?? []).filter((id, i, a) => known.has(id) && a.indexOf(id) === i) as DockToolId[];
+  for (const t of DOCK_TOOLS) if (!order.includes(t.id)) order.push(t.id);
+  const hidden = (d?.hidden ?? []).filter((id) => known.has(id)) as DockToolId[];
+  return { order, hidden };
 }
 
 export const FONT_STACKS: Record<FontFamily, string> = {
@@ -64,17 +139,21 @@ export const LIMITS = {
   width: { min: 400, max: 1200, step: 20 },
   letterSpacing: { min: 0, max: 0.3, step: 0.01 },
   wordSpacing: { min: 0, max: 0.6, step: 0.02 },
+  paraSpacing: { min: 0.5, max: 2, step: 0.1 },
 } as const;
+
+// Past this many characters per line, long lines get harder to follow.
+export const COMFY_LINE = 80;
 
 const base: Typography = {
   font: 'serif', fontSize: 20, lineHeight: 1.6, width: 680, theme: 'light',
-  letterSpacing: 0, wordSpacing: 0, anchors: false, focus: false,
+  letterSpacing: 0, wordSpacing: 0, paraSpacing: 1, anchors: false,
 };
 
 export const BUILT_IN_PRESETS: Preset[] = [
   { id: 'classic', name: 'Classic', builtIn: true, typography: { ...base } },
   { id: 'night', name: 'Night', builtIn: true, typography: { ...base, font: 'sans', fontSize: 19, lineHeight: 1.7, theme: 'dark' } },
-  { id: 'compact', name: 'Compact', builtIn: true, typography: { ...base, font: 'sans', fontSize: 16, lineHeight: 1.45, width: 820 } },
+  { id: 'compact', name: 'Compact', builtIn: true, typography: { ...base, font: 'sans', fontSize: 16, lineHeight: 1.5, width: 640 } },
   {
     id: 'dyslexia', name: 'Dyslexia', builtIn: true,
     // Wider spacing, shorter lines, warm background, dyslexia-friendly font.
@@ -82,15 +161,33 @@ export const BUILT_IN_PRESETS: Preset[] = [
   },
   // Word anchors stay off by default everywhere else; this preset turns them on.
   { id: 'bionic', name: 'Bionic reading', builtIn: true, typography: { ...base, font: 'sans', fontSize: 19, lineHeight: 1.7, width: 660, anchors: true } },
-  { id: 'focus', name: 'Focus', builtIn: true, typography: { ...base, font: 'hyperlegible', fontSize: 21, lineHeight: 1.75, width: 640, focus: true } },
   { id: 'large', name: 'Large print', builtIn: true, typography: { ...base, fontSize: 26, lineHeight: 1.75, width: 760, theme: 'sepia' } },
 ];
+
+// The Focus preset was removed (the Reading guide's Focus guide does that job).
+// Anything that pointed at it, or saved exactly its settings, falls back to the default.
+// Paragraph focus (dim every paragraph but one) went with it: anyone who had it
+// on gets the Reading guide's Focus guide style instead.
+type OldTypography = Partial<Typography> & { focus?: boolean };
+const REMOVED_PRESETS: Record<string, OldTypography> = {
+  focus: { ...base, font: 'hyperlegible', fontSize: 21, lineHeight: 1.75, width: 640, focus: true },
+};
+const isRemovedPreset = (t: OldTypography | undefined) => !!t &&
+  Object.values(REMOVED_PRESETS).some((r) => (Object.keys(r) as (keyof OldTypography)[]).every((k) => r[k] === t[k]));
+function cleanTypography(t: OldTypography): Typography {
+  const { focus: _gone, ...rest } = { ...base, ...t };
+  return rest;
+}
 
 export const DEFAULT_SETTINGS: Settings = {
   presets: BUILT_IN_PRESETS,
   defaultPresetId: 'classic',
   siteRules: {},
   ruler: DEFAULT_RULER,
+  dock: DEFAULT_DOCK,
+  reduceMotion: false,
+  rememberPlace: true,
+  pageTypography: {},
 };
 
 const KEY = 'settings';
@@ -120,13 +217,34 @@ export function onSettingsChanged(cb: (s: Settings) => void): void {
 // Always keep built-ins present and current, keep user presets, fix bad ids.
 function normalize(stored: Partial<Settings> | undefined): Settings {
   const user = (stored?.presets ?? []).filter((p) => !p.builtIn);
-  const presets = [...BUILT_IN_PRESETS, ...user.map((p) => ({ ...p, typography: { ...base, ...p.typography } }))];
+  const presets = [...BUILT_IN_PRESETS, ...user.map((p) => ({ ...p, typography: cleanTypography(p.typography) }))];
   const ids = new Set(presets.map((p) => p.id));
   const defaultPresetId = stored?.defaultPresetId && ids.has(stored.defaultPresetId) ? stored.defaultPresetId : 'classic';
+  const rules = Object.values(stored?.siteRules ?? {});
+  const oldTypos: (OldTypography | undefined)[] = [stored?.defaultTypography, ...Object.values(stored?.pageTypography ?? {}), ...rules.map((r) => r.typography), ...user.map((p) => p.typography)];
+  const keep = (t: OldTypography | undefined) => !!t && !isRemovedPreset({ ...base, ...t });
+  // Paragraph focus was on somewhere (by a saved choice or the old preset): use the Focus guide.
+  const hadFocus = oldTypos.some((t) => t?.focus) || stored?.defaultPresetId === 'focus'
+    || rules.some((r) => r.presetId === 'focus');
+  const ruler = normalizeRuler(stored?.ruler as OldRuler | undefined);
+  if (hadFocus) ruler.style = 'focus';
   return {
     presets, defaultPresetId,
-    siteRules: { ...(stored?.siteRules ?? {}) },
-    ruler: { ...DEFAULT_RULER, ...(stored?.ruler ?? {}) },
+    siteRules: Object.fromEntries(Object.entries(stored?.siteRules ?? {}).map(([k, r]): [string, SiteRule] => {
+      const rule: SiteRule = { ...r };
+      if (rule.presetId && !ids.has(rule.presetId)) delete rule.presetId;
+      if (rule.typography) {
+        if (keep(rule.typography)) rule.typography = cleanTypography(rule.typography);
+        else delete rule.typography;
+      }
+      return [k, rule];
+    }).filter(([, r]) => r.presetId || r.typography || r.autoOpen)),
+    ruler,
+    dock: normalizeDock(stored?.dock),
+    reduceMotion: !!stored?.reduceMotion,
+    rememberPlace: stored?.rememberPlace !== false,
+    ...(keep(stored?.defaultTypography) ? { defaultTypography: cleanTypography(stored!.defaultTypography!) } : {}),
+    pageTypography: Object.fromEntries(Object.entries(stored?.pageTypography ?? {}).filter(([, t]) => keep(t)).map(([k, t]) => [k, cleanTypography(t)])),
   };
 }
 
@@ -137,6 +255,43 @@ export function presetById(s: Settings, id: string | undefined): Preset | undefi
 // The preset a page should open with: its site rule, else the default.
 export function presetForHost(s: Settings, host: string): Preset {
   return presetById(s, s.siteRules[host]?.presetId) ?? presetById(s, s.defaultPresetId) ?? s.presets[0];
+}
+
+// The text settings a page opens with, and where they come from: saved for
+// this page, else this site, else everywhere, else a preset (site's or default).
+export function typographyFor(s: Settings, host: string, pageKey: string): { presetId: string; typography: Typography; source: SaveScope | null } {
+  const preset = presetForHost(s, host);
+  const saved: [SaveScope, Typography | undefined][] = [['page', s.pageTypography[pageKey]], ['site', s.siteRules[host]?.typography], ['everywhere', s.defaultTypography]];
+  for (const [source, t] of saved) if (t) return { presetId: matchingPreset(s, t) ?? preset.id, typography: { ...t }, source };
+  return { presetId: preset.id, typography: { ...preset.typography }, source: null };
+}
+
+// The preset these settings are exactly, if any.
+export function matchingPreset(s: Settings, t: Typography): string | undefined {
+  return s.presets.find((p) => sameTypography(p.typography, t))?.id;
+}
+
+// Saves text preferences for this page, this site or everywhere.
+export async function saveTypography(scope: SaveScope, t: Typography, host: string, pageKey: string): Promise<Settings> {
+  return updateSettings((s) => {
+    if (scope === 'page') {
+      s.pageTypography[pageKey] = { ...t };
+      const keys = Object.keys(s.pageTypography);
+      for (const k of keys.slice(0, Math.max(0, keys.length - 300))) delete s.pageTypography[k]; // keep the newest 300
+    } else if (scope === 'site') (s.siteRules[host] ??= {}).typography = { ...t };
+    else s.defaultTypography = { ...t };
+  });
+}
+
+// Forgets saved text preferences at one level.
+export async function forgetTypography(scope: SaveScope, host: string, pageKey: string): Promise<Settings> {
+  return updateSettings((s) => {
+    if (scope === 'page') delete s.pageTypography[pageKey];
+    else if (scope === 'site') {
+      const r = s.siteRules[host];
+      if (r) { delete r.typography; if (!r.presetId && !r.autoOpen) delete s.siteRules[host]; }
+    } else delete s.defaultTypography;
+  });
 }
 
 export function newPresetId(): string {
