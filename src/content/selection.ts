@@ -224,7 +224,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.closeCard();
     this.hideBar();
     const chat = new AiChat({ action, text: clip(text), context: contextFor(range, this.body), section: sectionFor(range, this.body), title: this.title, url: location.href },
-      () => this.closeCard());
+      () => this.closeCard(), { beforeListen: () => this.stopReading() });
     this.chat = chat;
     this.card = chat.el;
     chat.el.dataset.text = text;
@@ -321,6 +321,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   private startPlayer(queue: QueueItem[]): void {
     this.stopReading();
+    this.chat?.stopListening(); // one voice at a time
     this.clearSelection();
     this.queue = queue;
     this.index = 0;

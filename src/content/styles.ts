@@ -44,12 +44,12 @@ export const READER_CSS = `
 }
 
 /* ---------- shared UI bits ---------- */
-.lucid-ui-btn, .lucid-panel button:not(.lucid-x), .lucid-explain-card button:not(.lucid-x), .lucid-toast button {
+.lucid-ui-btn, .lucid-panel button:not(.lucid-x), .lucid-explain-card button:not(.lucid-x):not(.lucid-atool), .lucid-toast button {
   font: 500 13px/1 var(--ui-font); padding: 8px 12px; border-radius: 9px; cursor: pointer;
   border: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-fg);
   transition: background .15s ease, border-color .15s ease;
 }
-.lucid-panel button:hover:not(:disabled), .lucid-explain-card button:not(.lucid-x):hover { background: var(--ui-hover); }
+.lucid-panel button:hover:not(:disabled), .lucid-explain-card button:not(.lucid-x):not(.lucid-atool):hover { background: var(--ui-hover); }
 .lucid-panel button.lucid-x { border: 0; background: transparent; padding: 0; width: 28px; height: 28px; border-radius: 50%; font-size: 18px; }
 .lucid-panel button:disabled { opacity: .45; cursor: default; }
 .lucid-x {
@@ -370,6 +370,11 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-ask-input { flex: 1; min-width: 0; }
 .lucid-ask-form button[type=submit], .lucid-note-save { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; }
 .lucid-ask-q { font-weight: 600; margin: 8px 0 6px; }
+.lucid-answer-tools { display: flex; gap: 2px; margin: 2px 0 4px -6px; }
+.lucid-atool { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--ui-muted); cursor: pointer; transition: background .12s ease, color .12s ease; }
+.lucid-atool svg { width: 16px; height: 16px; }
+.lucid-atool:hover, .lucid-atool:focus-visible { background: var(--ui-hover); color: var(--ui-fg); outline: none; }
+.lucid-atool.on, .lucid-atool.done { color: var(--accent); }
 .lucid-note-input { width: 100%; box-sizing: border-box; margin-top: 8px; resize: vertical; }
 .lucid-note-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
 

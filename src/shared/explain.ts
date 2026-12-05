@@ -178,6 +178,14 @@ export async function saveTranslateTo(lang: string): Promise<void> {
   await chrome.storage.local.set({ [LANG_KEY]: lang });
 }
 
+// Voice language for each, so a translation is read aloud in its own language.
+export const LANGUAGE_CODES: Record<string, string> = {
+  English: 'en', Spanish: 'es', French: 'fr', German: 'de', Italian: 'it', Portuguese: 'pt', Dutch: 'nl', Polish: 'pl', Russian: 'ru', Ukrainian: 'uk',
+  Turkish: 'tr', Arabic: 'ar', Hebrew: 'he', Hindi: 'hi', Bengali: 'bn', Urdu: 'ur', Tamil: 'ta', Telugu: 'te', Marathi: 'mr', Punjabi: 'pa',
+  'Chinese (Simplified)': 'zh-CN', 'Chinese (Traditional)': 'zh-TW', Japanese: 'ja', Korean: 'ko', Vietnamese: 'vi', Thai: 'th', Indonesian: 'id',
+  Malay: 'ms', Filipino: 'fil', Swahili: 'sw', Greek: 'el', Swedish: 'sv', Norwegian: 'nb', Danish: 'da', Finnish: 'fi', Czech: 'cs', Romanian: 'ro', Hungarian: 'hu',
+};
+
 export const LANGUAGES = [
   'English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Dutch', 'Polish', 'Russian', 'Ukrainian',
   'Turkish', 'Arabic', 'Hebrew', 'Hindi', 'Bengali', 'Urdu', 'Tamil', 'Telugu', 'Marathi', 'Punjabi',

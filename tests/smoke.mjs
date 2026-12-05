@@ -868,7 +868,24 @@ try {
   check(chat2.qs[0] === 'Is this always true?' && chat2.answers === 2 && !chat2.chips && msgs.length === 3 && msgs[1].role === 'assistant' && /It means the web is noisy/.test(msgs[1].content)
     && msgs[2].content === 'Is this always true?' && /<selection>/.test(msgs[0].content),
     `a follow-up goes into the same conversation, with the selection and the first answer (${JSON.stringify(chat2)}, ${msgs.length} messages)`);
+  // Copy and Listen under every finished answer.
+  const tools = () => shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-explain-card .lucid-answer-tools')]
+    .map((t) => [...t.querySelectorAll('button')].map((b) => `${b.dataset.act}:${b.getAttribute('aria-label')}:${b.getAttribute('aria-pressed') ?? ''}`).join(',')));
+  const t0 = await tools();
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-answer-tools [data-act="copy"]').click());
+  await page.waitForTimeout(150);
+  const t1 = await tools();
+  // (Click, read the button, click again: headless voices finish at once.)
+  const [t2, t3] = await shadow(() => {
+    const b = document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-answer-tools [data-act="listen"]')[1];
+    const read = () => [`listen:${b.getAttribute('aria-label')}:${b.getAttribute('aria-pressed')}`];
+    b.click(); const on = read();
+    b.click(); return [['', on[0]], ['', read()[0]]];
+  });
   await page.screenshot({ path: 'test-results/reader-explain-chat.png' });
+  check(t0.length === 2 && t0.every((r) => r === 'copy:Copy:,listen:Listen:') && /^copy:(Copied|Couldn't copy)/.test(t1[0]) && /Copied/.test(t1[0])
+    && /listen:Stop:true/.test(t2[1]) && /listen:Listen:false/.test(t3[1]),
+    `every answer, follow-ups too, has Copy and Listen; Copy confirms, Listen turns into Stop and back (${JSON.stringify({ t0, t1, t2, t3 })})`);
   await page.keyboard.press('Escape');
   // Errors say what went wrong and offer Retry.
   // (The client retries once by itself, so fail twice.)
@@ -885,13 +902,15 @@ try {
   const failed = await shadow(() => {
     const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
     const m = c.querySelector('.lucid-msg');
-    return { err: c.querySelector('.lucid-error')?.textContent ?? '', retry: !!c.querySelector('.lucid-retry'), tone: m?.dataset.tone, icon: !!m?.querySelector('.lucid-ico svg') };
+    return { err: c.querySelector('.lucid-error')?.textContent ?? '', retry: !!c.querySelector('.lucid-retry'), tone: m?.dataset.tone, icon: !!m?.querySelector('.lucid-ico svg'), tools: c.querySelectorAll('.lucid-answer-tools').length };
   });
   await page.screenshot({ path: 'test-results/msg-error-retry.png' });
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-retry')?.click());
   await page.waitForTimeout(800);
   const retried = await cardState();
+  const retriedTools = (await tools()).length;
   check(failed.err.length > 0 && failed.retry && failed.tone === 'err' && failed.icon && /It means the web is noisy/.test(retried?.text ?? ''), `an error offers Retry, which tries again (${JSON.stringify(failed)})`);
+  check(failed.tools === 0 && retriedTools === 1, `an error has no Copy or Listen; the answer after Retry does (${failed.tools}, ${retriedTools})`);
   await page.keyboard.press('Escape');
   // Translate: the original and the translation together; the language changes in the card and is remembered.
   await selectP(2, 0, 60);
@@ -910,6 +929,8 @@ try {
   const savedLang = await sw.evaluate(async () => (await chrome.storage.local.get('translateTo')).translateTo);
   check(/^Original/.test(trCard.original) && trCard.lang === 'French' && trCard.text.length > 0 && /into German/.test(apiRequest.body.messages[0].content) && savedLang === 'German',
     `Translate shows the original with the translation; changing the language re-translates and is remembered (${JSON.stringify({ ...trCard, savedLang })})`);
+  const trTools = await tools();
+  check(trTools.length === 1 && trTools[0] === 'copy:Copy:,listen:Listen:', `a translation has Copy and Listen too, once, after changing the language (${JSON.stringify(trTools)})`);
   await page.screenshot({ path: 'test-results/reader-translate.png' });
   await page.keyboard.press('Escape');
   await sw.evaluate(() => chrome.storage.local.set({ translateTo: 'French' }));

@@ -3,9 +3,11 @@
 // after it, the reader can keep asking about the same selection without
 // selecting it again. Ask is the same card, starting with an empty question.
 import type { AiAction, AiTurn, ExplainEvent, ExplainRequest } from '../shared/explain';
-import { LANGUAGES, builtInAiName, loadTranslateTo, saveTranslateTo } from '../shared/explain';
+import { LANGUAGES, LANGUAGE_CODES, builtInAiName, loadTranslateTo, saveTranslateTo } from '../shared/explain';
 import { h } from './dom';
 import { msg } from './msg';
+import { ICONS } from './icons';
+import { createSpeaker, type Speaker } from './speaker';
 import { aiSetup, aiStatus, confirmAiOnce, openSettings, type AiStatus } from './aisetup';
 
 export const AI_LABEL: Record<AiAction, string> = {
@@ -21,6 +23,10 @@ const CHIPS: Partial<Record<AiAction, string[]>> = {
   summarize: ['Why does it matter?'],
   translate: ['Explain the meaning'],
 };
+
+export interface ChatHooks {
+  beforeListen?: () => void; // stop any other reading aloud first
+}
 
 export interface ChatSeed {
   action: AiAction;
@@ -64,7 +70,7 @@ export class AiChat {
   private language: string | undefined;
   private busy = false;
 
-  constructor(private seed: ChatSeed, onClose: () => void) {
+  constructor(private seed: ChatSeed, onClose: () => void, private hooks: ChatHooks = {}) {
     const { action, text } = seed;
     const label = AI_LABEL[action];
     const head = h('div', { class: 'lucid-explain-head' }, h('strong', {}, label));
@@ -150,6 +156,7 @@ export class AiChat {
   stop(): void {
     this.port?.disconnect();
     this.port = null;
+    this.stopListening();
   }
 
   private restart(): void {
@@ -210,6 +217,7 @@ export class AiChat {
         finish();
         if (!raw.trim()) { this.fail(answer, req, 'No answer came back.'); return; }
         this.turns.push({ role: 'assistant', content: raw });
+        answer.after(this.answerTools(raw));
         if (this.turns.length === 1 && this.ai) void confirmAiOnce(this.body, this.ai.aiKey, this.ai.using, this.ai.onDevice);
         // Suggestions only after the first answer, so the card stays calm.
         const chips = CHIPS[this.seed.action];
@@ -251,10 +259,102 @@ export class AiChat {
     }
   }
 
+  // Copy and Listen under each finished answer: two quiet icons.
+  private answerTools(raw: string): HTMLElement {
+    const text = plain(raw);
+    const iconBtn = (icon: string, label: string, act: string, fn: (b: HTMLButtonElement) => void) => {
+      const b = h('button', { type: 'button', class: 'lucid-atool', 'data-act': act, 'aria-label': label, title: label }) as HTMLButtonElement;
+      b.innerHTML = icon;
+      b.addEventListener('click', () => fn(b));
+      return b;
+    };
+    const copy = iconBtn(ICONS.copy, 'Copy', 'copy', (b) => {
+      void copyText(text).then((ok) => {
+        b.innerHTML = ok ? ICONS.check : ICONS.copy;
+        b.title = ok ? 'Copied' : "Couldn't copy";
+        b.setAttribute('aria-label', b.title);
+        b.classList.toggle('done', ok);
+        window.setTimeout(() => { b.innerHTML = ICONS.copy; b.title = 'Copy'; b.setAttribute('aria-label', 'Copy'); b.classList.remove('done'); }, 1500);
+      });
+    });
+    const listen = iconBtn(ICONS.sound, 'Listen', 'listen', (b) => {
+      if (this.listening?.button === b) { this.stopListening(); return; }
+      void this.listen(text, b);
+    });
+    return h('div', { class: 'lucid-answer-tools' }, copy, listen);
+  }
+
+  private listening: { button: HTMLButtonElement; speaker: Speaker | null; token: number } | null = null;
+  private listenToken = 0;
+
+  // Reads one answer aloud with the voice chosen in Settings (a translation in its own language).
+  private async listen(text: string, b: HTMLButtonElement): Promise<void> {
+    this.stopListening();
+    this.hooks.beforeListen?.();
+    const token = ++this.listenToken;
+    this.listening = { button: b, speaker: null, token };
+    this.setListenButton(b, true);
+    const lang = (this.seed.action === 'translate' && this.language && LANGUAGE_CODES[this.language])
+      || document.documentElement.lang || navigator.language;
+    try {
+      const speaker = await createSpeaker(lang);
+      if (this.listenToken !== token) { speaker.stop(); return; }
+      this.listening.speaker = speaker;
+      await speaker.speak(text);
+    } catch (err) {
+      if (this.listenToken !== token) return;
+      this.listening = null;
+      this.setListenButton(b, false);
+      // Say why instead of going quiet (no voices, a premium key that stopped working).
+      const note = msg('err', (err as Error).message || "Couldn't read aloud.");
+      note.classList.add('lucid-listen-err');
+      b.parentElement?.after(note);
+      window.setTimeout(() => note.remove(), 5000);
+      return;
+    }
+    if (this.listenToken === token) { this.listening = null; this.setListenButton(b, false); }
+  }
+
+  stopListening(): void {
+    const cur = this.listening;
+    if (!cur) return;
+    this.listenToken++;
+    this.listening = null;
+    cur.speaker?.stop();
+    this.setListenButton(cur.button, false);
+  }
+
+  private setListenButton(b: HTMLButtonElement, on: boolean): void {
+    b.innerHTML = on ? ICONS.stopSq : ICONS.sound;
+    b.title = on ? 'Stop' : 'Listen';
+    b.setAttribute('aria-label', b.title);
+    b.setAttribute('aria-pressed', String(on));
+    b.classList.toggle('on', on);
+  }
+
   private keepInView(el: HTMLElement): void {
     const box = this.body;
     if (box.scrollHeight <= box.clientHeight) return;
     const past = el.getBoundingClientRect().bottom + 60 - box.getBoundingClientRect().bottom;
     if (past > 0) box.scrollTop += past;
   }
+}
+
+// The answer as plain text: no ** markers, list items as lines.
+function plain(raw: string): string {
+  return raw.replace(/\r/g, '').split('\n')
+    .map((l) => l.trim().replace(/^#{1,4}\s+/, '').replace(/^[*•]\s+/, '- ').replace(/\*\*([^*]+)\*\*/g, '$1'))
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* page may block the clipboard API */ }
+  const ta = h('textarea', { style: 'position:fixed;opacity:0;top:0;left:0' }) as HTMLTextAreaElement;
+  ta.value = text;
+  document.body.append(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove();
+  return ok;
 }
