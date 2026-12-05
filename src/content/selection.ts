@@ -133,7 +133,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
         if (!same && (live || this.pending)) this.onSelection();
       }, 250);
     });
-    on(setup.scrollTarget, 'scroll', () => this.placeBar(), { passive: true });
+    on(setup.scrollTarget, 'scroll', () => { this.placeBar(); this.placeCard(); }, { passive: true });
+    on(window, 'resize', () => this.placeCard());
     // Arrow keys move between the toolbar's buttons once one has focus.
     on(this.bar, 'keydown', (e) => {
       const k = (e as KeyboardEvent).key;
@@ -208,7 +209,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     chat.el.dataset.text = text;
     popupOpened('card');
     this.ui.append(chat.el);
-    this.positionNear(chat.el, range.getBoundingClientRect(), 8);
+    this.anchorCard(chat.el, range);
     setActive(range);
     chat.start();
   }
@@ -252,7 +253,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.card = card;
     popupOpened('card');
     this.ui.append(card);
-    this.positionNear(card, mark.getBoundingClientRect(), 8);
+    this.anchorCard(card, mark);
     area.focus();
   }
 
@@ -516,6 +517,9 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.chat = null;
     this.card?.remove();
     this.card = null;
+    this.cardAnchor = null;
+    this.cardObserver?.disconnect();
+    this.cardObserver = null;
     setActive(null);
   }
 
@@ -669,16 +673,81 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.bar.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
   }
 
-  private positionNear(el: HTMLElement, r: DOMRect, gap: number): void {
-    const width = Math.min(420, window.innerWidth - 24);
+  // Cards sit next to the text they're about and move with it as you scroll,
+  // like a margin note. Below the text when there's room, else above; never
+  // taller than the space there (the answer scrolls inside, the question box
+  // stays at the bottom), inside the window sideways, and clear of the dock.
+  private cardAnchor: { range: Range; side: 'below' | 'above' } | null = null;
+  private cardObserver: ResizeObserver | null = null;
+
+  private anchorCard(el: HTMLElement, range: Range): void {
+    const r = range.getBoundingClientRect();
+    const roomBelow = window.innerHeight - r.bottom - CARD_GAP - CARD_EDGE;
+    const roomAbove = r.top - CARD_GAP - CARD_EDGE;
+    // Below unless there's clearly more room above.
+    const side = roomBelow >= CARD_COMFORT || roomBelow >= roomAbove ? 'below' : 'above';
+    this.cardAnchor = { range, side };
+    this.placeCard();
+    // An answer streaming in changes the card's height; keep it placed.
+    this.cardObserver?.disconnect();
+    this.cardObserver = new ResizeObserver(() => this.placeCard());
+    this.cardObserver.observe(el);
+  }
+
+  private placeCard(): void {
+    const el = this.card;
+    const a = this.cardAnchor;
+    if (!el || !a) return;
+    const r = a.range.getBoundingClientRect();
+    if (!r.width && !r.height) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(CARD_WIDTH, vw - CARD_EDGE * 2);
     el.style.width = `${width}px`;
-    el.style.left = `${Math.max(12, Math.min(window.innerWidth - width - 12, r.left))}px`;
-    // Below the selection, else above it; never off screen (the selection may be scrolled away).
-    const below = Math.max(12, r.bottom + gap);
-    if (below + 220 < window.innerHeight) el.style.top = `${below}px`;
-    else el.style.bottom = `${Math.min(window.innerHeight - 232, Math.max(12, window.innerHeight - r.top + gap))}px`;
+    let left = Math.max(CARD_EDGE, Math.min(vw - width - CARD_EDGE, r.left));
+    // Room for the card: the space on its side of the text, but always enough to be usable.
+    // If the text is taller than the window, the card overlaps it rather than leave the screen.
+    let room = a.side === 'below' ? vh - r.bottom - CARD_GAP - CARD_EDGE : r.top - CARD_GAP - CARD_EDGE;
+    const visible = r.bottom > 0 && r.top < vh;
+    el.style.maxHeight = `${Math.max(CARD_MIN, Math.min(room, vh * 0.8))}px`;
+    if (a.side === 'below') {
+      let top = r.bottom + CARD_GAP;
+      if (visible && room < CARD_MIN) top = Math.max(CARD_EDGE, vh - CARD_MIN - CARD_EDGE);
+      el.style.top = `${top}px`;
+      el.style.bottom = '';
+    } else {
+      let bottom = vh - r.top + CARD_GAP;
+      if (visible && room < CARD_MIN) bottom = Math.max(CARD_EDGE, vh - CARD_MIN - CARD_EDGE);
+      el.style.bottom = `${bottom}px`;
+      el.style.top = '';
+    }
+    // Keep clear of the dock on the page (reading view has no dock).
+    const dock = document.getElementById('lucid-dock-host')?.shadowRoot?.querySelector<HTMLElement>('.dock');
+    const d = dock?.getBoundingClientRect();
+    if (d && d.width) {
+      const c = el.getBoundingClientRect();
+      const overlaps = c.left < d.right + 8 && c.right > d.left - 8 && c.top < d.bottom + 8 && c.bottom > d.top - 8;
+      if (overlaps) {
+        // Move beside the dock; in a narrow window, also narrow the card to fit there.
+        const dockLeft = d.left + d.width / 2 < vw / 2;
+        const space = dockLeft ? vw - d.right - 12 - CARD_EDGE : d.left - 12 - CARD_EDGE;
+        const w = Math.min(width, space);
+        if (w >= CARD_MIN_WIDTH) {
+          el.style.width = `${w}px`;
+          left = dockLeft ? Math.min(vw - w - CARD_EDGE, Math.max(left, d.right + 12)) : Math.max(CARD_EDGE, Math.min(left, d.left - w - 12));
+        }
+      }
+    }
+    el.style.left = `${left}px`;
   }
 }
+
+const CARD_WIDTH = 420;
+const CARD_GAP = 8;      // between the text and the card
+const CARD_EDGE = 12;    // between the card and the window's edge
+const CARD_MIN = 200;    // the card is never squeezed smaller than this
+const CARD_MIN_WIDTH = 260;
+const CARD_COMFORT = 320; // room below that's plenty, even if there's more above
 
 // Very long selections still get the toolbar; AI actions get the first part.
 function clip(text: string): string {

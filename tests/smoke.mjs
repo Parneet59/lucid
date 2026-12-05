@@ -1566,7 +1566,66 @@ try {
   await page.waitForTimeout(600);
   const pageCard = await page.evaluate(() => document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-explain-card .lucid-explain-text')?.textContent ?? '');
   check(pageCard.length > 5 && !/Thinking/.test(pageCard), `Explain works on the page (${pageCard.slice(0, 40)})`);
+  // Where the card sits: next to the text, moving with it, fully readable, clear of the dock.
+  const cardGeo = () => page.evaluate(() => {
+    const root = document.getElementById('lucid-page-tools-host').shadowRoot;
+    const c = root.querySelector('.lucid-explain-card'); if (!c) return null;
+    const sel = root.ownerDocument.getSelection();
+    const p = [...document.querySelectorAll('p')].find((x) => x.textContent.startsWith(window.__lucidGeoP ?? 'Paragraph 2.'));
+    const cr = c.getBoundingClientRect(), fr = c.querySelector(':scope > .lucid-ask-form').getBoundingClientRect();
+    const dock = document.getElementById('lucid-dock-host')?.shadowRoot?.querySelector('.dock')?.getBoundingClientRect();
+    const hit = dock && dock.width && cr.left < dock.right && cr.right > dock.left && cr.top < dock.bottom && cr.bottom > dock.top;
+    return { top: cr.top, bottom: cr.bottom, left: cr.left, right: cr.right, formBottom: fr.bottom, vh: innerHeight, vw: innerWidth, pTop: p.getBoundingClientRect().top, dockHit: !!hit, scrollable: c.scrollHeight > c.clientHeight };
+  });
+  const g0 = await cardGeo();
+  await page.mouse.wheel(0, 120);
+  await page.waitForTimeout(300);
+  const g1 = await cardGeo();
+  const moved = g0 && g1 && Math.abs((g0.top - g1.top) - (g0.pTop - g1.pTop)) < 3 && g0.pTop - g1.pTop > 50;
+  check(g0 && g0.top > g0.pTop && g0.bottom <= g0.vh - 10 && g0.left >= 10 && g0.right <= g0.vw - 10 && !g0.dockHit && moved,
+    `the card sits below the selected text, inside the window and clear of the dock, and scrolls with the text (${JSON.stringify({ g0, g1 })})`);
+  // A long answer: the card stays within the window, the answer scrolls inside, the question box stays visible.
+  await page.evaluate(() => {
+    const t = document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-explain-card .lucid-thread');
+    for (let i = 0; i < 12; i++) t.append(Object.assign(document.createElement('p'), { textContent: 'A longer answer line that keeps going so the card has to scroll inside itself. '.repeat(2) }));
+  });
+  await page.waitForTimeout(300);
+  const g2 = await cardGeo();
+  check(g2 && g2.bottom <= g2.vh - 10 && g2.formBottom <= g2.vh - 10 && g2.scrollable, `a long answer scrolls inside the card; the card and its question box stay on screen (${JSON.stringify(g2)})`);
+  await page.screenshot({ path: 'test-results/card-page-long.png' });
   await page.keyboard.press('Escape');
+  // Text near the bottom of the window: the card opens above it instead.
+  await page.evaluate(() => {
+    window.__lucidGeoP = 'Paragraph 4.';
+    const p = [...document.querySelectorAll('p')].find((x) => x.textContent.startsWith('Paragraph 4.'));
+    window.scrollBy(0, p.getBoundingClientRect().top - (innerHeight - 90));
+    const range = document.createRange();
+    range.setStart(p.firstChild, 13); range.setEnd(p.firstChild, 39);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    const r = range.getBoundingClientRect();
+    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: r.left + 5, clientY: r.top + 5 }));
+  });
+  await page.waitForTimeout(400);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(700);
+  const g3 = await cardGeo();
+  check(g3 && g3.bottom <= g3.pTop + 2 && g3.top >= 10 && g3.formBottom <= g3.vh, `text near the bottom: the card opens above it, fully on screen (${JSON.stringify(g3)})`);
+  await page.screenshot({ path: 'test-results/card-page-above.png' });
+  await page.keyboard.press('Escape');
+  // A narrow window: the card fits across.
+  const vp = page.viewportSize();
+  await page.setViewportSize({ width: 380, height: 700 });
+  await page.evaluate(() => { window.__lucidGeoP = 'Paragraph 2.'; });
+  await selectOnPage();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(700);
+  const g4 = await cardGeo();
+  check(g4 && g4.left >= 10 && g4.right <= g4.vw - 10 && g4.bottom <= g4.vh - 10 && !g4.dockHit, `narrow window: the card fits inside, beside the dock (${JSON.stringify(g4)})`);
+  await page.screenshot({ path: 'test-results/card-page-narrow.png' });
+  await page.keyboard.press('Escape');
+  await page.setViewportSize(vp);
+  await page.evaluate(() => { delete window.__lucidGeoP; });
   await selectOnPage();
   await page.waitForTimeout(150);
   await page.evaluate(() => document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-selbar [data-action="highlight"]').click());

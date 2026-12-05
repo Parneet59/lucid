@@ -294,7 +294,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 
 /* ---------- AI cards ---------- */
 .lucid-explain-card {
-  position: fixed; z-index: 5; max-height: 72vh; overflow-y: auto; box-sizing: border-box; padding: 12px 16px 16px; border-radius: 16px;
+  position: fixed; z-index: 5; max-height: 72vh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 12px 16px 16px; border-radius: 16px;
   background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border); box-shadow: var(--ui-shadow);
   font: 14px/1.55 var(--ui-font); animation: lucid-pop .16s ease;
 }
