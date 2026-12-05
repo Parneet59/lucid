@@ -178,7 +178,7 @@ export class ResumeTracker {
   jump(at: { el: HTMLElement; offset: number }): void {
     const sTop = this.scroller.getBoundingClientRect().top;
     const r = at.el.getBoundingClientRect();
-    this.scroller.scrollTop += r.top - sTop + r.height * at.offset - 56;
+    this.scroller.scrollTop += r.top - sTop + r.height * at.offset - 68; // clear of the header
   }
 
   forget(): Promise<void> {

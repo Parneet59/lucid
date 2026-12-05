@@ -1175,25 +1175,41 @@ try {
       return {
         shown: !!t, state: t?.dataset.state, count: t?.querySelector('.lucid-pcount')?.textContent ?? '',
         reading: root.querySelector('.lucid-reading')?.textContent.slice(0, 12) ?? null,
-        btn: document.getElementById('lucid-dock-host')?.shadowRoot.querySelector('[data-dock="listen"]')?.getAttribute('aria-label'),
+        btn: document.getElementById('lucid-dock-host')?.shadowRoot.querySelector('[data-dock="listen-toggle"]')?.getAttribute('aria-label'),
         underHeadline: !!root.querySelector('.lucid-act[data-act="listen"]'),
-        controls: t ? [...t.querySelectorAll('[data-act]')].map((b) => b.dataset.act).join(',') : '', speed: !!t?.querySelector('.lucid-speed'),
+        // In reading view the header's pill is the player (the bottom bar stays hidden).
+        controls: [...(document.getElementById('lucid-dock-host')?.shadowRoot.querySelectorAll('.player button') ?? [])].map((b) => `${b.dataset.dock}${b.disabled ? '-off' : ''}`).join(','),
+        speed: document.getElementById('lucid-dock-host')?.shadowRoot.querySelector('.player .rate')?.textContent,
+        barHidden: !t || getComputedStyle(t).display === 'none',
       };
     });
-    const pclick = (act) => shadow((act) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-player [data-act="${act}"]`).click(), act);
+    const pclick = (act) => page.evaluate((act) => document.getElementById('lucid-dock-host').shadowRoot.querySelector(`.player [data-dock="listen-${act}"]`).click(), act);
+    const l0 = await player();
+    check(l0.controls === 'listen-toggle,listen-prev-off,listen-next-off,rate' && /^[\d.]+x$/.test(l0.speed) && l0.btn === 'Listen to the article',
+      `the header has a read-aloud pill: play, previous, next, speed (skips off until it plays) (${JSON.stringify(l0)})`);
     await shadow(() => {
       const root = document.getElementById('lucid-reader-host').shadowRoot;
       root.querySelector('.lucid-scroller').scrollTop = 0;
     });
-    await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="listen"]').click());
+    await pclick('toggle');
     await page.waitForTimeout(300);
     const l1 = await player();
-    check(l1.shown && l1.state === 'playing' && l1.btn === 'Pause reading aloud' && !l1.underHeadline && l1.controls === 'prev,toggle,next,stop' && l1.speed && /^ · [12] of \d+/.test(l1.count),
-      `Listen (on the dock only) reads the whole article from the top with a player (${JSON.stringify(l1)})`);
+    check(l1.shown && l1.barHidden && l1.state === 'playing' && l1.btn === 'Pause reading aloud' && !l1.underHeadline && l1.controls === 'listen-toggle,listen-prev,listen-next,rate' && /^ · [12] of \d+/.test(l1.count),
+      `Listen in the header reads the whole article from the top; the pill is the player (${JSON.stringify(l1)})`);
     await page.waitForTimeout(1200);
     const l2 = await player();
     check(parseInt(l2.count.slice(3)) > 1, `it moves through the article, highlighting each paragraph (${l2.count}, "${l2.reading}")`);
     await page.screenshot({ path: 'test-results/reader-listen.png' });
+    // Speed: one click steps it up, and it's remembered.
+    await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.player .rate').click());
+    await page.waitForTimeout(150);
+    const sp = await player();
+    const savedRate = await sw.evaluate(async () => (await chrome.storage.local.get('voice')).voice?.rate);
+    const RATES = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+    const want = RATES[(RATES.indexOf(parseFloat(l1.speed)) + 1) % RATES.length];
+    check(sp.speed === `${want}x` && savedRate === want, `the speed button steps the speed and remembers it (${sp.speed}, ${savedRate})`);
+    await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.player .rate').click());
+    await page.waitForTimeout(100);
     await pclick('toggle');
     await page.waitForTimeout(150);
     const callsAtPause = ttsCalls.length;
@@ -1222,7 +1238,7 @@ try {
   await page.keyboard.press('r');
   await page.waitForTimeout(800);
   const badKey = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-speaking')?.textContent ?? '');
-  check(/OpenAI rejected the API key/.test(badKey) && /Open options/.test(badKey), `bad key: explains what to fix (${badKey})`);
+  check(/OpenAI rejected the API key/.test(badKey) && /Open Settings/.test(badKey), `bad key: explains what to fix (${badKey})`);
   await page.keyboard.press('Escape');
   openaiStatus = 200;
 
@@ -1463,7 +1479,7 @@ try {
     await page.waitForTimeout(100);
   }
   // Reading view: no dock, a header with every tool (the page's tools in the same order, then Text settings).
-  const dockTools = ['listen', 'ruler', 'panel', 'aa', 'settings', 'hide'];
+  const dockTools = ['listen', 'listen-toggle', 'listen-prev', 'listen-next', 'rate', 'ruler', 'panel', 'aa', 'settings', 'hide'];
   const railInfo = () => page.evaluate(() => {
     const host = document.getElementById('lucid-dock-host');
     const d = host?.shadowRoot.querySelector('.dock');
@@ -1476,16 +1492,21 @@ try {
       centre: Math.round(r.left + r.width / 2), colCentre: Math.round(col.left + col.width / 2), vw: innerWidth,
       brand: d.querySelector('.brand') && getComputedStyle(d.querySelector('.brand')).display !== 'none' ? d.querySelector('.brand').textContent : null,
       bg: getComputedStyle(d).backgroundColor, readerBg: getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller')).backgroundColor,
-      buttonBorder: getComputedStyle(d.querySelector('.items [data-dock="listen"]')).borderTopWidth,
+      buttonBorder: getComputedStyle(d.querySelector('.items [data-dock="ruler"]')).borderTopWidth,
+      dotShown: getComputedStyle(d.querySelector('.dot')).display !== 'none',
+      closeRight: Math.round(d.querySelector('[data-dock="hide"]').getBoundingClientRect().right),
+      scrolled: d.classList.contains('scrolled'), fade: getComputedStyle(d, '::after').opacity,
+      st: document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').scrollTop,
       articleTop: Math.round(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-title').getBoundingClientRect().top),
       closeLabel: d.querySelector('[data-dock="hide"]').getAttribute('aria-label'),
       items: [...d.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock),
     };
   });
   const rl = await railInfo();
-  check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht <= 64 && rl.brand === 'Lucid' && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
-    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close reading view',
-    `reading view: a header bar with the logo, the dock's tools in the same order plus Text settings, and close (${JSON.stringify(rl)})`);
+  check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht === 52 && !rl.brand && !rl.dotShown && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
+    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close reading view' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
+    && !rl.scrolled && rl.fade === '0',
+    `reading view: a compact header with no logo; read-aloud pill, the tools, Settings and close on the right; seamless at the top (${JSON.stringify(rl)})`);
   await page.screenshot({ path: 'test-results/reader-header.png' });
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="ruler"]').click());
   await page.waitForTimeout(150);
@@ -1493,21 +1514,17 @@ try {
   const rlm = await railInfo();
   check(railMini === "Reading guide" && rlm.menuTop >= rlm.bottom, `tool panels open below the header (${railMini}, ${JSON.stringify(rlm)})`);
   await page.mouse.click(200, 650);
-  await page.mouse.move(200, 400);
+  await page.mouse.move(800, 400); // over the article (the outline sits on the left)
   await page.mouse.wheel(0, 300);
-  await page.waitForTimeout(500);
-  const railFaded = await railInfo();
+  await page.waitForTimeout(600);
+  const railDown = await railInfo();
+  await page.mouse.move(820, 420);
   await page.mouse.wheel(0, -120);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(400);
   const railUp = await railInfo();
-  await page.mouse.wheel(0, 300);
-  await page.waitForTimeout(800);
-  const railStill = await page.evaluate(() => { const d = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock'); const r = d.getBoundingClientRect(); return { opacity: getComputedStyle(d).opacity, bottom: Math.round(r.bottom) }; });
-  check(railStill.opacity === '1' && railStill.bottom <= 0, `scrolling down slides the header fully out of view, never see-through (${JSON.stringify(railStill)})`);
-  await page.mouse.move(260, 420);
-  await page.waitForTimeout(100);
-  const railBack = await railInfo();
-  check(railFaded.faded && !railUp.faded && !railBack.faded, `the header fades while you read and comes back when you scroll up or move the mouse (${JSON.stringify([railFaded, railUp, railBack].map((x) => x && [x.rail, x.faded, x.top]))})`);
+  check(railDown.top === 0 && railDown.bottom === 52 && !railDown.faded && railDown.scrolled && railDown.fade === '1' && railUp.top === 0 && railUp.scrolled,
+    `the header stays put while you scroll; a soft fade under it shows once the article scrolls beneath (${JSON.stringify([railDown, railUp].map((x) => x && [x.top, x.bottom, x.scrolled, x.fade, x.st]))})`);
+  await page.screenshot({ path: 'test-results/reader-header-scrolled.png' });
   await page.screenshot({ path: 'test-results/reader-toolbar.png' });
   // At 200% zoom (a narrow window) the header folds extra tools into a More menu.
   await page.setViewportSize({ width: 420, height: 720 });
@@ -1521,9 +1538,11 @@ try {
     const shown = [...d.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock);
     more?.click();
     const m = root.querySelector('.menu');
-    return { more: !!more, shown, menu: !m.hidden && m.dataset.kind, inMenu: m.querySelectorAll('button').length, w: Math.round(d.getBoundingClientRect().width) };
+    const close = d.querySelector('[data-dock="hide"]').getBoundingClientRect();
+    return { more: !!more, shown, menu: !m.hidden && m.dataset.kind, inMenu: m.querySelectorAll('button').length, w: Math.round(d.getBoundingClientRect().width), closeIn: close.right <= innerWidth && close.left > 0 };
   });
-  check(fold.more && fold.menu === 'fold' && fold.inMenu > 0 && fold.w <= 420, `narrow window: header tools fold into a More menu (${JSON.stringify(fold)})`);
+  await page.screenshot({ path: 'test-results/reader-header-narrow.png' });
+  check(fold.more && fold.menu === 'fold' && fold.inMenu > 0 && fold.w <= 420 && fold.closeIn, `narrow window: header tools fold into a More menu (${JSON.stringify(fold)})`);
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="more"]').click());
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForTimeout(400);
@@ -2347,6 +2366,7 @@ try {
       return { open: !p.hidden, below: pr.top >= dr.bottom - 2, presets: [...p.querySelectorAll('[data-preset-choice]')].map((b) => b.dataset.presetChoice), on: p.querySelector('[data-preset-choice].on')?.dataset.presetChoice };
     });
     check(fullText.open && fullText.below && fullText.presets.includes('dyslexia') && fullText.on === 'night', `All text settings opens below the header, with the presets at the top (${JSON.stringify(fullText)})`);
+    await pc.screenshot({ path: 'test-results/reader-header-night.png' });
     await pc.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-preset-choice="classic"]').click());
     await pc.waitForTimeout(150);
     const classicTheme = await pc.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').dataset.theme);
@@ -2354,14 +2374,17 @@ try {
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click());
     await pc.waitForTimeout(150);
 
-    // Listen panel: speed is saved for read aloud.
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="listen"]').click());
-    await pc.waitForTimeout(300);
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg [data-value="1.5"]').click());
-    await pc.waitForTimeout(300);
+    // Read-aloud speed in the header's pill: steps through the speeds, saved for read aloud.
+    for (let i = 0; i < 8; i++) {
+      const cur = await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.player .rate').textContent);
+      if (cur === '1.5x') break;
+      await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.player .rate').click());
+      await pc.waitForTimeout(120);
+    }
+    await pc.waitForTimeout(200);
     const rate = await sw.evaluate(async () => (await chrome.storage.local.get('voice')).voice?.rate);
-    const listenMini = await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu').textContent);
-    check(rate === 1.5 && /Speed/.test(listenMini) && /Voice/.test(listenMini), `Listen panel sets the reading speed (${rate})`);
+    const noListenMini = await dockEval(() => !document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="listen"]'));
+    check(rate === 1.5 && noListenMini, `the header's speed button sets the reading speed (${rate})`);
     await pc.screenshot({ path: 'test-results/dock-mini.png' });
     await cc.screenshot({ path: 'test-results/popup.png', fullPage: true });
     await cc.close();

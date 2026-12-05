@@ -377,6 +377,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.updatePlayer();
   }
 
+  skipParagraph(d: number): void { this.skip(d); }
+
   // Moves a paragraph back or forward; keeps playing if it was.
   private skip(d: number): void {
     if (!this.speaking) return;
@@ -420,8 +422,9 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
           if (this.runToken !== token) return;
           // Say why instead of silently vanishing (no voices, bad key, ...).
           label.textContent = (err as Error).message;
+          toast.dataset.error = '1'; // shown even where the header's pill is the player
           if (err instanceof SpeakError && err.needsKey) {
-            label.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open options'));
+            label.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open Settings'));
           }
           speaker.stop();
           window.setTimeout(() => { if (this.speaking === toast) this.stopReading(); }, 6000);

@@ -201,10 +201,13 @@ export const READER_CSS = `
 }
 .lucid-side-handle:hover { color: var(--accent); }
 /* Header bar at the top (reading view with the dock off). */
-.lucid-has-header .lucid-article { padding-top: 92px; }
-.lucid-has-header .lucid-progress { top: 60px; }
-.lucid-has-header .lucid-side { top: 72px; }
-.lucid-has-header .lucid-panel:not(.lucid-panel-docked) { top: 72px; }
+.lucid-has-header { scroll-padding-top: 64px; }
+.lucid-has-header .lucid-article { padding-top: 76px; }
+.lucid-has-header .lucid-progress { top: 52px; }
+.lucid-has-header .lucid-side { top: 64px; }
+.lucid-has-header .lucid-panel:not(.lucid-panel-docked) { top: 64px; }
+/* In reading view the header's pill is the player; the bar only shows to say what went wrong. */
+.lucid-has-header .lucid-player:not([data-error]) { display: none; }
 .lucid-side-handle[hidden] { display: none; }
 .lucid-side-close { font-size: 20px !important; }
 .lucid-side[hidden] { display: none; }

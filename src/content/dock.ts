@@ -4,7 +4,7 @@ import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
-import { applyPreset, closeOverlay, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { applyPreset, closeOverlay, listenSkip, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { guideLook, isRulerOn, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
@@ -26,7 +26,7 @@ const GAP = 12;
 const SIZE = 50;      // dot and buttons are SIZE x SIZE
 const PAD = 6;
 const ITEM_GAP = 4;
-const HEADER = 60;   // height of the reading-view header bar
+const HEADER = 52;   // height of the reading-view header bar
 
 const CSS = `
 :host { all: initial; }
@@ -46,30 +46,41 @@ const CSS = `
 .dock.h { flex-direction: row; }
 .dock.h.left { flex-direction: row-reverse; }
 
-/* Reading view with the dock off: a header bar across the top, in the
-   reader's own colours. Logo and name on the left, tools on the right. */
+/* Reading view: a fixed header across the top, in the reader's own colours.
+   No logo; the tools sit on the right. Seamless with the page at the top;
+   a soft fade under it once the article scrolls beneath. */
 .brand { display: none; }
 .dock.rail {
   left: 0 !important; right: 0 !important; top: 0 !important; bottom: auto !important; height: ${HEADER}px;
-  padding: 0 var(--pad-r, 24px) 0 var(--pad-l, 24px); gap: 10px; align-items: center; border-radius: 0;
-  border: 0; border-bottom: 1px solid var(--border); box-shadow: none;
+  padding: 0 16px; gap: 8px; align-items: center; justify-content: flex-end; border-radius: 0;
+  border: 0; box-shadow: none; transform: none !important;
+  --hover: color-mix(in srgb, var(--fg) 8%, transparent);
   background: var(--bar-bg, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
-  transition: transform .28s cubic-bezier(.2,.8,.2,1);
 }
-/* Never see-through over the text: it slides out of view instead of fading. */
-.dock.rail.faded { opacity: 1; transform: translateY(-100%); }
-.dock.rail .dot { width: 30px; height: 30px; cursor: pointer; font-size: 13px; box-shadow: none; }
-.dock.rail .dot span { font-size: 14px; }
-.dock.rail .brand { display: block; font: 650 16px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -.01em; color: var(--fg); margin-right: auto; }
-.dock.rail .items { gap: 10px; overflow: visible; }
-.dock.rail .tool, .dock.rail .items button { width: 40px; height: 40px; }
-.dock.rail .items button { border: 1.5px solid var(--ring, var(--border)); color: var(--fg); }
-.dock.rail .items button:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-.dock.rail .items button.on { border-color: var(--accent); }
-.dock.rail .items button svg { width: 19px; height: 19px; }
+.dock.rail::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none;
+  background: linear-gradient(var(--bar-bg, var(--surface)), transparent); opacity: 0; transition: opacity .2s ease;
+}
+.dock.rail.scrolled::after { opacity: 1; }
+.dock.rail .dot { display: none; }
+.dock.rail .items { gap: 8px; overflow: visible; align-items: center; }
+.dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
+.dock.rail .items button { border-radius: 10px; border: 1px solid var(--border); color: var(--fg); }
+.dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--hover); border-color: var(--ring, var(--border)); }
+.dock.rail .items button.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.dock.rail .items button svg { width: 18px; height: 18px; }
 .dock.rail .sep { display: none; }
-.dock.rail .tool > button.more { width: 16px; height: 16px; right: -4px; bottom: -4px; border: 0; }
-.dock.rail .items button.close { margin-left: 6px; }
+.dock.rail .tool > button.more { width: 14px; height: 14px; right: -4px; bottom: -4px; border: 1px solid var(--border); border-radius: 50%; background: var(--bar-bg, var(--surface)); color: var(--fg); box-shadow: none; }
+.dock.rail .tool > button.more:hover, .dock.rail .tool > button.more.open { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #fff); }
+.dock.rail .tool > button.more svg { width: 9px; height: 9px; }
+.dock.rail .items button.close { border-color: transparent; margin-left: 2px; color: var(--fg); }
+/* Read aloud as one pill: play/pause, previous, next, speed. */
+.dock.rail .player { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.dock.rail .player button { width: 30px; height: 30px; border: 0; border-radius: 999px; color: var(--accent); }
+.dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: var(--hover); border-color: transparent; }
+.dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
+.dock.rail .player button svg { width: 16px; height: 16px; }
+.dock.rail .player button.rate { width: auto; min-width: 46px; padding: 0 6px; font: 650 12.5px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 16px 40px rgba(15,23,42,.22); }
 .dot {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD + 0}px; height: ${SIZE - 2 * PAD + 0}px; flex: none; border-radius: 50%;
@@ -309,6 +320,7 @@ function setRail(on: boolean): void {
   hovering = false; // the dock just moved out from under the mouse
   dock.classList.toggle('rail', on);
   setHeaderSpace(on);
+  if (!on) dock.classList.remove('scrolled');
   if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--fg', '--border', '--ring', '--accent', '--accent-soft']) dock.style.removeProperty(v);
   closeMenu();
   closeSettings();
@@ -507,10 +519,14 @@ function allItems(): Item[] {
 // last ones fold into a More menu. Settings and close always stay.
 function foldForHeader(all: Item[]): { shown: Item[]; folded: Item[] } {
   if (!rail) return { shown: all, folded: [] };
-  const slots = Math.floor((window.innerWidth - 32 - 130) / 50) - 1; // minus close
-  if (all.length <= slots) return { shown: all, folded: [] };
+  // 44px a button (with its gap), the read-aloud pill counts as four.
+  const need = (xs: Item[]) => xs.reduce((n, x) => n + (x.key === 'listen' ? 4 : 1), 0);
+  const slots = Math.floor((window.innerWidth - 32) / 44) - 1; // minus close
+  if (need(all) <= slots) return { shown: all, folded: [] };
   const tools = all.filter((x) => x.key !== 'settings');
-  const keep = Math.max(0, slots - 2); // room for Settings and More
+  let room = Math.max(0, slots - 2); // room for Settings and More
+  let keep = 0;
+  while (keep < tools.length && need([tools[keep]]) <= room) { room -= need([tools[keep]]); keep++; }
   return { shown: [...tools.slice(0, keep), ...all.filter((x) => x.key === 'settings')], folded: tools.slice(keep) };
 }
 
@@ -533,11 +549,51 @@ function toggleFoldMenu(anchor: HTMLElement): void {
   hideTip();
 }
 
+// The header's read-aloud pill: play/pause, previous and next paragraph, speed.
+function playerPill(): HTMLElement {
+  const st = lState();
+  const btn = (key: string, label: string, icon: string, fn: () => void, disabled = false) => {
+    const b = h('button', { type: 'button', 'data-dock': key, 'aria-label': label }) as HTMLButtonElement;
+    b.innerHTML = icon;
+    b.disabled = disabled;
+    b.addEventListener('click', fn);
+    b.addEventListener('mouseenter', () => showTip(b, label));
+    b.addEventListener('mouseleave', () => hideTip());
+    return b;
+  };
+  const toggleLabel = st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Listen to the article';
+  const rate = h('button', { type: 'button', class: 'rate', 'data-dock': 'rate', 'aria-label': `Reading speed ${railRate}×` }, `${railRate}x`) as HTMLButtonElement;
+  rate.addEventListener('click', () => {
+    const i = RATES.indexOf(railRate);
+    railRate = RATES[(i + 1) % RATES.length];
+    setListenRate(railRate);
+    void saveVoiceSettings({ rate: railRate });
+    render();
+  });
+  rate.addEventListener('mouseenter', () => showTip(rate, 'Reading speed'));
+  rate.addEventListener('mouseleave', () => hideTip());
+  return h('div', { class: 'player', role: 'group', 'aria-label': 'Read aloud', 'data-dock': 'listen', 'data-state': st ?? 'stopped' },
+    btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pause : ICONS.play, () => void listenNow()),
+    btn('listen-prev', 'Previous paragraph', ICONS.prev, () => { listenSkip(-1); }, st === null),
+    btn('listen-next', 'Next paragraph', ICONS.next, () => { listenSkip(1); }, st === null),
+    rate);
+}
+
+let railRate = 1;
+const syncRate = () => void loadVoiceSettings().then((v) => {
+  const r = RATES.includes(v.rate) ? v.rate : 1;
+  if (r !== railRate) { railRate = r; if (isUp() && rail) render(); }
+}).catch(() => {});
+syncRate();
+// Speed changed elsewhere (Settings, the Listen panel): the pill follows.
+chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.voice) syncRate(); });
+
 function render(): void {
   if (!settings) return;
   const fold = foldForHeader(list());
   folded = fold.folded;
   const buttons: HTMLElement[] = fold.shown.map((it) => {
+    if (rail && it.key === 'listen') return playerPill();
     const on = !!it.on?.();
     const b = h('button', { type: 'button', 'data-dock': it.key, 'aria-label': it.name, 'aria-pressed': String(on), class: on ? 'on' : '' });
     b.innerHTML = it.icon;
@@ -806,7 +862,7 @@ async function toggleSettings(): Promise<void> {
   settingsBox.replaceChildren(h('header', {}, h('strong', {}, 'Settings'), tab, close), settingsFrame);
   closeOthers();
   settingsBox.hidden = false;
-  placeBeside(settingsBox, dot);
+  placeBeside(settingsBox, anchorEl());
   dock.classList.remove('faded');
 }
 
@@ -949,18 +1005,16 @@ function place(): void {
     if (up) { s.top = 'auto'; s.bottom = `${Math.round(H - c.y - HALF)}px`; }
     else { s.bottom = 'auto'; s.top = `${Math.round(c.y - HALF)}px`; }
   }
-  if (!msg.hidden) placeBeside(msg, dot);
-  if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, dot);
+  if (!msg.hidden) placeBeside(msg, anchorEl());
+  if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, anchorEl());
 }
 
 // The header spans the window; its contents line up with the text column.
 function placeRail(W: number, _H: number): void {
   dock.classList.remove('left', 'up');
   dock.classList.add('h');
-  const col = readingColumn();
-  const pad = (n: number) => `${Math.round(Math.max(16, n))}px`;
-  dock.style.setProperty('--pad-l', pad(col ? col.left + 20 : 24));
-  dock.style.setProperty('--pad-r', pad(col ? W - col.right + 20 : 24));
+  void W;
+  watchReaderScroll();
   const c = readerPalette();
   if (c) {
     dock.style.setProperty('--bar-bg', c.bg);
@@ -970,8 +1024,26 @@ function placeRail(W: number, _H: number): void {
     dock.style.setProperty('--accent', c.accent);
     dock.style.setProperty('--accent-soft', c.accentSoft);
   }
-  if (!msg.hidden) placeBeside(msg, dot);
-  if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, dot);
+  if (!msg.hidden) placeBeside(msg, anchorEl());
+  if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, anchorEl());
+}
+
+// Popovers sit beside the dot on the dock, and under Settings in the header (no dot there).
+function anchorEl(): HTMLElement {
+  return rail ? (items.querySelector<HTMLElement>('[data-dock="settings"]') ?? dock) : dot;
+}
+
+// The soft fade under the header shows only once the article has scrolled under it.
+let watchedScroller: HTMLElement | null = null;
+function watchReaderScroll(): void {
+  const sc = readerScroller();
+  if (!sc) return;
+  const sync = () => dock?.classList.toggle('scrolled', rail && sc.scrollTop > 2);
+  if (sc !== watchedScroller) {
+    watchedScroller = sc;
+    sc.addEventListener('scroll', sync, { passive: true });
+  }
+  sync();
 }
 
 async function loadPos(): Promise<DockPos> {
@@ -1044,9 +1116,9 @@ function dragBehaviour(): void {
 
 // Only the reading-view header gets out of the way (slides up while you
 // scroll down). The floating dock stays fully visible at all times.
+// The header used to slide away while you scrolled; now it stays put.
 function fade(): void {
-  if (!rail || hovering || !host || !menu.hidden || !settingsBox.hidden) return;
-  dock.classList.add('faded');
+  /* nothing fades */
 }
 
 function unfade(): void {

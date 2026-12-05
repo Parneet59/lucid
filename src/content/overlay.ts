@@ -167,6 +167,14 @@ export function toggleListen(): void {
   else tools.listen();
 }
 
+export function listenSkip(d: number): void {
+  tools?.skipParagraph(d);
+}
+
+export function readerScroller(): HTMLElement | null {
+  return host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller') ?? null;
+}
+
 export function setListenRate(rate: number): void {
   tools?.setRate(rate);
 }
