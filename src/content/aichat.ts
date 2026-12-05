@@ -6,7 +6,7 @@ import type { AiAction, AiTurn, ExplainEvent, ExplainRequest } from '../shared/e
 import { LANGUAGES, builtInAiName, loadTranslateTo, saveTranslateTo } from '../shared/explain';
 import { h } from './dom';
 import { msg } from './msg';
-import { aiSetup, aiStatus, aiVia, openSettings } from './aisetup';
+import { aiSetup, aiStatus, confirmAiOnce, openSettings, type AiStatus } from './aisetup';
 
 export const AI_LABEL: Record<AiAction, string> = {
   explain: 'Explain', define: 'Define', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Summary',
@@ -107,19 +107,16 @@ export class AiChat {
   }
 
   // Explain and the rest answer straight away; Ask waits for the question.
-  // Chrome's built-in AI is used on its own when it's ready; a quiet line says which AI answers.
+  // Chrome's built-in AI is used on its own when it's ready. Which AI answered is
+  // said once, after its first answer (and again only when the AI changes).
   start(): void {
     void aiStatus().then((st) => {
-      if (st.ready) { this.showVia(st.using, st.onDevice); this.begin(); return; }
+      if (st.ready) { this.ai = st; this.begin(); return; }
       this.showSetup(st.builtIn);
     });
   }
 
-  private showVia(name?: string, onDevice?: boolean): void {
-    if (!name) return;
-    this.el.querySelector(':scope > .lucid-ai-status')?.remove();
-    this.el.append(aiVia(name, onDevice));
-  }
+  private ai: AiStatus | null = null;
 
   private begin(): void {
     if (this.seed.action === 'ask') { this.input.focus(); return; }
@@ -138,7 +135,8 @@ export class AiChat {
     const panel = aiSetup(builtIn, (label) => {
       panel.remove();
       this.form.hidden = false;
-      this.showVia(label, label === builtInAiName());
+      // The AI is ready now; ask again so the confirmation names it.
+      void aiStatus().then((st) => { this.ai = st.ready ? st : { ...st, using: label, onDevice: label === builtInAiName() }; });
       if (retry) retry(); else this.begin();
     });
     this.thread.append(panel);
@@ -209,6 +207,7 @@ export class AiChat {
         finish();
         if (!raw.trim()) { this.fail(answer, req, 'No answer came back.'); return; }
         this.turns.push({ role: 'assistant', content: raw });
+        if (this.turns.length === 1 && this.ai) void confirmAiOnce(this.el, this.ai.aiKey, this.ai.using, this.ai.onDevice);
         // Suggestions only after the first answer, so the card stays calm.
         const chips = CHIPS[this.seed.action];
         if (chips && this.turns.length === 1) {

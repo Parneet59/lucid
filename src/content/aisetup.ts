@@ -8,14 +8,14 @@ import type { Tone, ToneIcon } from '../shared/tone';
 import { h } from './dom';
 import { toneIcon } from './msg';
 
-export interface AiStatus { ready: boolean; builtIn: BuiltInState; using?: string; onDevice?: boolean }
+export interface AiStatus { ready: boolean; builtIn: BuiltInState; using?: string; onDevice?: boolean; aiKey?: string }
 
 // Is an AI ready (the one chosen in Settings, or the browser's built-in AI)?
 export function aiStatus(): Promise<AiStatus> {
   return new Promise((resolve) => {
     const port = chrome.runtime.connect({ name: 'lucid-ai-setup' });
     port.onMessage.addListener((e: SetupEvent) => {
-      if (e.type === 'status') { port.disconnect(); resolve({ ready: e.ready, builtIn: e.builtIn, using: e.using, onDevice: e.onDevice }); }
+      if (e.type === 'status') { port.disconnect(); resolve({ ready: e.ready, builtIn: e.builtIn, using: e.using, onDevice: e.onDevice, aiKey: e.aiKey }); }
     });
     port.postMessage({ type: 'status' } satisfies SetupRequest);
   });
@@ -31,11 +31,26 @@ function block(state: string, tone: Tone, icon: ToneIcon, title: string, sub: st
     h('button', { type: 'button', class: 'lucid-ai-link', onclick: openSettings }, link));
 }
 
-// An AI is answering: which one.
-export function aiVia(name: string, onDevice?: boolean): HTMLElement {
-  return block('in-use', 'ok', 'check', `Using ${name}`,
-    onDevice ? 'Runs on your device · No API key needed' : 'Uses your API key',
-    'Change provider in Settings');
+// Which AI answered, said once: after the first answer from an AI, and again
+// only when the AI changes. A small line that fades away on its own.
+const CONFIRMED = 'aiConfirmed';
+const CONFIRM_MS = 5000;
+
+export async function confirmAiOnce(card: HTMLElement, key: string | undefined, name: string | undefined, onDevice?: boolean): Promise<void> {
+  if (!key || !name) return;
+  const seen = (await chrome.storage.local.get(CONFIRMED))[CONFIRMED];
+  if (seen === key) return;
+  await chrome.storage.local.set({ [CONFIRMED]: key });
+  card.querySelector(':scope > .lucid-ai-confirm')?.remove();
+  const el = h('p', { class: 'lucid-ai-confirm lucid-tone-ok', 'data-tone': 'ok', role: 'status' },
+    toneIcon('check'),
+    h('span', {}, `Using ${name}${onDevice ? ' · on your device' : ''} · `),
+    h('button', { type: 'button', class: 'lucid-ai-link', onclick: openSettings }, 'Change'));
+  card.append(el);
+  window.setTimeout(() => {
+    el.classList.add('lucid-gone');
+    window.setTimeout(() => el.remove(), 400);
+  }, CONFIRM_MS);
 }
 
 // No AI is ready. One block per case; onReady runs if a download in progress finishes.

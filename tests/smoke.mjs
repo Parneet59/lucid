@@ -642,16 +642,26 @@ try {
     `built-in AI downloading: shows progress (${JSON.stringify({ title: dl?.title, sub: dl?.sub })})`);
   await page.screenshot({ path: 'test-results/ai-state-downloading.png' });
   await page.waitForTimeout(3000);
-  const dlDone = await aiBlock();
-  check(dlDone?.state === 'in-use' && /From the built-in model\./.test(dlDone.card) && !dlDone.composer, `when the download finishes, the answer follows (${dlDone?.card.slice(-90)})`);
+  const confirmLine = () => shadow(() => {
+    const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
+    const el = c?.querySelector('.lucid-ai-confirm');
+    return { confirm: el?.textContent ?? null, tone: el?.dataset.tone, block: !!c?.querySelector('.lucid-ai-status'), card: c?.textContent ?? '' };
+  });
+  const dlDone = await confirmLine();
+  check(dlDone.confirm === 'Using Chrome built-in AI · on your device · Change' && dlDone.tone === 'ok' && !dlDone.block && /From the built-in model\./.test(dlDone.card),
+    `when the download finishes, the answer follows, with a small one-time line saying which AI answered (${JSON.stringify(dlDone.confirm)})`);
+  await page.screenshot({ path: 'test-results/ai-confirm.png' });
+  await page.waitForTimeout(5600);
+  const faded = await confirmLine();
+  check(faded.confirm === null && /From the built-in model\./.test(faded.card), 'the confirmation goes away by itself after a few seconds');
   await page.keyboard.press('Escape');
-  // Available: no setup at all. The answer comes, with the status block saying which AI answered.
+  // Available, and already confirmed once: no setup and no provider line, just the answer.
   await sw.evaluate(async () => { await chrome.storage.local.remove('explain'); });
   await selectAndExplain();
   await page.waitForTimeout(400);
-  const used = await aiBlock();
-  check(used?.state === 'in-use' && used.tone === 'ok' && used.title === 'Using Chrome built-in AI' && used.sub === 'Runs on your device · No API key needed' && used.link === 'Change provider in Settings' && /From the built-in model\./.test(used.card),
-    `built-in AI available: used straight away; "Using Chrome built-in AI" / "Runs on your device · No API key needed" / Change provider in Settings (${JSON.stringify({ title: used?.title, sub: used?.sub })})`);
+  const used = await confirmLine();
+  check(used.confirm === null && !used.block && /From the built-in model\./.test(used.card),
+    `built-in AI available: used straight away, and after the first time the card shows only the answer (${used.card.slice(-60)})`);
   await page.screenshot({ path: 'test-results/ai-state-available.png' });
   await page.keyboard.press('Escape');
   await sw.evaluate(async () => { delete globalThis.LanguageModel; await chrome.storage.local.remove('explain'); });
@@ -661,11 +671,17 @@ try {
   await selectAndExplain();
   await page.waitForTimeout(700);
   const withKey = { card: await cardState0() };
-  check(/Using Claude/.test(withKey.card) && /Uses your API key/.test(withKey.card) && !/on your device/.test(withKey.card), `a key-based AI is named in the status under the answer (${withKey.card.slice(-60)})`);
+  const changed = await confirmLine();
+  check(changed.confirm === 'Using Claude · Change', `after changing to another AI, a brief line names it once (${JSON.stringify(changed.confirm)})`);
   check(/It means the web is noisy\./.test(withKey.card ?? ''), `streams the explanation into the card (${withKey.card})`);
   check((apiRequest?.headers['x-api-key'] === 'sk-ant-test' || apiRequest?.headers.authorization === 'Bearer sk-ant-test') && apiRequest.body.model === 'claude-opus-5-5', 'calls Anthropic with the saved key and model');
   check(/web is full of distractions/.test(apiRequest?.body.messages[0].content ?? '') && /<selection>/.test(apiRequest.body.messages[0].content), 'sends the selection with its paragraph as context');
   await page.screenshot({ path: 'test-results/reader-explain.png' });
+  await page.keyboard.press('Escape');
+  await selectAndExplain();
+  await page.waitForTimeout(700);
+  const sameAi = await confirmLine();
+  check(sameAi.confirm === null && /It means the web is noisy\./.test(sameAi.card), 'the same AI again: no provider line, only the answer');
   await page.keyboard.press('Escape');
 
   // Other providers: OpenAI-compatible services (custom base URL, Gemini) stream the same way.

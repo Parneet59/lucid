@@ -12,7 +12,7 @@ export type SetupRequest =
   | { type: 'watchDownload' };
 
 export type SetupEvent =
-  | { type: 'status'; ready: boolean; builtIn: BuiltInState; using?: string; onDevice?: boolean }
+  | { type: 'status'; ready: boolean; builtIn: BuiltInState; using?: string; onDevice?: boolean; aiKey?: string }
   | { type: 'progress'; pct: number }
   | { type: 'connected'; label: string }
   | { type: 'error'; error: string; gesture?: boolean };
@@ -56,7 +56,7 @@ export function handleSetupPort(port: chrome.runtime.Port): void {
       let cfg = await activeConfig(builtIn);
       // Built-in AI chosen in Settings but not ready yet: show its state, don't try to answer.
       if (cfg?.provider === 'chrome' && builtIn !== 'available') cfg = null;
-      send({ type: 'status', ready: !!cfg, builtIn, using: cfg ? aiName(cfg) : undefined, onDevice: cfg?.provider === 'chrome' });
+      send({ type: 'status', ready: !!cfg, builtIn, using: cfg ? aiName(cfg) : undefined, onDevice: cfg?.provider === 'chrome', aiKey: cfg ? [cfg.provider, cfg.model, cfg.baseUrl ?? ''].join('|') : undefined });
       return;
     }
     // Chrome is already downloading its AI: report progress, and say when it's ready.

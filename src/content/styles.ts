@@ -328,6 +328,10 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-explain-card .lucid-ask-form[hidden] { display: none; }
 .lucid-ai-status { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ui-border); display: flex; flex-direction: column; gap: 3px; }
 .lucid-ai-status p { margin: 0; }
+.lucid-ai-confirm { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 12.5px; color: var(--ui-muted); transition: opacity .35s ease; }
+.lucid-ai-confirm .lucid-ai-link { all: unset; cursor: pointer; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; min-height: 0 !important; height: auto !important; font: 500 12.5px/1.4 var(--ui-font) !important; color: var(--accent) !important; }
+.lucid-ai-confirm .lucid-ai-link:hover { text-decoration: underline; }
+.lucid-ai-confirm.lucid-gone { opacity: 0; }
 .lucid-ai-title { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ui-fg); }
 .lucid-ai-sub { font-size: 13px; color: var(--ui-muted); padding-left: 24px; }
 .lucid-ai-status .lucid-ai-link { all: unset; align-self: flex-start; margin: 2px 0 0 24px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; min-height: 0 !important; height: auto !important; font: 500 13px/1.4 var(--ui-font) !important; color: var(--accent) !important; cursor: pointer; }
