@@ -1,221 +1,333 @@
 import {
-  COMFY_LINE, FONT_STACKS, LIMITS, THEMES, forgetTypography, presetById, sameTypography, saveTypography, updateSettings,
-  type FontFamily, type SaveScope, type Settings, type Theme, type Typography,
+  COMFY_LINE, FONTS, FONT_STACKS, LIMITS, saveTypography,
+  type FontFamily, type SaveScope, type Settings, type Typography,
 } from '../shared/settings';
+import {
+  BUILT_IN_THEMES, THEME_ORDER, contrastVerdict, isHex, resolveTheme,
+  type Appearance, type ColorTheme, type ThemeColors,
+} from '../shared/colors';
 import { h } from './dom';
-import { toneIcon } from './msg';
-import { isRulerOn, setRuler } from './ruler';
-import type { RulerSettings } from '../shared/settings';
+import { msg } from './msg';
+import { ICONS } from './icons';
 
 export interface ControlsState {
   settings: Settings;
-  presetId: string;      // preset last chosen (what's on screen may be adjusted from it)
+  presetId: string;      // preset the text settings started from
   typography: Typography; // what's on screen; changes apply at once
   host: string;
-  pageKey: string;        // this article, for "Save … for this page"
-  source: SaveScope | null; // where the settings on screen were saved, if they were
+  pageKey: string;        // this article
+  source: SaveScope | null; // where the text settings on screen are saved, if they are
 }
 
-// Builds the typography (Aa) panel, opened from the dock.
-// `apply` pushes typography to the page; `refresh` rebuilds this UI.
+export interface AppearanceHooks {
+  get: () => Appearance;
+  set: (a: Appearance) => void; // applies at once and saves
+}
+
+// Text size: 100% is the standard size; − and + move 10% at a time.
+const BASE_SIZE = 20;
+const SIZE_STEP = 10;
+export const LINE_HEIGHTS: [string, number][] = [['Standard', 1.6], ['Loose', 1.9], ['Very loose', 2.2]];
+export const LETTER_SPACINGS: [string, number][] = [['Standard', 0], ['Wide', 0.05], ['Very wide', 0.1]];
+
+type View = 'main' | 'colors' | 'font' | 'lineHeight' | 'letterSpacing' | 'more';
+
+// The Appearance panel, opened from the sun in reading view's header.
+// Two parts that don't touch each other: Color theme (colours only) and
+// Typography (font, size, spacing). Everything applies at once and is kept.
 export function buildControls(
   state: ControlsState,
   apply: (t: Typography) => void,
+  look: AppearanceHooks,
   lineChars: () => number = () => 0,
-): { panel: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void } {
-  const panel = h('div', { class: 'lucid-panel', hidden: true, role: 'dialog', 'aria-label': 'Text settings' });
-
-  const refresh = () => {
-    panel.replaceChildren(h('div', { class: 'lucid-panel-head' },
-      h('strong', {}, 'Text settings'),
-      h('button', { type: 'button', class: 'lucid-panel-close lucid-x', 'aria-label': 'Close', onclick: () => { panel.hidden = true; onHide?.(); } }, '×'),
-    ), ...panelContents());
-  };
+): { panel: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void; back: () => boolean; persist: (now?: boolean) => void } {
+  const panel = h('div', { class: 'lucid-panel lucid-appearance', hidden: true, role: 'dialog', 'aria-label': 'Appearance' });
+  let view: View = 'main';
   let onHide: (() => void) | undefined;
+  let draftFrom = 'default'; // the theme a customisation started from (Discard goes back to it)
 
-  let asking = false;  // "Save these preferences" is asking where
-  let justSaved: SaveScope | null = null;
+  const close = () => { panel.hidden = true; view = 'main'; onHide?.(); };
 
-  const setTypo = (patch: Partial<Typography>) => {
+  const go = (v: View) => { view = v; refresh(true); };
+
+  // Rebuilds the panel, keeping keyboard focus on the same control.
+  const refresh = (focusFirst = false) => {
+    const root = panel.getRootNode() as ShadowRoot | Document;
+    const was = (root.activeElement as HTMLElement | null)?.dataset?.k;
+    panel.replaceChildren(...(view === 'main' ? mainView() : view === 'colors' ? colorsView() : view === 'more' ? moreView() : choiceView(view)));
+    const target = (was && !focusFirst ? panel.querySelector<HTMLElement>(`[data-k="${CSS.escape(was)}"]`) : null)
+      ?? (focusFirst ? panel.querySelector<HTMLElement>('[data-k="back"], [data-k="close"]') : null);
+    target?.focus({ preventScroll: true });
+    if (focusFirst) panel.scrollTop = 0;
+  };
+
+  // ---------- typography ----------
+
+  let saveTimer = 0;
+  const setTypo = (patch: Partial<Typography>, rebuild = true) => {
     state.typography = { ...state.typography, ...patch };
-    justSaved = null;
     apply(state.typography);
-    refresh();
+    if (rebuild) refresh();
+    persist();
+  };
+  // Kept where the text settings on screen came from (this page, this site), else everywhere.
+  // now = save at once if a save is waiting (the reader is closing).
+  const persist = (now = false) => {
+    if (now && !saveTimer) return;
+    window.clearTimeout(saveTimer);
+    const save = async () => {
+      saveTimer = 0;
+      const scope = state.source ?? 'everywhere';
+      state.settings = await saveTypography(scope, state.typography, state.host, state.pageKey);
+      state.source = scope;
+    };
+    if (now) void save();
+    else saveTimer = window.setTimeout(save, 300);
   };
 
-  const choosePreset = (id: string) => {
-    const p = presetById(state.settings, id);
-    if (!p) return;
-    state.presetId = id;
-    state.typography = { ...p.typography };
-    justSaved = null;
-    apply(state.typography);
-    refresh();
-  };
+  const pct = () => Math.round((state.typography.fontSize / BASE_SIZE) * 100);
+  const sizeTo = (p: number) => Math.max(LIMITS.fontSize.min, Math.min(LIMITS.fontSize.max, Math.round((BASE_SIZE * p) / 100)));
+  const nameOf = (list: [string, number][], v: number) => list.find(([, x]) => Math.abs(x - v) < 0.005)?.[0] ?? 'Custom';
 
-  function slider(label: string, key: 'fontSize' | 'lineHeight' | 'width' | 'letterSpacing' | 'wordSpacing' | 'paraSpacing', fmt: (v: number) => string, after?: () => void): HTMLElement {
-    const lim = LIMITS[key];
-    const out = h('output', {}, fmt(state.typography[key] ?? 1));
-    const input = h('input', {
-      type: 'range', min: String(lim.min), max: String(lim.max), step: String(lim.step),
-      value: String(state.typography[key] ?? 1), 'data-key': key,
-      oninput: (e: Event) => {
-        const v = Number((e.target as HTMLInputElement).value);
-        state.typography = { ...state.typography, [key]: v };
-        justSaved = null;
-        apply(state.typography);
-        out.textContent = fmt(v);
-        after?.();
-      },
-      onchange: () => refresh(), // update "(modified)" once the drag ends
-    });
-    return h('label', { class: 'lucid-row' }, h('span', {}, label), input, out);
-  }
+  // ---------- colours ----------
 
-  function choice<T extends string>(label: string, current: T, options: [T, string][], set: (v: T) => void): HTMLElement {
-    const group = h('div', { class: 'lucid-choices' });
-    for (const [value, text] of options) {
-      group.append(h('button', {
-        type: 'button', class: value === current ? 'on' : '', 'aria-pressed': String(value === current),
-        onclick: () => set(value),
-      }, text));
-    }
-    return h('div', { class: 'lucid-row' }, h('span', {}, label), group);
-  }
+  const appearance = () => look.get();
+  const setLook = (a: Appearance) => { look.set(a); };
+  const pickTheme = (id: string) => { setLook({ ...appearance(), theme: id }); refresh(); };
 
-  function fontPicker(current: FontFamily): HTMLElement {
-    const fonts: [FontFamily, string][] = [
-      ['serif', 'Serif'], ['sans', 'Sans'], ['mono', 'Mono'], ['hyperlegible', 'Hyperlegible'], ['dyslexic', 'OpenDyslexic'],
-    ];
-    const sel = h('select', {
-      class: 'lucid-font', onchange: (e: Event) => setTypo({ font: (e.target as HTMLSelectElement).value as FontFamily }),
-    });
-    for (const [v, label] of fonts) sel.append(h('option', { value: v, selected: v === current }, label));
-    return h('label', { class: 'lucid-row' }, h('span', {}, 'Font'), sel);
-  }
+  // ---------- views ----------
 
-  function toggle(label: string, key: 'anchors', hint: string): HTMLElement {
-    return h('label', { class: 'lucid-row lucid-check', title: hint },
-      h('span', {}, label),
-      h('input', {
-        type: 'checkbox', checked: state.typography[key], 'data-key': key,
-        onchange: (e: Event) => setTypo({ [key]: (e.target as HTMLInputElement).checked }),
-      }),
+  function head(title: string, icon: string | null, back: boolean): HTMLElement {
+    const left = back
+      ? h('button', { type: 'button', class: 'lucid-ap-back', 'data-k': 'back', 'aria-label': 'Back to Appearance', onclick: () => go('main') })
+      : h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' });
+    left.innerHTML = back ? ICONS.back : icon ?? '';
+    return h('div', { class: 'lucid-panel-head lucid-ap-head' },
+      left,
+      h('strong', {}, title),
+      h('button', { type: 'button', class: 'lucid-panel-close lucid-x', 'data-k': 'close', 'aria-label': 'Close', title: 'Close (Esc)', onclick: close }, '×'),
     );
   }
 
-  // Reading guide: on/off per tab (also Alt+Shift+L) and its style.
-  // Fine-tuning lives in the guide's own panel (the arrow on its button).
-  function rulerControls(): Node[] {
-    const r = state.settings.ruler;
-    const on = isRulerOn();
-    const rows: Node[] = [
-      h('label', { class: 'lucid-row lucid-check', title: 'A band that guides your eye along the line. Alt+Shift+L' },
-        h('span', {}, 'Reading guide'),
-        h('input', {
-          type: 'checkbox', checked: on, class: 'lucid-ruler-toggle',
-          onchange: async (e: Event) => { await setRuler((e.target as HTMLInputElement).checked); refresh(); },
-        }),
+  function swatch(id: string, name: string, colors: ThemeColors | null, active: boolean): HTMLElement {
+    const dot = h('span', { class: 'lucid-sw-dot', 'aria-hidden': 'true' });
+    if (colors) {
+      dot.style.background = colors.bg;
+      dot.style.color = colors.fg;
+      if (id === 'contrast') dot.textContent = 'A';
+    } else {
+      dot.classList.add('lucid-sw-system'); // Default: half light, half dark
+    }
+    if (active) dot.insertAdjacentHTML('beforeend', `<span class="lucid-sw-check">${ICONS.check}</span>`);
+    return h('button', {
+      type: 'button', role: 'radio', class: `lucid-theme-sw${active ? ' on' : ''}`, 'aria-checked': String(active),
+      'data-theme-choice': id, 'data-k': `theme-${id}`, title: name, onclick: () => pickTheme(id),
+    }, dot, h('span', { class: 'lucid-sw-name' }, name));
+  }
+
+  function row(k: string, icon: string, label: string, value: string, onclick: () => void): HTMLElement {
+    const b = h('button', { type: 'button', class: 'lucid-ap-row', 'data-k': k, onclick },
+      h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' }), h('span', { class: 'lucid-ap-label' }, label),
+      h('span', { class: 'lucid-ap-value' }, value), h('span', { class: 'lucid-ap-chev', 'aria-hidden': 'true' }));
+    (b.firstChild as HTMLElement).innerHTML = icon;
+    (b.lastChild as HTMLElement).innerHTML = ICONS.chevronRight;
+    return b;
+  }
+
+  function mainView(): Node[] {
+    const a = appearance();
+    const t = state.typography;
+    const builtIn = THEME_ORDER.map(({ id, name }) => swatch(id, name, id === 'default' ? null : BUILT_IN_THEMES.find((x) => x.id === id)!, a.theme === id));
+    const mine = a.custom.map((c) => swatch(c.id, c.name, c, a.theme === c.id));
+    const draft = a.theme === 'draft' && a.draft ? [swatch('draft', 'Custom', a.draft, true)] : [];
+    const minus = h('button', { type: 'button', class: 'lucid-step', 'data-k': 'size-', 'data-step': 'size-', 'aria-label': 'Smaller text', disabled: t.fontSize <= LIMITS.fontSize.min, onclick: () => setTypo({ fontSize: sizeTo(pct() - SIZE_STEP) }) }, '−');
+    const plus = h('button', { type: 'button', class: 'lucid-step', 'data-k': 'size+', 'data-step': 'size+', 'aria-label': 'Larger text', disabled: t.fontSize >= LIMITS.fontSize.max, onclick: () => setTypo({ fontSize: sizeTo(pct() + SIZE_STEP) }) }, '+');
+    const sizeIcon = h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' });
+    sizeIcon.innerHTML = ICONS.textSize;
+    return [
+      head('Appearance', ICONS.sun, false),
+      h('section', { class: 'lucid-ap-section', 'aria-labelledby': 'lucid-ap-colors' },
+        h('h3', { id: 'lucid-ap-colors' }, 'Color theme'),
+        h('p', { class: 'lucid-ap-sub' }, 'Choose a reading environment.'),
+        h('div', { class: 'lucid-themes-grid', role: 'radiogroup', 'aria-label': 'Color theme' }, ...builtIn, ...mine, ...draft),
+        row('colors', ICONS.palette, 'Customize colours', '', () => go('colors')),
+      ),
+      h('section', { class: 'lucid-ap-section', 'aria-labelledby': 'lucid-ap-type' },
+        h('h3', { id: 'lucid-ap-type' }, 'Typography'),
+        h('div', { class: 'lucid-ap-row lucid-ap-size' },
+          sizeIcon, h('span', { class: 'lucid-ap-label', id: 'lucid-size-label' }, 'Text size'),
+          h('div', { class: 'lucid-stepper', role: 'group', 'aria-labelledby': 'lucid-size-label' },
+            minus, h('output', { class: 'lucid-size-out', 'aria-live': 'polite' }, `${pct()}%`), plus),
+          h('button', { type: 'button', class: 'lucid-reset', 'data-k': 'size-reset', disabled: t.fontSize === BASE_SIZE, onclick: () => setTypo({ fontSize: BASE_SIZE }) }, 'Reset'),
+        ),
+        row('font', ICONS.fontBox, 'Font', FONTS.find(([f]) => f === t.font)?.[1] ?? 'Serif', () => go('font')),
+        row('lineHeight', ICONS.lineHeight, 'Line height', nameOf(LINE_HEIGHTS, t.lineHeight), () => go('lineHeight')),
+        row('letterSpacing', ICONS.letterSpacing, 'Letter spacing', nameOf(LETTER_SPACINGS, t.letterSpacing), () => go('letterSpacing')),
+        row('more', ICONS.text, 'More text options', '', () => go('more')),
       ),
     ];
-    if (!on) return rows;
-    rows.push(choice<RulerSettings['style']>('Style', r.style, [['ruler', 'Line ruler'], ['focus', 'Focus guide']], async (style) => {
-      state.settings = await updateSettings((s) => { s.ruler = { ...s.ruler, style }; });
-      refresh();
-    }));
-    return rows;
   }
 
-
-  // Line length in characters (measured on the page), with a soft hint past ~80.
-  const lineHint = h('p', { class: 'lucid-note lucid-line-hint', hidden: true }, 'Long lines can be harder to follow.');
-  const syncHint = () => { lineHint.hidden = lineChars() <= COMFY_LINE; };
-
-  function themePicker(current: Theme): HTMLElement {
-    const group = h('div', { class: 'lucid-choices lucid-themes' });
-    for (const [value, text] of THEMES) {
-      group.append(h('button', {
-        type: 'button', class: value === current ? 'on' : '', 'aria-pressed': String(value === current), 'data-theme-choice': value,
-        onclick: () => setTypo({ theme: value }),
-      }, text));
-    }
-    return h('div', { class: 'lucid-row lucid-theme-row' }, h('span', {}, 'Theme'), group);
-  }
-
-  function panelContents(): Node[] {
+  // Font, Line height, Letter spacing: a short list, each shown as it looks.
+  function choiceView(v: 'font' | 'lineHeight' | 'letterSpacing'): Node[] {
     const t = state.typography;
-    window.setTimeout(syncHint, 0);
-    const on = (x: { typography: Typography }) => sameTypography(x.typography, t);
-    // 1. Choose a preset (2. adjust below; changes show at once).
-    const presets = h('div', { class: 'lucid-row lucid-preset-row' }, h('span', {}, 'Preset'),
-      h('div', { class: 'lucid-presets', role: 'radiogroup', 'aria-label': 'Preset' }, ...state.settings.presets.map((x) => h('button', {
-        type: 'button', role: 'radio', 'aria-checked': String(on(x)), class: on(x) ? 'on' : '', 'data-preset-choice': x.id,
-        onclick: () => choosePreset(x.id),
-      }, x.name))));
-    return [
-      presets,
-      fontPicker(t.font),
-      slider('Size', 'fontSize', (v) => `${v}px`),
-      slider('Line height', 'lineHeight', (v) => v.toFixed(1)),
-      slider('Line length', 'width', () => `${lineChars()} ch`, () => syncHint()),
-      lineHint,
-      slider('Letter spacing', 'letterSpacing', (v) => v.toFixed(2)),
-      slider('Word spacing', 'wordSpacing', (v) => v.toFixed(2)),
-      slider('Paragraph spacing', 'paraSpacing', (v) => `${v.toFixed(1)}×`),
-      themePicker(t.theme),
-      toggle('Word anchors', 'anchors', 'Bolds the start of each word to guide your eye.'),
-      ...rulerControls(),
-      h('hr'),
-      ...saveArea(),
-    ].filter(Boolean) as Node[];
+    const item = (k: string, label: string, on: boolean, pick: () => void, preview?: HTMLElement, style?: string) => {
+      const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), class: `lucid-ap-choice${on ? ' on' : ''}`, 'data-k': k, 'data-choice': k, onclick: pick },
+        h('span', { class: 'lucid-ap-choice-label', ...(style ? { style } : {}) }, label), ...(preview ? [preview] : []), h('span', { class: 'lucid-ap-tick', 'aria-hidden': 'true' }));
+      if (on) (b.lastChild as HTMLElement).innerHTML = ICONS.check;
+      return b;
+    };
+    const lines = (style: string) => h('span', { class: 'lucid-ap-preview', style, 'aria-hidden': 'true' }, 'Reading on the web, line after line, made calm.');
+    let title = '', items: HTMLElement[] = [];
+    if (v === 'font') {
+      title = 'Font';
+      items = FONTS.map(([f, label]) => item(`font-${f}`, label, t.font === f, () => setTypo({ font: f as FontFamily }), undefined, `font-family: ${FONT_STACKS[f]}`));
+    } else if (v === 'lineHeight') {
+      title = 'Line height';
+      items = LINE_HEIGHTS.map(([label, x]) => item(`lh-${x}`, label, Math.abs(t.lineHeight - x) < 0.005, () => setTypo({ lineHeight: x }), lines(`line-height: ${x}`)));
+    } else {
+      title = 'Letter spacing';
+      items = LETTER_SPACINGS.map(([label, x]) => item(`ls-${x}`, label, Math.abs(t.letterSpacing - x) < 0.005, () => setTypo({ letterSpacing: x }), lines(`letter-spacing: ${x}em`)));
+    }
+    return [head(title, null, true), h('div', { class: 'lucid-ap-choices', role: 'radiogroup', 'aria-label': title }, ...items)];
   }
 
-  // One action: "Save these preferences", then where: this page, this site or everywhere.
-  function saveArea(): Node[] {
-    const label: Record<SaveScope, string> = { page: 'this page', site: 'this site', everywhere: 'all websites' };
-    const saveTo = async (scope: SaveScope) => {
-      state.settings = await saveTypography(scope, state.typography, state.host, state.pageKey);
-      state.source = scope;
-      asking = false;
-      justSaved = scope;
-      refresh();
+  // Less-used text settings: line length, word and paragraph spacing, word anchors.
+  function moreView(): Node[] {
+    const t = state.typography;
+    const slider = (key: 'width' | 'wordSpacing' | 'paraSpacing', label: string, fmt: (v: number) => string) => {
+      const lim = LIMITS[key];
+      const out = h('output', {}, fmt(t[key] ?? 1));
+      const input = h('input', { type: 'range', min: String(lim.min), max: String(lim.max), step: String(lim.step), value: String(t[key] ?? 1), 'data-key': key, 'data-k': `range-${key}`, 'aria-label': label }) as HTMLInputElement;
+      input.addEventListener('input', () => { const v = Number(input.value); setTypo({ [key]: v }, false); out.textContent = fmt(v); hint.hidden = lineChars() <= COMFY_LINE; });
+      return h('label', { class: 'lucid-row' }, h('span', {}, label), input, out);
     };
-    if (asking) {
-      return [h('div', { class: 'lucid-save-ask', role: 'group', 'aria-label': 'Save for' },
-        h('p', { class: 'lucid-save-q' }, 'Use these settings on:'),
-        h('div', { class: 'lucid-save-scopes' },
-          h('button', { type: 'button', 'data-save': 'page', onclick: () => void saveTo('page') }, 'This page'),
-          h('button', { type: 'button', 'data-save': 'site', onclick: () => void saveTo('site') }, 'This site'),
-          h('button', { type: 'button', 'data-save': 'everywhere', onclick: () => void saveTo('everywhere') }, 'Everywhere'),
-        ),
-        h('button', { type: 'button', class: 'lucid-link', onclick: () => { asking = false; refresh(); } }, 'Cancel'),
-      )];
-    }
-    // "Saved for …" only while what's on screen is what was saved there.
-    const savedAt = (sc: SaveScope) => sc === 'page' ? state.settings.pageTypography[state.pageKey]
-      : sc === 'site' ? state.settings.siteRules[state.host]?.typography : state.settings.defaultTypography;
-    const src = state.source && savedAt(state.source) && sameTypography(savedAt(state.source)!, state.typography) ? state.source : null;
-    const savedLine = justSaved
-      ? h('p', { class: 'lucid-note lucid-saved lucid-tone-ok', role: 'status' }, toneIcon('check'), `Saved for ${label[justSaved]}.`)
-      : src ? h('p', { class: 'lucid-note lucid-saved' }, `Saved for ${label[src]}. `,
-        h('button', { type: 'button', class: 'lucid-link', 'data-forget': src, onclick: async () => {
-          state.settings = await forgetTypography(src, state.host, state.pageKey);
-          state.source = null;
-          refresh();
-        } }, 'Stop using')) : null;
+    const hint = h('div', { class: 'lucid-line-hint lucid-ap-hint', hidden: lineChars() <= COMFY_LINE }, 'Long lines can be harder to follow.');
+    const anchors = h('input', { type: 'checkbox', checked: t.anchors, 'data-key': 'anchors', 'data-k': 'anchors' }) as HTMLInputElement;
+    anchors.addEventListener('change', () => setTypo({ anchors: anchors.checked }));
     return [
-      h('button', { type: 'button', class: 'lucid-save', 'data-act': 'save-prefs', onclick: () => { asking = true; refresh(); } }, 'Save these preferences'),
-      savedLine,
-    ].filter(Boolean) as Node[];
+      head('More text options', null, true),
+      h('div', { class: 'lucid-ap-more' },
+        slider('width', 'Line length', () => `${lineChars()} ch`),
+        hint,
+        slider('wordSpacing', 'Word spacing', (v) => v.toFixed(2)),
+        slider('paraSpacing', 'Paragraph spacing', (v) => `${v.toFixed(1)}×`),
+        h('label', { class: 'lucid-row lucid-check', title: 'Bolds the start of each word to guide your eye.' }, h('span', {}, 'Word anchors'), anchors),
+      ),
+    ];
+  }
+
+  // Background, text and accent. A built-in theme is never changed: editing one
+  // starts an unsaved custom theme you can save under a name.
+  function colorsView(): Node[] {
+    const a = appearance();
+    const current = resolveTheme(a);
+    const mine: ColorTheme | undefined = a.custom.find((c) => c.id === a.theme);
+    const colors: ThemeColors = { bg: current.bg, fg: current.fg, accent: current.accent };
+    const verdictBox = h('div', { class: 'lucid-ap-verdict' });
+    const showVerdict = (c: ThemeColors) => {
+      const v = contrastVerdict(c);
+      verdictBox.replaceChildren(msg(v.tone, v.text));
+    };
+    showVerdict(colors);
+
+    let pending = 0;
+    const change = (key: keyof ThemeColors, value: string, rebuild: boolean) => {
+      if (!isHex(value)) return;
+      colors[key] = value.toLowerCase();
+      showVerdict(colors);
+      const now = appearance();
+      if (mine) {
+        setLook({ ...now, custom: now.custom.map((c) => (c.id === mine.id ? { ...c, ...colors } : c)) });
+      } else {
+        if (now.theme !== 'draft') draftFrom = now.theme;
+        setLook({ ...now, theme: 'draft', draft: { ...colors } });
+      }
+      window.clearTimeout(pending);
+      if (rebuild) pending = window.setTimeout(() => refresh(), 0);
+    };
+
+    const field = (key: keyof ThemeColors, label: string) => {
+      const id = `lucid-c-${key}`;
+      const picker = h('input', { type: 'color', id, value: colors[key], 'data-k': `pick-${key}`, 'aria-label': `${label} colour` }) as HTMLInputElement;
+      const hex = h('input', { type: 'text', class: 'lucid-hex', value: colors[key], 'data-k': `hex-${key}`, 'aria-label': `${label} colour code`, maxlength: 7, spellcheck: false }) as HTMLInputElement;
+      picker.addEventListener('input', () => { hex.value = picker.value; change(key, picker.value, false); });
+      picker.addEventListener('change', () => change(key, picker.value, true));
+      hex.addEventListener('input', () => {
+        const v = hex.value.trim().replace(/^([^#])/, '#$1');
+        hex.classList.toggle('bad', !isHex(v));
+        if (isHex(v)) { picker.value = v.toLowerCase(); change(key, v, false); }
+      });
+      hex.addEventListener('blur', () => { hex.value = colors[key]; hex.classList.remove('bad'); });
+      return h('div', { class: 'lucid-ap-color' }, h('label', { for: id }, label), picker, hex);
+    };
+
+    const nameInput = h('input', { type: 'text', class: 'lucid-input lucid-theme-name', 'data-k': 'theme-name', 'aria-label': 'Theme name', maxlength: 40, value: mine?.name ?? '', placeholder: 'Name this theme' }) as HTMLInputElement;
+    let footer: Node[];
+    if (mine) {
+      const rename = () => {
+        const name = nameInput.value.trim();
+        if (!name || name === mine.name) { nameInput.value = mine.name; return; }
+        const now = appearance();
+        setLook({ ...now, custom: now.custom.map((c) => (c.id === mine.id ? { ...c, name } : c)) });
+        refresh();
+      };
+      nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); rename(); } });
+      nameInput.addEventListener('change', rename);
+      footer = [
+        h('p', { class: 'lucid-ap-sub' }, 'Your theme. Changes are saved as you make them.'),
+        h('div', { class: 'lucid-ap-save' }, nameInput),
+        h('button', { type: 'button', class: 'lucid-link lucid-danger', 'data-k': 'delete-theme', onclick: () => {
+          const now = appearance();
+          setLook({ ...now, theme: 'default', custom: now.custom.filter((c) => c.id !== mine.id) });
+          refresh();
+        } }, 'Delete this theme'),
+      ];
+    } else if (a.theme === 'draft') {
+      const save = () => {
+        const name = nameInput.value.trim() || 'My theme';
+        const now = appearance();
+        const id = `c${Date.now().toString(36)}`;
+        setLook({ theme: id, custom: [...now.custom, { id, name, ...colors }] });
+        refresh();
+      };
+      nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+      footer = [
+        h('div', { class: 'lucid-ap-save' }, nameInput,
+          h('button', { type: 'button', class: 'lucid-save', 'data-k': 'save-theme', 'data-act': 'save-theme', onclick: save }, 'Save theme')),
+        h('button', { type: 'button', class: 'lucid-link', 'data-k': 'discard', onclick: () => {
+          const now = appearance();
+          setLook({ theme: draftFrom === 'draft' ? 'default' : draftFrom, custom: now.custom });
+          refresh();
+        } }, 'Discard changes'),
+      ];
+    } else {
+      footer = [h('p', { class: 'lucid-ap-sub' }, `Starts from ${a.theme === 'default' ? 'Default' : current.name}. Built-in themes stay as they are; your changes become a new theme.`)];
+    }
+
+    return [
+      head('Customize colours', null, true),
+      h('div', { class: 'lucid-ap-colors' }, field('bg', 'Background'), field('fg', 'Text'), field('accent', 'Accent')),
+      h('p', { class: 'lucid-ap-sub' }, 'Secondary text, links and borders follow from these.'),
+      verdictBox,
+      ...footer,
+    ];
   }
 
   refresh();
-  return { panel, refresh, setOnHide: (fn: () => void) => { onHide = fn; } };
+  return {
+    panel,
+    refresh: () => { if (!panel.hidden || view === 'main') refresh(); },
+    setOnHide: (fn: () => void) => { onHide = () => { view = 'main'; fn(); }; },
+    // Esc: from a list back to the main view (true), or nothing to step back from (false).
+    back: () => { if (panel.hidden || view === 'main') { view = 'main'; return false; } go('main'); return true; },
+    persist,
+  };
 }
 
 export function typographyVars(t: Typography): string {
   return [
-    `--lucid-font: ${FONT_STACKS[t.font]}`,
+    `--lucid-font: ${FONT_STACKS[t.font] ?? FONT_STACKS.serif}`,
     `--lucid-size: ${t.fontSize}px`,
     `--lucid-lh: ${t.lineHeight}`,
     `--lucid-width: ${t.width}px`,

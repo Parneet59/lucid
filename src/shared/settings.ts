@@ -1,6 +1,6 @@
 // Presets, the default preset and per-site rules, all in chrome.storage.local.
 
-export type FontFamily = 'serif' | 'sans' | 'mono' | 'hyperlegible' | 'dyslexic';
+export type FontFamily = 'serif' | 'sans' | 'mono' | 'hyperlegible' | 'dyslexic' | 'verdana' | 'book';
 export type Theme = 'light' | 'sepia' | 'dark' | 'contrast' | 'lowglare';
 
 export const THEMES: [Theme, string][] = [['light', 'Light'], ['sepia', 'Sepia'], ['dark', 'Dark'], ['contrast', 'High contrast'], ['lowglare', 'Low glare']];
@@ -131,7 +131,15 @@ export const FONT_STACKS: Record<FontFamily, string> = {
   mono: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
   hyperlegible: "'Lucid Atkinson Hyperlegible', system-ui, sans-serif",
   dyslexic: "'Lucid OpenDyslexic', 'Comic Sans MS', sans-serif",
+  verdana: "Verdana, Geneva, 'DejaVu Sans', sans-serif",
+  book: "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', serif",
 };
+
+// Fonts in the Appearance panel, in order.
+export const FONTS: [FontFamily, string][] = [
+  ['sans', 'Sans-serif'], ['serif', 'Serif'], ['hyperlegible', 'Atkinson Hyperlegible'], ['dyslexic', 'OpenDyslexic'],
+  ['verdana', 'Verdana'], ['book', 'Book'], ['mono', 'Monospace'],
+];
 
 export const LIMITS = {
   fontSize: { min: 12, max: 40, step: 1 },

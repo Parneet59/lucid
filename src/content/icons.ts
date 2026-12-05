@@ -17,6 +17,22 @@ export const ICONS = {
   external: svg('<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'),
   close: svg('<path d="M17 7 7 17M7 7l10 10"/>'),
   check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  // Reading view header (matches the user's reference): outlined player icons,
+  // a framed line for the guide, a sun for appearance.
+  playCircle: svg('<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/>'),
+  pauseCircle: svg('<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>'),
+  skipBack: svg('<path d="M6 5v14"/><path d="M18 6.5v11L9.5 12z"/>'),
+  skipFwd: svg('<path d="M18 5v14"/><path d="M6 6.5v11l8.5-5.5z"/>'),
+  lineGuide: svg('<path d="M4 8V6.5A2.5 2.5 0 0 1 6.5 4H8M16 4h1.5A2.5 2.5 0 0 1 20 6.5V8M20 16v1.5a2.5 2.5 0 0 1-2.5 2.5H16M8 20H6.5A2.5 2.5 0 0 1 4 17.5V16"/><path d="M8 12h8"/>'),
+  sun: svg('<circle cx="12" cy="12" r="3.5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>'),
+  // Appearance panel (from the user's reference)
+  palette: svg('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z"/><circle cx="7.5" cy="11.5" r="1.2" fill="currentColor"/><circle cx="10" cy="7.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="7.5" r="1.2" fill="currentColor"/><circle cx="17" cy="11" r="1.2" fill="currentColor"/>'),
+  textSize: svg('<path d="M3 6h10M8 6v13"/><path d="M14 11h7M17.5 11v8"/>'),
+  fontBox: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="m8.5 16.5 3.5-9 3.5 9M9.8 13.3h4.4"/>'),
+  lineHeight: svg('<path d="M5 4v16M2.8 6.5 5 4l2.2 2.5M2.8 17.5 5 20l2.2-2.5"/><path d="M11 6h10M11 12h10M11 18h10"/>'),
+  letterSpacing: svg('<path d="m8 14 4-10 4 10M9.4 10.5h5.2"/><path d="M3 19h18M5.5 16.5 3 19l2.5 2.5M18.5 16.5 21 19l-2.5 2.5"/>'),
+  chevronRight: svg('<path d="m9 6 6 6-6 6"/>'),
+  back: svg('<path d="m15 6-6 6 6 6"/>'),
   // two overlapping sheets
   copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/>'),
   // speaker with sound waves

@@ -79,7 +79,7 @@ const CSS = `
 .dock.rail .player button { width: 30px; height: 30px; border: 0; border-radius: 999px; color: var(--accent); }
 .dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: var(--hover); border-color: transparent; }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
-.dock.rail .player button svg { width: 16px; height: 16px; }
+.dock.rail .player button svg { width: 19px; height: 19px; }
 .dock.rail .player button.rate { width: auto; min-width: 46px; padding: 0 6px; font: 650 12.5px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 16px 40px rgba(15,23,42,.22); }
 .dot {
@@ -319,6 +319,7 @@ function setRail(on: boolean): void {
   rail = on;
   hovering = false; // the dock just moved out from under the mouse
   dock.classList.toggle('rail', on);
+  if (on) hello?.classList.remove('show'); // the dock's hello doesn't belong to the header
   setHeaderSpace(on);
   if (!on) dock.classList.remove('scrolled');
   if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--fg', '--border', '--ring', '--accent', '--accent-soft']) dock.style.removeProperty(v);
@@ -389,7 +390,7 @@ async function build(asRail: boolean): Promise<void> {
 }
 
 function announceDock(): void {
-  if (!host) return;
+  if (!host || rail) return; // reading view's header needs no introduction
   dock.classList.remove('intro', 'faded');
   void dock.offsetWidth; // restart the animation
   dock.classList.add('intro');
@@ -399,7 +400,7 @@ function announceDock(): void {
   if (saidHello) return;
   saidHello = true;
   hello.replaceChildren(h('strong', {}, 'Lucid is here'), h('span', {}, expanded ? 'Your reading tools. Drag the dot to move them.' : 'Click the dot for your reading tools.'));
-  window.setTimeout(() => { if (!host) return; placeBeside(hello, dot); hello.classList.add('show'); }, 350);
+  window.setTimeout(() => { if (!host || rail) return; placeBeside(hello, dot); hello.classList.add('show'); }, 350);
   window.clearTimeout(helloTimer);
   helloTimer = window.setTimeout(() => hello.classList.remove('show'), 3600);
 }
@@ -478,8 +479,14 @@ function list(): Item[] {
   const all = allItems();
   const cfg = settings!.dock;
   const byKey = new Map(all.map((it) => [it.key, it]));
-  const shown = cfg.order.filter((k) => !cfg.hidden.includes(k) && !(rail && k === 'read')).map((k) => byKey.get(k)).filter((x): x is Item => !!x);
-  if (rail) shown.push(byKey.get('aa')!);
+  // Reading view's header always has the same four, as designed: the read-aloud
+  // player, Reading guide, Appearance, Settings (then ×). Outline & notes has its own handle.
+  if (rail) {
+    const guide = byKey.get('ruler')!;
+    const aa = byKey.get('aa')!;
+    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!];
+  }
+  const shown = cfg.order.filter((k) => !cfg.hidden.includes(k)).map((k) => byKey.get(k)).filter((x): x is Item => !!x);
   return [...shown, byKey.get('settings')!];
 }
 
@@ -573,9 +580,9 @@ function playerPill(): HTMLElement {
   rate.addEventListener('mouseenter', () => showTip(rate, 'Reading speed'));
   rate.addEventListener('mouseleave', () => hideTip());
   return h('div', { class: 'player', role: 'group', 'aria-label': 'Read aloud', 'data-dock': 'listen', 'data-state': st ?? 'stopped' },
-    btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pause : ICONS.play, () => void listenNow()),
-    btn('listen-prev', 'Previous paragraph', ICONS.prev, () => { listenSkip(-1); }, st === null),
-    btn('listen-next', 'Next paragraph', ICONS.next, () => { listenSkip(1); }, st === null),
+    btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pauseCircle : ICONS.playCircle, () => void listenNow()),
+    btn('listen-prev', 'Previous paragraph', ICONS.skipBack, () => { listenSkip(-1); }, st === null),
+    btn('listen-next', 'Next paragraph', ICONS.skipFwd, () => { listenSkip(1); }, st === null),
     rate);
 }
 
@@ -598,7 +605,7 @@ function render(): void {
     const b = h('button', { type: 'button', 'data-dock': it.key, 'aria-label': it.name, 'aria-pressed': String(on), class: on ? 'on' : '' });
     b.innerHTML = it.icon;
     b.addEventListener('click', () => void run(it.run));
-    const mini = MINI[it.key];
+    const mini = rail ? undefined : MINI[it.key]; // the header has no option arrows
     const hint = it.hint;
     b.addEventListener('mouseenter', () => showTip(b, it.name, hint));
     b.addEventListener('mouseleave', () => hideTip());

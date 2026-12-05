@@ -21,12 +21,15 @@ import { KeyPoints } from './keypoints';
 import { ICONS } from './icons';
 import { besideRect, dockAnchor, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
+import { isDarkBg, loadAppearance, onAppearanceChanged, resolveTheme, saveAppearance, themeVars, type Appearance } from '../shared/colors';
 
 const HOST_ID = 'lucid-reader-host';
 
 let host: HTMLElement | null = null;
 let state: ControlsState | null = null;
 let refreshControls: (() => void) | null = null;
+let persistTypography: ((now?: boolean) => void) | null = null;
+let panelBack: (() => boolean) | null = null;
 let savedOverflow = '';
 let savedScrollY = 0;
 let listening = false;
@@ -38,6 +41,12 @@ let panelEl: HTMLElement | null = null;
 let columnWatch: ResizeObserver | null = null;
 let keyPoints: KeyPoints | null = null;
 let offUi: (() => void) | null = null;
+// Colours are separate from text settings: one choice for every article.
+let appearance: Appearance = { theme: 'default', custom: [] };
+let offLook: (() => void) | null = null;
+let saveLookTimer = 0;
+const systemScheme = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+const onScheme = () => { if (appearance.theme === 'default') applyColors(); };
 
 export function isOpen(): boolean {
   return host !== null && host.isConnected;
@@ -52,6 +61,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   const chosen = presetById(settings, presetId);
   const start = chosen ? { presetId: chosen.id, typography: { ...chosen.typography }, source: null } : typographyFor(settings, location.hostname, pageKey);
   state = { settings, ...start, host: location.hostname, pageKey };
+  appearance = await loadAppearance(start.typography.theme);
 
   savedScrollY = window.scrollY;
   savedOverflow = document.documentElement.style.overflow;
@@ -75,15 +85,34 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   map = new ArticleMap(scroller, body, article.title);
   map.setMinutes(Number(articleEl.querySelector<HTMLElement>('.lucid-time')?.dataset.minutes) || 0);
   // The dock replaces the old top bar; only the Aa panel from controls is used.
-  const { panel, refresh, setOnHide } = buildControls(state, (t) => { applyStyle(scroller, body, t); uiChanged(); }, () => lineLength());
+  const { panel, refresh, setOnHide, back, persist } = buildControls(state, (t) => { applyStyle(scroller, body, t); uiChanged(); }, {
+    get: () => appearance,
+    set: (a) => {
+      appearance = a;
+      applyColors();
+      // Saved a moment later, so dragging a colour picker doesn't write on every step.
+      window.clearTimeout(saveLookTimer);
+      saveLookTimer = window.setTimeout(() => void saveAppearance(appearance), 250);
+    },
+  }, () => lineLength());
   setOnHide(() => uiChanged());
   refreshControls = refresh;
+  panelBack = back;
+  persistTypography = persist;
   panelEl = panel;
 
   // A main landmark for screen readers, holding the article.
   scroller.append(map.progress, panel, h('main', { class: 'lucid-main' }, articleEl));
   root.appendChild(scroller);
   applyStyle(scroller, body, state.typography);
+  // Another tab (or Settings) changed the colours.
+  offLook = onAppearanceChanged((a) => {
+    if (JSON.stringify(a) === JSON.stringify(appearance)) return;
+    appearance = a;
+    applyColors();
+    refreshControls?.();
+  });
+  systemScheme?.addEventListener?.('change', onScheme);
 
   tools = SelectionTools.forReader(root, scroller, body, article.title);
   // Click an image or diagram to see it full size.
@@ -126,6 +155,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   }
   scroller.focus({ preventScroll: true });
   window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('resize', onWinResize);
 
   void tools.highlights.restore();
   resume = new ResumeTracker(scroller, body);
@@ -208,6 +238,7 @@ export function toggleTypography(force?: boolean): void {
   panelEl.hidden = force === undefined ? !panelEl.hidden : !force;
   // One popup at a time: the dock's menus and panels close.
   if (!panelEl.hidden) { popupOpened('text'); placeTypography(panelEl); }
+  else panelBack?.(); // next time it opens on the main view
   refreshControls?.();
   uiChanged();
 }
@@ -216,7 +247,7 @@ export function toggleTypography(force?: boolean): void {
 // from the screen edge, so it reads as part of the dock.
 function placeTypography(el: HTMLElement): void {
   const r = dockAnchor('aa');
-  if (!r) { el.style.left = ''; el.style.top = ''; el.classList.remove('lucid-panel-docked'); return; }
+  if (!r) { el.style.left = ''; el.style.top = ''; el.style.maxHeight = ''; el.classList.remove('lucid-panel-docked'); return; }
   let { x, y } = besideRect(r, el.offsetWidth, el.offsetHeight, isFlat());
   // Under the header: always below it, scrolling inside if it's taller than the room left.
   if (isRailShown()) { y = Math.round(r.bottom + 10); el.style.maxHeight = `${window.innerHeight - y - 8}px`; }
@@ -277,6 +308,7 @@ export function applyPreset(presetId: string): boolean {
   const scroller = host!.shadowRoot!.querySelector('.lucid-scroller') as HTMLElement;
   applyStyle(scroller, scroller.querySelector('.lucid-body') as HTMLElement, state.typography);
   refreshControls?.();
+  persistTypography?.();
   uiChanged();
   return true;
 }
@@ -287,6 +319,7 @@ export function currentPresetId(): string | undefined {
 
 export function closeOverlay(): void {
   if (!host) return;
+  persistTypography?.(true);
   resume?.saveNow();
   resume = null;
   map = null;
@@ -298,11 +331,18 @@ export function closeOverlay(): void {
   keyPoints = null;
   offUi?.();
   offUi = null;
+  offLook?.();
+  offLook = null;
+  systemScheme?.removeEventListener?.('change', onScheme);
+  window.clearTimeout(saveLookTimer);
+  void saveAppearance(appearance);
   window.removeEventListener('pagehide', onPageHide);
+  window.removeEventListener('resize', onWinResize);
   host.remove();
   host = null;
   state = null;
   refreshControls = null;
+  persistTypography = null;
   document.documentElement.style.overflow = savedOverflow;
   window.removeEventListener('keydown', onKeyDown, true);
   readerClosed();
@@ -369,12 +409,35 @@ function articleInfo(article: Article, body: HTMLElement): HTMLElement {
 
 function applyStyle(scroller: HTMLElement, body: HTMLElement, t: Typography): void {
   scroller.setAttribute('style', typographyVars(t));
-  scroller.dataset.theme = t.theme;
+  setColors(scroller);
   if (t.anchors) addWordAnchors(body);
   scroller.classList.toggle('lucid-anchors-on', t.anchors);
 }
 
+// The colour theme's variables on the reader (everything else reads them).
+function setColors(scroller: HTMLElement): void {
+  const theme = resolveTheme(appearance);
+  for (const [k, v] of Object.entries(themeVars(theme))) scroller.style.setProperty(k, v);
+  scroller.dataset.theme = theme.id;
+  scroller.dataset.tone = isDarkBg(theme.bg) ? 'dark' : 'light';
+}
+
+function applyColors(): void {
+  const scroller = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller');
+  if (!scroller) return;
+  setColors(scroller);
+  uiChanged(); // the header takes the new colours
+}
+
+export function currentAppearance(): Appearance { return appearance; }
+
+// The window changed size: the open Appearance panel stays beside its button, on screen.
+function onWinResize(): void {
+  if (panelEl && !panelEl.hidden) placeTypography(panelEl);
+}
+
 function onPageHide(): void {
+  persistTypography?.(true);
   resume?.saveNow();
 }
 
@@ -403,7 +466,7 @@ function onKeyDown(e: KeyboardEvent): void {
     if (tools?.hasCard()) tools.closeCard();
     else if (tools?.dismissBar()) return;
     else if (tools?.isSpeaking()) tools.stopReading();
-    else if (isTypographyOpen()) toggleTypography(false);
+    else if (isTypographyOpen()) { if (!panelBack?.()) toggleTypography(false); }
     else closeOverlay();
     return;
   }
