@@ -94,7 +94,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
       window.clearTimeout(saveLookTimer);
       saveLookTimer = window.setTimeout(() => void saveAppearance(appearance), 250);
     },
-  }, () => lineLength());
+  });
   setOnHide(() => uiChanged());
   refreshControls = refresh;
   panelBack = back;

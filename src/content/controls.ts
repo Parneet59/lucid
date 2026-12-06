@@ -1,5 +1,5 @@
 import {
-  COMFY_LINE, FONTS, FONT_STACKS, LIMITS, saveTypography,
+  FONTS, FONT_STACKS, LIMITS, saveTypography,
   type FontFamily, type SaveScope, type Settings, type Typography,
 } from '../shared/settings';
 import {
@@ -30,7 +30,7 @@ const SIZE_STEP = 10;
 export const LINE_HEIGHTS: [string, number][] = [['Standard', 1.6], ['Loose', 1.9], ['Very loose', 2.2]];
 export const LETTER_SPACINGS: [string, number][] = [['Standard', 0], ['Wide', 0.05], ['Very wide', 0.1]];
 
-type View = 'main' | 'colors' | 'more';
+type View = 'main' | 'colors';
 type Fly = 'font' | 'lineHeight' | 'letterSpacing';
 
 // The Appearance panel, opened from the sun in reading view's header.
@@ -40,7 +40,6 @@ export function buildControls(
   state: ControlsState,
   apply: (t: Typography) => void,
   look: AppearanceHooks,
-  lineChars: () => number = () => 0,
 ): { panel: HTMLElement; flyout: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void; back: () => boolean; persist: (now?: boolean) => void } {
   const panel = h('div', { class: 'lucid-panel lucid-appearance', hidden: true, role: 'dialog', 'aria-label': 'Appearance' });
   // Font, Line height and Letter spacing open as a list beside the panel.
@@ -105,7 +104,7 @@ export function buildControls(
   const refresh = (focusFirst = false) => {
     const root = panel.getRootNode() as ShadowRoot | Document;
     const was = (root.activeElement as HTMLElement | null)?.dataset?.k;
-    panel.replaceChildren(...(view === 'main' ? mainView() : view === 'colors' ? colorsView() : moreView()));
+    panel.replaceChildren(...(view === 'main' ? mainView() : colorsView()));
     if (fly && view === 'main' && !panel.hidden) {
       flyout.replaceChildren(...flyView(fly));
       flyout.hidden = false;
@@ -215,8 +214,7 @@ export function buildControls(
         h('div', { class: 'lucid-themes-grid', role: 'radiogroup', 'aria-label': 'Color theme' }, ...builtIn, ...mine, ...draft),
         row('colors', ICONS.palette, 'Customize colours', '', () => go('colors')),
       ),
-      h('section', { class: 'lucid-ap-section', 'aria-labelledby': 'lucid-ap-type' },
-        h('h3', { id: 'lucid-ap-type' }, 'Typography'),
+      h('section', { class: 'lucid-ap-section lucid-ap-type', 'aria-label': 'Typography' },
         h('div', { class: 'lucid-ap-row lucid-ap-size' },
           sizeIcon, h('span', { class: 'lucid-ap-label', id: 'lucid-size-label' }, 'Text size'),
           h('div', { class: 'lucid-stepper', role: 'group', 'aria-label': `Text size ${pct()}%`, title: `${pct()}%` }, minus, plus),
@@ -225,7 +223,6 @@ export function buildControls(
         row('font', ICONS.fontBox, 'Font', FONTS.find(([f]) => f === t.font)?.[1] ?? 'Serif', (e) => toggleFly('font', e), true),
         row('lineHeight', ICONS.lineHeight, 'Line height', nameOf(LINE_HEIGHTS, t.lineHeight), (e) => toggleFly('lineHeight', e), true),
         row('letterSpacing', ICONS.letterSpacing, 'Letter spacing', nameOf(LETTER_SPACINGS, t.letterSpacing), (e) => toggleFly('letterSpacing', e), true),
-        row('more', ICONS.text, 'More text options', '', () => go('more')),
       ),
     ];
   }
@@ -255,31 +252,6 @@ export function buildControls(
       items = LETTER_SPACINGS.map(([label, x], i) => item(`ls-${x}`, label, Math.abs(t.letterSpacing - x) < 0.005, () => setTypo({ letterSpacing: x }), LS_ICONS[i]));
     }
     return [h('div', { class: 'lucid-ap-choices', role: 'radiogroup', 'aria-label': title }, ...items)];
-  }
-
-  // Less-used text settings: line length, word and paragraph spacing, word anchors.
-  function moreView(): Node[] {
-    const t = state.typography;
-    const slider = (key: 'width' | 'wordSpacing' | 'paraSpacing', label: string, fmt: (v: number) => string) => {
-      const lim = LIMITS[key];
-      const out = h('output', {}, fmt(t[key] ?? 1));
-      const input = h('input', { type: 'range', min: String(lim.min), max: String(lim.max), step: String(lim.step), value: String(t[key] ?? 1), 'data-key': key, 'data-k': `range-${key}`, 'aria-label': label }) as HTMLInputElement;
-      input.addEventListener('input', () => { const v = Number(input.value); setTypo({ [key]: v }, false); out.textContent = fmt(v); hint.hidden = lineChars() <= COMFY_LINE; });
-      return h('label', { class: 'lucid-row' }, h('span', {}, label), input, out);
-    };
-    const hint = h('div', { class: 'lucid-line-hint lucid-ap-hint', hidden: lineChars() <= COMFY_LINE }, 'Long lines can be harder to follow.');
-    const anchors = h('input', { type: 'checkbox', checked: t.anchors, 'data-key': 'anchors', 'data-k': 'anchors' }) as HTMLInputElement;
-    anchors.addEventListener('change', () => setTypo({ anchors: anchors.checked }));
-    return [
-      head('More text options', null, true),
-      h('div', { class: 'lucid-ap-more' },
-        slider('width', 'Line length', () => `${lineChars()} ch`),
-        hint,
-        slider('wordSpacing', 'Word spacing', (v) => v.toFixed(2)),
-        slider('paraSpacing', 'Paragraph spacing', (v) => `${v.toFixed(1)}×`),
-        h('label', { class: 'lucid-row lucid-check', title: 'Bolds the start of each word to guide your eye.' }, h('span', {}, 'Word anchors'), anchors),
-      ),
-    ];
   }
 
   // Background, text and accent. A built-in theme is never changed: editing one

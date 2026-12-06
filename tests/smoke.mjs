@@ -148,9 +148,9 @@ try {
   await dockClick('aa');
   await page.waitForTimeout(150);
   let s0 = await apState();
-  check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Color theme|Typography'
+  check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Color theme'
     && s0.themes.join('|') === 'Default|Light|Dark|Yellow|Blue|High contrast|Low contrast light|Low contrast dark|Sepia' && s0.active === 'default'
-    && s0.rows.join('|') === 'Customize colours|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard|More text options' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
+    && s0.rows.join('|') === 'Customize colours|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
     `the sun opens Appearance: nine colour themes (Default on), Customize colours, then text size, font, line height and letter spacing (${JSON.stringify(s0)})`);
   await page.screenshot({ path: 'test-results/appearance.png' });
   // A theme changes colours only.
@@ -207,7 +207,7 @@ try {
     `Font opens a list beside the panel, level with its row; the panel stays as it is (${JSON.stringify(fontFly)})`);
   check(lhFly.beside && lhFly.items.join('|') === 'Standard*|Loose|Very loose' && lhFly.icons === 3 && lsFly.items.join('|') === 'Standard*|Wide|Very wide' && lsFly.icons === 3 && lsFly.row === 'letterSpacing',
     `line height and letter spacing: names and icons only, a tick on the one in use (${JSON.stringify({ lh: lhFly.items, ls: lsFly.items })})`);
-  check(s4.rows.join('|') === 'Customize colours|Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide|More text options'
+  check(s4.rows.join('|') === 'Customize colours|Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide'
     && /Hyperlegible/.test(s4.style) && s4.style.includes('--lucid-lh: 1.9') && s4.style.includes('--lucid-ls: 0.05em'),
     `font, line height and letter spacing apply at once (${JSON.stringify(s4.rows)})`);
   // Keyboard: Esc steps back from a list, then closes.
@@ -358,15 +358,8 @@ try {
   });
   check(dys.presetId === 'dyslexia' && fontOk.fam.includes('OpenDyslexic') && fontOk.loaded, `dyslexia preset loads OpenDyslexic (${JSON.stringify(fontOk)})`);
 
-  const setAid = (key, on) => shadow(([key, on]) => {
-    const root = document.getElementById('lucid-reader-host').shadowRoot;
-    const panel = root.querySelector('.lucid-panel');
-    if (panel.hidden) document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
-    if (!root.querySelector(`input[data-key="${key}"]`)) root.querySelector('.lucid-appearance [data-k="more"]').click();
-    const box = root.querySelector(`input[data-key="${key}"]`);
-    if (box.checked !== on) box.click();
-  }, [key, on]);
-
+  // Word anchors come from the Bionic reading preset (no switch in the panel).
+  const setAid = async (key, on) => { await send({ type: 'lucid:applyPreset', presetId: on ? 'bionic' : 'classic' }); await page.waitForTimeout(100); };
   const anchorsBefore = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-anchor').length);
   await setAid('anchors', true);
   const anchors = await shadow(() => {
@@ -386,8 +379,10 @@ try {
   const offWeight = await shadow(() => getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body p .lucid-anchor')).fontWeight);
   check(offWeight === '400', 'anchors off un-bolds');
 
-  const aidRows = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-panel .lucid-row > span:first-child')].map((x) => x.textContent));
-  check(!aidRows.includes('Paragraph focus') && aidRows.join(',') === 'Line length,Word spacing,Paragraph spacing,Word anchors', `More text options: line length, word and paragraph spacing, word anchors; no Paragraph focus (${aidRows.join(', ')})`);
+  await dockClick('aa');
+  await page.waitForTimeout(100);
+  const aidRows = await shadow(() => { const p = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance'); return { more: !!p.querySelector('[data-k="more"]'), sliders: p.querySelectorAll('input[type=range]').length, h3: [...p.querySelectorAll('h3')].map((x) => x.textContent) }; });
+  check(!aidRows.more && !aidRows.sliders && aidRows.h3.join() === 'Color theme', `Appearance has no More text options and no Typography label (${JSON.stringify(aidRows)})`);
   await dockClick('aa');
   await page.screenshot({ path: 'test-results/reader-aids.png' });
 
@@ -1404,36 +1399,23 @@ try {
   await send({ type: 'lucid:close' });
   await page.waitForTimeout(150);
 
-  // Accessibility: paragraph spacing, line length in characters, themes, landmarks.
+  // Accessibility: saved paragraph spacing still applies, themes, landmarks.
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.defaultTypography = { ...settings.presets.find((p) => p.id === 'classic').typography, paraSpacing: 2 }; await chrome.storage.local.set({ settings }); });
   await send({ type: 'lucid:open' });
   await page.waitForTimeout(300);
   const a11y = await shadow(async () => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     if (root.querySelector('.lucid-panel').hidden) document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click();
-    if (!root.querySelector('input[data-key="paraSpacing"]')) root.querySelector('.lucid-appearance [data-k="more"]').click();
-    const set = (key, v) => { const r = root.querySelector(`input[data-key="${key}"]`); r.value = String(v); r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); };
-    set('paraSpacing', 2);
-    await new Promise((r) => setTimeout(r, 50));
     const p = root.querySelector('.lucid-body p');
     const gap = parseFloat(getComputedStyle(p).marginBottom), size = parseFloat(getComputedStyle(p).fontSize);
-    set('width', 1200);
-    await new Promise((r) => setTimeout(r, 50));
-    const hint = root.querySelector('.lucid-line-hint');
-    const wide = { hidden: hint.hidden, out: root.querySelector('input[data-key="width"]').closest('label, .lucid-row, div').textContent };
-    set('width', 640);
-    await new Promise((r) => setTimeout(r, 50));
-    const narrowHint = hint.hidden;
-    root.querySelector('.lucid-appearance [data-k="back"]').click();
     const themes = [...root.querySelectorAll('[data-theme-choice]')].map((b) => b.dataset.themeChoice);
     const bgOf = async (t) => { root.querySelector(`[data-theme-choice="${t}"]`).click(); await new Promise((r) => setTimeout(r, 50)); return getComputedStyle(root.querySelector('.lucid-scroller')).backgroundColor; };
     const contrast = await bgOf('contrast'), lowglare = await bgOf('lowdark');
     await bgOf('default');
-    root.querySelector('.lucid-appearance [data-k="more"]').click();
-    set('paraSpacing', 1);
-    return { gap, size, wide, narrowHint, themes, contrast, lowglare, main: !!root.querySelector('main.lucid-main .lucid-article'), lang: root.querySelector('.lucid-article').lang };
+    return { gap, size, themes, contrast, lowglare, main: !!root.querySelector('main.lucid-main .lucid-article'), lang: root.querySelector('.lucid-article').lang };
   });
-  check(Math.abs(a11y.gap - 2 * a11y.size) < 1, `paragraph spacing goes up to 2x the font size (${a11y.gap} vs ${a11y.size})`);
-  check(!a11y.wide.hidden && /\d+ ch/.test(a11y.wide.out) && a11y.narrowHint, `line length shows characters, with a hint past 80 (${JSON.stringify(a11y.wide)})`);
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); delete settings.defaultTypography; await chrome.storage.local.set({ settings }); });
+  check(Math.abs(a11y.gap - 2 * a11y.size) < 1, `saved paragraph spacing still applies (${a11y.gap} vs ${a11y.size})`);
   check(a11y.themes.join(',') === 'default,light,dark,yellow,blue,contrast,lowlight,lowdark,sepia' && a11y.contrast === 'rgb(0, 0, 0)' && a11y.lowglare === 'rgb(43, 42, 40)', `High contrast and Low contrast dark themes (${JSON.stringify(a11y)})`);
   check(a11y.main, 'reading view wraps the article in a main landmark');
   // Reduce motion (Settings) marks every Lucid host so nothing animates.

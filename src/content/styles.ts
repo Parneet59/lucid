@@ -62,6 +62,7 @@ export const READER_CSS = `
 .lucid-panel.lucid-appearance button.lucid-ap-back:hover, .lucid-panel.lucid-appearance button.lucid-ap-back:focus-visible { background: var(--ui-hover); }
 .lucid-ap-back svg { width: 18px; height: 18px; }
 .lucid-ap-section { padding: 14px 16px 4px; }
+.lucid-ap-section.lucid-ap-type { padding-top: 4px; }
 .lucid-ap-section + .lucid-ap-section { border-top: 1px solid var(--ui-border); }
 .lucid-ap-section h3 { margin: 0; font: 650 14px/1.3 var(--ui-font); color: var(--ui-fg); }
 .lucid-ap-sub { margin: 3px 0 10px; font: 400 12.5px/1.45 var(--ui-font); color: var(--ui-muted); }
@@ -125,11 +126,6 @@ export const READER_CSS = `
 .lucid-panel .lucid-ap-save .lucid-save { flex: none; width: auto; margin: 0; }
 .lucid-panel.lucid-appearance > .lucid-link { display: inline-block; margin-top: 10px; margin-bottom: 8px; }
 .lucid-panel .lucid-link.lucid-danger { color: var(--err); }
-/* hidden off the main view: the slider rows match the rest of the panel */
-.lucid-ap-more { padding: 6px 16px 4px; }
-.lucid-ap-more .lucid-row > span:first-child { width: 118px; }
-.lucid-ap-more .lucid-ap-hint { margin: -2px 0 6px 130px; color: var(--ui-muted); }
-.lucid-ap-more output { min-width: 44px; text-align: right; color: var(--ui-muted); font: 500 12.5px/1 var(--ui-font); }
 @media (max-width: 420px) {
   .lucid-themes-grid { grid-template-columns: repeat(4, 1fr); }
   .lucid-ap-size { flex-wrap: wrap; }
