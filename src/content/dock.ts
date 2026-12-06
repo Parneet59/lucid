@@ -195,6 +195,19 @@ const CSS = `
 .mini input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
 .mini input[type=checkbox]:checked { background: #4f46e5; }
 .mini input[type=checkbox]:checked::after { transform: translateX(13px); }
+.menu.mini.guide { width: 340px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 0 16px 12px; border-radius: 16px; background: #fff;
+  font: 500 14px/1.3 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-backdrop-filter: none; backdrop-filter: none;
+  max-height: calc(100vh - 72px); overflow-y: auto; }
+.guide .g-head { display: flex; align-items: center; gap: 10px; margin: 0 -16px 4px; padding: 12px 12px 12px 16px; border-bottom: 1px solid rgba(15,23,42,.08); }
+.guide .g-head strong { flex: 1; font-size: 15px; font-weight: 650; }
+.guide .g-icon { display: grid; place-items: center; }
+.guide .g-icon svg { width: 20px; height: 20px; }
+.menu.guide button.g-close { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 8px; font-size: 20px; color: #6b7280; }
+.guide .row { min-height: 40px; padding: 6px 0; }
+.guide .row + .row { border-top: 1px solid rgba(15,23,42,.08); }
+.guide .seg button { font-size: 12.5px; padding: 6px 9px; }
+.guide .preview { margin: 8px 0 4px; }
+.guide .link { padding: 10px 0 4px; }
 .settings {
   position: fixed; left: 0; top: 0; pointer-events: auto; width: 400px; max-width: calc(100vw - 24px);
   height: min(640px, calc(100vh - 24px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 16px;
@@ -513,8 +526,8 @@ function allItems(): Item[] {
       run: async () => { if (isOpen()) closeOverlay(); else await openWith(); } },
     { key: 'listen', name: st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Listen to the article',
       icon: st === 'playing' ? ICONS.pause : ICONS.listen, on: () => lState() !== null, run: () => listenNow() },
-    { key: 'ruler', name: isRulerOn() ? 'Turn reading guide off' : 'Reading guide', hint: 'Alt+Shift+L', icon: ICONS.guide, on: () => isRulerOn(),
-      run: () => setRuler(!isRulerOn()) },
+    { key: 'ruler', name: isRulerOn() && !rail ? 'Turn reading guide off' : 'Reading guide', hint: 'Alt+Shift+L', icon: ICONS.guide, on: () => isRulerOn(),
+      run: () => (rail ? openGuidePanel() : setRuler(!isRulerOn())) },
     { key: 'panel', name: 'Outline & notes', hint: 'M', icon: ICONS.outline, on: () => (isOpen() && isSideOpen()) || isPagePanelOpen(),
       // In reading view it's the docked side panel; on the page itself, a panel that moves the page over.
       run: async () => { if (isOpen()) toggleSide(); else await togglePagePanel(); } },
@@ -655,7 +668,11 @@ onPopupOpened((who) => {
 });
 
 function closeMenu(): void {
+  if (!menu.hidden && miniFor === 'ruler' && rail) lowerDockUnderGuide();
   menu.hidden = true;
+  menu.classList.remove('guide');
+  menu.removeAttribute('role');
+  menu.removeAttribute('aria-label');
   delete menu.dataset.kind;
   menu.classList.remove('mini');
   if (miniFor) { miniFor = null; items.querySelectorAll('.more.open').forEach((m) => m.classList.remove('open')); }
@@ -675,7 +692,9 @@ function toggleMini(key: string, anchor: HTMLElement): void {
   closeOthers();
   menu.hidden = false;
   items.querySelector(`[data-more="${key}"]`)?.classList.add('open');
-  placeBeside(menu, anchor);
+  // Closing another popup may have redrawn the buttons: place against the one on screen now.
+  const now = anchor.isConnected ? anchor : rail && key === 'ruler' ? guideAnchor() : items.querySelector<HTMLElement>(`[data-dock="${key}"]`) ?? anchor;
+  placeBeside(menu, now);
   dock.classList.remove('faded');
 }
 
@@ -718,6 +737,33 @@ function renderMini(key: string): void {
 
 // Fine-tuning stays folded away until asked for.
 let guideMoreOpen = false;
+
+// In reading view's header the Reading guide button opens its panel (turning the guide on if it's off).
+async function openGuidePanel(): Promise<void> {
+  if (!menu.hidden && miniFor === 'ruler') { closeMenu(); return; }
+  if (!isRulerOn()) await setRuler(true);
+  toggleMini('ruler', guideAnchor());
+  render();
+  raiseDock(); // above the guide while you adjust it, so the dimming doesn't cover the panel
+}
+
+// The guide goes back on top of everything once its panel closes.
+function lowerDockUnderGuide(): void {
+  const g = document.getElementById('lucid-ruler-host');
+  if (g) document.documentElement.appendChild(g);
+}
+
+function guideAnchor(): HTMLElement {
+  return items.querySelector<HTMLElement>('[data-dock="ruler"]') ?? items.querySelector<HTMLElement>('[data-dock="more"]') ?? dock;
+}
+
+// Esc in reading view: closes the header's open menu or panel first (true if it did).
+export function closeHeaderPopup(): boolean {
+  if (!host || !rail) return false;
+  if (menu && !menu.hidden) { const guide = miniFor === 'ruler'; closeMenu(); render(); if (guide) guideAnchor().focus({ preventScroll: true }); return true; }
+  if (settingsBox && !settingsBox.hidden) { closeSettings(); render(); return true; }
+  return false;
+}
 
 function renderRulerMini(): void {
   const r = settings!.ruler;
@@ -765,9 +811,16 @@ function renderRulerMini(): void {
       : [row('Color', swatches<RulerSettings['color']>('Guide color', r.color, (color) => void set({ color }, true))),
         row('Strength', ...range('Strength', RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity })))]),
   ] : [];
+  const close = h('button', { type: 'button', class: 'g-close', 'aria-label': 'Close', title: 'Close (Esc)' }, '×');
+  close.addEventListener('click', () => { closeMenu(); render(); });
+  const icon = h('span', { class: 'g-icon', 'aria-hidden': 'true' });
+  icon.innerHTML = ICONS.lineGuide;
+  menu.classList.toggle('guide', rail);
+  menu.setAttribute('role', 'dialog');
+  menu.setAttribute('aria-label', 'Reading guide');
   menu.replaceChildren(
-    h('div', { class: 'title' }, 'Reading guide'),
-    row('On this page', switchInput('Reading guide on', isRulerOn(), (on) => void run(() => setRuler(on)))),
+    rail ? h('div', { class: 'g-head' }, icon, h('strong', {}, 'Reading guide'), close) : h('div', { class: 'title' }, 'Reading guide'),
+    row(rail ? 'Reading guide' : 'On this page', switchInput('Reading guide on', isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); }))),
     row('Style', seg('Style', [['ruler', 'Line ruler'], ['focus', 'Focus guide']], r.style, (style) => void set({ style }, true))),
     preview,
     moreBtn,
@@ -1016,6 +1069,7 @@ function place(): void {
     else { s.bottom = 'auto'; s.top = `${Math.round(c.y - HALF)}px`; }
   }
   if (!msg.hidden) placeBeside(msg, anchorEl());
+  if (!menu.hidden && miniFor === 'ruler') placeBeside(menu, guideAnchor());
   if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, anchorEl());
 }
 

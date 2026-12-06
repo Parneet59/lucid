@@ -1471,8 +1471,11 @@ try {
   check(panelRuler.pressed === 'true' && !panelRuler.inAppearance, `the header's Reading guide button shows it's on; Appearance has no guide settings (${JSON.stringify(panelRuler)})`);
   await page.screenshot({ path: 'test-results/ruler.png' });
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').click());
-  await page.waitForTimeout(150);
-  check(!(await page.$('#lucid-ruler-host')), 'reading guide turns off from the header');
+  await page.waitForTimeout(200);
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu input[type=checkbox]').click());
+  await page.waitForTimeout(200);
+  check(!(await page.$('#lucid-ruler-host')), 'reading guide turns off from its panel in the header');
+  await page.keyboard.press('Escape');
   await send({ type: 'lucid:close' });
 
   // --- Dock ---
@@ -1587,14 +1590,37 @@ try {
   await page.screenshot({ path: 'test-results/reader-header-appearance.png' });
   await dockClick('aa');
   await page.waitForTimeout(150);
-  // Reading guide toggles from its button.
+  // Reading guide: its button turns the guide on and opens its settings under the header.
+  await dockClick('ruler');
+  await page.waitForTimeout(250);
+  const gp = () => page.evaluate(() => {
+    const r = document.getElementById('lucid-dock-host').shadowRoot;
+    const m = r.querySelector('.menu');
+    return { on: r.querySelector('[data-dock="ruler"]').classList.contains('on'), open: !m.hidden && m.classList.contains('guide'), top: Math.round(m.getBoundingClientRect().top),
+      title: m.querySelector('.g-head strong')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent), styles: [...m.querySelectorAll('.seg button')].map((b) => b.textContent),
+      order: [...document.documentElement.children].map((e) => e.id).filter(Boolean).join(',') };
+  });
+  const gd1 = await gp();
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .guide-more').click());
+  await page.waitForTimeout(150);
+  const gd2 = await gp();
+  await page.screenshot({ path: 'test-results/reader-header-guide.png' });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  const gd3 = { ...(await gp()), reader: !!(await page.$('#lucid-reader-host')) };
+  await dockClick('ruler');
+  await page.waitForTimeout(200);
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu input[type=checkbox]').click());
+  await page.waitForTimeout(200);
+  const gd4 = { ...(await gp()), ruler: !!(await page.$('#lucid-ruler-host')) };
   await dockClick('ruler');
   await page.waitForTimeout(150);
-  const guideOn = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').classList.contains('on'));
-  await dockClick('ruler');
-  await page.waitForTimeout(150);
-  const guideOff = await page.evaluate(() => !document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').classList.contains('on'));
-  check(appear.open && appear.top >= 52 && appear.on && guideOn && guideOff, `Appearance opens under the header and shows as on; Reading guide turns on and off (${JSON.stringify(appear)})`);
+  check(appear.open && appear.top >= 52 && appear.on, `Appearance opens under the header and shows as on (${JSON.stringify(appear)})`);
+  check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.join('|') === 'Reading guide|Style' && gd1.styles.join('|') === 'Line ruler|Focus guide' && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),
+    `the Reading guide button turns the guide on and opens its settings under the header, above the guide (${JSON.stringify(gd1)})`);
+  check(gd2.rows.includes('Follows pointer') && gd2.rows.includes('Height'), `More options shows the fine-tuning (${gd2.rows.join(', ')})`);
+  check(!gd3.open && gd3.reader && /lucid-dock-host,lucid-ruler-host$/.test(gd3.order), `Esc closes the guide's panel, not reading view, and the guide goes back on top (${JSON.stringify(gd3)})`);
+  check(gd4.open && !gd4.on && !gd4.ruler, `the switch in the panel turns the guide off (${JSON.stringify(gd4)})`);
   await page.mouse.click(200, 650);
   await page.mouse.move(800, 400); // over the article (the outline sits on the left)
   await page.mouse.wheel(0, 300);

@@ -19,7 +19,7 @@ import { HL_LIST_CSS } from './hllist';
 import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { ICONS } from './icons';
-import { besideRect, dockAnchor, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
+import { besideRect, closeHeaderPopup, dockAnchor, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
 import { isDarkBg, loadAppearance, onAppearanceChanged, resolveTheme, saveAppearance, themeVars, type Appearance } from '../shared/colors';
 
@@ -467,6 +467,7 @@ function onKeyDown(e: KeyboardEvent): void {
     else if (tools?.dismissBar()) return;
     else if (tools?.isSpeaking()) tools.stopReading();
     else if (isTypographyOpen()) { if (!panelBack?.()) toggleTypography(false); }
+    else if (closeHeaderPopup()) return;
     else closeOverlay();
     return;
   }
