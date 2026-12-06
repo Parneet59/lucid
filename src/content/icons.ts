@@ -31,6 +31,12 @@ export const ICONS = {
   fontBox: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="m8.5 16.5 3.5-9 3.5 9M9.8 13.3h4.4"/>'),
   lineHeight: svg('<path d="M5 4v16M2.8 6.5 5 4l2.2 2.5M2.8 17.5 5 20l2.2-2.5"/><path d="M11 6h10M11 12h10M11 18h10"/>'),
   letterSpacing: svg('<path d="m8 14 4-10 4 10M9.4 10.5h5.2"/><path d="M3 19h18M5.5 16.5 3 19l2.5 2.5M18.5 16.5 21 19l-2.5 2.5"/>'),
+  lh1: svg('<path d="M4 8h16M4 12h16M4 16h16"/>'),
+  lh2: svg('<path d="M4 6h16M4 12h16M4 18h16"/>'),
+  lh3: svg('<path d="M4 3.5h16M4 12h16M4 20.5h16"/>'),
+  ls1: svg('<path d="m9 16 3-8 3 8M10.1 13.4h3.8M6 6v12M18 6v12"/>'),
+  ls2: svg('<path d="m9 16 3-8 3 8M10.1 13.4h3.8M3.8 6v12M20.2 6v12"/>'),
+  ls3: svg('<path d="m9 16 3-8 3 8M10.1 13.4h3.8M1.5 6v12M22.5 6v12"/>'),
   chevronRight: svg('<path d="m9 6 6 6-6 6"/>'),
   back: svg('<path d="m15 6-6 6 6 6"/>'),
   // two overlapping sheets

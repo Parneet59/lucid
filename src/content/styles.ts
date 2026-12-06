@@ -88,20 +88,30 @@ export const READER_CSS = `
 .lucid-ap-chev { color: var(--ui-muted); display: grid; }
 .lucid-ap-chev svg { width: 16px; height: 16px; }
 .lucid-ap-size { cursor: default !important; }
-.lucid-stepper { display: flex; align-items: stretch; border: 1px solid var(--ui-border); border-radius: 10px; overflow: hidden; }
-.lucid-panel.lucid-appearance button.lucid-step { border: 0; border-radius: 0; width: 34px; height: 34px; padding: 0; font: 500 18px/1 var(--ui-font); background: transparent; }
-.lucid-size-out { min-width: 52px; display: grid; place-items: center; font: 650 13.5px/1 var(--ui-font); border-left: 1px solid var(--ui-border); border-right: 1px solid var(--ui-border); }
-.lucid-panel.lucid-appearance button.lucid-reset { padding: 9px 12px; }
-.lucid-ap-choices { padding: 8px 8px 4px; }
-.lucid-panel.lucid-appearance button.lucid-ap-choice { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; width: 100%; padding: 11px 10px; border-radius: 10px; cursor: pointer; color: var(--ui-fg); }
-.lucid-panel.lucid-appearance button.lucid-ap-choice:hover { background: var(--ui-hover); }
-.lucid-panel.lucid-appearance button.lucid-ap-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.lucid-panel.lucid-appearance button.lucid-ap-choice.on { background: var(--accent-soft); }
-.lucid-ap-choice-label { font: 500 15px/1.3 var(--ui-font); }
-.lucid-ap-choice > .lucid-ap-label { grid-column: 1; }
-.lucid-ap-tick { grid-column: 2; grid-row: 1; color: var(--accent); display: grid; }
-.lucid-ap-tick svg { width: 18px; height: 18px; }
-.lucid-ap-preview { grid-column: 1 / -1; font: 400 13px var(--lucid-font, var(--ui-font)); color: var(--ui-muted); max-width: 30ch; }
+.lucid-stepper { display: flex; align-items: center; gap: 2px; }
+.lucid-panel.lucid-appearance button.lucid-step { all: unset; box-sizing: border-box; width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; font: 400 22px/1 var(--ui-font); color: var(--ui-fg); cursor: pointer; }
+.lucid-panel.lucid-appearance button.lucid-step:hover { background: var(--ui-hover); }
+.lucid-panel.lucid-appearance button.lucid-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lucid-panel.lucid-appearance button.lucid-step:disabled { opacity: .35; cursor: default; background: transparent; }
+.lucid-panel.lucid-appearance button.lucid-reset { all: unset; box-sizing: border-box; margin-left: 6px; padding: 7px 16px; border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 999px; color: var(--accent); font: 600 13.5px/1.2 var(--ui-font); cursor: pointer; }
+.lucid-panel.lucid-appearance button.lucid-reset:hover { background: var(--accent-soft); }
+.lucid-panel.lucid-appearance button.lucid-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lucid-panel.lucid-appearance button.lucid-reset:disabled { opacity: .45; cursor: default; background: transparent; }
+.lucid-panel.lucid-appearance .lucid-ap-row.open { background: var(--ui-hover); margin: 0 -16px; padding-left: 16px; padding-right: 16px; width: calc(100% + 32px); }
+.lucid-ap-fly {
+  position: fixed; z-index: 6; width: 220px; box-sizing: border-box; padding: 6px;
+  background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border); border-radius: 14px;
+  box-shadow: var(--ui-shadow); font: 13px/1.35 var(--ui-font); animation: lucid-pop .12s ease;
+}
+.lucid-ap-fly[hidden] { display: none; }
+.lucid-ap-fly button.lucid-ap-choice { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border-radius: 9px; cursor: pointer; color: var(--ui-fg); }
+.lucid-ap-fly button.lucid-ap-choice:hover { background: var(--ui-hover); }
+.lucid-ap-fly button.lucid-ap-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lucid-ap-tick { flex: none; width: 18px; display: grid; place-items: center; color: var(--ui-fg); }
+.lucid-ap-tick svg { width: 16px; height: 16px; }
+.lucid-ap-fly-icon { flex: none; display: grid; place-items: center; }
+.lucid-ap-fly-icon svg { width: 20px; height: 20px; }
+.lucid-ap-choice-label { font: 500 14px/1.3 var(--ui-font); }
 .lucid-ap-colors { padding: 14px 16px 0; display: grid; gap: 10px; }
 .lucid-ap-color { display: grid; grid-template-columns: 1fr 40px 92px; align-items: center; gap: 10px; font: 500 14px/1.3 var(--ui-font); }
 .lucid-ap-color input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1px solid var(--ui-border); border-radius: 8px; background: transparent; cursor: pointer; }

@@ -30,7 +30,8 @@ const SIZE_STEP = 10;
 export const LINE_HEIGHTS: [string, number][] = [['Standard', 1.6], ['Loose', 1.9], ['Very loose', 2.2]];
 export const LETTER_SPACINGS: [string, number][] = [['Standard', 0], ['Wide', 0.05], ['Very wide', 0.1]];
 
-type View = 'main' | 'colors' | 'font' | 'lineHeight' | 'letterSpacing' | 'more';
+type View = 'main' | 'colors' | 'more';
+type Fly = 'font' | 'lineHeight' | 'letterSpacing';
 
 // The Appearance panel, opened from the sun in reading view's header.
 // Two parts that don't touch each other: Color theme (colours only) and
@@ -40,22 +41,78 @@ export function buildControls(
   apply: (t: Typography) => void,
   look: AppearanceHooks,
   lineChars: () => number = () => 0,
-): { panel: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void; back: () => boolean; persist: (now?: boolean) => void } {
+): { panel: HTMLElement; flyout: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void; back: () => boolean; persist: (now?: boolean) => void } {
   const panel = h('div', { class: 'lucid-panel lucid-appearance', hidden: true, role: 'dialog', 'aria-label': 'Appearance' });
+  // Font, Line height and Letter spacing open as a list beside the panel.
+  const flyout = h('div', { class: 'lucid-ap-fly', hidden: true });
   let view: View = 'main';
+  let fly: Fly | null = null;
   let onHide: (() => void) | undefined;
   let draftFrom = 'default'; // the theme a customisation started from (Discard goes back to it)
 
-  const close = () => { panel.hidden = true; view = 'main'; onHide?.(); };
+  const close = () => { panel.hidden = true; view = 'main'; closeFly(false); onHide?.(); };
 
-  const go = (v: View) => { view = v; refresh(true); };
+  const go = (v: View) => { view = v; closeFly(false); refresh(true); };
+
+  // A click outside the list and its row closes it.
+  const outside = (e: Event) => {
+    const el = e.composedPath()[0] as Element;
+    if (!fly || flyout.contains(el) || el.closest?.(`[data-k="${fly}"]`)) return;
+    closeFly(false);
+  };
+  // From the keyboard, focus moves into the list; with the mouse it stays put.
+  const openFly = (f: Fly, keyboard: boolean) => {
+    if (!fly) panel.getRootNode().addEventListener('pointerdown', outside, true);
+    fly = f;
+    refresh();
+    if (keyboard) flyout.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
+  };
+  const closeFly = (focusRow = true) => {
+    if (!fly) return;
+    const was = fly;
+    fly = null;
+    panel.getRootNode().removeEventListener('pointerdown', outside, true);
+    flyout.hidden = true;
+    flyout.replaceChildren();
+    panel.querySelectorAll('.lucid-ap-row.open').forEach((r) => { r.classList.remove('open'); r.setAttribute('aria-expanded', 'false'); });
+    if (focusRow) panel.querySelector<HTMLElement>(`[data-k="${was}"]`)?.focus({ preventScroll: true });
+  };
+  panel.addEventListener('scroll', () => placeFly());
+  flyout.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const all = [...flyout.querySelectorAll<HTMLElement>('button')];
+      const i = all.indexOf((flyout.getRootNode() as ShadowRoot).activeElement as HTMLElement);
+      all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus();
+    }
+  });
+
+  // Beside the panel, level with its row; over the panel when there's no room beside it.
+  function placeFly(): void {
+    if (!fly || panel.hidden) return;
+    const row = panel.querySelector<HTMLElement>(`[data-k="${fly}"]`);
+    if (!row) return;
+    const rr = row.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+    const w = flyout.offsetWidth, hgt = flyout.offsetHeight;
+    let left = pr.left - w - 6, top = rr.top - 6;
+    if (left < 8) { left = Math.max(8, pr.right - w - 12); top = rr.bottom + 2; }
+    top = Math.max(8, Math.min(top, window.innerHeight - hgt - 8));
+    flyout.style.left = `${Math.round(left)}px`;
+    flyout.style.top = `${Math.round(top)}px`;
+  }
 
   // Rebuilds the panel, keeping keyboard focus on the same control.
   const refresh = (focusFirst = false) => {
     const root = panel.getRootNode() as ShadowRoot | Document;
     const was = (root.activeElement as HTMLElement | null)?.dataset?.k;
-    panel.replaceChildren(...(view === 'main' ? mainView() : view === 'colors' ? colorsView() : view === 'more' ? moreView() : choiceView(view)));
-    const target = (was && !focusFirst ? panel.querySelector<HTMLElement>(`[data-k="${CSS.escape(was)}"]`) : null)
+    panel.replaceChildren(...(view === 'main' ? mainView() : view === 'colors' ? colorsView() : moreView()));
+    if (fly && view === 'main' && !panel.hidden) {
+      flyout.replaceChildren(...flyView(fly));
+      flyout.hidden = false;
+      placeFly();
+    } else if (fly) closeFly(false);
+    const find = (k: string) => panel.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`) ?? flyout.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`);
+    const target = (was && !focusFirst ? find(was) : null)
       ?? (focusFirst ? panel.querySelector<HTMLElement>('[data-k="back"], [data-k="close"]') : null);
     target?.focus({ preventScroll: true });
     if (focusFirst) panel.scrollTop = 0;
@@ -125,13 +182,19 @@ export function buildControls(
     }, dot, h('span', { class: 'lucid-sw-name' }, name));
   }
 
-  function row(k: string, icon: string, label: string, value: string, onclick: () => void): HTMLElement {
-    const b = h('button', { type: 'button', class: 'lucid-ap-row', 'data-k': k, onclick },
+  function row(k: string, icon: string, label: string, value: string, onclick: (e: Event) => void, menu = false): HTMLElement {
+    const open = menu && fly === k;
+    const b = h('button', { type: 'button', class: `lucid-ap-row${open ? ' open' : ''}`, 'data-k': k, onclick, ...(menu ? { 'aria-haspopup': 'true', 'aria-expanded': String(open) } : {}) },
       h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' }), h('span', { class: 'lucid-ap-label' }, label),
       h('span', { class: 'lucid-ap-value' }, value), h('span', { class: 'lucid-ap-chev', 'aria-hidden': 'true' }));
     (b.firstChild as HTMLElement).innerHTML = icon;
     (b.lastChild as HTMLElement).innerHTML = ICONS.chevronRight;
     return b;
+  }
+
+  function toggleFly(f: Fly, e?: Event): void {
+    if (fly === f) closeFly();
+    else openFly(f, !e || (e as MouseEvent).detail === 0);
   }
 
   function mainView(): Node[] {
@@ -156,40 +219,42 @@ export function buildControls(
         h('h3', { id: 'lucid-ap-type' }, 'Typography'),
         h('div', { class: 'lucid-ap-row lucid-ap-size' },
           sizeIcon, h('span', { class: 'lucid-ap-label', id: 'lucid-size-label' }, 'Text size'),
-          h('div', { class: 'lucid-stepper', role: 'group', 'aria-labelledby': 'lucid-size-label' },
-            minus, h('output', { class: 'lucid-size-out', 'aria-live': 'polite' }, `${pct()}%`), plus),
+          h('div', { class: 'lucid-stepper', role: 'group', 'aria-label': `Text size ${pct()}%`, title: `${pct()}%` }, minus, plus),
           h('button', { type: 'button', class: 'lucid-reset', 'data-k': 'size-reset', disabled: t.fontSize === BASE_SIZE, onclick: () => setTypo({ fontSize: BASE_SIZE }) }, 'Reset'),
         ),
-        row('font', ICONS.fontBox, 'Font', FONTS.find(([f]) => f === t.font)?.[1] ?? 'Serif', () => go('font')),
-        row('lineHeight', ICONS.lineHeight, 'Line height', nameOf(LINE_HEIGHTS, t.lineHeight), () => go('lineHeight')),
-        row('letterSpacing', ICONS.letterSpacing, 'Letter spacing', nameOf(LETTER_SPACINGS, t.letterSpacing), () => go('letterSpacing')),
+        row('font', ICONS.fontBox, 'Font', FONTS.find(([f]) => f === t.font)?.[1] ?? 'Serif', (e) => toggleFly('font', e), true),
+        row('lineHeight', ICONS.lineHeight, 'Line height', nameOf(LINE_HEIGHTS, t.lineHeight), (e) => toggleFly('lineHeight', e), true),
+        row('letterSpacing', ICONS.letterSpacing, 'Letter spacing', nameOf(LETTER_SPACINGS, t.letterSpacing), (e) => toggleFly('letterSpacing', e), true),
         row('more', ICONS.text, 'More text options', '', () => go('more')),
       ),
     ];
   }
 
-  // Font, Line height, Letter spacing: a short list, each shown as it looks.
-  function choiceView(v: 'font' | 'lineHeight' | 'letterSpacing'): Node[] {
+  // Font, Line height, Letter spacing: names (fonts in their own face) and icons, a tick on the one in use.
+  function flyView(f: Fly): Node[] {
     const t = state.typography;
-    const item = (k: string, label: string, on: boolean, pick: () => void, preview?: HTMLElement, style?: string) => {
-      const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), class: `lucid-ap-choice${on ? ' on' : ''}`, 'data-k': k, 'data-choice': k, onclick: pick },
-        h('span', { class: 'lucid-ap-choice-label', ...(style ? { style } : {}) }, label), ...(preview ? [preview] : []), h('span', { class: 'lucid-ap-tick', 'aria-hidden': 'true' }));
-      if (on) (b.lastChild as HTMLElement).innerHTML = ICONS.check;
-      return b;
+    const item = (k: string, label: string, on: boolean, pick: () => void, icon?: string, style?: string) => {
+      const tick = h('span', { class: 'lucid-ap-tick', 'aria-hidden': 'true' });
+      if (on) tick.innerHTML = ICONS.check;
+      const ic = icon ? [h('span', { class: 'lucid-ap-fly-icon', 'aria-hidden': 'true' })] : [];
+      if (icon) ic[0].innerHTML = icon;
+      return h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), class: `lucid-ap-choice${on ? ' on' : ''}`, 'data-k': k, 'data-choice': k, onclick: pick },
+        tick, ...ic, h('span', { class: 'lucid-ap-choice-label', ...(style ? { style } : {}) }, label));
     };
-    const lines = (style: string) => h('span', { class: 'lucid-ap-preview', style, 'aria-hidden': 'true' }, 'Reading on the web, line after line, made calm.');
+    const LH_ICONS = [ICONS.lh1, ICONS.lh2, ICONS.lh3];
+    const LS_ICONS = [ICONS.ls1, ICONS.ls2, ICONS.ls3];
     let title = '', items: HTMLElement[] = [];
-    if (v === 'font') {
+    if (f === 'font') {
       title = 'Font';
-      items = FONTS.map(([f, label]) => item(`font-${f}`, label, t.font === f, () => setTypo({ font: f as FontFamily }), undefined, `font-family: ${FONT_STACKS[f]}`));
-    } else if (v === 'lineHeight') {
+      items = FONTS.map(([id, label]) => item(`font-${id}`, label, t.font === id, () => setTypo({ font: id as FontFamily }), undefined, `font-family: ${FONT_STACKS[id]}`));
+    } else if (f === 'lineHeight') {
       title = 'Line height';
-      items = LINE_HEIGHTS.map(([label, x]) => item(`lh-${x}`, label, Math.abs(t.lineHeight - x) < 0.005, () => setTypo({ lineHeight: x }), lines(`line-height: ${x}`)));
+      items = LINE_HEIGHTS.map(([label, x], i) => item(`lh-${x}`, label, Math.abs(t.lineHeight - x) < 0.005, () => setTypo({ lineHeight: x }), LH_ICONS[i]));
     } else {
       title = 'Letter spacing';
-      items = LETTER_SPACINGS.map(([label, x]) => item(`ls-${x}`, label, Math.abs(t.letterSpacing - x) < 0.005, () => setTypo({ letterSpacing: x }), lines(`letter-spacing: ${x}em`)));
+      items = LETTER_SPACINGS.map(([label, x], i) => item(`ls-${x}`, label, Math.abs(t.letterSpacing - x) < 0.005, () => setTypo({ letterSpacing: x }), LS_ICONS[i]));
     }
-    return [head(title, null, true), h('div', { class: 'lucid-ap-choices', role: 'radiogroup', 'aria-label': title }, ...items)];
+    return [h('div', { class: 'lucid-ap-choices', role: 'radiogroup', 'aria-label': title }, ...items)];
   }
 
   // Less-used text settings: line length, word and paragraph spacing, word anchors.
@@ -317,10 +382,15 @@ export function buildControls(
   refresh();
   return {
     panel,
-    refresh: () => { if (!panel.hidden || view === 'main') refresh(); },
+    flyout,
+    refresh: () => { if (!panel.hidden || view === 'main') refresh(); else closeFly(false); },
     setOnHide: (fn: () => void) => { onHide = () => { view = 'main'; fn(); }; },
     // Esc: from a list back to the main view (true), or nothing to step back from (false).
-    back: () => { if (panel.hidden || view === 'main') { view = 'main'; return false; } go('main'); return true; },
+    back: () => {
+      if (fly && !panel.hidden) { closeFly(); return true; }
+      if (panel.hidden || view === 'main') { view = 'main'; closeFly(false); return false; }
+      go('main'); return true;
+    },
     persist,
   };
 }

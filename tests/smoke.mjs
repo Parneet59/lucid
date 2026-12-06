@@ -125,7 +125,7 @@ try {
 
   // The Appearance panel: Color theme and Typography, nothing else.
   const ap = (fn, arg) => shadow(fn, arg);
-  const apClick = (sel) => ap((sel) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-appearance ${sel}`).click(), sel);
+  const apClick = (sel) => ap((sel) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-appearance ${sel}, .lucid-ap-fly ${sel}`).click(), sel);
   const apState = () => ap(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const p = root.querySelector('.lucid-appearance');
@@ -136,7 +136,7 @@ try {
       themes: [...p.querySelectorAll('[data-theme-choice]')].map((b) => b.querySelector('.lucid-sw-name').textContent),
       active: p.querySelector('[data-theme-choice][aria-checked="true"]')?.dataset.themeChoice ?? null,
       rows: [...p.querySelectorAll('.lucid-ap-row')].map((r) => `${r.querySelector('.lucid-ap-label')?.textContent}${r.querySelector('.lucid-ap-value')?.textContent ? '=' + r.querySelector('.lucid-ap-value').textContent : ''}`),
-      size: p.querySelector('.lucid-size-out')?.textContent, presets: p.querySelectorAll('[data-preset-choice]').length, save: !!p.querySelector('[data-act="save-prefs"]'),
+      size: p.querySelector('.lucid-stepper')?.title, sizeShown: !!p.querySelector('output'), presets: p.querySelectorAll('[data-preset-choice]').length, save: !!p.querySelector('[data-act="save-prefs"]'),
       style: sc.getAttribute('style'), theme: sc.dataset.theme, tone: sc.dataset.tone, bg: getComputedStyle(sc).backgroundColor,
     };
   });
@@ -150,7 +150,7 @@ try {
   let s0 = await apState();
   check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Color theme|Typography'
     && s0.themes.join('|') === 'Default|Light|Dark|Yellow|Blue|High contrast|Low contrast light|Low contrast dark|Sepia' && s0.active === 'default'
-    && s0.rows.join('|') === 'Customize colours|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard|More text options' && s0.size === '100%' && !s0.presets && !s0.save,
+    && s0.rows.join('|') === 'Customize colours|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard|More text options' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
     `the sun opens Appearance: nine colour themes (Default on), Customize colours, then text size, font, line height and letter spacing (${JSON.stringify(s0)})`);
   await page.screenshot({ path: 'test-results/appearance.png' });
   // A theme changes colours only.
@@ -185,29 +185,38 @@ try {
   check(s2.size === '120%' && s2.style.includes('--lucid-size: 24px') && s3.size === '100%' && s3.style.includes('--lucid-size: 20px') && keptSize === 22 && (await apState()).theme === 'sepia',
     `text size steps 10% at a time, Reset goes back to 100%, it's kept, and the theme doesn't move (${s2.size}, ${s3.size}, saved ${keptSize}px)`);
   await apClick('[data-k="font"]');
-  const fonts = await ap(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-appearance [data-choice^="font-"]')].map((b) => b.textContent));
+  const flyInfo = () => ap(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const f = root.querySelector('.lucid-ap-fly'), p = root.querySelector('.lucid-appearance');
+    const fr = f.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    const row = p.querySelector('.lucid-ap-row.open');
+    return { open: !f.hidden, beside: fr.right <= pr.left + 1, level: row ? fr.top <= row.getBoundingClientRect().top + 12 && fr.bottom >= row.getBoundingClientRect().bottom - 12 : false, panelMain: !!p.querySelector('[data-theme-choice]'),
+      items: [...f.querySelectorAll('button')].map((b) => b.textContent.trim() + (b.getAttribute('aria-checked') === 'true' ? '*' : '')), icons: f.querySelectorAll('.lucid-ap-fly-icon svg').length, row: row?.dataset.k };
+  });
+  const fontFly = await flyInfo();
   await apClick('[data-choice="font-hyperlegible"]');
-  await apClick('[data-k="back"]');
   await apClick('[data-k="lineHeight"]');
+  const lhFly = await flyInfo();
   await apClick('[data-choice="lh-1.9"]');
-  await apClick('[data-k="back"]');
   await apClick('[data-k="letterSpacing"]');
+  const lsFly = await flyInfo();
   await apClick('[data-choice="ls-0.05"]');
   await page.screenshot({ path: 'test-results/appearance-spacing.png' });
-  await apClick('[data-k="back"]');
   const s4 = await apState();
-  check(fonts.join('|') === 'Sans-serif|Serif|Atkinson Hyperlegible|OpenDyslexic|Verdana|Book|Monospace'
-    && s4.rows.join('|') === 'Customize colours|Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide|More text options'
+  check(fontFly.open && fontFly.beside && fontFly.level && fontFly.panelMain && fontFly.row === 'font' && fontFly.items.join('|') === 'Sans-serif|Serif*|Atkinson Hyperlegible|OpenDyslexic|Verdana|Book|Monospace',
+    `Font opens a list beside the panel, level with its row; the panel stays as it is (${JSON.stringify(fontFly)})`);
+  check(lhFly.beside && lhFly.items.join('|') === 'Standard*|Loose|Very loose' && lhFly.icons === 3 && lsFly.items.join('|') === 'Standard*|Wide|Very wide' && lsFly.icons === 3 && lsFly.row === 'letterSpacing',
+    `line height and letter spacing: names and icons only, a tick on the one in use (${JSON.stringify({ lh: lhFly.items, ls: lsFly.items })})`);
+  check(s4.rows.join('|') === 'Customize colours|Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide|More text options'
     && /Hyperlegible/.test(s4.style) && s4.style.includes('--lucid-lh: 1.9') && s4.style.includes('--lucid-ls: 0.05em'),
-    `font, line height and letter spacing each open a short list and apply at once (${JSON.stringify(s4.rows)})`);
+    `font, line height and letter spacing apply at once (${JSON.stringify(s4.rows)})`);
   // Keyboard: Esc steps back from a list, then closes.
-  await apClick('[data-k="font"]');
-  await ap(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-k="back"]').focus());
+  await apClick('[data-k="lineHeight"]');
   await page.keyboard.press('Escape');
-  const escBack = await apState();
+  const escBack = { ...(await apState()), fly: (await flyInfo()).open };
   await page.keyboard.press('Escape');
   const escClosed = await apState();
-  check(escBack.open && escBack.title === 'Appearance' && !escClosed.open && !!(await page.$('#lucid-reader-host')), 'Esc steps back from a list, then closes the panel (reading view stays)');
+  check(escBack.open && !escBack.fly && escBack.title === 'Appearance' && !escClosed.open && !!(await page.$('#lucid-reader-host')), `Esc closes the list, then the panel (reading view stays) (${JSON.stringify({ fly: escBack.fly })})`);
   await dockClick('aa');
   await page.waitForTimeout(100);
   // Customize colours: live, checked for contrast; built-in themes never change.
@@ -2455,9 +2464,11 @@ try {
     await pc.waitForTimeout(200);
     const after = await rp(() => {
       const root = document.getElementById('lucid-reader-host').shadowRoot;
-      return { size: getComputedStyle(root.querySelector('.lucid-body p')).fontSize, theme: root.querySelector('.lucid-scroller').dataset.theme, header: getComputedStyle(document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock')).backgroundColor };
+      const dr = document.getElementById('lucid-dock-host').shadowRoot;
+      return { size: getComputedStyle(root.querySelector('.lucid-body p')).fontSize, theme: root.querySelector('.lucid-scroller').dataset.theme, header: getComputedStyle(dr.querySelector('.dock')).backgroundColor,
+        gear: getComputedStyle(dr.querySelector('[data-dock="settings"]')).backgroundColor, gearFg: getComputedStyle(dr.querySelector('[data-dock="settings"]')).color };
     });
-    check(parseFloat(after.size) > parseFloat(size0) && after.theme === 'dark' && after.header === 'rgb(24, 25, 27)', `size and theme change live, and the header follows the theme (${size0} -> ${JSON.stringify(after)})`);
+    check(parseFloat(after.size) > parseFloat(size0) && after.theme === 'dark' && after.header === 'rgb(24, 25, 27)' && after.gear === 'rgb(255, 255, 255)' && after.gearFg === 'rgb(31, 35, 40)', `size and theme change live; the header bar matches the page but its tools keep their own colours (${size0} -> ${JSON.stringify(after)})`);
     await pc.screenshot({ path: 'test-results/reader-header-night.png' });
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-theme-choice="default"]').click());
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-k="size-reset"]').click());

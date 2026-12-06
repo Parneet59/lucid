@@ -85,7 +85,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   map = new ArticleMap(scroller, body, article.title);
   map.setMinutes(Number(articleEl.querySelector<HTMLElement>('.lucid-time')?.dataset.minutes) || 0);
   // The dock replaces the old top bar; only the Aa panel from controls is used.
-  const { panel, refresh, setOnHide, back, persist } = buildControls(state, (t) => { applyStyle(scroller, body, t); uiChanged(); }, {
+  const { panel, flyout, refresh, setOnHide, back, persist } = buildControls(state, (t) => { applyStyle(scroller, body, t); uiChanged(); }, {
     get: () => appearance,
     set: (a) => {
       appearance = a;
@@ -102,7 +102,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   panelEl = panel;
 
   // A main landmark for screen readers, holding the article.
-  scroller.append(map.progress, panel, h('main', { class: 'lucid-main' }, articleEl));
+  scroller.append(map.progress, panel, flyout, h('main', { class: 'lucid-main' }, articleEl));
   root.appendChild(scroller);
   applyStyle(scroller, body, state.typography);
   // Another tab (or Settings) changed the colours.
@@ -433,7 +433,7 @@ export function currentAppearance(): Appearance { return appearance; }
 
 // The window changed size: the open Appearance panel stays beside its button, on screen.
 function onWinResize(): void {
-  if (panelEl && !panelEl.hidden) placeTypography(panelEl);
+  if (panelEl && !panelEl.hidden) { placeTypography(panelEl); refreshControls?.(); }
 }
 
 function onPageHide(): void {

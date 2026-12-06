@@ -54,7 +54,9 @@ const CSS = `
   left: 0 !important; right: 0 !important; top: 0 !important; bottom: auto !important; height: ${HEADER}px;
   padding: 0 16px; gap: 8px; align-items: center; justify-content: flex-end; border-radius: 0;
   border: 0; box-shadow: none; transform: none !important;
-  --hover: color-mix(in srgb, var(--fg) 8%, transparent);
+  /* The tools keep Lucid's own colours whatever the reading theme; only the bar behind them matches the page. */
+  --fg: #1f2328; --border: rgba(15,23,42,.12); --ring: rgba(15,23,42,.28); --accent: #4f46e5; --accent-soft: #e9e8fc;
+  --hover: #f1f1f4; --btn-bg: #ffffff;
   background: var(--bar-bg, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .dock.rail::after {
@@ -65,19 +67,20 @@ const CSS = `
 .dock.rail .dot { display: none; }
 .dock.rail .items { gap: 8px; overflow: visible; align-items: center; }
 .dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
-.dock.rail .items button { border-radius: 10px; border: 1px solid var(--border); color: var(--fg); }
+.dock.rail .items button { border-radius: 10px; border: 1px solid var(--border); color: var(--fg); background: var(--btn-bg); }
 .dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--hover); border-color: var(--ring, var(--border)); }
 .dock.rail .items button.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.dock.rail .items button.on:hover { background: #dedcfb; }
 .dock.rail .items button svg { width: 18px; height: 18px; }
 .dock.rail .sep { display: none; }
 .dock.rail .tool > button.more { width: 14px; height: 14px; right: -4px; bottom: -4px; border: 1px solid var(--border); border-radius: 50%; background: var(--bar-bg, var(--surface)); color: var(--fg); box-shadow: none; }
 .dock.rail .tool > button.more:hover, .dock.rail .tool > button.more.open { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #fff); }
 .dock.rail .tool > button.more svg { width: 9px; height: 9px; }
-.dock.rail .items button.close { border-color: transparent; margin-left: 2px; color: var(--fg); }
+.dock.rail .items button.close { border-color: var(--border); margin-left: 2px; color: var(--fg); }
 /* Read aloud as one pill: play/pause, previous, next, speed. */
 .dock.rail .player { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
-.dock.rail .player button { width: 30px; height: 30px; border: 0; border-radius: 999px; color: var(--accent); }
-.dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: var(--hover); border-color: transparent; }
+.dock.rail .player button { width: 30px; height: 30px; border: 0; border-radius: 999px; color: var(--accent); background: transparent; }
+.dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: rgba(79,70,229,.12); border-color: transparent; }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
 .dock.rail .player button svg { width: 19px; height: 19px; }
 .dock.rail .player button.rate { width: auto; min-width: 46px; padding: 0 6px; font: 650 12.5px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -1023,14 +1026,7 @@ function placeRail(W: number, _H: number): void {
   void W;
   watchReaderScroll();
   const c = readerPalette();
-  if (c) {
-    dock.style.setProperty('--bar-bg', c.bg);
-    dock.style.setProperty('--fg', c.fg);
-    dock.style.setProperty('--border', c.line);
-    dock.style.setProperty('--ring', c.ring);
-    dock.style.setProperty('--accent', c.accent);
-    dock.style.setProperty('--accent-soft', c.accentSoft);
-  }
+  if (c) dock.style.setProperty('--bar-bg', c.bg); // the bar matches the page; the tools keep their own look
   if (!msg.hidden) placeBeside(msg, anchorEl());
   if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, anchorEl());
 }
