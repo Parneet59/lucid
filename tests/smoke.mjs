@@ -1464,7 +1464,7 @@ try {
   check(b2 && Math.abs(b2.top - 310) <= 2 && b2.height === 100 && b2.dim, `fixed guide stays put at its position; Focus guide dims the rest (${JSON.stringify(b2)})`);
   await send({ type: 'lucid:open' });
   const order = await page.evaluate(() => [...document.documentElement.children].map((e) => e.id).filter(Boolean).join(','));
-  check(/lucid-reader-host,lucid-dock-host,lucid-ruler-host$/.test(order), `dock sits above reading view, ruler above both (${order})`);
+  check(/lucid-reader-host,lucid-dock-host,lucid-ruler-host,lucid-guide-off-host$/.test(order), `dock sits above reading view, ruler and its off button above both (${order})`);
   const panelRuler = await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const btn = document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]');
@@ -1669,7 +1669,7 @@ try {
     const m = r.querySelector('.menu');
     return { on: r.querySelector('[data-dock="ruler"]').classList.contains('on'), open: !m.hidden && m.classList.contains('guide'), top: Math.round(m.getBoundingClientRect().top),
       title: m.querySelector('.g-head strong')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent), styles: [...m.querySelectorAll('.seg button')].map((b) => b.textContent),
-      order: [...document.documentElement.children].map((e) => e.id).filter(Boolean).join(',') };
+      order: [...document.documentElement.children].map((e) => e.id).filter((id) => id && id !== 'lucid-guide-off-host').join(',') };
   });
   const gd1 = await gp();
   const gd2 = await gp();
@@ -1677,15 +1677,27 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
   const gd3 = { ...(await gp()), reader: !!(await page.$('#lucid-reader-host')) };
+  const offBtn = () => page.evaluate(() => { const b = document.getElementById('lucid-guide-off-host')?.shadowRoot.querySelector('button'); if (!b) return null; const r = b.getBoundingClientRect(); return { label: b.getAttribute('aria-label'), text: b.textContent, l: Math.round(r.left), t: Math.round(r.top) }; });
+  const off1 = await offBtn();
   await dockClick('ruler');
   await page.waitForTimeout(200);
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu input[type=checkbox]').click());
   await page.waitForTimeout(200);
-  const gd4 = { ...(await gp()), ruler: !!(await page.$('#lucid-ruler-host')) };
+  const gd4 = { ...(await gp()), ruler: !!(await page.$('#lucid-ruler-host')), off: await offBtn() };
   await dockClick('ruler');
   await page.waitForTimeout(150);
+  // The top-left button turns the guide off without opening anything.
+  await dockClick('ruler');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  await page.evaluate(() => document.getElementById('lucid-guide-off-host').shadowRoot.querySelector('button').click());
+  await page.waitForTimeout(200);
+  const off2 = { ruler: !!(await page.$('#lucid-ruler-host')), btn: await offBtn(), reader: !!(await page.$('#lucid-reader-host')), on: await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').classList.contains('on')) };
+  check(off1 && off1.label === 'Turn off reading guide' && off1.text === 'Turn off reading guide' && off1.l <= 16 && off1.t <= 12 && !gd4.off && off2.reader && !off2.ruler && !off2.btn && !off2.on,
+    `while the guide is on, a top-left button turns it off (${JSON.stringify({ off1, off2 })})`);
   check(appear.open && appear.top >= 52 && appear.on, `Appearance opens under the header and shows as on (${JSON.stringify(appear)})`);
-  check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.filter((r) => r !== 'Position').join('|') === 'Reading guide|Follows cursor|Color|Height|Opacity' && !gd1.styles.length && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),
+  check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.filter((r) => r !== 'Position' && r !== 'Color').join('|') === 'Reading guide|Follows cursor|Dim everything else|Height|Opacity' && !gd1.styles.length && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),
     `the Reading guide button turns the guide on and opens its settings under the header, above the guide (${JSON.stringify(gd1)})`);
   check(!(await page.evaluate(() => !!document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .guide-more, .menu .preview'))), `every option is upfront: no preview, no More options (${gd2.rows.join(', ')})`);
   check(!gd3.open && gd3.reader && /lucid-dock-host,lucid-ruler-host$/.test(gd3.order), `Esc closes the guide's panel, not reading view, and the guide goes back on top (${JSON.stringify(gd3)})`);
@@ -2457,9 +2469,9 @@ try {
         styles: [...m.querySelectorAll('.seg button')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')), more: m.querySelector('.guide-more')?.textContent };
     });
     const mini1 = await miniRows();
-    const noneOn = await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .sw[data-color="none"]')?.classList.contains('on'));
-    check(mini1.shown && mini1.title === 'Reading guide' && mini1.rows.join(',') === 'On this page,Follows cursor,Color,Height,Opacity' && !mini1.styles.length && !mini1.more && noneOn,
-      `the Reading guide panel shows every option upfront; an old dimmed guide shows as colour None (dim the rest) (${JSON.stringify(mini1)})`);
+    const dimOn = await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu input[aria-label="Dim everything else"]')?.checked);
+    check(mini1.shown && mini1.title === 'Reading guide' && mini1.rows.join(',') === 'On this page,Follows cursor,Dim everything else,Height,Opacity' && !mini1.styles.length && !mini1.more && dimOn,
+      `the Reading guide panel shows every option upfront; an old dimmed guide shows with Dim everything else on, no colour row (${JSON.stringify(mini1)})`);
     const menuEval = (fn, arg) => dockEval(fn, arg);
     const slide = (label, v) => menuEval(([label, v]) => {
       const i = document.getElementById('lucid-dock-host').shadowRoot.querySelector(`.menu input[aria-label="${label}"]`);
@@ -2485,6 +2497,8 @@ try {
     const ruler = await savedRuler();
     const posRow = (await miniRows()).rows.includes('Position');
     check(ruler.mode === 'fixed' && ruler.height === 96 && posRow, `follows cursor off adds Position; height changes (${JSON.stringify(ruler)})`);
+    await toggle('Dim everything else');
+    await pc.waitForTimeout(300);
     const rulerMore = await miniRows();
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .swatches .sw[data-color="pink"]').click());
     await pc.waitForTimeout(300);
@@ -2492,7 +2506,7 @@ try {
     await pc.waitForTimeout(300);
     const r2 = await savedRuler();
     const b2 = await bandNow();
-    check(r2.style === 'ruler' && r2.color === 'pink' && r2.opacity === 30 && /255, 150, 200, 0\.3/.test(b2?.bg ?? '') && !b2.dim && rulerMore.rows.includes('Opacity'),
+    check(r2.style === 'ruler' && r2.color === 'pink' && r2.opacity === 30 && /255, 150, 200, 0\.3/.test(b2?.bg ?? '') && !b2.dim && rulerMore.rows.includes('Color') && rulerMore.rows.includes('Opacity'),
       `picking a colour makes a tinted band; Opacity sets its strength (${r2.color}, ${r2.opacity}%, ${b2?.bg})`);
     await pc.screenshot({ path: 'test-results/reading-guide.png' });
     await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler = { ...settings.ruler, style: 'ruler', mode: 'follow', opacity: 55, color: 'yellow' }; await chrome.storage.local.set({ settings }); });

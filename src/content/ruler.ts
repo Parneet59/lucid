@@ -1,4 +1,5 @@
 import { uiChanged } from './events';
+import { ICONS } from './icons';
 import { MOTION_CSS, reducedMotion, watchMotion } from './motion';
 import { DEFAULT_RULER, isTint, loadSettings, onSettingsChanged, tintRgb, type RulerSettings } from '../shared/settings';
 
@@ -8,6 +9,9 @@ import { DEFAULT_RULER, isTint, loadSettings, onSettingsChanged, tintRgb, type R
 // view) and ignores the mouse, so it never gets in the way of clicks or selection.
 
 let host: HTMLElement | null = null;
+// A small "Turn off reading guide" button, top left, in its own host: the
+// guide's host ignores the mouse and blends with the page.
+let offHost: HTMLElement | null = null;
 let band: HTMLElement | null = null;
 let opts: RulerSettings = DEFAULT_RULER;
 let mouseY = window.innerHeight * 0.4;
@@ -50,6 +54,8 @@ export async function setRuler(on: boolean): Promise<void> {
   if (!on) {
     host?.remove();
     host = null;
+    offHost?.remove();
+    offHost = null;
     band = null;
     cancelAnimationFrame(raf);
     raf = 0;
@@ -73,6 +79,7 @@ export async function setRuler(on: boolean): Promise<void> {
   root.append(band);
   // Last in <html> so it stacks above the reading view (same z-index).
   document.documentElement.appendChild(host);
+  mountOffButton();
   window.addEventListener('mousemove', onMove, { capture: true, passive: true });
   window.addEventListener('resize', place);
   if (!listening) {
@@ -86,6 +93,41 @@ export async function setRuler(on: boolean): Promise<void> {
 // The reading view is appended after the ruler; keep the ruler on top.
 export function raiseRuler(): void {
   if (host) document.documentElement.appendChild(host);
+  if (offHost) document.documentElement.appendChild(offHost);
+}
+
+const OFF_CSS = `
+:host { all: initial; }
+button {
+  all: unset; box-sizing: border-box; position: fixed; top: 8px; left: 12px; height: 36px; padding: 0 14px 0 10px;
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; cursor: pointer;
+  background: #ffffff; color: #1f2328; border: 1px solid rgba(15,23,42,.12);
+  box-shadow: 0 4px 14px rgba(15,23,42,.12); font: 500 13px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+button:hover { background: #f4f4f6; }
+button:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+svg { width: 16px; height: 16px; flex: none; }
+svg.g { display: none; }
+/* Narrow windows: just the guide's icon, shown as on (beside the header's own × it must not read as Close). */
+@media (max-width: 640px) {
+  button { width: 36px; padding: 0; justify-content: center; background: #eef0ff; color: #4f46e5; border-color: rgba(79,70,229,.35); }
+  .t, svg.x { display: none; } svg.g { display: block; width: 18px; height: 18px; }
+}
+`;
+
+function mountOffButton(): void {
+  offHost = document.createElement('div');
+  offHost.id = 'lucid-guide-off-host';
+  offHost.style.cssText = 'all: initial; position: fixed; top: 0; left: 0; z-index: 2147483647;';
+  const root = offHost.attachShadow({ mode: 'open' });
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.title = 'Turn off reading guide';
+  b.setAttribute('aria-label', 'Turn off reading guide');
+  b.innerHTML = `${ICONS.close.replace('<svg', '<svg class="x"')}${ICONS.lineGuide.replace('<svg', '<svg class="g"')}<span class="t">Turn off reading guide</span>`;
+  b.addEventListener('click', () => void setRuler(false));
+  root.append(Object.assign(document.createElement('style'), { textContent: OFF_CSS }), b);
+  document.documentElement.appendChild(offHost);
 }
 
 const follows = () => opts.mode === 'follow';

@@ -5,7 +5,7 @@ import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
 import { applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
-import { isRulerOn, setRuler } from './ruler';
+import { isRulerOn, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
 import { COMFY_LINE, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
@@ -397,7 +397,7 @@ async function build(asRail: boolean): Promise<void> {
   wired = true;
 
   // The rail follows the text column (side panel, width changes).
-  onUiChange(() => { if (isUp()) { render(); if (rail) { place(); window.setTimeout(place, 260); } } });
+  onUiChange(() => { if (isUp()) { render(); if (menu && !menu.hidden && miniFor === 'ruler') renderRulerMini(); if (rail) { place(); window.setTimeout(place, 260); } } });
   onSettingsChanged((s) => { settings = s; if (isUp()) render(); });
   chrome.storage.onChanged.addListener((changes, area) => {
     const v = changes[KEY]?.newValue as DockPos | undefined;
@@ -453,6 +453,9 @@ function removeHost(): void {
 // The reading view and reading guide are appended later; keep the dock on top.
 export function raiseDock(): void {
   if (host && host.isConnected) document.documentElement.appendChild(host);
+  // The guide's "Turn off" button stays reachable above the header bar.
+  const off = document.getElementById('lucid-guide-off-host');
+  if (off) document.documentElement.appendChild(off);
 }
 
 const onResize = () => { if (rail) render(); place(); };
@@ -748,8 +751,7 @@ async function openGuidePanel(): Promise<void> {
 
 // The guide goes back on top of everything once its panel closes.
 function lowerDockUnderGuide(): void {
-  const g = document.getElementById('lucid-ruler-host');
-  if (g) document.documentElement.appendChild(g);
+  raiseRuler();
 }
 
 function guideAnchor(): HTMLElement {
@@ -778,10 +780,10 @@ function renderRulerMini(): void {
     input.addEventListener('input', () => { out.textContent = `${input.value}${unit}`; apply(Number(input.value)); });
     return [input, out];
   };
-  // Everything upfront: the guide itself is the preview. Colour "None" is the
-  // Focus guide (no tint, the rest of the page dimmed); Opacity then sets the dimming.
+  // Everything upfront: the guide itself is the preview. "Dim everything else"
+  // is the Focus guide (a clear band, the rest of the page dimmed): it has no
+  // colour, and Opacity then sets how dark the dimming is.
   const focus = r.style === 'focus';
-  const colorValue: string = focus ? 'none' : r.color;
   const close = h('button', { type: 'button', class: 'g-close', 'aria-label': 'Close', title: 'Close (Esc)' }, '×');
   close.addEventListener('click', () => { closeMenu(); render(); });
   const icon = h('span', { class: 'g-icon', 'aria-hidden': 'true' });
@@ -794,7 +796,8 @@ function renderRulerMini(): void {
     row(rail ? 'Reading guide' : 'On this page', switchInput('Reading guide on', isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); }))),
     row('Follows cursor', switchInput('Follows cursor', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true))),
     ...(r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
-    row('Color', swatches<string>('Guide color', colorValue, (color) => void set(color === 'none' ? { style: 'focus' } : { style: 'ruler', color: color as RulerSettings['color'] }, true), true)),
+    row('Dim everything else', switchInput('Dim everything else', focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true))),
+    ...(focus ? [] : [row('Color', swatches<string>('Guide color', r.color, (color) => void set({ color: color as RulerSettings['color'] }, true)))]),
     row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
     focus
       ? row('Opacity', ...range('Dimming opacity', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness })))
