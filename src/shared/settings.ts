@@ -91,13 +91,15 @@ export function normalizeRuler(r: OldRuler | undefined): RulerSettings {
   };
 }
 
+export type MotionChoice = 'system' | 'reduce' | 'full';
+
 export interface Settings {
   presets: Preset[];
   defaultPresetId: string;
   siteRules: Record<string, SiteRule>; // keyed by hostname
   ruler: RulerSettings;
   dock: DockTools;
-  reduceMotion: boolean;  // on: no animations anywhere (off: follow the system setting)
+  motion: MotionChoice;   // 'system' follows the system's reduce-motion setting; 'reduce' or 'full' is the reader's own choice
   rememberPlace: boolean; // remember the paragraph you were reading in each article (this device only)
   defaultTypography?: Typography;            // "Save these preferences" → Everywhere
   pageTypography: Record<string, Typography>; // "Save these preferences" → This page (by article URL)
@@ -193,7 +195,7 @@ export const DEFAULT_SETTINGS: Settings = {
   siteRules: {},
   ruler: DEFAULT_RULER,
   dock: DEFAULT_DOCK,
-  reduceMotion: false,
+  motion: 'system',
   rememberPlace: true,
   pageTypography: {},
 };
@@ -249,7 +251,8 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
     }).filter(([, r]) => r.presetId || r.typography || r.autoOpen)),
     ruler,
     dock: normalizeDock(stored?.dock),
-    reduceMotion: !!stored?.reduceMotion,
+    // Earlier versions had one switch: on forced reduced motion, off followed the system.
+    motion: (['system', 'reduce', 'full'] as const).find((m) => m === stored?.motion) ?? ((stored as { reduceMotion?: boolean } | undefined)?.reduceMotion ? 'reduce' : 'system'),
     rememberPlace: stored?.rememberPlace !== false,
     ...(keep(stored?.defaultTypography) ? { defaultTypography: cleanTypography(stored!.defaultTypography!) } : {}),
     pageTypography: Object.fromEntries(Object.entries(stored?.pageTypography ?? {}).filter(([, t]) => keep(t)).map(([k, t]) => [k, cleanTypography(t)])),

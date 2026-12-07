@@ -37,6 +37,15 @@ export const ICONS = {
   ls1: svg('<path d="m9 16 3-8 3 8M10.1 13.4h3.8M6 6v12M18 6v12"/>'),
   ls2: svg('<path d="m9 16 3-8 3 8M10.1 13.4h3.8M3.8 6v12M20.2 6v12"/>'),
   ls3: svg('<path d="m9 16 3-8 3 8M10.1 13.4h3.8M1.5 6v12M22.5 6v12"/>'),
+  // Lucide-style: list-tree, image, video, link, audio-lines, highlighter, accessibility.
+  listTree: svg('<path d="M21 12h-8M21 6H8M21 18h-8M3 6v4c0 1.1.9 2 2 2h3M3 10v6c0 1.1.9 2 2 2h3"/>'),
+  image: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>'),
+  video: svg('<path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/>'),
+  link: svg('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/>'),
+  audioLines: svg('<path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/>'),
+  highlighter: svg('<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>'),
+  accessibility: svg('<circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1M5 8l3-3 5.5 3-2.4 3.5M4.2 14.5a5 5 0 0 0 6.9 6.9M13.8 17.5a5 5 0 0 0-6.9-6.9"/>'),
+  motion: svg('<path d="M12.8 19.6A2 2 0 1 0 14 16H2M17.5 8a2.5 2.5 0 1 1 2 4H2M9.8 4.4A2 2 0 1 1 11 8H2"/>'),
   chevronRight: svg('<path d="m9 6 6 6-6 6"/>'),
   back: svg('<path d="m15 6-6 6 6 6"/>'),
   // two overlapping sheets

@@ -113,6 +113,30 @@ export const READER_CSS = `
 .lucid-ap-fly-icon { flex: none; display: grid; place-items: center; }
 .lucid-ap-fly-icon svg { width: 20px; height: 20px; }
 .lucid-ap-choice-label { font: 500 14px/1.3 var(--ui-font); }
+/* Reading settings: same rows as Appearance, with switches. */
+.lucid-panel.lucid-reading-settings .lucid-ap-row.lucid-rs-toggle { cursor: pointer; }
+.lucid-rs-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lucid-rs-note { font: 400 12.5px/1.35 var(--ui-font); color: var(--ui-muted); }
+.lucid-panel.lucid-reading-settings .lucid-rs-toggle:focus-within { outline: none; }
+.lucid-rs-foot { padding: 8px 16px 4px; border-top: 1px solid var(--ui-border); }
+.lucid-panel.lucid-reading-settings button.lucid-rs-all { all: unset; cursor: pointer; font: 500 13px/1.3 var(--ui-font); color: var(--accent); padding: 6px 0; }
+.lucid-panel.lucid-reading-settings button.lucid-rs-all:hover { text-decoration: underline; }
+.lucid-panel.lucid-reading-settings button.lucid-rs-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.lucid-rs-fly { width: 270px; }
+.lucid-rs-fly .lucid-ap-choices { max-height: min(420px, 60vh); overflow-y: auto; }
+.lucid-rs-fly button.lucid-ap-choice { align-items: flex-start; }
+.lucid-rs-fly button.lucid-ap-choice .lucid-ap-tick { margin-top: 1px; }
+.lucid-rs-voice { display: flex; align-items: center; gap: 2px; }
+.lucid-rs-voice > .lucid-ap-choice { flex: 1; min-width: 0; }
+.lucid-ap-fly button.lucid-rs-play { all: unset; box-sizing: border-box; flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); }
+.lucid-ap-fly button.lucid-rs-play:hover, .lucid-ap-fly button.lucid-rs-play.on { background: var(--ui-hover); color: var(--accent); }
+.lucid-ap-fly button.lucid-rs-play:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lucid-rs-play svg { width: 16px; height: 16px; }
+.lucid-rs-loading { padding: 12px; color: var(--ui-muted); }
+/* Content switched off in Reading settings. */
+.lucid-hide-images .lucid-body :is(img, picture, figure:has(img, picture, svg)) { display: none !important; }
+.lucid-hide-videos .lucid-body :is(video, iframe, embed, object, figure:has(video, iframe)) { display: none !important; }
+.lucid-hide-links .lucid-body a { color: inherit !important; text-decoration: none !important; pointer-events: none; cursor: text; }
 .lucid-ap-colors { padding: 14px 16px 0; display: grid; gap: 10px; }
 .lucid-ap-color { display: grid; grid-template-columns: 1fr 40px 92px; align-items: center; gap: 10px; font: 500 14px/1.3 var(--ui-font); }
 .lucid-ap-color input[type=color] { width: 40px; height: 32px; padding: 2px; border: 1px solid var(--ui-border); border-radius: 8px; background: transparent; cursor: pointer; }
@@ -382,6 +406,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-player .lucid-pcount { opacity: .7; }
 .lucid-reading { background: var(--accent-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--accent-soft); transition: background .3s ease; }
 /* The word being read aloud. */
+::highlight(lucid-sentence) { background-color: color-mix(in srgb, var(--accent) 18%, transparent); }
 ::highlight(lucid-word) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); text-decoration: underline 2px var(--accent); text-underline-offset: 3px; }
 
 /* ---------- AI cards ---------- */

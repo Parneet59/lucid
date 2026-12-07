@@ -3,12 +3,17 @@
 // animations and transitions, and scrolling jumps instead of gliding.
 import { loadSettings, onSettingsChanged } from '../shared/settings';
 
-let forced = false;
+let choice: 'system' | 'reduce' | 'full' = 'system';
 const hosts = new Set<HTMLElement>();
 const query = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 export function reducedMotion(): boolean {
-  return forced || !!query?.matches;
+  return choice === 'reduce' || (choice === 'system' && !!query?.matches);
+}
+
+// The system's own setting (what 'system' follows).
+export function systemReducedMotion(): boolean {
+  return !!query?.matches;
 }
 
 export function scrollBehavior(): ScrollBehavior {
@@ -40,7 +45,7 @@ let started = false;
 export function startMotion(): void {
   if (started) return;
   started = true;
-  void loadSettings().then((s) => { forced = s.reduceMotion; syncAll(); });
-  onSettingsChanged((s) => { forced = s.reduceMotion; syncAll(); });
+  void loadSettings().then((s) => { choice = s.motion; syncAll(); });
+  onSettingsChanged((s) => { choice = s.motion; syncAll(); });
   query?.addEventListener?.('change', syncAll);
 }

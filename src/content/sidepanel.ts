@@ -12,8 +12,8 @@ const OPEN_KEY = 'sideOpen';
 type Tab = 'contents' | 'highlights';
 
 // "Outline & notes" in reading view: the article outline and this article's
-// highlights and notes. Docked on the left (open by default, remembered);
-// collapse it to a slim tab. On wide windows the article moves over so the
+// highlights and notes. Docked on the left, shown or hidden from Reading
+// settings → Show outline (off by default, remembered) or the M key. On wide windows the article moves over so the
 // panel never covers the text.
 export class SidePanel {
   readonly el: HTMLElement;
@@ -45,7 +45,7 @@ export class SidePanel {
     // In a narrow window (or zoomed in) there's no room beside the text: the
     // panel would cover it, so it starts collapsed there and opens over the text.
     if (window.innerWidth < NARROW) { this.toggle(false, false, true); return; }
-    this.toggle(stored === undefined ? true : !!stored, false, true);
+    this.toggle(!!stored, false, true);
   }
 
   isOpen(): boolean { return !this.el.hidden; }
@@ -54,7 +54,7 @@ export class SidePanel {
     this.el.hidden = force === undefined ? !this.el.hidden : !force;
     this.el.classList.toggle('lucid-side-quiet', quiet);
     this.scroller.classList.toggle('lucid-side-open', this.isOpen());
-    this.handle.hidden = this.isOpen();
+    this.handle.hidden = true; // shown or hidden from Reading settings → Show outline (or M)
     if (this.isOpen()) requestAnimationFrame(() => this.map.update());
     if (remember) void chrome.storage.local.set({ [OPEN_KEY]: this.isOpen() });
     this.onToggle();

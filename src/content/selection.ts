@@ -5,7 +5,7 @@ import { scrollBehavior } from './motion';
 import { h } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
-import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
+import { loadVoiceSettings, RATES, saveVoiceSettings, type VoiceHighlight } from '../shared/voices';
 import { ICONS } from './icons';
 import { TINTS } from '../shared/settings';
 import { onPopupOpened, popupOpened, uiChanged } from './events';
@@ -168,8 +168,17 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     });
     // Translate's tooltip names the language you chose last.
     void loadTranslateTo().then((l) => { this.translateTo = l; });
+    void loadVoiceSettings().then((v) => { this.hl = v.highlight; this.voice = v.voice; });
     const onStore = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-      if (area === 'local' && changes.translateTo) this.translateTo = String(changes.translateTo.newValue ?? '');
+      if (area !== 'local') return;
+      if (changes.translateTo) this.translateTo = String(changes.translateTo.newValue ?? '');
+      if (changes.voice) void loadVoiceSettings().then((v) => {
+        const voiceChanged = v.voice !== this.voice;
+        this.voice = v.voice;
+        if (v.highlight !== this.hl) { this.hl = v.highlight; this.repaintHighlight(); }
+        // A new voice takes over from the paragraph being read.
+        if (voiceChanged && this.playing) { this.runToken++; this.speaker?.stop(); this.speaker = null; this.runPlayer(); }
+      });
     };
     chrome.storage.onChanged.addListener(onStore);
     this.cleanup.push(() => chrome.storage.onChanged.removeListener(onStore));
@@ -488,32 +497,53 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       return out;
     };
     return (start, len) => {
-      if (this.runToken !== token) return;
+      if (this.runToken !== token || this.hl === 'off') return;
       map ??= build();
-      const a = map[start], b = map[Math.min(start + len, map.length) - 1];
+      let from = start, to = Math.min(start + len, map.length) - 1;
+      if (this.hl === 'sentence') {
+        // The sentence around the word: from after the last . ! ? to the next one.
+        const text = map.map((m) => m.node.data[m.off]).join('');
+        const before = text.slice(0, start).search(/[.!?…]["'”’)\]]*\s[^.!?…]*$/);
+        from = before < 0 ? 0 : before + text.slice(before).search(/\s/) + 1;
+        const after = text.slice(start).search(/[.!?…]["'”’)\]]*(\s|$)/);
+        to = after < 0 ? map.length - 1 : start + after + (text.slice(start + after).match(/^[.!?…]["'”’)\]]*/)?.[0].length ?? 1) - 1;
+      }
+      const a = map[from], b = map[to];
       if (!a || !b) return;
       const r = document.createRange();
       r.setStart(a.node, a.off);
       r.setEnd(b.node, b.off + 1);
-      setWord(r);
+      if (this.hl === 'sentence') setSentence(r); else setWord(r);
       // A long paragraph: keep the word on screen.
       const rect = r.getBoundingClientRect();
       if (rect.height && (rect.bottom > window.innerHeight - 40 || rect.top < 60)) a.node.parentElement?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
     };
   }
 
+  // Reading settings → Voice highlighting.
+  private hl: VoiceHighlight = 'adaptive';
+  private voice = '';
+
+  private repaintHighlight(): void {
+    setWord(null);
+    setSentence(null);
+    this.reading?.classList.toggle('lucid-reading', this.hl === 'adaptive');
+  }
+
   private markReading(block: HTMLElement | null): void {
     setWord(null);
+    setSentence(null);
     this.reading?.classList.remove('lucid-reading');
     this.reading = block;
     if (!block) return;
-    block.classList.add('lucid-reading');
+    if (this.hl === 'adaptive') block.classList.add('lucid-reading');
     const r = block.getBoundingClientRect();
     if (r.top < 60 || r.bottom > window.innerHeight - 60) block.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
   }
 
   stopReading(): void {
     setWord(null);
+    setSentence(null);
     this.runToken++;
     this.playing = false;
     this.speaker?.stop();
@@ -878,6 +908,17 @@ function setActive(r: Range | null): void {
   if (!reg || !g.Highlight) return;
   if (!r) { reg.delete('lucid-active'); return; }
   reg.set('lucid-active', new g.Highlight(r.cloneRange()));
+}
+
+// The sentence being read aloud (Voice highlighting → Sentence).
+function setSentence(r: Range | null): void {
+  const g = globalThis as unknown as { CSS?: { highlights?: HighlightRegistry }; Highlight?: new (...r: Range[]) => unknown };
+  const reg = g.CSS?.highlights;
+  if (!reg || !g.Highlight) return;
+  if (!r) { reg.delete('lucid-sentence'); return; }
+  const hl = new g.Highlight(r) as { priority?: number };
+  hl.priority = 9;
+  reg.set('lucid-sentence', hl);
 }
 
 // The word being read aloud, painted with the CSS Custom Highlight API.

@@ -4,7 +4,7 @@ import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
-import { applyPreset, closeOverlay, listenSkip, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { guideLook, isRulerOn, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
@@ -533,8 +533,9 @@ function allItems(): Item[] {
       run: async () => { if (isOpen()) toggleSide(); else await togglePagePanel(); } },
     { key: 'aa', name: 'Text settings & presets', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
       run: () => toggleTypography() },
-    { key: 'settings', name: 'Settings', hint: 'AI, voices, translate', icon: ICONS.settings, on: () => !settingsBox.hidden,
-      run: () => toggleSettings() },
+    // In reading view the gear opens Reading settings; elsewhere, Lucid's Settings.
+    { key: 'settings', name: rail ? 'Reading settings' : 'Settings', hint: rail ? 'Content, listening, motion' : 'AI, voices, translate', icon: ICONS.settings,
+      on: () => (rail ? isReadingSettingsOpen() : !settingsBox.hidden), run: () => (rail ? toggleReadingSettings() : toggleSettings()) },
   ];
 }
 
@@ -620,7 +621,7 @@ function render(): void {
     const on = !!it.on?.();
     const b = h('button', { type: 'button', 'data-dock': it.key, 'aria-label': it.name, 'aria-pressed': String(on), class: on ? 'on' : '' });
     b.innerHTML = it.icon;
-    b.addEventListener('click', () => void run(it.run));
+    b.addEventListener('click', () => { hideTip(); void run(it.run); });
     const mini = rail ? undefined : MINI[it.key]; // the header has no option arrows
     const hint = it.hint;
     b.addEventListener('mouseenter', () => showTip(b, it.name, hint));
@@ -927,6 +928,11 @@ async function toggleSettings(): Promise<void> {
   settingsBox.hidden = false;
   placeBeside(settingsBox, anchorEl());
   dock.classList.remove('faded');
+}
+
+// Lucid's full Settings (AI, voices, languages), from Reading settings' link.
+export function openFullSettings(): void {
+  if (settingsBox && settingsBox.hidden) void run(() => toggleSettings());
 }
 
 function closeSettings(): void {

@@ -403,14 +403,16 @@ try {
     const nav = root.querySelector('.lucid-map');
     return { open: !side.hidden, left: Math.round(side.getBoundingClientRect().left), handle: !root.querySelector('.lucid-side-handle').hidden, items: [...nav.querySelectorAll('li')].map((l) => l.textContent) };
   });
+  const mapOff = await sideState();
+  check(!mapOff.open && !mapOff.handle, `the outline is off by default, with no tab showing (${JSON.stringify(mapOff)})`);
+  await page.keyboard.press('m');
   const mapInfo = await sideState();
-  check(mapInfo.open && mapInfo.left < 40 && mapInfo.items.includes('The problem') && mapInfo.items.includes('The fix'), `outline panel is open on the left by default (${JSON.stringify(mapInfo)})`);
+  check(mapInfo.open && mapInfo.left < 40 && mapInfo.items.includes('The problem') && mapInfo.items.includes('The fix'), `m shows the outline on the left (${JSON.stringify(mapInfo)})`);
   await page.keyboard.press('m');
   const collapsed = await sideState();
-  check(!collapsed.open && collapsed.handle, `m collapses the panel to a slim handle (${JSON.stringify(collapsed)})`);
-  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side-handle').click());
+  await page.keyboard.press('m');
   const sideBack = await sideState();
-  check(sideBack.open, "the handle opens the panel again");
+  check(!collapsed.open && !collapsed.handle && sideBack.open, `m hides it and shows it again (${JSON.stringify(collapsed)})`);
   await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-map button')].find((b) => b.textContent === 'The fix').click());
   await page.waitForTimeout(900);
   const jumped = await shadow(() => {
@@ -1419,10 +1421,10 @@ try {
   check(a11y.themes.join(',') === 'default,light,dark,yellow,blue,contrast,lowlight,lowdark,sepia' && a11y.contrast === 'rgb(0, 0, 0)' && a11y.lowglare === 'rgb(43, 42, 40)', `High contrast and Low contrast dark themes (${JSON.stringify(a11y)})`);
   check(a11y.main, 'reading view wraps the article in a main landmark');
   // Reduce motion (Settings) marks every Lucid host so nothing animates.
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.reduceMotion = true; await chrome.storage.local.set({ settings }); });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.motion = 'reduce'; await chrome.storage.local.set({ settings }); });
   await page.waitForTimeout(300);
   const rm = await page.evaluate(() => ['lucid-reader-host', 'lucid-dock-host'].map((id) => document.getElementById(id)?.hasAttribute('data-reduce-motion')));
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.reduceMotion = false; await chrome.storage.local.set({ settings }); });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.motion = 'system'; await chrome.storage.local.set({ settings }); });
   await page.waitForTimeout(300);
   const rmOff = await page.evaluate(() => document.getElementById('lucid-reader-host')?.hasAttribute('data-reduce-motion'));
   check(rm.every(Boolean) && !rmOff, `Reduce motion setting turns animations off on every Lucid surface (${JSON.stringify(rm)}, off: ${rmOff})`);
@@ -1517,23 +1519,92 @@ try {
   const sideIsOpen = () => shadow(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side').hidden);
   // Outline & notes isn't in the header: the panel has its own collapse button and handle.
   const sideBtn = (sel) => shadow((sel) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(sel).click(), sel);
-  if (!(await sideIsOpen())) await sideBtn('.lucid-side-handle');
-  await page.waitForTimeout(100);
-  await sideBtn('.lucid-side-close');
-  await page.waitForTimeout(100);
-  const sideMid = await sideIsOpen();
-  await sideBtn('.lucid-side-handle');
+  // Reading settings (the gear): Show outline turns the outline on and off; its own ‹ hides it too.
+  const rsRow = (k) => shadow((k) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-reading-settings [data-k="${k}"]`).click(), k);
+  const rsState = () => shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const p = root.querySelector('.lucid-reading-settings');
+    return { open: !p.hidden, top: Math.round(p.getBoundingClientRect().top), sections: [...p.querySelectorAll('h3')].map((x) => x.textContent),
+      rows: [...p.querySelectorAll('.lucid-ap-row')].map((x) => x.querySelector('.lucid-ap-label').textContent + (x.querySelector('input') ? (x.querySelector('input').checked ? ':on' : ':off') : '=' + x.querySelector('.lucid-ap-value').textContent)) };
+  });
+  if (await sideIsOpen()) await sideBtn('.lucid-side-close');
+  await dockClick('settings');
+  await page.waitForTimeout(150);
+  const rs0 = await rsState();
+  await rsRow('outline');
   await page.waitForTimeout(100);
   const sideOpen = await sideIsOpen();
+  const rs1 = await rsState();
+  await sideBtn('.lucid-side-close');
+  await page.waitForTimeout(100);
+  const rs2 = await rsState();
   d1 = await dockState();
-  check(!sideMid && sideOpen && !d1.items.includes('panel'), `Outline & notes collapses to a handle and opens again from it; it has no header button (${d1.items.join(',')})`);
+  check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Listening|Accessibility'
+    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Show links:on|Voice=Automatic|Voice highlighting=Adaptive|Reduce motion:off',
+    `the gear opens Reading settings under the header: Content, Listening, Accessibility (${JSON.stringify(rs0)})`);
+  check(sideOpen && rs1.rows[0] === 'Show outline:on' && rs2.rows[0] === 'Show outline:off' && !d1.items.includes('panel'), `Show outline shows the outline; hiding it from the outline itself updates the switch (${rs2.rows[0]})`);
+  await page.screenshot({ path: 'test-results/reading-settings.png' });
+  // Images, videos, links: hidden at once, and kept.
+  await shadow(() => {
+    const body = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body');
+    const v = document.createElement('video'); v.className = 'test-video'; v.width = 320; v.height = 180;
+    const im = document.createElement('img'); im.className = 'test-img'; im.width = 50; im.height = 50; im.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+    body.prepend(v, im);
+  });
+  const contentLooks = () => shadow(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const a = root.querySelector('.lucid-body p a');
+    return { img: getComputedStyle(root.querySelector('.test-img')).display, vid: getComputedStyle(root.querySelector('.test-video')).display, link: getComputedStyle(a).pointerEvents, deco: getComputedStyle(a).textDecorationLine };
+  });
+  const cv0 = await contentLooks();
+  await rsRow('images'); await rsRow('videos'); await rsRow('links');
+  await page.waitForTimeout(200);
+  const cv1 = await contentLooks();
+  const keptContent = await sw.evaluate(async () => (await chrome.storage.local.get('readingContent')).readingContent);
+  check(cv0.img !== 'none' && cv0.vid !== 'none' && cv0.link === 'auto' && cv1.img === 'none' && cv1.vid === 'none' && cv1.link === 'none' && cv1.deco === 'none'
+    && keptContent?.images === false && keptContent?.videos === false && keptContent?.links === false,
+    `Show images, videos and links hide them at once (links become plain text), and are kept (${JSON.stringify({ cv0, cv1 })})`);
+  await rsRow('images'); await rsRow('videos'); await rsRow('links');
+  // Voice highlighting: a list beside the panel; kept with the voice settings.
+  await rsRow('highlight');
+  await page.waitForTimeout(100);
+  const hlList = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-rs-fly .lucid-ap-choice-label')].map((x) => x.textContent));
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-rs-fly [data-k="hl-word"]').click());
+  await page.waitForTimeout(150);
+  const hlKept = await sw.evaluate(async () => (await chrome.storage.local.get('voice')).voice?.highlight);
+  const rs3 = await rsState();
+  check(hlList.join('|') === 'Adaptive|Word|Sentence|Off' && hlKept === 'word' && rs3.rows.includes('Voice highlighting=Word'), `Voice highlighting: Adaptive, Word, Sentence, Off; the choice is kept (${hlList.join(', ')})`);
+  // Voice: Automatic first, each voice with a preview button.
+  await sw.evaluate(async () => { const { voice } = await chrome.storage.local.get('voice'); await chrome.storage.local.set({ voice: { ...voice, highlight: 'adaptive' } }); });
+  await rsRow('voice');
+  await page.waitForTimeout(2000);
+  const vList = await shadow(() => {
+    const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-rs-fly');
+    return { first: f.querySelector('.lucid-ap-choice-label')?.textContent, on: f.querySelector('[aria-checked="true"] .lucid-ap-choice-label')?.textContent, previews: f.querySelectorAll('[data-preview]').length, rows: f.querySelectorAll('.lucid-ap-choice').length };
+  });
+  check(vList.first === 'Automatic' && vList.on === 'Automatic' && vList.previews === vList.rows && vList.rows >= 1, `Voice opens a picker: Automatic first, a preview for each (${JSON.stringify(vList)})`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  const escFly = await rsState();
+  // Reduce motion: follows the system until switched; then it's Lucid's choice.
+  await rsRow('motion');
+  await page.waitForTimeout(200);
+  const mo = { attr: await page.evaluate(() => document.getElementById('lucid-reader-host').hasAttribute('data-reduce-motion')), kept: await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.motion) };
+  await rsRow('motion');
+  await page.waitForTimeout(150);
+  const moOff = await page.evaluate(() => document.getElementById('lucid-reader-host').hasAttribute('data-reduce-motion'));
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.motion = 'system'; await chrome.storage.local.set({ settings }); });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  const escPanel = await rsState();
+  check(escFly.open && mo.attr && mo.kept === 'reduce' && !moOff && !escPanel.open && !!(await page.$('#lucid-reader-host')), `Reduce motion applies at once and is kept; Esc closes the list, then the panel (${JSON.stringify(mo)})`);
   // Only one popup at a time: opening one closes the other.
   {
     const popups = () => page.evaluate(() => ({
-      text: !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-panel').hidden,
-      menu: !document.getElementById('lucid-dock-host').shadowRoot.querySelector('.settings').hidden,
+      text: !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance:not(.lucid-reading-settings)').hidden,
+      menu: !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-reading-settings').hidden,
     }));
-    const textOpen = await page.evaluate(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-panel').hidden);
+    const textOpen = await page.evaluate(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance:not(.lucid-reading-settings)').hidden);
     if (!textOpen) await dockClick('aa');
     await page.waitForTimeout(100);
     const p1 = await popups();
@@ -1575,7 +1646,7 @@ try {
   });
   const rl = await railInfo();
   check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht === 52 && !rl.brand && !rl.dotShown && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
-    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close reading view' && rl.arrows === 0 && rl.labels.join('|') === 'Reading guide|Appearance|Settings|Close reading view' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
+    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close reading view' && rl.arrows === 0 && rl.labels.join('|') === 'Reading guide|Appearance|Reading settings|Close reading view' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
     && !rl.scrolled && rl.fade === '0',
     `reading view: a compact header with no logo; on the right exactly the player, Reading guide, Appearance, Settings and close, no option arrows; seamless at the top (${JSON.stringify(rl)})`);
   await page.screenshot({ path: 'test-results/reader-header.png' });

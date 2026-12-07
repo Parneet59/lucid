@@ -137,6 +137,7 @@ export class PageHighlights implements MarkStore {
         // The word being read aloud (above the highlight colours).
         // The text a Lucid card is about, while the card is open.
         '::highlight(lucid-active) { background-color: rgba(79,70,229,.18); }',
+        '::highlight(lucid-sentence) { background-color: rgba(79,70,229,.16); }',
         '::highlight(lucid-word) { background-color: rgba(79,70,229,.28); color: inherit; text-decoration: underline 2px rgba(79,70,229,.9); text-underline-offset: 3px; }',
         // The paragraph being read aloud on the page.
         '.lucid-reading { background-color: rgba(79,70,229,.08) !important; box-shadow: 0 0 0 6px rgba(79,70,229,.08) !important; border-radius: 4px; }',

@@ -19,7 +19,7 @@ export async function initGeneral(): Promise<void> {
     defSel.replaceChildren(...s.presets.map((p) => new Option(p.name, p.id)));
     defSel.value = s.defaultPresetId;
     guideStyle.value = s.ruler.style;
-    motion.checked = s.reduceMotion;
+    motion.checked = s.motion === 'reduce' || (s.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches);
     place.checked = s.rememberPlace;
   };
   render();
@@ -28,7 +28,7 @@ export async function initGeneral(): Promise<void> {
   const setGuide = async (patch: Partial<RulerSettings>) => { s = await updateSettings((x) => { x.ruler = { ...x.ruler, ...patch }; }); render(); };
   defSel.addEventListener('change', async () => { s = await updateSettings((x) => { x.defaultPresetId = defSel.value; delete x.defaultTypography; }); render(); });
   guideStyle.addEventListener('change', () => void setGuide({ style: guideStyle.value as RulerSettings['style'] }));
-  motion.addEventListener('change', async () => { s = await updateSettings((x) => { x.reduceMotion = motion.checked; }); render(); });
+  motion.addEventListener('change', async () => { s = await updateSettings((x) => { x.motion = motion.checked ? 'reduce' : 'full'; }); render(); });
   place.addEventListener('change', async () => {
     s = await updateSettings((x) => { x.rememberPlace = place.checked; });
     if (!place.checked) await chrome.storage.local.remove('positions');

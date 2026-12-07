@@ -18,8 +18,9 @@ export class SpeakError extends Error {
   constructor(message: string, readonly needsKey = false) { super(message); }
 }
 
-export async function createSpeaker(lang: string): Promise<Speaker> {
-  const settings = await loadVoiceSettings();
+// override: try another voice without saving it (the voice picker's preview).
+export async function createSpeaker(lang: string, override?: Partial<VoiceSettings>): Promise<Speaker> {
+  const settings = { ...(await loadVoiceSettings()), ...override };
   const v = parseVoice(settings.voice);
   if (v.kind === 'openai' || v.kind === 'elevenlabs') return premiumSpeaker(settings, v.name);
   return browserSpeaker(settings, lang);
