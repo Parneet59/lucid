@@ -43,6 +43,19 @@ export const READER_CSS = `
   --ok: #4ade80; --info: #93c5fd; --warn: #fbbf24; --err: #fca5a5;
 }
 
+/* Reading themes restyle the page only. Lucid's own panels, menus, cards and
+   toolbars keep Lucid's colours whatever theme is picked (user rule). */
+.lucid-panel, .lucid-ap-fly, .lucid-rs-fly, .lucid-side, .lucid-side-handle, .lucid-player,
+.lucid-selbar, .lucid-explain-card, .lucid-toast {
+  --ui-surface: #ffffff; --ui-fg: #1f2328; --ui-muted: #575e6b; --ui-border: rgba(15,23,42,.09);
+  --ui-hover: rgba(15,23,42,.05); --ui-soft: #f4f4f6; --accent: #4f46e5; --accent-soft: rgba(79,70,229,.12);
+  --ui-shadow: 0 18px 44px rgba(15,23,42,.14), 0 2px 6px rgba(15,23,42,.06);
+  --bar: #111827; --bar-fg: #f9fafb; --bar-hover: rgba(255,255,255,.12);
+  --ok: #15803d; --info: #1d4ed8; --warn: #b45309; --err: #b91c1c;
+  --fg: #1f2328; --muted: #575e6b; --line: #e5e7eb; --link: #4f46e5; --bg: #ffffff; --code: #f4f4f6;
+  color-scheme: light;
+}
+
 /* Selected text, images and code follow the colour theme. */
 .lucid-scroller ::selection { background: var(--sel, rgba(79,70,229,.26)); }
 .lucid-scroller[data-tone="dark"] .lucid-body img { filter: brightness(.9); }

@@ -5,7 +5,7 @@ import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
 import { applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
-import { guideLook, isRulerOn, setRuler } from './ruler';
+import { isRulerOn, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
 import { COMFY_LINE, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
@@ -712,7 +712,7 @@ function seg<T extends string | number>(name: string, options: [T, string][], va
 }
 
 function swatches<T extends string>(name: string, value: string, pick: (c: T) => void, withNone = false): HTMLElement {
-  const opts: { id: string; name: string; rgb?: string }[] = [...TINTS, ...(withNone ? [{ id: 'none', name: 'No color (just dim the rest)' }] : [])];
+  const opts: { id: string; name: string; rgb?: string }[] = [...TINTS, ...(withNone ? [{ id: 'none', name: 'None (dim the rest of the page)' }] : [])];
   return h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': name }, ...opts.map((t) => {
     const b = h('button', { type: 'button', role: 'radio', class: `sw${t.id === value ? ' on' : ''}${t.rgb ? '' : ' none'}`, 'data-color': t.id, 'aria-label': t.name, 'aria-checked': String(t.id === value), title: t.name });
     if (t.rgb) b.style.setProperty('--c', t.rgb);
@@ -736,8 +736,6 @@ function renderMini(key: string): void {
   else if (key === 'listen') void renderListenMini();
 }
 
-// Fine-tuning stays folded away until asked for.
-let guideMoreOpen = false;
 
 // In reading view's header the Reading guide button opens its panel (turning the guide on if it's off).
 async function openGuidePanel(): Promise<void> {
@@ -768,11 +766,9 @@ export function closeHeaderPopup(): boolean {
 
 function renderRulerMini(): void {
   const r = settings!.ruler;
-  const focusStyle = r.style === 'focus';
-  // Saves, updates the preview, and redraws the panel when its rows change.
+  // Saves (the guide on screen follows) and redraws the panel when its rows change.
   const set = (patch: Partial<RulerSettings>, redraw = false) => {
     Object.assign(r, patch);
-    paintPreview();
     // Write the panel's whole state, so quick changes in a row can't undo each other.
     return updateSettings((s) => { s.ruler = { ...s.ruler, ...r }; }).then((s) => { settings = s; if (redraw && miniFor === 'ruler') renderRulerMini(); });
   };
@@ -782,36 +778,10 @@ function renderRulerMini(): void {
     input.addEventListener('input', () => { out.textContent = `${input.value}${unit}`; apply(Number(input.value)); });
     return [input, out];
   };
-  // Live preview: move the pointer over the sample text to try it.
-  const guide = h('div', { class: 'pv-guide' });
-  const preview = h('div', { class: 'preview', 'aria-hidden': 'true' },
-    h('p', {}, 'Move your pointer over this text to try the guide.'), guide);
-  let py = 30;
-  const paintPreview = () => {
-    const look = guideLook(r);
-    const ht = Math.min(r.height, 60);
-    guide.style.background = look.background;
-    guide.style.height = `${ht}px`;
-    guide.style.left = '0';
-    guide.style.right = '0';
-    guide.style.top = `${Math.round(py - ht / 2)}px`;
-    guide.style.boxShadow = look.dim ? `0 0 0 400px rgba(0,0,0,${look.dim})` : 'none';
-  };
-  preview.addEventListener('mousemove', (e) => {
-    py = e.clientY - preview.getBoundingClientRect().top;
-    if (r.mode === 'follow') paintPreview();
-  });
-  const moreBtn = h('button', { type: 'button', class: 'link guide-more', 'aria-expanded': String(guideMoreOpen) }, guideMoreOpen ? 'Fewer options' : 'More options');
-  moreBtn.addEventListener('click', () => { guideMoreOpen = !guideMoreOpen; renderRulerMini(); });
-  const more = guideMoreOpen ? [
-    row('Follows pointer', switchInput('Follows pointer', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true))),
-    ...(r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
-    row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
-    ...(focusStyle
-      ? [row('Dimming', ...range('Dimming', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness })))]
-      : [row('Color', swatches<RulerSettings['color']>('Guide color', r.color, (color) => void set({ color }, true))),
-        row('Strength', ...range('Strength', RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity })))]),
-  ] : [];
+  // Everything upfront: the guide itself is the preview. Colour "None" is the
+  // Focus guide (no tint, the rest of the page dimmed); Opacity then sets the dimming.
+  const focus = r.style === 'focus';
+  const colorValue: string = focus ? 'none' : r.color;
   const close = h('button', { type: 'button', class: 'g-close', 'aria-label': 'Close', title: 'Close (Esc)' }, '×');
   close.addEventListener('click', () => { closeMenu(); render(); });
   const icon = h('span', { class: 'g-icon', 'aria-hidden': 'true' });
@@ -822,12 +792,14 @@ function renderRulerMini(): void {
   menu.replaceChildren(
     rail ? h('div', { class: 'g-head' }, icon, h('strong', {}, 'Reading guide'), close) : h('div', { class: 'title' }, 'Reading guide'),
     row(rail ? 'Reading guide' : 'On this page', switchInput('Reading guide on', isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); }))),
-    row('Style', seg('Style', [['ruler', 'Line ruler'], ['focus', 'Focus guide']], r.style, (style) => void set({ style }, true))),
-    preview,
-    moreBtn,
-    ...more,
+    row('Follows cursor', switchInput('Follows cursor', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true))),
+    ...(r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
+    row('Color', swatches<string>('Guide color', colorValue, (color) => void set(color === 'none' ? { style: 'focus' } : { style: 'ruler', color: color as RulerSettings['color'] }, true), true)),
+    row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
+    focus
+      ? row('Opacity', ...range('Dimming opacity', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness })))
+      : row('Opacity', ...range('Opacity', RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity }))),
   );
-  paintPreview();
 }
 
 function themeSelect(value: Theme, pick: (t: Theme) => void): HTMLElement {
