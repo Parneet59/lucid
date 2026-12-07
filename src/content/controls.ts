@@ -170,7 +170,7 @@ export function buildControls(
     if (colors) {
       dot.style.background = colors.bg;
       dot.style.color = colors.fg;
-      if (id === 'contrast') dot.textContent = 'A';
+      dot.append(h('span', { class: 'lucid-sw-a' }, 'A')); // the theme's own text on its own background
     } else {
       dot.classList.add('lucid-sw-system'); // Default: half light, half dark
     }

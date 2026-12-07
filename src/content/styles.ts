@@ -71,6 +71,7 @@ export const READER_CSS = `
 .lucid-panel.lucid-appearance button.lucid-theme-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lucid-sw-dot { position: relative; width: 38px; height: 38px; border-radius: 50%; box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--ui-fg) 22%, transparent);
   display: grid; place-items: center; font: 700 17px/1 var(--ui-font); box-shadow: inset 0 0 0 1px rgba(0,0,0,.04); transition: box-shadow .15s ease; }
+.lucid-sw-a { font: 600 17px/1 var(--ui-font); pointer-events: none; }
 .lucid-sw-system { background: linear-gradient(90deg, #fbfaf7 50%, #2b2c30 50%); }
 .lucid-theme-sw:hover .lucid-sw-dot { box-shadow: 0 0 0 3px var(--ui-hover); }
 .lucid-theme-sw.on .lucid-sw-dot { box-shadow: 0 0 0 2px var(--ui-surface), 0 0 0 4px var(--accent); }
