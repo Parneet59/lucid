@@ -45,6 +45,8 @@ export interface RulerSettings {
   color: TintColor;         // Line ruler tint
   opacity: number;          // Line ruler: tint strength, %
   dimness: number;          // Focus guide: how dark the rest gets, %
+  span: 'line' | 'words';   // the whole line, or a short window of a few words
+  width: number;            // 'words' band width, px
 }
 
 // Shared highlighter colours (Line ruler and highlights). RGB, used with alpha.
@@ -64,15 +66,16 @@ export const RULER_LIMITS = {
   position: { min: 10, max: 90, step: 1 },
   opacity: { min: 10, max: 100, step: 5 },
   dimness: { min: 10, max: 100, step: 5 },
+  width: { min: 80, max: 640, step: 10 },
 } as const;
 
 export const DEFAULT_RULER: RulerSettings = {
-  style: 'ruler', mode: 'follow', height: 56, position: 40, color: 'yellow', opacity: 55, dimness: 70,
+  style: 'ruler', mode: 'follow', height: 56, position: 40, color: 'yellow', opacity: 55, dimness: 70, span: 'line', width: 260,
 };
 
 // Older versions had a line/word style plus separate dim and color options.
 // Dimming (or a word pill that dimmed) becomes the Focus guide; the rest a Line ruler.
-type OldRuler = Omit<Partial<RulerSettings>, 'style' | 'color'> & { style?: string; dim?: boolean; color?: string };
+type OldRuler = Omit<Partial<RulerSettings>, 'style' | 'color' | 'span'> & { style?: string; dim?: boolean; color?: string; span?: string; wordWidth?: number };
 export function normalizeRuler(r: OldRuler | undefined): RulerSettings {
   const d = DEFAULT_RULER;
   const num = (v: unknown, fb: number, lim: { min: number; max: number }) =>
@@ -88,6 +91,9 @@ export function normalizeRuler(r: OldRuler | undefined): RulerSettings {
     color: isTint(r?.color) ? r!.color as TintColor : d.color,
     opacity: num(r?.color === 'none' ? undefined : r?.opacity, d.opacity, RULER_LIMITS.opacity),
     dimness: num(r?.dimness ?? oldDim, d.dimness, RULER_LIMITS.dimness),
+    // The old word pill becomes the few-words guide.
+    span: r?.span === 'words' || (r?.span === undefined && r?.style === 'word') ? 'words' : 'line',
+    width: num(r?.width ?? r?.wordWidth, d.width, RULER_LIMITS.width),
   };
 }
 

@@ -15,11 +15,14 @@ let offHost: HTMLElement | null = null;
 let band: HTMLElement | null = null;
 let opts: RulerSettings = DEFAULT_RULER;
 let mouseY = window.innerHeight * 0.4;
+let mouseX = window.innerWidth / 2;
 let listening = false;
 // Eased following: the band glides toward its target once per frame, so it
 // moves with the cursor without stepping or lagging behind.
 let currentY: number | null = null;
 let targetY = 0;
+let currentX = 0;
+let targetX = 0;
 let raf = 0;
 const EASE = 0.42; // share of the remaining distance covered each frame
 
@@ -34,6 +37,7 @@ const CSS = `
     rgba(var(--c), .55) 78%, rgba(var(--c), 0) 100%);
   transition: height .15s ease;
 }
+.band.words { right: auto; border-radius: 10px; }
 .band.dim { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, var(--dim, .28)); }
 `;
 
@@ -128,8 +132,8 @@ function mountOffButton(): void {
   const b = document.createElement('button');
   b.type = 'button';
   b.title = 'Turn off reading guide';
-  b.setAttribute('aria-label', 'Turn off reading guide');
-  b.innerHTML = `${ICONS.close.replace('<svg', '<svg class="x"')}${ICONS.lineGuide.replace('<svg', '<svg class="g"')}<span class="t">Turn off reading guide</span>`;
+  b.setAttribute('aria-label', 'Turn off guide');
+  b.innerHTML = `${ICONS.close.replace('<svg', '<svg class="x"')}${ICONS.lineGuide.replace('<svg', '<svg class="g"')}<span class="t">Turn off guide</span>`;
   b.addEventListener('click', () => void setRuler(false));
   root.append(Object.assign(document.createElement('style'), { textContent: OFF_CSS }), b);
   document.documentElement.appendChild(offHost);
@@ -139,6 +143,7 @@ const follows = () => opts.mode === 'follow';
 
 function onMove(e: MouseEvent): void {
   mouseY = e.clientY;
+  mouseX = e.clientX;
   if (follows()) place();
 }
 
@@ -146,6 +151,13 @@ function place(): void {
   if (!band) return;
   const ht = opts.height;
   const centre = follows() ? mouseY : (window.innerHeight * opts.position) / 100;
+  // Few words: a short window centred on the cursor (or the middle of the window when it stays put).
+  const words = opts.span === 'words';
+  const w = words ? Math.min(opts.width, window.innerWidth - 16) : 0;
+  band.classList.toggle('words', words);
+  band.style.width = words ? `${w}px` : '';
+  const cx = follows() ? mouseX : window.innerWidth / 2;
+  targetX = words ? Math.max(8, Math.min(window.innerWidth - w - 8, cx - w / 2)) : 0;
   const look = guideLook(opts);
   band.classList.toggle('dim', look.dim !== null);
   // The tint blends into the page (multiply keeps text dark); the focus dimming and its lit band sit on top as they are.
@@ -157,6 +169,7 @@ function place(): void {
   // First show, or a fixed band: jump straight there.
   if (currentY === null || !follows() || reducedMotion()) {
     currentY = targetY;
+    currentX = targetX;
     apply();
     return;
   }
@@ -168,10 +181,12 @@ function step(): void {
   if (currentY === null) return;
   const dy = targetY - currentY;
   currentY = Math.abs(dy) < 0.5 ? targetY : currentY + dy * EASE;
+  const dx = targetX - currentX;
+  currentX = Math.abs(dx) < 0.5 ? targetX : currentX + dx * EASE;
   apply();
-  if (currentY !== targetY) raf = requestAnimationFrame(step);
+  if (currentY !== targetY || currentX !== targetX) raf = requestAnimationFrame(step);
 }
 
 function apply(): void {
-  if (band && currentY !== null) band.style.transform = `translate3d(0, ${currentY.toFixed(1)}px, 0)`;
+  if (band && currentY !== null) band.style.transform = `translate3d(${currentX.toFixed(1)}px, ${currentY.toFixed(1)}px, 0)`;
 }

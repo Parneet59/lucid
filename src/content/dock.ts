@@ -799,15 +799,18 @@ function renderRulerMini(): void {
   menu.setAttribute('aria-label', 'Reading guide');
   menu.replaceChildren(
     rail ? h('div', { class: 'g-head' }, icon, h('strong', {}, 'Reading guide'), close) : h('div', { class: 'title' }, 'Reading guide'),
-    row(rail ? 'Reading guide' : 'On this page', switchInput('Reading guide on', isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); }))),
-    row('Follows cursor', switchInput('Follows cursor', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true))),
-    ...(r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
+    // By priority: on/off, what it covers, its size, how it looks, then how it moves.
+    row(rail ? 'Show guide' : 'On this page', switchInput('Reading guide on', isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); }))),
+    row('Guide covers', seg<RulerSettings['span']>('Guide covers', [['line', 'Whole line'], ['words', 'A few words']], r.span, (span) => void set({ span }, true))),
+    ...(r.span === 'words' ? [row('Width', ...range('Width', RULER_LIMITS.width, r.width, 'px', (width) => void set({ width })))] : []),
+    row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
     row('Dim everything else', switchInput('Dim everything else', focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true))),
     ...(focus ? [] : [row('Color', swatches<string>('Guide color', r.color, (color) => void set({ color: color as RulerSettings['color'] }, true)))]),
-    row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
     focus
       ? row('Opacity', ...range('Dimming opacity', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness })))
       : row('Opacity', ...range('Opacity', RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity }))),
+    row('Follows cursor', switchInput('Follows cursor', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true))),
+    ...(r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
   );
 }
 
