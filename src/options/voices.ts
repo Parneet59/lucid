@@ -1,5 +1,5 @@
 import {
-  RATES, TTS_INFO, TTS_ORIGINS, OPENAI_VOICES, bestGroup, bestVoice, getBrowserVoices, loadTtsKeys, loadVoiceSettings,
+  HIGHLIGHTS, RATES, TTS_INFO, TTS_ORIGINS, OPENAI_VOICES, bestGroup, bestVoice, getBrowserVoices, loadTtsKeys, loadVoiceSettings,
   parseVoice, rankVoices, saveTtsKey, saveVoiceSettings, voiceTier, TIER_LABEL, type TtsProvider,
 } from '../shared/voices';
 import { requestOrigins } from './permissions';
@@ -97,6 +97,15 @@ export async function initVoices(): Promise<void> {
   rateSel.replaceChildren(...RATES.map((r) => new Option(`${r}×`, String(r))));
   rateSel.value = String(RATES.includes(settings.rate) ? settings.rate : 1);
   rateSel.addEventListener('change', () => void saveVoiceSettings({ rate: Number(rateSel.value) }));
+  // The same choice as reading view's Reading settings → Voice highlighting.
+  const hl = $<HTMLSelectElement>('v-highlight');
+  hl.replaceChildren(...HIGHLIGHTS.map(([id, name, hint]) => { const o = new Option(name, id); o.title = hint; return o; }));
+  hl.value = settings.highlight;
+  hl.addEventListener('change', () => void saveVoiceSettings({ highlight: hl.value as typeof settings.highlight }));
+  chrome.storage.onChanged.addListener((c, area) => {
+    if (area !== 'local' || !c.voice) return;
+    void loadVoiceSettings().then((v) => { hl.value = v.highlight; rateSel.value = String(v.rate); if (voiceSel.value !== v.voice && [...voiceSel.options].some((o) => o.value === v.voice)) voiceSel.value = v.voice; });
+  });
   voiceSel.addEventListener('change', async () => {
     await saveVoiceSettings({ voice: voiceSel.value });
     status(voiceStatus, 'Voice saved.');
@@ -105,6 +114,7 @@ export async function initVoices(): Promise<void> {
   speechSynthesis.addEventListener('voiceschanged', () => { voicesP = null; void fillVoices(); });
 
   const keys = await loadTtsKeys();
+  if (keys.openai || keys.elevenlabs) (document.getElementById('premium') as HTMLDetailsElement | null)?.setAttribute('open', '');
   for (const box of document.querySelectorAll<HTMLElement>('.tts-key')) {
     const provider = box.dataset.provider as TtsProvider;
     const input = box.querySelector('input')!;

@@ -115,6 +115,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     scroller.classList.toggle('lucid-hide-links', !c.links);
   };
   void loadContent().then(applyContent);
+  scroller.classList.toggle('lucid-plain-links', !settings.underlineLinks);
   offContent = onContentChanged(applyContent);
   const rs = buildReadingSettings({
     outlineOn: () => !!side?.isOpen() && side.currentTab === 'contents',
@@ -210,6 +211,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     onSettingsChanged((s) => {
       if (!state || !isOpen()) return;
       state.settings = s;
+      host?.shadowRoot?.querySelector('.lucid-scroller')?.classList.toggle('lucid-plain-links', !s.underlineLinks);
       refreshControls?.();
     });
   }

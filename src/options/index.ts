@@ -1,6 +1,8 @@
 import { initVoices } from './voices';
-import { initGeneral } from './general';
-import { initDockTools } from './docktools';
+import { initReading } from './reading';
+import { initInstructions } from './instructions';
+import { initSites } from './sites';
+import { initPrivacy } from './privacy';
 import { LANGUAGES, PROVIDERS, baseUrlOf, builtInAiName, hasBuiltInAi, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 import { requestOrigins } from './permissions';
 import { setStatus, setStatusParts } from './status';
@@ -40,7 +42,7 @@ function fillProvider(provider: ProviderId, cfg?: ExplainConfig | null): void {
   else { modelSel.value = want ?? info.defaultModel; modelName.value = provider === 'custom' ? want ?? '' : ''; }
   modelName.hidden = !(provider === 'custom' || modelSel.value === OTHER);
   baseInput.value = cfg?.provider === provider ? cfg.baseUrl ?? '' : baseInput.value;
-  $('test').textContent = info.key === 'none' ? 'Check it works' : 'Test';
+  $('test').textContent = info.key === 'none' ? 'Check it works' : 'Test connection';
   // The built-in AI's one-time download starts here, when the reader asks for it.
   if (provider === 'chrome') void builtInState().then((st) => {
     if (providerSel.value !== 'chrome') return;
@@ -191,7 +193,7 @@ async function initLang(): Promise<void> {
 
 // All sections on one page, one below the other. The side nav jumps to a
 // section and marks the one you're reading as you scroll.
-function initNav(): void {
+function initNav(): () => void {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('nav.side [data-pane]')];
   const paneOf = (id: string) => document.getElementById(`pane-${id}`);
   const mark = (id: string) => {
@@ -221,10 +223,13 @@ function initNav(): void {
     mark(current);
   };
   window.addEventListener('scroll', spy, { passive: true });
-  const start = new URLSearchParams(location.search).get('pane');
-  if (start && buttons.some((b) => b.dataset.pane === start)) jump(start, false); else spy();
   const v = document.getElementById('version');
   if (v) v.textContent = chrome.runtime.getManifest().version;
+  // The first jump (?pane=) waits until the sections are filled in.
+  return () => {
+    const start = new URLSearchParams(location.search).get('pane');
+    if (start && buttons.some((b) => b.dataset.pane === start)) jump(start, false); else spy();
+  };
 }
 
 // Embedded in the dock (options.html?embed=1#token): only when Lucid opened it.
@@ -238,12 +243,13 @@ async function main(): Promise<void> {
       return;
     }
   }
-  initNav();
-  void init();
-  void initLang();
-  void initVoices();
-  void initGeneral();
-  void initDockTools();
+  const firstJump = initNav();
+  initPrivacy();
+  // Fill every section first, so a jump to one (?pane=) lands where it ends up.
+  // (Voices can be slow to load: don't hold the page for more than a moment.)
+  await Promise.race([Promise.allSettled([init(), initLang(), initVoices(), initReading(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);
+  firstJump();
+  document.getElementById('shortcut-edit')?.addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 }
 
 void main();

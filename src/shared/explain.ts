@@ -155,6 +155,8 @@ export interface ExplainRequest {
   turns?: AiTurn[];  // follow-ups: everything after the first question
   title: string;
   url: string;
+  // Added by the background from Settings, never by the page.
+  prefs?: { instruction?: string; language?: string };
 }
 
 export type ExplainEvent =

@@ -1202,6 +1202,7 @@ try {
   await vopts.waitForTimeout(1800); // voices load
   const firstVoice = await vopts.$eval('#voice', (s) => s.options[0].textContent);
   check(/^Automatic/.test(firstVoice) && vErrors.length === 0, `voice picker starts with Automatic (${firstVoice})`);
+  await vopts.click('#premium summary'); // premium voices are folded until asked for
   await vopts.fill('#key-openai', 'sk-openai-test');
   await vopts.click('.tts-key[data-provider="openai"] .tts-save');
   await vopts.fill('#key-elevenlabs', 'sk_eleven_test');
@@ -2131,8 +2132,8 @@ try {
     navLines: [...document.querySelectorAll('nav.side button')].every((b) => b.getBoundingClientRect().height < 40),
     hasKey: !!document.getElementById('key'), hasVoice: !!document.getElementById('voice'),
   }));
-  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 6
-    && ['AI', 'Voice', 'Language', 'Reading defaults', 'Dock', 'About'].every((x) => embedded.nav.includes(x)),
+  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 9
+    && ['AI providers', 'AI instructions', 'Reading defaults', 'Voice & audio', 'Language', 'Accessibility', 'Site access', 'Privacy & data', 'Shortcuts & about'].every((x) => embedded.nav.includes(x)) && !embedded.nav.includes('Dock'),
     `Settings opens in the dock with every section on one page and a side nav (${JSON.stringify(embedded?.nav)}, ${embedded?.visible} shown)`);
   check(embedded?.navRows === 1 && embedded.navLines, `the side nav is one vertical list, one item per line (${JSON.stringify(embedded && [embedded.navRows, embedded.navLines])})`);
   await frame.click('nav.side [data-pane="lang"]');
@@ -2148,13 +2149,15 @@ try {
   await page.waitForTimeout(200);
   const spyTop = await frame.evaluate(() => document.querySelector('nav.side button.on')?.dataset.pane);
   check(spyTop === 'ai', `scrolling marks the section you're in (${spyTop})`);
-  await frame.selectOption('#g-default', 'night');
-  await frame.selectOption('#g-guide-style', 'focus');
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler.style = 'ruler'; await chrome.storage.local.set({ settings }); });
   await page.waitForTimeout(200);
-  const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo', 'settings']); return [x.translateTo, x.settings.defaultPresetId]; });
+  await frame.selectOption('#rd-font', 'verdana');
+  await frame.click('#rd-guide-dim');
+  await page.waitForTimeout(300);
+  const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo', 'settings']); return [x.translateTo, x.settings.defaultTypography?.font]; });
   const guideStyle = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler.style);
-  check(fromFrame[0] === 'German' && fromFrame[1] === 'night' && guideStyle === 'focus', `changes in dock settings are saved (${fromFrame.join(', ')}, guide ${guideStyle})`);
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.defaultPresetId = 'classic'; settings.ruler.style = 'ruler'; await chrome.storage.local.set({ settings, translateTo: 'English' }); });
+  check(fromFrame[0] === 'German' && fromFrame[1] === 'verdana' && guideStyle === 'focus', `changes in dock settings are saved (${fromFrame.join(', ')}, guide ${guideStyle})`);
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); delete settings.defaultTypography; settings.ruler.style = 'ruler'; await chrome.storage.local.set({ settings, translateTo: 'English' }); });
   await page.screenshot({ path: 'test-results/dock-settings.png' });
   await page.mouse.click(300, 400);
   await page.waitForTimeout(200);
@@ -2441,20 +2444,16 @@ try {
       await pn.close();
     }
 
-    // Settings → Dock: hide Listen, move Outline & notes to the top.
+    // Dock settings are gone from Settings: an old saved dock layout no longer hides tools.
     const so = await ctx.newPage();
     so.on('pageerror', (e) => ccErrors.push(e.message));
-    await so.goto(`chrome-extension://${new URL(sw.url()).host}/options.html?pane=dock`);
+    await so.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
     await so.waitForTimeout(400);
-    const optTools = await so.$$eval('#tools li', (els) => els.map((li) => li.dataset.tool ?? 'gear'));
-    await so.click('#tools li[data-tool="listen"] input');
-    await so.dragAndDrop('#tools li[data-tool="panel"]', '#tools li[data-tool="read"]');
-    await so.waitForTimeout(300);
-    const dockCfg = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.dock);
+    const noDockUi = await so.evaluate(() => !document.getElementById('tools') && !document.querySelector('[data-pane="dock"]'));
+    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.dock = { order: ['panel', 'read', 'listen', 'ruler'], hidden: ['listen'] }; await chrome.storage.local.set({ settings }); });
     await pc.waitForTimeout(300);
     const dockItems = await pc.evaluate(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock).join(','));
-    check(optTools.join(',') === 'read,listen,ruler,panel,gear' && dockCfg.hidden.includes('listen') && dockCfg.order[0] === 'panel' && dockItems === 'panel,read,ruler,settings,hide',
-      `Settings → Dock hides and reorders the dock's tools (${dockItems})`);
+    check(noDockUi && dockItems === 'read,listen,ruler,panel,settings,hide', `Settings has no dock section, and the dock shows every tool in order (${dockItems})`);
     await so.close();
     cc = await openPopup();
     check(ccErrors.length === 0, `popup and settings have no errors ${ccErrors.join('; ')}`);

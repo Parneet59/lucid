@@ -1,3 +1,4 @@
+import { loadAiLanguage, loadInstructions } from '../shared/aiprefs';
 import { sendToTab } from '../shared/inject';
 import { syncAutoOpenScripts } from '../shared/autoopen';
 import { onSettingsChanged } from '../shared/settings';
@@ -86,6 +87,9 @@ chrome.runtime.onConnect.addListener((port) => {
       send({ type: 'error', error: 'Choose an AI in Lucid Settings to use Explain, Simplify, Ask, Translate and Summary.', needsKey: true });
       return;
     }
+    // Settings → AI instructions and answer language. Never taken from the page.
+    const [instr, aiLang] = await Promise.all([loadInstructions(), loadAiLanguage()]);
+    req.prefs = { instruction: instr[req.action], language: aiLang || undefined };
     if (req.action === 'translate') req.language = typeof req.language === 'string' && req.language.trim() ? req.language.trim().slice(0, 60) : await loadTranslateTo();
     const provider = getProvider(cfg.provider);
     try {

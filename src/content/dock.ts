@@ -8,7 +8,7 @@ import { highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeO
 import { isRulerOn, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
-import { COMFY_LINE, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
+import { COMFY_LINE, DEFAULT_DOCK, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
 
 // The floating dock: a dot you can put anywhere in the window. It stays fully
@@ -512,7 +512,9 @@ function list(): Item[] {
     const notes: Item[] = n ? [{ key: 'notes', name: `Highlights & notes (${n})`, icon: ICONS.highlighter, badge: n, on: () => isHighlightsOpen(), run: () => toggleHighlights() }] : [];
     return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!];
   }
-  const shown = cfg.order.filter((k) => !cfg.hidden.includes(k)).map((k) => byKey.get(k)).filter((x): x is Item => !!x);
+  // Dock settings were removed from Settings: every tool shows, in the standard order.
+  void cfg;
+  const shown = DEFAULT_DOCK.order.map((k) => byKey.get(k)).filter((x): x is Item => !!x);
   return [...shown, byKey.get('settings')!];
 }
 

@@ -27,8 +27,8 @@ export interface AppearanceHooks {
 // Text size: 100% is the standard size; − and + move 10% at a time.
 const BASE_SIZE = 20;
 const SIZE_STEP = 10;
-export const LINE_HEIGHTS: [string, number][] = [['Standard', 1.6], ['Loose', 1.9], ['Very loose', 2.2]];
-export const LETTER_SPACINGS: [string, number][] = [['Standard', 0], ['Wide', 0.05], ['Very wide', 0.1]];
+import { LINE_HEIGHTS, LETTER_SPACINGS } from '../shared/settings';
+export { LINE_HEIGHTS, LETTER_SPACINGS };
 
 type View = 'main' | 'colors';
 type Fly = 'font' | 'lineHeight' | 'letterSpacing';

@@ -26,12 +26,10 @@
     button { font: 500 13px/1 inherit; font-family: inherit; padding: 9px 14px; border-radius: 10px; cursor: pointer;
       border: 1px solid var(--border); background: var(--card); color: var(--fg); }
     button:hover { background: var(--hover); }
-    #save, .tts-save, #preview { background: var(--accent); border-color: transparent; color: #fff; }
-    @media (prefers-color-scheme: dark) { #save, .tts-save, #preview { color: #111; } }
     .note { color: var(--muted); font-size: 13px; }
     a { color: var(--accent); }
-    .tts-key { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 2px 16px 16px; margin: 12px 0; }
-    #status, #voice-status, #tts-status { margin-top: 12px; min-height: 1.2em; font-size: 13px; }
+    .tts-key { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 2px 14px 14px; margin: 10px 0; }
+    #status, #voice-status, #tts-status, #rd-status, #s-status, #p-status, #i-status { margin-top: 12px; min-height: 0; font-size: 13px; }
     /* Message types: green done, blue in progress or info, amber needs you, red failed. Icon + words, never colour alone. */
     .tone-ok { --tone: var(--ok); } .tone-info { --tone: var(--info); } .tone-warn { --tone: var(--warn); } .tone-err { --tone: var(--err); }
     .msg { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border));
@@ -41,162 +39,288 @@
     .msg .ico .spin { animation: spin 1s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .msg .ico .spin { animation: none; } }
-    .current { margin: 12px 0 4px; padding: 10px 14px; font-size: 14px; }
+    .current { margin: 0 0 12px; padding: 10px 14px; font-size: 14px; }
     .current:empty { display: none; }
-    #general-status { margin-top: 12px; min-height: 1.2em; font-size: 13px; }
     input[type=range] { padding: 0; accent-color: var(--accent); border: 0; box-shadow: none !important; }
     output { color: var(--muted); font-weight: 400; margin-left: 6px; }
-    label.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 500; margin: 16px 0; }
-    label.switch input { appearance: none; -webkit-appearance: none; width: 36px; height: 21px; padding: 0; flex: none; border-radius: 999px; cursor: pointer;
-      background: var(--border); position: relative; border: 0; transition: background .18s ease; }
-    label.switch input::after { content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 16px; height: 16px; border-radius: 50%;
-      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
-    label.switch input:checked { background: var(--accent); }
-    label.switch input:checked::after { transform: translateX(15px); }
-    /* Compact layout inside the dock's settings frame */
-    .embed body { padding: 4px 16px 32px; max-width: none; background: transparent; }
-    .embed h1 { display: none; }
-    .embed h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 4px; }
-    .embed h3 { font-size: 13px; }
-    .layout { display: grid; grid-template-columns: 170px 1fr; gap: 24px; align-items: start; }
-    nav.side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px; }
-    nav.side button { all: unset; cursor: pointer; padding: 8px 12px; border-radius: 9px; color: var(--muted); font-weight: 500; font-size: 13px; }
-    nav.side button:hover { background: var(--hover); color: var(--fg); }
+    code { font-size: 12px; }
+
+    /* Layout: a side nav in three groups, and one page of sections. */
+    .layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 28px; align-items: start; }
+    nav.side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 1px; }
+    nav.side .group { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 14px 12px 4px; }
+    nav.side .group:first-child { padding-top: 0; }
+    nav.side button { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 9px; color: var(--fg); font-weight: 500; font-size: 13px; white-space: nowrap; }
+    nav.side button:hover { background: var(--hover); }
+    nav.side button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     nav.side button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
     [hidden] { display: none !important; }
-    .pane { scroll-margin-top: 12px; padding-bottom: 8px; }
-    .pane + .pane { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 4px; }
-    .pane > h2:first-child { margin-top: 4px; }
-    /* Room after the last section, so the nav can jump to it. */
     .panes { padding-bottom: 40vh; }
-    nav.side button { white-space: nowrap; }
+    .pane { scroll-margin-top: 12px; padding: 4px 0 28px; }
+    .pane + .pane { border-top: 1px solid var(--border); padding-top: 24px; }
+    .pane > h2 { margin: 0 0 2px; font-size: 17px; }
+    .pane > .desc { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 4px 16px; margin: 0 0 14px; }
+    .card > h3 { margin: 14px 0 2px; font-size: 13px; }
+    .card > .note { margin: 2px 0 10px; }
+    .card.pad { padding: 14px 16px; }
+    .card.pad > label:first-child { margin-top: 0; }
+    /* One setting: name and a short description on the left, its control on the right. */
+    .setting { display: flex; align-items: center; gap: 16px; padding: 12px 0; min-height: 48px; }
+    .setting + .setting { border-top: 1px solid var(--border); }
+    .setting .text { flex: 1; min-width: 0; }
+    .setting .text b, .setting .text label { display: block; margin: 0; font-weight: 500; font-size: 14px; }
+    .setting .text span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
+    .setting select, .setting .ctl { width: 200px; flex: none; }
+    .setting .ctl { display: flex; gap: 6px; justify-content: flex-end; }
+    .setting .ctl button { padding: 8px 12px; }
+    .switch { appearance: none; -webkit-appearance: none; width: 36px !important; height: 21px; padding: 0 !important; flex: none; border-radius: 999px; cursor: pointer;
+      background: var(--border) !important; position: relative; border: 0 !important; transition: background .18s ease; }
+    .switch::after { content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 16px; height: 16px; border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
+    .switch:checked { background: var(--accent) !important; }
+    .switch:checked::after { transform: translateX(15px); }
+    @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+    /* Advanced options stay folded until asked for. */
+    details.more { border-top: 1px solid var(--border); }
+    details.more > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 12px 0; font-weight: 500; }
+    details.more > summary::-webkit-details-marker { display: none; }
+    details.more > summary::before { content: ""; width: 7px; height: 7px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: rotate(-45deg); transition: transform .15s ease; margin: 0 4px 0 2px; }
+    details.more[open] > summary::before { transform: rotate(45deg); }
+    details.more > summary .sub { color: var(--muted); font-weight: 400; font-size: 12.5px; margin-left: auto; }
+    details.more > .body { padding: 0 0 14px; }
+    /* AI instructions: one folded row per action. */
+    .instr textarea { font: inherit; width: 100%; min-height: 76px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--fg); resize: vertical; outline: none; }
+    .instr textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .instr .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+    .instr .badge { font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 999px; }
+    button.primary { background: var(--accent); border-color: transparent; color: #fff; }
+    @media (prefers-color-scheme: dark) { button.primary { color: #111; } }
+    button.danger { color: var(--err); }
+    button.link { all: unset; color: var(--accent); cursor: pointer; font-size: 13px; }
+    button.link:hover { text-decoration: underline; }
+    button.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    ul.sites { list-style: none; margin: 0; padding: 0; }
+    ul.sites li { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
+    ul.sites li + li { border-top: 1px solid var(--border); }
+    ul.sites li .host { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    ul.sites li .what { color: var(--muted); font-size: 12px; }
+    ul.sites:empty::before { content: attr(data-empty); color: var(--muted); font-size: 13px; display: block; padding: 10px 0; }
+    table.keys { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.keys td { padding: 8px 0; border-top: 1px solid var(--border); vertical-align: top; }
+    table.keys tr:first-child td { border-top: 0; }
+    table.keys td:last-child { text-align: right; white-space: nowrap; padding-left: 12px; }
+    kbd { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--hover); }
+
+    /* Compact layout inside the dock's settings frame */
+    .embed body { padding: 4px 14px 32px; max-width: none; background: transparent; }
+    .embed h1 { display: none; }
     .embed .layout { grid-template-columns: 124px minmax(0, 1fr); gap: 12px; }
     .embed nav.side { top: 8px; padding-top: 8px; }
-    .embed nav.side button { padding: 7px 8px; font-size: 12px; }
-    .embed .pane > h2:first-child { margin-top: 12px; }
-    /* Narrow: the nav stays one vertical list, one item per line. */
+    .embed nav.side button { padding: 6px 8px; font-size: 12px; white-space: normal; }
+    .embed nav.side .group { padding: 12px 8px 2px; font-size: 10px; }
+    .embed .card { padding: 2px 12px; }
+    .embed .card.pad { padding: 12px; }
+    .embed .setting { flex-wrap: wrap; gap: 8px; }
+    .embed .setting select, .embed .setting .ctl { width: 100%; }
+    .embed .setting:has(> .switch) { flex-wrap: nowrap; }
+    .embed details.more > summary .sub { display: none; }
+    /* Narrow windows: controls go under their label; the nav stays a vertical list. */
+    @media (max-width: 640px) {
+      .layout { grid-template-columns: 150px minmax(0, 1fr); gap: 16px; }
+      .setting { flex-wrap: wrap; gap: 8px; }
+      .setting select, .setting .ctl { width: 100%; }
+      .setting:has(> .switch) { flex-wrap: nowrap; }
+      details.more > summary .sub { display: none; }
+    }
     @media (max-width: 360px) { .layout, .embed .layout { grid-template-columns: 1fr; } nav.side { position: static; } }
-    #tools { list-style: none; margin: 4px 0 8px; padding: 0; max-width: 360px; }
-    #tools li { display: flex; align-items: center; gap: 8px; padding: 8px 4px; }
-    #tools li + li { border-top: 1px solid var(--border); }
-    #tools li.dragging { opacity: .5; }
-    #tools li.over { box-shadow: inset 0 2px 0 var(--accent); }
-    #tools .grip { cursor: grab; color: var(--muted); letter-spacing: -2px; user-select: none; padding: 0 2px; }
-    #tools li > span.name { flex: 1; }
-    #tools li.off > span.name { color: var(--muted); }
-    #tools .fixed { color: var(--muted); font-size: 12px; }
-    #tools input[type=checkbox] { width: 18px; height: 18px; padding: 0; margin: 0; flex: none; accent-color: var(--accent); box-shadow: none; }
   </style>
 </head>
 <body>
   <h1>Lucid settings</h1>
   <div class="layout">
     <nav class="side" aria-label="Settings sections">
-      <button type="button" data-pane="ai">AI</button>
-      <button type="button" data-pane="voice">Voice</button>
-      <button type="button" data-pane="lang">Language</button>
+      <div class="group" id="g-ai">AI</div>
+      <button type="button" data-pane="ai">AI providers</button>
+      <button type="button" data-pane="instructions">AI instructions</button>
+      <div class="group">Reading experience</div>
       <button type="button" data-pane="reading">Reading defaults</button>
-      <button type="button" data-pane="dock">Dock</button>
-      <button type="button" data-pane="about">About</button>
+      <button type="button" data-pane="voice">Voice &amp; audio</button>
+      <button type="button" data-pane="lang">Language</button>
+      <button type="button" data-pane="a11y">Accessibility</button>
+      <div class="group">General</div>
+      <button type="button" data-pane="sites">Site access</button>
+      <button type="button" data-pane="privacy">Privacy &amp; data</button>
+      <button type="button" data-pane="about">Shortcuts &amp; about</button>
     </nav>
     <main class="panes">
-    <section class="pane" id="pane-ai">
-  <h2>AI on selected text</h2>
-  <p class="note">Select text to use <b>Explain</b>, <b>Simplify</b>, <b>Ask</b>, <b>Translate</b> and, on a long passage, <b>Summarize</b>.</p>
-  <div id="ai-current" class="current" role="status"></div>
 
-  <label for="provider">Choose your AI</label>
-  <select id="provider"></select>
-  <p class="note" id="provider-note"></p>
-
-  <div id="base-row" hidden>
-    <label for="base-url">Base URL</label>
-    <input id="base-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://openrouter.ai/api/v1" />
-    <p class="note">Examples: OpenRouter <code>https://openrouter.ai/api/v1</code>, Mistral <code>https://api.mistral.ai/v1</code>, Groq <code>https://api.groq.com/openai/v1</code>, Ollama <code>http://localhost:11434/v1</code>, LM Studio <code>http://localhost:1234/v1</code>.</p>
-  </div>
-
-  <div id="key-row">
-    <label for="key">API key</label>
-    <input id="key" type="password" autocomplete="off" spellcheck="false" />
-    <p class="note"><span id="key-get">Get a key: <a id="key-link" target="_blank" rel="noopener">provider console</a>. </span>The key is stored in this browser's extension storage, unencrypted, and is sent only to the provider. It is not synced.</p>
-  </div>
-
-  <label for="model" id="model-label">Model</label>
-  <select id="model"></select>
-  <input id="model-name" type="text" autocomplete="off" spellcheck="false" placeholder="Model name, e.g. mistral-small-latest" hidden />
-
-  <div class="row">
-    <button id="save" type="button">Save</button>
-    <button id="test" type="button">Test</button>
-    <button id="clear" type="button">Remove</button>
-  </div>
-  <div id="status"></div>
-
+    <section class="pane" id="pane-ai" aria-labelledby="h-ai">
+      <h2 id="h-ai">AI providers</h2>
+      <p class="desc">The AI behind Explain, Define, Simplify, Ask, Translate and Summary.</p>
+      <div id="ai-current" class="current" role="status"></div>
+      <div class="card pad">
+        <label for="provider">Provider</label>
+        <select id="provider"></select>
+        <p class="note" id="provider-note"></p>
+        <div id="base-row" hidden>
+          <label for="base-url">Server address</label>
+          <input id="base-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://openrouter.ai/api/v1" />
+          <p class="note">For example OpenRouter <code>https://openrouter.ai/api/v1</code>, Groq <code>https://api.groq.com/openai/v1</code> or Ollama <code>http://localhost:11434/v1</code>.</p>
+        </div>
+        <div id="key-row">
+          <label for="key">API key</label>
+          <input id="key" type="password" autocomplete="off" spellcheck="false" />
+          <p class="note"><span id="key-get"><a id="key-link" target="_blank" rel="noopener">Get a key</a> · </span>Kept on this device and sent only to this provider.</p>
+        </div>
+        <label for="model" id="model-label">Model</label>
+        <select id="model"></select>
+        <input id="model-name" type="text" autocomplete="off" spellcheck="false" placeholder="Model name, e.g. mistral-small-latest" hidden />
+        <div class="row">
+          <button id="save" type="button" class="primary">Save</button>
+          <button id="test" type="button">Test connection</button>
+          <button id="clear" type="button">Remove</button>
+        </div>
+        <div id="status" role="status"></div>
+      </div>
     </section>
-    <section class="pane" id="pane-voice">
-  <h2>Read aloud</h2>
-  <p class="note">Automatic picks the best voice this browser has for your language (Edge's Natural voices, then Chrome's Google voices, then the rest). Premium voices appear once you add a key below.</p>
-  <label for="voice">Voice</label>
-  <select id="voice"></select>
-  <label for="rate">Speed</label>
-  <select id="rate"></select>
-  <div class="row">
-    <button id="preview" type="button">Preview</button>
-  </div>
-  <div id="voice-status"></div>
 
-  <h3>Premium voices (your own key)</h3>
-  <p class="note">Keys are stored in this browser's extension storage, unencrypted, and are sent only to that provider. You pay the provider for usage. Lucid asks Chrome for permission to reach the provider when you save a key.</p>
-  <div class="tts-key" data-provider="elevenlabs">
-    <label for="key-elevenlabs">ElevenLabs API key <a target="_blank" rel="noopener" href="https://elevenlabs.io/app/settings/api-keys">get one</a></label>
-    <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…" />
-    <div class="row"><button type="button" class="tts-save">Save</button><button type="button" class="tts-remove">Remove</button></div>
-  </div>
-  <div class="tts-key" data-provider="openai">
-    <label for="key-openai">OpenAI API key <a target="_blank" rel="noopener" href="https://platform.openai.com/api-keys">get one</a></label>
-    <input id="key-openai" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" />
-    <div class="row"><button type="button" class="tts-save">Save</button><button type="button" class="tts-remove">Remove</button></div>
-  </div>
-  <div id="tts-status"></div>
+    <section class="pane" id="pane-instructions" aria-labelledby="h-instructions">
+      <h2 id="h-instructions">AI instructions</h2>
+      <p class="desc">Optional. Tell Lucid how you like each answer. Lucid's own rules still apply, so answers stay short and on topic.</p>
+      <div class="card instr" id="instr-list"></div>
+      <div id="i-status" role="status"></div>
+    </section>
 
+    <section class="pane" id="pane-reading" aria-labelledby="h-reading">
+      <h2 id="h-reading">Reading defaults</h2>
+      <p class="desc">How reading view starts. Changes you make in reading view's panels show here too.</p>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="rd-theme">Theme</label><span>Colours for the page. Lucid's own panels keep their look.</span></div><select id="rd-theme"></select></div>
+        <div class="setting"><div class="text"><label for="rd-font">Font</label></div><select id="rd-font"></select></div>
+        <div class="setting"><div class="text"><label for="rd-size">Text size</label></div><select id="rd-size"></select></div>
+        <div class="setting"><div class="text"><label for="rd-lh">Line height</label></div><select id="rd-lh"></select></div>
+        <div class="setting"><div class="text"><label for="rd-ls">Letter spacing</label></div><select id="rd-ls"></select></div>
+      </div>
+      <div class="card">
+        <h3>Show in reading view</h3>
+        <div class="setting"><div class="text"><label for="rd-outline">Outline</label><span>The list of headings beside the article.</span></div><input type="checkbox" class="switch" id="rd-outline" /></div>
+        <div class="setting"><div class="text"><label for="rd-images">Images</label></div><input type="checkbox" class="switch" id="rd-images" /></div>
+        <div class="setting"><div class="text"><label for="rd-videos">Videos</label></div><input type="checkbox" class="switch" id="rd-videos" /></div>
+        <div class="setting"><div class="text"><label for="rd-links">Links</label><span>Off shows links as plain text.</span></div><input type="checkbox" class="switch" id="rd-links" /></div>
+      </div>
+      <div class="card">
+        <h3>Reading guide</h3>
+        <div class="setting"><div class="text"><label for="rd-guide-type">Type</label><span>Line covers the whole line. Focus shows a few words at a time.</span></div><select id="rd-guide-type"><option value="line">Line</option><option value="words">Focus</option></select></div>
+        <div class="setting"><div class="text"><label for="rd-guide-dim">Dim everything else</label></div><input type="checkbox" class="switch" id="rd-guide-dim" /></div>
+        <div class="setting"><div class="text"><label for="rd-guide-follow">Follows cursor</label></div><input type="checkbox" class="switch" id="rd-guide-follow" /></div>
+        <details class="more"><summary>More guide options<span class="sub">Colour, size, opacity</span></summary><div class="body">
+          <p class="note" style="margin:0">Colour, width, height and opacity are set from the Reading guide button in reading view, where you can see them as you change them.</p>
+        </div></details>
+      </div>
+      <div class="row" style="margin-top:0"><button type="button" class="link" id="rd-reset">Reset text to Lucid's defaults</button></div>
+      <div id="rd-status" role="status"></div>
     </section>
-    <section class="pane" id="pane-lang">
-  <h2>Translate</h2>
-  <label for="lang">Translate selected text into</label>
-  <select id="lang"></select>
-  <p class="note">Saved as soon as you change it.</p>
 
+    <section class="pane" id="pane-voice" aria-labelledby="h-voice">
+      <h2 id="h-voice">Voice &amp; audio</h2>
+      <p class="desc">How Lucid reads articles and answers aloud.</p>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="voice">Voice</label><span>Automatic picks the most natural voice for the page's language.</span></div><select id="voice"></select></div>
+        <div class="setting"><div class="text"><label for="rate">Speed</label></div><select id="rate"></select></div>
+        <div class="setting"><div class="text"><label for="v-highlight">Highlight while reading</label></div><select id="v-highlight"></select></div>
+        <div class="setting"><div class="text"><b>Preview</b><span>Hear the voice and speed above.</span></div><div class="ctl"><button id="preview" type="button">Play sample</button></div></div>
+        <div id="voice-status" role="status"></div>
+        <details class="more" id="premium"><summary>Premium voices<span class="sub">Your own ElevenLabs or OpenAI key</span></summary><div class="body">
+          <p class="note" style="margin-top:0">Their voices appear in the list above once a key is saved. You pay the provider for use.</p>
+          <div class="tts-key" data-provider="elevenlabs">
+            <label for="key-elevenlabs">ElevenLabs API key <a target="_blank" rel="noopener" href="https://elevenlabs.io/app/settings/api-keys">get one</a></label>
+            <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…" />
+            <div class="row"><button type="button" class="tts-save primary">Save</button><button type="button" class="tts-remove">Remove</button></div>
+          </div>
+          <div class="tts-key" data-provider="openai">
+            <label for="key-openai">OpenAI API key <a target="_blank" rel="noopener" href="https://platform.openai.com/api-keys">get one</a></label>
+            <input id="key-openai" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" />
+            <div class="row"><button type="button" class="tts-save primary">Save</button><button type="button" class="tts-remove">Remove</button></div>
+          </div>
+          <div id="tts-status" role="status"></div>
+        </div></details>
+      </div>
     </section>
-    <section class="pane" id="pane-reading">
-  <h2>Reading defaults</h2>
-  <p class="note">Used everywhere unless a site has its own preset (set it in the popup). Fine-tune the reading guide from More options in its panel (the small arrow on its dock button).</p>
-  <label for="g-default">Default preset</label>
-  <select id="g-default"></select>
-  <label for="g-guide-style">Reading guide</label>
-  <select id="g-guide-style"><option value="ruler">Line ruler: a band across the text</option><option value="focus">Focus guide: dims the text around the line</option></select>
-  <h3>Motion</h3>
-  <label class="switch"><span>Reduce motion</span> <input type="checkbox" id="g-reduce-motion" /></label>
-  <p class="note">Turns off Lucid's animations, gliding and smooth scrolling. Lucid already does this when your system's "reduce motion" setting is on.</p>
-  <h3>Your place</h3>
-  <label class="switch"><span>Remember my place in articles</span> <input type="checkbox" id="g-remember-place" /></label>
-  <p class="note">When you come back to an article, Lucid offers to take you to where you left off. Stored only on this device. Turning this off also forgets the places already saved.</p>
+
+    <section class="pane" id="pane-lang" aria-labelledby="h-lang">
+      <h2 id="h-lang">Language</h2>
+      <p class="desc">Saved as soon as you change them.</p>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="lang">Translate into</label><span>The language Translate starts with.</span></div><select id="lang"></select></div>
+        <div class="setting"><div class="text"><label for="ai-lang">AI answers in</label><span>For Explain, Ask, Summary and the rest.</span></div><select id="ai-lang"></select></div>
+      </div>
     </section>
-    <section class="pane" id="pane-dock">
-  <h2>Dock</h2>
-  <label class="switch"><span>Show the dock on every site</span> <input type="checkbox" id="g-dock-everywhere" /></label>
-  <p class="note">Off: the dock appears when you choose Original Webpage after clicking the Lucid icon.</p>
-  <h3>Tools on the dock</h3>
-  <p class="note">Turn tools on or off, and drag to reorder. Reading view's header uses the same order.</p>
-  <ul id="tools"></ul>
-  <div id="general-status"></div>
+
+    <section class="pane" id="pane-a11y" aria-labelledby="h-a11y">
+      <h2 id="h-a11y">Accessibility</h2>
+      <p class="desc">Make Lucid calmer and easier to follow.</p>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="a-motion">Motion</label><span id="a-system">Animations, gliding and smooth scrolling.</span></div>
+          <select id="a-motion"><option value="system">Follow my system</option><option value="reduce">Reduce motion</option><option value="full">Allow motion</option></select></div>
+        <div class="setting"><div class="text"><label for="a-underline">Underline links</label><span>So links don't rely on colour alone.</span></div><input type="checkbox" class="switch" id="a-underline" /></div>
+      </div>
     </section>
-    <section class="pane" id="pane-about">
-  <h2>About</h2>
-  <p>Lucid <span id="version"></span> · a calmer way to read on the web.</p>
-  <h3>Shortcuts</h3>
-  <p class="note"><b>Alt+Shift+R</b> reading view · <b>Alt+Shift+L</b> reading guide · in reading view: <b>m</b> outline &amp; notes, and on selected text <b>e</b> explain (<b>d</b> define), <b>s</b> simplify, <b>u</b> summarize, <b>a</b> ask, <b>l</b> listen, <b>h</b> highlight, <b>t</b> translate.</p>
-  <h3>Privacy</h3>
-  <p class="note">Everything Lucid saves (presets, reading positions, highlights, notes, keys) stays in this browser and isn't synced. Text you send to Explain, Summary and the other AI tools, and text read by premium voices, goes only to the provider whose key you added.</p>
+
+    <section class="pane" id="pane-sites" aria-labelledby="h-sites">
+      <h2 id="h-sites">Site access</h2>
+      <p class="desc">Where Lucid runs and opens by itself.</p>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="s-everywhere">Lucid on every site</label><span>Shows Lucid's tools on every page. Off: only after you click the Lucid icon.</span></div><input type="checkbox" class="switch" id="s-everywhere" /></div>
+      </div>
+      <div class="card">
+        <h3>Always open in reading view</h3>
+        <p class="note">Turn this on for a site from the Lucid icon's menu.</p>
+        <ul class="sites" id="s-auto" data-empty="No sites yet."></ul>
+      </div>
+      <details class="more card" id="s-perms-box"><summary>Website permissions<span class="sub">What Lucid may reach</span></summary><div class="body">
+        <p class="note" style="margin-top:0">Lucid asks before reaching a site or AI service. Removing access turns off what needed it.</p>
+        <ul class="sites" id="s-perms" data-empty="No extra access granted."></ul>
+      </div></details>
+      <div id="s-status" role="status"></div>
+    </section>
+
+    <section class="pane" id="pane-privacy" aria-labelledby="h-privacy">
+      <h2 id="h-privacy">Privacy &amp; data</h2>
+      <p class="desc">Everything Lucid saves stays in this browser and isn't synced.</p>
+      <div class="card pad">
+        <h3 style="margin-top:0">AI and your text</h3>
+        <p class="note" id="p-ai">Text you send to an AI tool goes only to the provider you chose. Chrome's built-in AI runs on this device, so nothing leaves it.</p>
+        <h3>API keys</h3>
+        <p class="note">Keys are stored in this browser's extension storage, unencrypted, and sent only to their provider.</p>
+      </div>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="p-remember">Remember my place in articles</label><span>Offers to take you back to where you left off.</span></div><input type="checkbox" class="switch" id="p-remember" /></div>
+        <details class="more"><summary>Clear data</summary><div class="body">
+          <div class="setting"><div class="text"><b>Highlights and notes</b></div><div class="ctl"><button type="button" class="danger" data-clear="highlights">Clear</button></div></div>
+          <div class="setting"><div class="text"><b>Reading places</b></div><div class="ctl"><button type="button" class="danger" data-clear="positions">Clear</button></div></div>
+          <div class="setting"><div class="text"><b>Text settings saved for pages and sites</b></div><div class="ctl"><button type="button" class="danger" data-clear="prefs">Clear</button></div></div>
+          <div class="setting"><div class="text"><b>API keys</b><span>AI and premium voice keys.</span></div><div class="ctl"><button type="button" class="danger" data-clear="keys">Clear</button></div></div>
+          <div class="setting"><div class="text"><b>Everything</b><span>Resets Lucid as if just installed.</span></div><div class="ctl"><button type="button" class="danger" data-clear="all">Clear all</button></div></div>
+        </div></details>
+      </div>
+      <div id="p-status" role="status"></div>
+    </section>
+
+    <section class="pane" id="pane-about" aria-labelledby="h-about">
+      <h2 id="h-about">Shortcuts &amp; about</h2>
+      <p class="desc">Lucid <span id="version"></span> · a calmer way to read on the web.</p>
+      <div class="card pad">
+        <table class="keys">
+          <tr><td>Open or close reading view</td><td><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd></td></tr>
+          <tr><td>Reading guide on or off</td><td><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>L</kbd></td></tr>
+          <tr><td>Outline and highlights (reading view)</td><td><kbd>M</kbd></td></tr>
+          <tr><td>On selected text: Explain (Define), Simplify, Summarize, Ask</td><td><kbd>E</kbd> (<kbd>D</kbd>) <kbd>S</kbd> <kbd>U</kbd> <kbd>A</kbd></td></tr>
+          <tr><td>On selected text: Listen, Highlight, Translate</td><td><kbd>L</kbd> <kbd>H</kbd> <kbd>T</kbd></td></tr>
+          <tr><td>Close a panel or reading view</td><td><kbd>Esc</kbd></td></tr>
+        </table>
+        <div class="row"><button type="button" id="shortcut-edit">Change shortcuts in Chrome</button></div>
+      </div>
     </section>
     </main>
   </div>

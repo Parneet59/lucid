@@ -287,6 +287,7 @@ export const READER_CSS = `
 .lucid-body table { border-collapse: collapse; display: block; overflow-x: auto; font-size: 0.85em; }
 .lucid-body td, .lucid-body th { border: 1px solid var(--line); padding: 4px 8px; }
 .lucid-body a { color: var(--link); }
+.lucid-plain-links .lucid-body a { text-decoration: none; }
 
 
 /* ---------- progress + outline ---------- */

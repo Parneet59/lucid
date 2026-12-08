@@ -106,6 +106,7 @@ export interface Settings {
   ruler: RulerSettings;
   dock: DockTools;
   motion: MotionChoice;   // 'system' follows the system's reduce-motion setting; 'reduce' or 'full' is the reader's own choice
+  underlineLinks: boolean; // links in reading view are underlined, not shown by colour alone
   rememberPlace: boolean; // remember the paragraph you were reading in each article (this device only)
   defaultTypography?: Typography;            // "Save these preferences" → Everywhere
   pageTypography: Record<string, Typography>; // "Save these preferences" → This page (by article URL)
@@ -148,6 +149,10 @@ export const FONTS: [FontFamily, string][] = [
   ['sans', 'Sans-serif'], ['serif', 'Serif'], ['hyperlegible', 'Atkinson Hyperlegible'], ['dyslexic', 'OpenDyslexic'],
   ['verdana', 'Verdana'], ['book', 'Book'], ['mono', 'Monospace'],
 ];
+
+// Named choices shown in Appearance and Settings.
+export const LINE_HEIGHTS: [string, number][] = [['Standard', 1.6], ['Loose', 1.9], ['Very loose', 2.2]];
+export const LETTER_SPACINGS: [string, number][] = [['Standard', 0], ['Wide', 0.05], ['Very wide', 0.1]];
 
 export const LIMITS = {
   fontSize: { min: 12, max: 40, step: 1 },
@@ -202,6 +207,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ruler: DEFAULT_RULER,
   dock: DEFAULT_DOCK,
   motion: 'system',
+  underlineLinks: true,
   rememberPlace: true,
   pageTypography: {},
 };
@@ -217,11 +223,18 @@ export async function saveSettings(settings: Settings): Promise<void> {
   await chrome.storage.local.set({ [KEY]: settings });
 }
 
-export async function updateSettings(fn: (s: Settings) => void): Promise<Settings> {
-  const s = await loadSettings();
-  fn(s);
-  await saveSettings(s);
-  return s;
+// Changes from the same page run one after another, so two quick changes
+// (say, a font and a guide switch) can't overwrite each other.
+let queue: Promise<unknown> = Promise.resolve();
+export function updateSettings(fn: (s: Settings) => void): Promise<Settings> {
+  const run = queue.then(async () => {
+    const s = await loadSettings();
+    fn(s);
+    await saveSettings(s);
+    return s;
+  });
+  queue = run.catch(() => {});
+  return run;
 }
 
 export function onSettingsChanged(cb: (s: Settings) => void): void {
@@ -259,6 +272,7 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
     dock: normalizeDock(stored?.dock),
     // Earlier versions had one switch: on forced reduced motion, off followed the system.
     motion: (['system', 'reduce', 'full'] as const).find((m) => m === stored?.motion) ?? ((stored as { reduceMotion?: boolean } | undefined)?.reduceMotion ? 'reduce' : 'system'),
+    underlineLinks: stored?.underlineLinks !== false,
     rememberPlace: stored?.rememberPlace !== false,
     ...(keep(stored?.defaultTypography) ? { defaultTypography: cleanTypography(stored!.defaultTypography!) } : {}),
     pageTypography: Object.fromEntries(Object.entries(stored?.pageTypography ?? {}).filter(([, t]) => keep(t)).map(([k, t]) => [k, cleanTypography(t)])),

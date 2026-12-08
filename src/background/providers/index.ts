@@ -131,4 +131,17 @@ export function conversation(req: ExplainRequest): AiTurn[] {
   return [{ role: 'user', content: userPrompt(req) }, ...turns];
 }
 
-export const systemFor = (req: ExplainRequest) => SYSTEM_PROMPTS[req.action] ?? SYSTEM_PROMPTS.explain;
+// Lucid's own instructions come first and always apply. The reader's additions
+// from Settings (an instruction per action, an answer language) follow, as
+// preferences that can't override the rules or the required format above.
+export function systemFor(req: ExplainRequest): string {
+  const core = SYSTEM_PROMPTS[req.action] ?? SYSTEM_PROMPTS.explain;
+  const extra: string[] = [];
+  if (req.prefs?.language && req.action !== 'translate') extra.push(`Write your answer in ${req.prefs.language}.`);
+  if (req.prefs?.instruction) extra.push(`The reader's own preference: ${req.prefs.instruction}`);
+  if (!extra.length) return core;
+  return `${core}
+
+Reader preferences (follow them when they don't conflict with the instructions above or the required format):
+${extra.join('\n')}`;
+}
