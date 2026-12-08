@@ -39,7 +39,8 @@ const CSS = `
 
 // How the guide looks, shared with the live preview in its dock panel.
 export function guideLook(o: RulerSettings): { background: string; dim: string | null } {
-  if (o.style === 'focus') return { background: 'transparent', dim: (0.1 + (o.dimness / 100) * 0.6).toFixed(2) };
+  // Focus: a lit band (a faint lift, visible on dark themes) with the rest of the page dimmed heavily.
+  if (o.style === 'focus') return { background: 'rgba(255, 255, 255, .06)', dim: (0.4 + (o.dimness / 100) * 0.55).toFixed(2) };
   const a = (o.opacity / 100).toFixed(2);
   const c = tintRgb(isTint(o.color) ? o.color : 'yellow');
   return { background: `linear-gradient(to bottom, rgba(${c}, 0) 0%, rgba(${c}, ${a}) 22%, rgba(${c}, ${a}) 78%, rgba(${c}, 0) 100%)`, dim: null };
@@ -80,6 +81,7 @@ export async function setRuler(on: boolean): Promise<void> {
   // Last in <html> so it stacks above the reading view (same z-index).
   document.documentElement.appendChild(host);
   mountOffButton();
+  raiseRuler();
   window.addEventListener('mousemove', onMove, { capture: true, passive: true });
   window.addEventListener('resize', place);
   if (!listening) {
@@ -91,8 +93,11 @@ export async function setRuler(on: boolean): Promise<void> {
 }
 
 // The reading view is appended after the ruler; keep the ruler on top.
+// In reading view the header stays above the guide, so its tools aren't dimmed.
 export function raiseRuler(): void {
   if (host) document.documentElement.appendChild(host);
+  const dockHost = document.getElementById('lucid-dock-host');
+  if (host && dockHost && document.getElementById('lucid-reader-host')) document.documentElement.appendChild(dockHost);
   if (offHost) document.documentElement.appendChild(offHost);
 }
 
@@ -143,6 +148,8 @@ function place(): void {
   const centre = follows() ? mouseY : (window.innerHeight * opts.position) / 100;
   const look = guideLook(opts);
   band.classList.toggle('dim', look.dim !== null);
+  // The tint blends into the page (multiply keeps text dark); the focus dimming and its lit band sit on top as they are.
+  if (host) host.style.mixBlendMode = look.dim !== null ? 'normal' : 'multiply';
   band.style.height = `${ht}px`;
   band.style.background = look.background;
   if (look.dim) band.style.setProperty('--dim', look.dim);

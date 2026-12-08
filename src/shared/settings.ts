@@ -67,7 +67,7 @@ export const RULER_LIMITS = {
 } as const;
 
 export const DEFAULT_RULER: RulerSettings = {
-  style: 'ruler', mode: 'follow', height: 56, position: 40, color: 'yellow', opacity: 55, dimness: 45,
+  style: 'ruler', mode: 'follow', height: 56, position: 40, color: 'yellow', opacity: 55, dimness: 70,
 };
 
 // Older versions had a line/word style plus separate dim and color options.

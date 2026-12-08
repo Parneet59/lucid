@@ -1464,7 +1464,7 @@ try {
   check(b2 && Math.abs(b2.top - 310) <= 2 && b2.height === 100 && b2.dim, `fixed guide stays put at its position; Focus guide dims the rest (${JSON.stringify(b2)})`);
   await send({ type: 'lucid:open' });
   const order = await page.evaluate(() => [...document.documentElement.children].map((e) => e.id).filter(Boolean).join(','));
-  check(/lucid-reader-host,lucid-dock-host,lucid-ruler-host,lucid-guide-off-host$/.test(order), `dock sits above reading view, ruler and its off button above both (${order})`);
+  check(/lucid-reader-host,lucid-ruler-host,lucid-dock-host,lucid-guide-off-host$/.test(order), `guide above reading view, the header and the guide's off button above the guide (${order})`);
   const panelRuler = await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const btn = document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]');
@@ -1700,7 +1700,7 @@ try {
   check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.filter((r) => r !== 'Position' && r !== 'Color').join('|') === 'Reading guide|Follows cursor|Dim everything else|Height|Opacity' && !gd1.styles.length && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),
     `the Reading guide button turns the guide on and opens its settings under the header, above the guide (${JSON.stringify(gd1)})`);
   check(!(await page.evaluate(() => !!document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .guide-more, .menu .preview'))), `every option is upfront: no preview, no More options (${gd2.rows.join(', ')})`);
-  check(!gd3.open && gd3.reader && /lucid-dock-host,lucid-ruler-host$/.test(gd3.order), `Esc closes the guide's panel, not reading view, and the guide goes back on top (${JSON.stringify(gd3)})`);
+  check(!gd3.open && gd3.reader && /lucid-ruler-host,lucid-dock-host$/.test(gd3.order), `Esc closes the guide's panel, not reading view, and the header stays above the guide (${JSON.stringify(gd3)})`);
   check(gd4.open && !gd4.on && !gd4.ruler, `the switch in the panel turns the guide off (${JSON.stringify(gd4)})`);
   await page.mouse.click(200, 650);
   await page.mouse.move(800, 400); // over the article (the outline sits on the left)
@@ -2488,8 +2488,9 @@ try {
     await toggle('Reading guide on');
     await pc.waitForTimeout(200);
     const b3 = await bandNow();
-    check(b3.dim && /transparent|rgba\(0, 0, 0, 0\)/.test(b3.bg) && b3.dimDepth === '0.52' && b3.w > 1000,
-      `Focus guide: a clear band across the text, the rest dimmed as dark as before (${JSON.stringify(b3)})`);
+    const blend = await pc.evaluate(() => document.getElementById('lucid-ruler-host').style.mixBlendMode);
+    check(b3.dim && /255, 255, 255, 0\.06/.test(b3.bg) && Number(b3.dimDepth) >= 0.75 && b3.w > 1000 && blend === 'normal',
+      `Focus guide: a lit full-width band, the rest dimmed heavily (${JSON.stringify(b3)})`);
     await toggle('Follows cursor');
     await pc.waitForTimeout(300);
     await slide('Height', 96);
