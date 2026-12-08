@@ -229,6 +229,15 @@ try {
   });
   check(custFly.open && custFly.beside && custFly.title === 'Customize colours' && custFly.themesStay >= 9 && custFly.panelTitle === 'Appearance',
     `Customize colours opens beside the panel; the themes stay in view (${JSON.stringify(custFly)})`);
+  // Ready colours first: one click applies; Pick shows the exact colour fields.
+  const sw0 = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); return { fg: f.querySelectorAll('[data-k^="sw-fg-"]').length, bg: f.querySelectorAll('[data-k^="sw-bg-"]').length, picks: [...f.querySelectorAll('.lucid-cs-pick')].map((p) => p.getAttribute('aria-checked')).join() }; });
+  await apClick('[data-k="sw-bg-#dbeafe"]');
+  await page.waitForTimeout(200);
+  const sw1 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const f = r.querySelector('.lucid-ap-fly'); return { bg: getComputedStyle(r.querySelector('.lucid-scroller')).backgroundColor, on: f.querySelector('[data-k="sw-bg-#dbeafe"]').getAttribute('aria-checked'), exactBg: !!f.querySelector('[data-k="hex-bg"]'), verdict: f.querySelector('.lucid-ap-verdict')?.textContent }; });
+  await apClick('[data-k="pick-open-bg"]');
+  const sw2 = await ap(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly [data-k="hex-bg"]'));
+  check(sw0.fg === 8 && sw0.bg === 8 && sw1.bg === 'rgb(219, 234, 254)' && sw1.on === 'true' && !sw1.exactBg && /Good contrast/.test(sw1.verdict) && sw2,
+    `Text and Background offer 8 ready colours each; one click applies, Pick opens the exact fields (${JSON.stringify({ sw0, sw1, sw2 })})`);
   const setHex = (key, val) => ap(([key, val]) => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-ap-fly [data-k="hex-${key}"]`); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true })); }, [key, val]);
   const verdict = () => ap(() => { const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-verdict .lucid-msg'); return { tone: m?.dataset.tone, text: m?.textContent ?? '' }; });
   await setHex('fg', '#e8e8e8');

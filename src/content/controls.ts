@@ -47,6 +47,7 @@ export function buildControls(
   let view: View = 'main';
   let fly: Fly | null = null;
   let onHide: (() => void) | undefined;
+  const pickOpen: Record<string, boolean> = {}; // Customize colours: exact picker shown for bg/fg
   let colorsInline = false; // no room beside the panel: Customize colours opens inside it
   let draftFrom = 'default'; // the theme a customisation started from (Discard goes back to it)
 
@@ -65,8 +66,8 @@ export function buildControls(
   const openFly = (f: Fly, keyboard: boolean) => {
     if (!fly) panel.getRootNode().addEventListener('pointerdown', outside, true);
     fly = f;
-    // Customize colours needs ~300px beside the panel; without it, it opens inline.
-    colorsInline = f === 'colors' && panel.getBoundingClientRect().left < 314;
+    // Customize colours needs ~320px beside the panel; without it, it opens inline.
+    colorsInline = f === 'colors' && panel.getBoundingClientRect().left < 334;
     refresh();
     if (keyboard) flyout.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
   };
@@ -306,6 +307,29 @@ export function buildControls(
       return h('div', { class: 'lucid-ap-color' }, h('label', { for: id }, label), picker, hex);
     };
 
+    // Text and Background: a row of ready colours, then Pick for an exact one.
+    const SWATCHES: Record<'bg' | 'fg', [string, string][]> = {
+      fg: [['#111111', 'Black'], ['#1f2937', 'Charcoal'], ['#7f1d1d', 'Dark red'], ['#14532d', 'Dark green'], ['#4c1d95', 'Purple'], ['#7c2d12', 'Brown'], ['#1e3a8a', 'Navy'], ['#e5e7eb', 'Light grey']],
+      bg: [['#ffffff', 'White'], ['#f5f5f4', 'Off-white'], ['#fee2e2', 'Soft pink'], ['#dcfce7', 'Soft green'], ['#ede9fe', 'Soft lavender'], ['#ffedd5', 'Soft peach'], ['#dbeafe', 'Soft blue'], ['#111827', 'Night']],
+    };
+    const swatchField = (key: 'bg' | 'fg', label: string) => {
+      const listed = SWATCHES[key].some(([c]) => c === colors[key]);
+      const picking = pickOpen[key] || !listed;
+      const sw = SWATCHES[key].map(([c, name]) => {
+        const on = !picking && c === colors[key];
+        const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), class: `lucid-cs${on ? ' on' : ''}`, 'data-k': `sw-${key}-${c}`, title: name, 'aria-label': name,
+          onclick: () => { pickOpen[key] = false; change(key, c, true); } });
+        b.style.background = c;
+        return b;
+      });
+      const pick = h('button', { type: 'button', role: 'radio', 'aria-checked': String(picking), class: `lucid-cs lucid-cs-pick${picking ? ' on' : ''}`, 'data-k': `pick-open-${key}`, 'aria-label': `Pick an exact ${label.toLowerCase()} colour`,
+        onclick: () => { if (!listed) return; pickOpen[key] = !pickOpen[key]; refresh(); } }, 'Pick');
+      return h('div', { class: 'lucid-ap-cfield' },
+        h('div', { class: 'lucid-ap-clabel', id: `lucid-cl-${key}` }, label),
+        h('div', { class: 'lucid-cs-row', role: 'radiogroup', 'aria-labelledby': `lucid-cl-${key}` }, ...sw, pick),
+        ...(picking ? [field(key, 'Exact colour')] : []));
+    };
+
     const nameInput = h('input', { type: 'text', class: 'lucid-input lucid-theme-name', 'data-k': 'theme-name', 'aria-label': 'Theme name', maxlength: 40, value: mine?.name ?? '', placeholder: 'Name this theme' }) as HTMLInputElement;
     let footer: Node[];
     if (mine) {
@@ -350,7 +374,7 @@ export function buildControls(
     }
 
     return [
-      h('div', { class: 'lucid-ap-colors' }, field('bg', 'Background'), field('fg', 'Text'), field('accent', 'Accent')),
+      h('div', { class: 'lucid-ap-colors' }, swatchField('fg', 'Text'), swatchField('bg', 'Background'), field('accent', 'Accent')),
       h('p', { class: 'lucid-ap-sub' }, 'Secondary text, links and borders follow from these.'),
       verdictBox,
       ...footer,

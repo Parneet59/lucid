@@ -121,7 +121,7 @@ export const READER_CSS = `
 .lucid-ap-fly button.lucid-ap-choice { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border-radius: 9px; cursor: pointer; color: var(--ui-fg); }
 .lucid-ap-fly button.lucid-ap-choice:hover { background: var(--ui-hover); }
 .lucid-ap-fly button.lucid-ap-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.lucid-ap-fly.wide { width: 300px; padding: 14px 14px 12px; max-height: calc(100vh - 16px); overflow: auto; }
+.lucid-ap-fly.wide { width: 320px; padding: 14px 14px 12px; max-height: calc(100vh - 16px); overflow: auto; }
 .lucid-ap-cust h3 { margin: 0 0 12px; font: 600 14px/1.3 var(--ui-font); color: var(--ui-fg); }
 .lucid-ap-cust.inline { margin: 4px 0 6px; padding: 12px; border-radius: 12px; background: var(--ui-soft); }
 .lucid-ap-cust .lucid-ap-colors { padding: 0; }
@@ -129,8 +129,24 @@ export const READER_CSS = `
 .lucid-ap-cust .lucid-ap-color input.lucid-hex { box-sizing: border-box; width: 92px; font: 500 13px/1 ui-monospace, Menlo, monospace; padding: 8px; text-transform: lowercase; }
 .lucid-ap-cust input.lucid-hex.bad { border-color: var(--err); }
 .lucid-ap-cust .lucid-ap-save .lucid-save { flex: none; width: auto; margin: 0; padding: 9px 12px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; font: 600 13.5px/1.2 var(--ui-font); cursor: pointer; }
-.lucid-ap-cust .lucid-link { display: inline-block; margin-top: 10px; }
+.lucid-ap-cust .lucid-link { all: unset; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; display: inline-block; margin-top: 10px; font: 500 13px/1.3 var(--ui-font); }
+.lucid-ap-cust .lucid-ap-save .lucid-theme-name { flex: 1; min-width: 0; width: auto; box-sizing: border-box; }
 .lucid-ap-cust .lucid-link.lucid-danger { color: var(--err); }
+.lucid-ap-cfield { display: grid; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--ui-border); }
+.lucid-ap-clabel { font: 500 14px/1.3 var(--ui-font); color: var(--ui-fg); }
+.lucid-cs-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.lucid-cs { all: unset; box-sizing: border-box; width: 25px; height: 25px; border-radius: 7px; border: 1px solid rgba(15,23,42,.14); cursor: pointer; }
+.lucid-cs:hover { transform: scale(1.06); }
+.lucid-cs.on { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lucid-cs:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lucid-cs-pick { width: auto; padding: 0 9px; display: inline-grid; place-items: center; font: 600 12px/1 var(--ui-font); color: var(--ui-fg); border: 1.5px dashed var(--ui-border); background: var(--ui-surface); }
+.lucid-cs-pick.on { border-style: solid; }
+.lucid-ap-cfield .lucid-ap-color { font-weight: 400; font-size: 13px; color: var(--ui-muted); }
+/* Inline under the themes: keep the panel's button look off these. */
+.lucid-panel .lucid-ap-cust button.lucid-link, .lucid-panel .lucid-ap-cust button.lucid-link:hover { border: 0; background: none; padding: 0; border-radius: 0; color: var(--accent); }
+.lucid-panel .lucid-ap-cust button.lucid-cs { padding: 0; border-radius: 7px; border: 1px solid rgba(15,23,42,.14); }
+.lucid-panel .lucid-ap-cust button.lucid-cs-pick { padding: 0 9px; border: 1.5px dashed var(--ui-border); background: var(--ui-surface); }
+.lucid-panel .lucid-ap-cust button.lucid-cs-pick.on { border-style: solid; }
 .lucid-ap-tick { flex: none; width: 18px; display: grid; place-items: center; color: var(--ui-fg); }
 .lucid-ap-tick svg { width: 16px; height: 16px; }
 .lucid-ap-fly-icon { flex: none; display: grid; place-items: center; }
