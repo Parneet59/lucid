@@ -117,8 +117,8 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   void loadContent().then(applyContent);
   offContent = onContentChanged(applyContent);
   const rs = buildReadingSettings({
-    outlineOn: () => !!side?.isOpen(),
-    setOutline: (on) => side?.toggle(on),
+    outlineOn: () => !!side?.isOpen() && side.currentTab === 'contents',
+    setOutline: (on) => (on ? side?.show('contents') : side?.toggle(false)),
     applyContent,
     openAllSettings: () => openFullSettings(),
     lang: () => article.lang || document.documentElement.lang || navigator.language,
@@ -332,6 +332,17 @@ export function readingColumn(): DOMRect | null {
   const el = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-article');
   const r = el?.getBoundingClientRect();
   return r && r.width ? r : null;
+}
+
+// Highlights and notes for this article, whatever "Show outline" is set to:
+// the header's Highlights button opens the panel on that tab without changing
+// the Show outline preference.
+export function highlightCount(): number { return tools?.highlights.count() ?? 0; }
+export function isHighlightsOpen(): boolean { return !!side?.isOpen() && side.currentTab === 'highlights'; }
+export function toggleHighlights(): void {
+  if (!side) return;
+  if (isHighlightsOpen()) side.toggle(false, false);
+  else side.show('highlights', false);
 }
 
 export function toggleSide(force?: boolean): void {

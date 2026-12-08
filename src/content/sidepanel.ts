@@ -35,7 +35,8 @@ export class SidePanel {
     );
     this.handle = h('button', { type: 'button', class: 'lucid-side-handle', 'aria-label': 'Show outline and notes', title: 'Outline & notes (m)', onclick: () => this.toggle(true, true) });
     this.handle.innerHTML = ICONS.outline;
-    highlights.onChange = () => this.render();
+    // A new or removed highlight also updates the header's Highlights button.
+    highlights.onChange = () => { this.render(); this.onToggle(); };
     this.render();
   }
 
@@ -60,11 +61,13 @@ export class SidePanel {
     this.onToggle();
   }
 
-  show(tab: Tab): void {
+  show(tab: Tab, remember = true): void {
     this.tab = tab;
     this.render();
-    this.toggle(true);
+    this.toggle(true, remember);
   }
+
+  get currentTab(): Tab { return this.tab; }
 
   private render(): void {
     const n = this.highlights.count();

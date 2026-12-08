@@ -4,7 +4,7 @@ import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
-import { applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { isRulerOn, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
@@ -76,6 +76,8 @@ const CSS = `
 .dock.rail .tool > button.more { width: 14px; height: 14px; right: -4px; bottom: -4px; border: 1px solid var(--border); border-radius: 50%; background: var(--bar-bg, var(--surface)); color: var(--fg); box-shadow: none; }
 .dock.rail .tool > button.more:hover, .dock.rail .tool > button.more.open { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #fff); }
 .dock.rail .tool > button.more svg { width: 9px; height: 9px; }
+.dock.rail .items button[data-dock="notes"] { position: relative; }
+.dock.rail .items .badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #4f46e5; color: #fff; font: 600 10px/16px ui-sans-serif, system-ui, sans-serif; text-align: center; pointer-events: none; }
 .dock.rail .items button.close { border-color: var(--border); margin-left: 2px; color: var(--fg); }
 /* Read aloud as one pill: play/pause, previous, next, speed. */
 .dock.rail .player { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
@@ -250,7 +252,7 @@ const CSS = `
 }
 `;
 
-interface Item { key: string; name: string; hint?: string; icon: string; on?: () => boolean; run: () => void | Promise<void> }
+interface Item { key: string; name: string; hint?: string; icon: string; badge?: number; on?: () => boolean; run: () => void | Promise<void> }
 
 let host: HTMLElement | null = null;
 let root: ShadowRoot;
@@ -503,7 +505,10 @@ function list(): Item[] {
   if (rail) {
     const guide = byKey.get('ruler')!;
     const aa = byKey.get('aa')!;
-    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!];
+    // Highlights & notes shows once this article has one, so marked text is always one click away.
+    const n = highlightCount();
+    const notes: Item[] = n ? [{ key: 'notes', name: `Highlights & notes (${n})`, icon: ICONS.highlighter, badge: n, on: () => isHighlightsOpen(), run: () => toggleHighlights() }] : [];
+    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!];
   }
   const shown = cfg.order.filter((k) => !cfg.hidden.includes(k)).map((k) => byKey.get(k)).filter((x): x is Item => !!x);
   return [...shown, byKey.get('settings')!];
@@ -624,6 +629,7 @@ function render(): void {
     const on = !!it.on?.();
     const b = h('button', { type: 'button', 'data-dock': it.key, 'aria-label': it.name, 'aria-pressed': String(on), class: on ? 'on' : '' });
     b.innerHTML = it.icon;
+    if (it.badge) b.append(h('span', { class: 'badge', 'aria-hidden': 'true' }, it.badge > 99 ? '99+' : String(it.badge)));
     b.addEventListener('click', () => { hideTip(); void run(it.run); });
     const mini = rail ? undefined : MINI[it.key]; // the header has no option arrows
     const hint = it.hint;

@@ -1054,7 +1054,24 @@ try {
     return { title: m.title, cls: m.classList.contains('lucid-hl-note') };
   });
   const storedNote = await sw.evaluate(async () => Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat()[0]?.note);
+  // With the outline off, the header's Highlights & notes button (shown once there's one) opens the list.
+  await page.waitForTimeout(150);
+  await shadow(() => { const s = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side'); if (!s.hidden) s.querySelector('.lucid-side-close').click(); });
+  await page.waitForTimeout(150);
+  const notesBtn = await page.evaluate(() => { const b = document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="notes"]'); return b ? { label: b.getAttribute('aria-label'), badge: b.querySelector('.badge')?.textContent } : null; });
+  const sideWasOpen = await shadow(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side').hidden);
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="notes"]').click());
+  await page.waitForTimeout(250);
+  const viaHeader = await shadow(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const s = r.querySelector('.lucid-side'); return { open: !s.hidden, tab: s.querySelector('[role=tab].on')?.dataset.tab, text: s.querySelector('.lucid-side-content')?.textContent ?? '' }; });
+  const outlinePref = await sw.evaluate(async () => (await chrome.storage.local.get('sideOpen')).sideOpen);
+  const notesOn = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="notes"]').classList.contains('on'));
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="notes"]').click());
+  await page.waitForTimeout(200);
+  const closedAgain = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side').hidden);
+  check(notesBtn && notesBtn.label === 'Highlights & notes (1)' && notesBtn.badge === '1' && !sideWasOpen && viaHeader.open && viaHeader.tab === 'highlights' && /Key claim/.test(viaHeader.text) && !outlinePref && notesOn && closedAgain,
+    `with the outline off, the header's Highlights & notes button opens the highlight and its note, without turning the outline on (${JSON.stringify({ notesBtn, sideWasOpen, viaHeader: { ...viaHeader, text: viaHeader.text.slice(0, 60) }, outlinePref, notesOn, closedAgain })})`);
   await page.keyboard.press('m');
+  await page.waitForTimeout(100);
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [data-tab="highlights"]').click());
   const sideHl = await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
