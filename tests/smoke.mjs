@@ -1353,6 +1353,13 @@ try {
   await opts.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
   await opts.waitForTimeout(300);
   const optKey = await opts.inputValue('#key');
+  // In a full tab the side nav jumps to a section and marks it.
+  await opts.setViewportSize({ width: 1180, height: 800 });
+  await opts.click('nav.side [data-pane="lang"]');
+  await opts.waitForTimeout(900);
+  const tabNav = await opts.evaluate(() => ({ top: Math.round(document.getElementById('pane-lang').getBoundingClientRect().top), on: document.querySelector('nav.side button.on')?.dataset.pane }));
+  check(tabNav.top >= 0 && tabNav.top <= 40 && tabNav.on === 'lang', `in a full tab, the side nav jumps to a section and marks it (${JSON.stringify(tabNav)})`);
+  await opts.evaluate(() => window.scrollTo(0, 0));
   check(optErrors.length === 0 && optKey === 'sk-ant-test', `options page shows the saved key (${optErrors.join('; ')})`);
   const provs = await opts.$$eval('#provider option', (o) => o.map((x) => x.value));
   const fields = async (v) => { await opts.selectOption('#provider', v); return opts.evaluate(() => ({ base: !document.getElementById('base-row').hidden, key: !document.getElementById('key-row').hidden, name: !document.getElementById('model-name').hidden, model: !document.getElementById('model').hidden })); };
@@ -2131,24 +2138,15 @@ try {
     navRows: new Set([...document.querySelectorAll('nav.side button')].map((b) => Math.round(b.getBoundingClientRect().left))).size,
     navLines: [...document.querySelectorAll('nav.side button')].every((b) => b.getBoundingClientRect().height < 40),
     hasKey: !!document.getElementById('key'), hasVoice: !!document.getElementById('voice'),
+    navShown: !!document.querySelector('nav.side')?.offsetHeight,
+    titles: [...document.querySelectorAll('.pane > h2')].map((h) => h.textContent),
   }));
   check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 9
-    && ['AI providers', 'AI instructions', 'Reading defaults', 'Voice & audio', 'Language', 'Accessibility', 'Site access', 'Privacy & data', 'Shortcuts & about'].every((x) => embedded.nav.includes(x)) && !embedded.nav.includes('Dock'),
-    `Settings opens in the dock with every section on one page and a side nav (${JSON.stringify(embedded?.nav)}, ${embedded?.visible} shown)`);
-  check(embedded?.navRows === 1 && embedded.navLines, `the side nav is one vertical list, one item per line (${JSON.stringify(embedded && [embedded.navRows, embedded.navLines])})`);
-  await frame.click('nav.side [data-pane="lang"]');
+    && embedded.titles.join('|') === 'AI providers|AI instructions|Reading defaults|Voice & audio|Language|Accessibility|Site access|Privacy & data|Shortcuts & about' && !embedded.navShown,
+    `Settings opens in the dock as one panel-style page, every section, no side nav (${JSON.stringify(embedded?.titles)}, ${embedded?.visible} shown)`);
+  await frame.evaluate(() => document.getElementById('pane-lang').scrollIntoView());
   await frame.selectOption('#lang', 'German');
-  await frame.click('nav.side [data-pane="reading"]');
-  await page.waitForTimeout(900);
-  const paneNow = await frame.evaluate(() => ({
-    top: Math.round(document.getElementById('pane-reading').getBoundingClientRect().top),
-    on: document.querySelector('nav.side button.on')?.dataset.pane,
-  }));
-  check(paneNow.top >= 0 && paneNow.top <= 40 && paneNow.on === 'reading', `side nav jumps to the section and marks it (${JSON.stringify(paneNow)})`);
-  await frame.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(200);
-  const spyTop = await frame.evaluate(() => document.querySelector('nav.side button.on')?.dataset.pane);
-  check(spyTop === 'ai', `scrolling marks the section you're in (${spyTop})`);
+  await frame.evaluate(() => document.getElementById('pane-reading').scrollIntoView());
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler.style = 'ruler'; await chrome.storage.local.set({ settings }); });
   await page.waitForTimeout(200);
   await frame.selectOption('#rd-font', 'verdana');

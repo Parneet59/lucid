@@ -272,6 +272,10 @@ let saidHello = false;
 let miniFor: string | null = null;
 let settingsBox: HTMLElement;
 let settingsFrame: HTMLIFrameElement | null = null;
+// Esc inside the settings window (focus is in its frame) closes it, like the other panels.
+window.addEventListener('message', (e) => {
+  if (settingsFrame && e.source === settingsFrame.contentWindow && e.data === 'lucid:close-settings') { closeSettings(); render(); }
+});
 let pos: DockPos = defaultPos();
 let settings: Settings | null = null;
 let expanded = false;

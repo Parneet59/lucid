@@ -187,7 +187,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
 
   function mainView(): Node[] {
     const reduced = motion === 'reduce' || (motion === 'system' && systemReducedMotion());
-    const all = h('button', { type: 'button', class: 'lucid-link lucid-rs-all', 'data-k': 'all-settings', onclick: () => { close(); hooks.openAllSettings(); } }, 'AI, voices and more in Lucid Settings');
+    const all = h('button', { type: 'button', class: 'lucid-link lucid-rs-all', 'data-k': 'all-settings', onclick: () => { close(); hooks.openAllSettings(); } }, 'All settings');
     return [
       head(),
       section('lucid-rs-content', 'Content', 'Choose what shows in the article.',

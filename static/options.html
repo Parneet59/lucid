@@ -134,6 +134,45 @@
       details.more > summary .sub { display: none; }
     }
     @media (max-width: 360px) { .layout, .embed .layout { grid-template-columns: 1fr; } nav.side { position: static; } }
+
+    /* Same look as reading view's panels (Appearance, Reading settings): one
+       white sheet, sections with a bold title and a muted line, rows split by
+       hairlines. No boxes inside boxes. */
+    main.panes { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 0 20px 40vh; }
+    .pane { padding: 18px 0 14px; }
+    .pane + .pane { border-top: 1px solid var(--border); padding-top: 18px; }
+    .pane > h2 { font-size: 15px; font-weight: 650; line-height: 1.3; margin: 0; }
+    .pane > .desc { margin: 3px 0 6px; font-size: 12.5px; }
+    .card, .card.pad { background: none; border: 0; border-radius: 0; padding: 0; margin: 0; }
+    .card + .card, .card + .row, .card + details { border-top: 1px solid var(--border); }
+    .card > h3 { margin: 14px 0 0; font-size: 13px; color: var(--muted); font-weight: 600; }
+    .card.pad > h3:first-child, .card > h3:first-child { margin-top: 12px; }
+    .card.pad { padding: 4px 0 12px; }
+    .pane > .current { margin: 8px 0 4px; }
+    details.more.card { border-top: 1px solid var(--border); }
+    .pane > .row { margin-top: 10px; }
+    .setting { min-height: 48px; padding: 10px 0; }
+    .tts-key { background: var(--hover); border: 0; }
+    /* No side nav where the panel has none: in Lucid's own window and in narrow tabs. */
+    .embed nav.side { display: none; }
+    .embed .layout { display: block; }
+    .embed body { padding: 0; background: var(--card); }
+    .embed main.panes { border: 0; border-radius: 0; padding: 0 16px 24px; }
+    .embed .card, .embed .card.pad { padding: 0; }
+    .embed .card.pad { padding: 4px 0 12px; }
+    .embed .setting { flex-wrap: nowrap; gap: 12px; }
+    .embed .setting select, .embed .setting .ctl { width: 140px; }
+    .embed .pane > h2 { font-size: 14px; }
+    .embed .pane { padding: 16px 0 12px; }
+    @media (max-width: 760px) {
+      nav.side { display: none; }
+      .layout { display: block; }
+      body { padding: 16px 12px 48px; }
+      main.panes { padding: 0 16px 24px; }
+    }
+    /* Lucid's own window keeps Lucid's light look, like its other panels. */
+    .embed { --bg: #ffffff; --card: #ffffff; --fg: #1f2328; --muted: #6b7280; --border: rgba(15,23,42,.1); --accent: #4f46e5; --accent-soft: rgba(79,70,229,.14); --hover: rgba(15,23,42,.05); color-scheme: light; --ok: #15803d; --info: #1d4ed8; --warn: #b45309; --err: #b91c1c; }
+    .embed button.primary { color: #fff; }
   </style>
 </head>
 <body>

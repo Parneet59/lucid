@@ -236,6 +236,8 @@ function initNav(): () => void {
 async function main(): Promise<void> {
   if (new URLSearchParams(location.search).has('embed')) {
     document.documentElement.classList.add('embed');
+    // Esc closes Lucid's settings window, as it does every other panel.
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) parent.postMessage('lucid:close-settings', '*'); });
     const token = location.hash.slice(1);
     const res = token ? await chrome.runtime.sendMessage({ type: 'lucid:checkSettingsToken', token }) : null;
     if (!res?.ok) {
