@@ -11,12 +11,12 @@ export type BuiltInThemeId = 'default' | 'light' | 'dark' | 'yellow' | 'blue' | 
 // 'default' follows the system: Light or Dark.
 export const BUILT_IN_THEMES: ColorTheme[] = [
   { id: 'light', name: 'Light', bg: '#fbfaf7', fg: '#1d1d1f', accent: '#4f46e5' },
-  { id: 'dark', name: 'Dark', bg: '#18191b', fg: '#dcdcdc', accent: '#a5b4fc' },
-  { id: 'yellow', name: 'Yellow', bg: '#fbf1cf', fg: '#2b2615', accent: '#8a5300' },
-  { id: 'blue', name: 'Blue', bg: '#e1eafb', fg: '#14213d', accent: '#1d4ed8' },
-  { id: 'contrast', name: 'High contrast', bg: '#000000', fg: '#ffe600', accent: '#7fdcff' },
-  { id: 'lowlight', name: 'Low contrast light', bg: '#e6e2dc', fg: '#4e4a44', accent: '#5e55a0' },
-  { id: 'lowdark', name: 'Low contrast dark', bg: '#2b2a28', fg: '#b3ada1', accent: '#c9a46a' },
+  { id: 'dark', name: 'Dark', bg: '#1f2125', fg: '#e1e3e5', accent: '#a5b4fc' },
+  { id: 'yellow', name: 'Yellow', bg: '#ffefc4', fg: '#211e1f', accent: '#8a5300' },
+  { id: 'blue', name: 'Blue', bg: '#d2e3fb', fg: '#1e2121', accent: '#1d4ed8' },
+  { id: 'contrast', name: 'High contrast', bg: '#1f2125', fg: '#ffff00', accent: '#7fdcff' },
+  { id: 'lowlight', name: 'Low contrast light', bg: '#dcd2ca', fg: '#615046', accent: '#5e55a0' },
+  { id: 'lowdark', name: 'Low contrast dark', bg: '#312b26', fg: '#9b958e', accent: '#c9a46a' },
   { id: 'sepia', name: 'Sepia', bg: '#f4ecd8', fg: '#3b2f1e', accent: '#9a5b13' },
 ];
 

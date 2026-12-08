@@ -20,7 +20,7 @@ export const READER_CSS = `
   --ok: #166534; --info: #1e40af; --warn: #92400e; --err: #991b1b;
 }
 .lucid-scroller[data-theme="dark"] {
-  --bg: #18191b; --fg: #dcdcdc; --muted: #9a9a9a; --line: #2e3033; --link: #8ab4f8; --code: #25272a;
+  --bg: #1f2125; --fg: #e1e3e5; --muted: #9a9a9a; --line: #2e3033; --link: #8ab4f8; --code: #25272a;
   --ui-surface: #222327; --ui-fg: #ececf1; --ui-muted: #9ca3af; --ui-border: rgba(255,255,255,.1);
   --ui-hover: rgba(255,255,255,.07); --ui-soft: #2b2c31; --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.16);
   --ui-shadow: 0 18px 44px rgba(0,0,0,.5); --bar: #2d2e33; --bar-fg: #f4f4f5;

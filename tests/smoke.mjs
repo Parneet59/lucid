@@ -158,7 +158,7 @@ try {
   await page.waitForTimeout(400);
   let s1 = await apState();
   const savedLook = await sw.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance);
-  check(s1.active === 'dark' && s1.theme === 'dark' && s1.tone === 'dark' && s1.bg === 'rgb(24, 25, 27)' && s1.style.includes('--lucid-size: 20px') && savedLook?.theme === 'dark',
+  check(s1.active === 'dark' && s1.theme === 'dark' && s1.tone === 'dark' && s1.bg === 'rgb(31, 33, 37)' && s1.style.includes('--lucid-size: 20px') && savedLook?.theme === 'dark',
     `picking Dark recolours the article at once, keeps the text settings, and is remembered (${JSON.stringify({ theme: s1.theme, bg: s1.bg, saved: savedLook?.theme })})`);
   // The whole article follows: headings, links, captions, code, selection.
   const looks = () => ap(() => {
@@ -1450,7 +1450,7 @@ try {
   });
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); delete settings.defaultTypography; await chrome.storage.local.set({ settings }); });
   check(Math.abs(a11y.gap - 2 * a11y.size) < 1, `saved paragraph spacing still applies (${a11y.gap} vs ${a11y.size})`);
-  check(a11y.themes.join(',') === 'default,light,dark,yellow,blue,contrast,lowlight,lowdark,sepia' && a11y.contrast === 'rgb(0, 0, 0)' && a11y.lowglare === 'rgb(43, 42, 40)', `High contrast and Low contrast dark themes (${JSON.stringify(a11y)})`);
+  check(a11y.themes.join(',') === 'default,light,dark,yellow,blue,contrast,lowlight,lowdark,sepia' && a11y.contrast === 'rgb(31, 33, 37)' && a11y.lowglare === 'rgb(49, 43, 38)', `High contrast and Low contrast dark themes (${JSON.stringify(a11y)})`);
   check(a11y.main, 'reading view wraps the article in a main landmark');
   // Reduce motion (Settings) marks every Lucid host so nothing animates.
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.motion = 'reduce'; await chrome.storage.local.set({ settings }); });
@@ -2592,7 +2592,7 @@ try {
       return { size: getComputedStyle(root.querySelector('.lucid-body p')).fontSize, theme: root.querySelector('.lucid-scroller').dataset.theme, header: getComputedStyle(dr.querySelector('.dock')).backgroundColor,
         gear: getComputedStyle(dr.querySelector('[data-dock="settings"]')).backgroundColor, gearFg: getComputedStyle(dr.querySelector('[data-dock="settings"]')).color };
     });
-    check(parseFloat(after.size) > parseFloat(size0) && after.theme === 'dark' && after.header === 'rgb(24, 25, 27)' && after.gear === 'rgb(255, 255, 255)' && after.gearFg === 'rgb(31, 35, 40)', `size and theme change live; the header bar matches the page but its tools keep their own colours (${size0} -> ${JSON.stringify(after)})`);
+    check(parseFloat(after.size) > parseFloat(size0) && after.theme === 'dark' && after.header === 'rgb(31, 33, 37)' && after.gear === 'rgb(255, 255, 255)' && after.gearFg === 'rgb(31, 35, 40)', `size and theme change live; the header bar matches the page but its tools keep their own colours (${size0} -> ${JSON.stringify(after)})`);
     await pc.screenshot({ path: 'test-results/reader-header-night.png' });
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-theme-choice="default"]').click());
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-k="size-reset"]').click());
