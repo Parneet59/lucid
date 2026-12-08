@@ -3,7 +3,7 @@ import { initReading } from './reading';
 import { initInstructions } from './instructions';
 import { initSites } from './sites';
 import { initPrivacy } from './privacy';
-import { LANGUAGES, PROVIDERS, baseUrlOf, builtInAiName, hasBuiltInAi, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
+import { LANGUAGES, PROVIDERS, baseUrlOf, builtInAiName, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 import { requestOrigins } from './permissions';
 import { setStatus, setStatusParts } from './status';
 import type { Tone } from '../shared/tone';
@@ -84,16 +84,25 @@ async function allow(cfg: ExplainConfig): Promise<boolean> {
 
 type Lm = { availability(): Promise<string>; create(o?: { monitor?: (m: EventTarget) => void }): Promise<{ destroy(): void }> };
 const lm = () => (globalThis as unknown as { LanguageModel?: Lm }).LanguageModel;
+// The built-in AI's state where answers actually run (Lucid's background), so this
+// page always agrees with the AI cards. 'missing': this browser has no built-in AI.
 const builtInState = async (): Promise<string> => {
-  try { return (await lm()?.availability()) ?? 'unavailable'; } catch { return 'unavailable'; }
+  try { return (await chrome.runtime.sendMessage({ type: 'lucid:builtInState' }))?.state ?? 'error'; } catch { return 'error'; }
 };
+const builtInUsable = (st: string) => st === 'available' || st === 'downloadable' || st === 'downloading';
 
 // The built-in AI's one-time download. It runs here, in the page, because Chrome
 // only starts it after a click. Also used to follow a download already under way.
 let downloading = false;
 async function downloadBuiltIn(): Promise<void> {
   const api = lm();
-  if (!api || downloading) return;
+  if (downloading) return;
+  // Settings inside a webpage's window may not be allowed to start it: finish in a tab.
+  if (!api) {
+    status('Opening Settings in a tab to start the download…', 'info');
+    void chrome.tabs.create({ url: chrome.runtime.getURL('options.html?pane=ai') });
+    return;
+  }
   downloading = true;
   $<HTMLButtonElement>('test').disabled = true;
   $('test').textContent = 'Downloading…';
@@ -121,7 +130,7 @@ async function downloadBuiltIn(): Promise<void> {
 async function showCurrent(): Promise<void> {
   const el = $('ai-current');
   const cfg = await loadExplainConfig();
-  const state = hasBuiltInAi() ? await builtInState() : 'unavailable';
+  const state = await builtInState();
   const b = (t: string) => Object.assign(document.createElement('b'), { textContent: t });
   if (cfg && cfg.provider !== 'chrome') {
     const info = providerInfo(cfg.provider);
@@ -131,23 +140,29 @@ async function showCurrent(): Promise<void> {
   } else if (state === 'available') setStatusParts(el, 'ok', 'check', ['Using ', b(builtInAiName()), ' · Free, runs on this computer']);
   else if (state === 'downloading') setStatusParts(el, 'info', 'progress', [b(builtInAiName()), ' is getting ready (one-time download in progress).']);
   else if (state === 'downloadable') setStatusParts(el, 'warn', 'download', [b(builtInAiName()), ' needs a one-time download. Click ', b('Download (one time)'), ' below.']);
-  else if (cfg?.provider === 'chrome') setStatusParts(el, 'err', 'cross', [b(builtInAiName()), " isn't available here. Choose another provider below."]);
+  else if (cfg?.provider === 'chrome') setStatusParts(el, 'err', 'cross', [b(builtInAiName()), " isn't available in this browser. Choose another AI below."]);
   else setStatusParts(el, 'warn', 'alert', ['No AI set up yet. Choose one below to use Explain.']);
 }
 
 async function init(): Promise<void> {
-  // The built-in option appears only when this browser has a built-in AI that can run here.
-  const builtIn = hasBuiltInAi() && (await builtInState()) !== 'unavailable';
-  const cfg0 = await loadExplainConfig();
-  const shown = PROVIDERS.filter((p) => p.id !== 'chrome' || builtIn || cfg0?.provider === 'chrome');
-  providerSel.replaceChildren(...shown.map((p) => new Option(p.label, p.id)));
-  const cfg = cfg0;
-  providerSel.value = cfg?.provider ?? shown[0].id;
+  // Every AI in one list. The built-in one is always listed; when this browser
+  // can't run it, it says so and can't be picked.
+  const state = await builtInState();
+  const usable = builtInUsable(state);
+  const cfg = await loadExplainConfig();
+  providerSel.replaceChildren(...PROVIDERS.map((p) => {
+    if (p.id !== 'chrome' || usable) return new Option(p.label, p.id);
+    const o = new Option(`${builtInAiName()} (not available in this browser)`, p.id);
+    o.disabled = cfg?.provider !== 'chrome';
+    return o;
+  }));
+  // Show the AI that's really answering: the saved one, else the built-in AI when it can run.
+  providerSel.value = cfg?.provider ?? (usable ? 'chrome' : PROVIDERS.find((p) => p.id !== 'chrome')!.id);
   fillProvider(providerSel.value as ProviderId, cfg);
   keyInput.value = cfg?.apiKey ?? '';
   await showCurrent();
   // A download already under way (started here earlier, or by Chrome): show its progress.
-  if (providerSel.value === 'chrome' && (await builtInState()) === 'downloading') void downloadBuiltIn();
+  if (providerSel.value === 'chrome' && state === 'downloading' && lm()) void downloadBuiltIn();
 }
 
 providerSel.addEventListener('change', () => { keyInput.value = ''; fillProvider(providerSel.value as ProviderId); status(''); });
@@ -168,7 +183,11 @@ $('test').addEventListener('click', async () => {
   const why = missing(cfg);
   if (why) return status(why, false);
   if (!(await allow(cfg))) return;
-  if (cfg.provider === 'chrome' && (await builtInState()) !== 'available') return void downloadBuiltIn();
+  if (cfg.provider === 'chrome') {
+    const st = await builtInState();
+    if (st === 'downloadable' || st === 'downloading') return void downloadBuiltIn();
+    if (st !== 'available') return status(`${builtInAiName()} isn't available in this browser. Choose another AI.`, false);
+  }
   status('Testing…');
   const res = await chrome.runtime.sendMessage({ type: 'lucid:testKey', cfg });
   if (res?.ok) { status(cfg.provider === 'chrome' ? `${builtInAiName()} is ready.` : 'It works with this model.'); void showCurrent(); }
@@ -179,7 +198,7 @@ $('clear').addEventListener('click', async () => {
   await saveExplainConfig(null);
   keyInput.value = '';
   status('AI settings removed.');
-  void showCurrent();
+  await init();
 });
 
 async function initLang(): Promise<void> {

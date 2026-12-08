@@ -4,7 +4,7 @@ import { syncAutoOpenScripts } from '../shared/autoopen';
 import { onSettingsChanged } from '../shared/settings';
 import { loadTranslateTo, type ExplainEvent, type ExplainRequest } from '../shared/explain';
 import { getProvider } from './providers';
-import { activeConfig, handleSetupPort } from './aisetup';
+import { activeConfig, builtInState, handleSetupPort } from './aisetup';
 import { elevenLabsVoices, handleOffscreenEvent, handleTtsPort, synth } from './tts';
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
@@ -37,6 +37,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg?.type === 'lucid:ttsVoices' && fromExtensionPage(sender)) {
     elevenLabsVoices().then((voices) => sendResponse({ ok: true, voices }), (err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+  // Settings: what the built-in AI can do where answers actually run (here).
+  if (msg?.type === 'lucid:builtInState' && fromExtensionPage(sender)) {
+    builtInState().then((state) => sendResponse({ state }), () => sendResponse({ state: 'error' }));
     return true;
   }
   // Settings opened from the dock: the content script gets a one-time token for

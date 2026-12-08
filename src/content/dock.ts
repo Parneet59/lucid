@@ -915,7 +915,7 @@ async function toggleSettings(): Promise<void> {
   const tab = h('button', { type: 'button', 'aria-label': 'Open settings in a tab', title: 'Open in a tab' });
   tab.innerHTML = ICONS.external;
   tab.addEventListener('click', () => { void chrome.runtime.sendMessage({ type: 'lucid:openOptions' }); closeSettings(); render(); });
-  settingsFrame = h('iframe', { title: 'Lucid settings', src: chrome.runtime.getURL(`options.html?embed=1#${res.token}`) }) as HTMLIFrameElement;
+  settingsFrame = h('iframe', { title: 'Lucid settings', allow: 'language-model', src: chrome.runtime.getURL(`options.html?embed=1#${res.token}`) }) as HTMLIFrameElement;
   settingsBox.replaceChildren(h('header', {}, h('strong', {}, 'Settings'), tab, close), settingsFrame);
   closeOthers();
   settingsBox.hidden = false;

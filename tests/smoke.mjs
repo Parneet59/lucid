@@ -1367,15 +1367,19 @@ try {
   await opts.selectOption('#model', '__other');
   const otherShown = await opts.evaluate(() => !document.getElementById('model-name').hidden);
   const current = await opts.textContent('#ai-current');
-  check(provs.join() === 'anthropic,openai,gemini,custom', `no built-in AI in this browser: only services with your own key are offered (${provs.join()})`);
+  const provTexts = await opts.$$eval('#provider option', (o) => o.map((x) => x.textContent + (x.disabled ? ' [off]' : '')));
+  check(provs.join() === 'chrome,anthropic,openai,gemini,custom' && provTexts[0] === 'Chrome built-in AI (not available in this browser) [off]',
+    `every AI is in one list; without a built-in AI it says so and can't be picked (${provTexts.join(' | ')})`);
   check(/Using Claude \(Anthropic\) · model: Claude Opus 5\.5/.test(current), `settings say which AI is in use (${current})`);
   check(fCustom.base && fCustom.key && fCustom.name && !fCustom.model && fOpenai.key && fOpenai.model && !fOpenai.name && otherShown,
     `each provider shows the fields it needs (${JSON.stringify({ fCustom, fOpenai, otherShown })})`);
   await opts.close();
   // A browser with built-in AI: it's first, marked Free, and chosen when nothing else is.
   await sw.evaluate(() => chrome.storage.local.remove('explain'));
+  // Settings asks Lucid's background, where answers run, so it agrees with the AI cards
+  // (the settings window inside a webpage may not see the built-in AI itself).
+  await sw.evaluate(() => { globalThis.LanguageModel = { availability: async () => 'available' }; });
   const opts2 = await ctx.newPage();
-  await opts2.addInitScript(() => { globalThis.LanguageModel = { availability: async () => 'available' }; });
   await opts2.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
   await opts2.waitForTimeout(300);
   const bOpts = await opts2.evaluate(() => ({ first: document.querySelector('#provider option')?.textContent, value: document.getElementById('provider').value, key: !document.getElementById('key-row').hidden, current: document.getElementById('ai-current').textContent }));
@@ -1384,6 +1388,7 @@ try {
   await opts2.screenshot({ path: 'test-results/settings-ai.png', fullPage: false, clip: undefined });
   await opts2.close();
   // Needs the download: Settings is where it starts, with progress, and it says when it's done.
+  await sw.evaluate(() => { globalThis.LanguageModel = { availability: async () => 'downloadable' }; });
   const opts3 = await ctx.newPage();
   await opts3.addInitScript(() => {
     let st = 'downloadable';
@@ -1397,6 +1402,7 @@ try {
   const dl0 = await opts3.evaluate(() => ({ btn: document.getElementById('test').textContent, current: document.getElementById('ai-current').textContent }));
   await opts3.click('#test');
   await opts3.waitForTimeout(150);
+  await sw.evaluate(() => { globalThis.LanguageModel.availability = async () => 'available'; });
   const dl1 = await opts3.textContent('#status');
   const dl1Tone = await opts3.evaluate(() => ({ status: document.getElementById('status').dataset.tone, current: document.getElementById('ai-current').dataset.tone }));
   await opts3.screenshot({ path: 'test-results/settings-downloading.png' });
@@ -1409,6 +1415,7 @@ try {
     && /Downloading… 30%/.test(dl1) && /Chrome built-in AI is ready\. Explain will use it\./.test(dl2.status) && dl2.btn === 'Check it works' && /Using Chrome built-in AI/.test(dl2.current) && dlCfg?.provider === 'chrome' && dl1Tone.status === 'info' && dl2Tone.status === 'ok' && dl2Tone.current === 'ok',
     `Settings starts the one-time download, shows progress, then says it's ready (${JSON.stringify({ dl0, dl1, dl2 })})`);
   await opts3.close();
+  await sw.evaluate(() => { delete globalThis.LanguageModel; });
   await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'anthropic', apiKey: 'sk-ant-test', model: 'claude-opus-5-5' } }));
 
   // Bionic reading preset turns word anchors on in one click.
