@@ -208,6 +208,8 @@ const CSS = `
 .guide .row { min-height: 40px; padding: 6px 0; }
 .guide .row + .row { border-top: 1px solid rgba(15,23,42,.08); }
 .guide .seg button { font-size: 12.5px; padding: 6px 9px; }
+.guide .g-kind .seg { display: flex; flex: 1; }
+.guide .g-kind .seg button { flex: 1; }
 .guide .preview { margin: 8px 0 4px; }
 .guide .link { padding: 10px 0 4px; }
 .settings {
@@ -801,7 +803,8 @@ function renderRulerMini(): void {
     rail ? h('div', { class: 'g-head' }, icon, h('strong', {}, 'Reading guide'), close) : h('div', { class: 'title' }, 'Reading guide'),
     // By priority: on/off, what it covers, its size, how it looks, then how it moves.
     row(rail ? 'Show guide' : 'On this page', switchInput('Reading guide on', isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); }))),
-    row('Guide covers', seg<RulerSettings['span']>('Guide covers', [['line', 'Whole line'], ['words', 'A few words']], r.span, (span) => void set({ span }, true))),
+    // Line: a band across the whole line. Focus: a short window of a few words, with its own Width.
+    h('div', { class: 'row g-kind' }, seg<RulerSettings['span']>('Guide type', [['line', 'Line'], ['words', 'Focus']], r.span, (span) => void set({ span }, true))),
     ...(r.span === 'words' ? [row('Width', ...range('Width', RULER_LIMITS.width, r.width, 'px', (width) => void set({ width })))] : []),
     row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
     row('Dim everything else', switchInput('Dim everything else', focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true))),
