@@ -11,7 +11,8 @@ import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
 import { COMFY_LINE, DEFAULT_DOCK, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
-import { radioGroup, slider, switchRow, ZAG_CSS, type Control } from './zag';
+import { radioGroup, slider, switchRow, SOFT_POP_CSS, ZAG_CSS, type Control } from './zag';
+import { ensureFonts } from './fonts';
 
 // The floating dock: a dot you can put anywhere in the window. It stays fully
 // visible (no fading). Click the dot to
@@ -367,7 +368,7 @@ async function build(asRail: boolean): Promise<void> {
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
   root = host.attachShadow({ mode: 'open' });
   watchMotion(host);
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + MOTION_CSS }));
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + SOFT_POP_CSS + MOTION_CSS }));
 
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
   dot.innerHTML = '<span>L</span>';
@@ -696,7 +697,7 @@ function closeMenu(): void {
   destroyGuideControls();
   guideTrigger()?.setAttribute('aria-expanded', 'false');
   menu.hidden = true;
-  menu.classList.remove('guide');
+  menu.classList.remove('guide', 'sp');
   menu.removeAttribute('role');
   menu.removeAttribute('aria-label');
   menu.removeAttribute('aria-labelledby');
@@ -815,6 +816,8 @@ function renderRulerMini(): void {
   const icon = h('span', { class: 'g-icon', 'aria-hidden': 'true' });
   icon.innerHTML = ICONS.lineGuide;
   menu.classList.toggle('guide', rail);
+  menu.classList.add('sp'); // Soft Pop / shadcn look (this panel only for now)
+  ensureFonts();
   menu.setAttribute('role', 'dialog');
   menu.removeAttribute('aria-label');
   menu.setAttribute('aria-labelledby', 'lucid-guide-title');

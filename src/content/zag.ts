@@ -149,3 +149,69 @@ export const ZAG_CSS = `
   .mini .seg label.on { background: #2f3037; color: #a5b4fc; }
 }
 `;
+
+// Soft Pop (tweakcn) theme, shadcn/ui component styles. Applied to the Reading
+// guide panel only (class .sp on the panel) while the look is being tried out.
+// Light values only, whatever the page, reading theme or system dark mode.
+export const SOFT_POP_CSS = `
+.menu.sp {
+  --sp-bg: oklch(0.9789 0.0082 121.6272); --sp-fg: oklch(0 0 0); --sp-popover: oklch(1 0 0);
+  --sp-primary: oklch(0.5106 0.2301 276.9656); --sp-primary-fg: oklch(1 0 0);
+  --sp-muted: oklch(0.9551 0 0); --sp-muted-fg: oklch(0.3211 0 0);
+  --sp-accent: oklch(0.7686 0.1647 70.0804); --sp-accent-fg: oklch(0 0 0);
+  --sp-border: oklch(0 0 0); --sp-input: oklch(0.5555 0 0); --sp-ring: oklch(0.7853 0.1041 274.7134);
+  --sp-radius: 1rem; --sp-radius-md: calc(var(--sp-radius) - 2px); --sp-radius-sm: calc(var(--sp-radius) - 4px);
+  --sp-shadow-xs: 0 0 0 0 hsl(0 0% 10.1961% / .03);
+  --sp-shadow-sm: 0 0 0 0 hsl(0 0% 10.1961% / .05), 0 1px 2px -1px hsl(0 0% 10.1961% / .05);
+  --sp-shadow-md: 0 0 0 0 hsl(0 0% 10.1961% / .05), 0 2px 4px -1px hsl(0 0% 10.1961% / .05);
+  --sp-focus: 0 0 0 3px color-mix(in oklch, var(--sp-ring) 50%, transparent);
+  /* shadcn Popover: bg-popover, border, rounded-md, shadow-md, p-4 */
+  background: var(--sp-popover); color: var(--sp-fg); border: 1px solid var(--sp-border); border-radius: var(--sp-radius-md);
+  box-shadow: var(--sp-shadow-md); -webkit-backdrop-filter: none; backdrop-filter: none;
+  font: 500 14px/1.25 'Lucid DM Sans', ui-sans-serif, system-ui, sans-serif; letter-spacing: normal;
+  padding: 0 16px 12px; color-scheme: light;
+}
+.menu.sp.mini:not(.guide) { width: 300px; }
+/* Header: title (font-semibold) and a ghost icon button */
+.menu.sp .g-head { margin: 0 -16px 8px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--sp-border); }
+.menu.sp .g-head strong, .menu.sp > .title { font-size: 16px; font-weight: 600; line-height: 1; color: var(--sp-fg); }
+.menu.sp > .title { text-transform: none; letter-spacing: normal; padding: 16px 0 8px; }
+.menu.sp .g-icon svg { width: 18px; height: 18px; }
+.menu.sp button.g-close { width: 32px; height: 32px; border-radius: var(--sp-radius-md); color: var(--sp-fg); font-size: 20px; transition: background .15s, color .15s, box-shadow .15s; }
+.menu.sp button.g-close:hover { background: var(--sp-accent); color: var(--sp-accent-fg); }
+.menu.sp button.g-close:focus-visible { outline: none; box-shadow: var(--sp-focus); }
+/* Rows: Label (text-sm font-medium) on the left, the control on the right; spacing instead of rules */
+.menu.sp .row { min-height: 40px; padding: 6px 0; gap: 12px; }
+.menu.sp .row + .row { border-top: 0; }
+.menu.sp .row > span:first-child { font-size: 14px; font-weight: 500; line-height: 1; }
+/* Switch: h-[1.15rem] w-8, bg-input / bg-primary, thumb size-4 bg-background */
+.menu.sp .z-switch { width: 32px; height: 18.4px; border: 1px solid transparent; background: var(--sp-input); box-shadow: var(--sp-shadow-xs); transition: background .15s, box-shadow .15s, border-color .15s; }
+.menu.sp .z-switch[data-state=checked] { background: var(--sp-primary); }
+.menu.sp .z-switch .z-thumb { top: 0; left: 0; width: 16px; height: 16px; background: var(--sp-bg); box-shadow: none; transition: transform .15s; }
+.menu.sp .z-switch[data-state=checked] .z-thumb { transform: translateX(calc(100% - 2px)); }
+.menu.sp .z-switch[data-focus-visible] { outline: none; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
+/* Toggle group, outline variant: joined items, border-input, on = bg-accent */
+.menu.sp .g-kind { padding: 4px 0 6px; }
+.menu.sp .g-kind .seg { flex: 1; }
+.menu.sp .seg { display: flex; padding: 0; gap: 0; background: transparent; border-radius: var(--sp-radius-md); box-shadow: var(--sp-shadow-xs); }
+.menu.sp .seg label { flex: 1; height: 36px; padding: 0 8px; font-size: 14px; font-weight: 500; color: var(--sp-fg); background: transparent; box-shadow: none;
+  border: 1px solid var(--sp-input); border-left-width: 0; border-radius: 0; transition: background .15s, color .15s, box-shadow .15s; }
+.menu.sp .seg label:first-child { border-left-width: 1px; border-radius: var(--sp-radius-md) 0 0 var(--sp-radius-md); }
+.menu.sp .seg label:last-child { border-radius: 0 var(--sp-radius-md) var(--sp-radius-md) 0; }
+.menu.sp .seg label:hover { background: var(--sp-muted); color: var(--sp-muted-fg); }
+.menu.sp .seg label.on { background: var(--sp-accent); color: var(--sp-accent-fg); }
+.menu.sp .seg label[data-focus-visible] { outline: none; position: relative; z-index: 1; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
+/* Colour swatches: radios; the chosen one gets a primary ring */
+.menu.sp .swatches { gap: 8px; }
+.menu.sp .swatches .sw { width: 22px; height: 22px; box-shadow: inset 0 0 0 1px var(--sp-border); }
+.menu.sp .swatches .sw.on { box-shadow: inset 0 0 0 1px var(--sp-border), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
+.menu.sp .swatches label.sw[data-focus-visible] { outline: none; box-shadow: inset 0 0 0 1px var(--sp-border), var(--sp-focus); }
+.menu.sp .swatches .sw.on[data-focus-visible] { box-shadow: inset 0 0 0 1px var(--sp-border), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary), 0 0 0 7px color-mix(in oklch, var(--sp-ring) 50%, transparent); }
+/* Slider: track h-1.5 bg-muted, range bg-primary, thumb size-4 border-primary bg-background shadow-sm, ring-4 on hover/focus */
+.menu.sp .z-track { height: 6px; border-radius: 999px; background: var(--sp-muted); box-shadow: none; }
+.menu.sp .z-range { background: var(--sp-primary); }
+.menu.sp .z-slider .z-thumb { width: 16px; height: 16px; border: 1px solid var(--sp-primary); background: oklch(1 0 0); box-shadow: var(--sp-shadow-sm); transition: box-shadow .15s; }
+.menu.sp .z-slider .z-thumb:hover, .menu.sp .z-slider .z-thumb[data-dragging] { background: oklch(1 0 0); box-shadow: 0 0 0 4px color-mix(in oklch, var(--sp-ring) 50%, transparent); }
+.menu.sp .z-slider .z-thumb:focus-visible { outline: none; box-shadow: 0 0 0 4px color-mix(in oklch, var(--sp-ring) 50%, transparent); }
+.menu.sp .z-slider-wrap output { color: var(--sp-muted-fg); font-size: 13px; font-weight: 500; min-width: 44px; }
+`;

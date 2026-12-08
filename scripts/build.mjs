@@ -13,6 +13,8 @@ cpSync('static', 'dist', { recursive: true });
 const FONTS = {
   'atkinson-hyperlegible': ['latin-400-normal', 'latin-700-normal', 'latin-400-italic'],
   opendyslexic: ['latin-400-normal', 'latin-700-normal', 'latin-400-italic'],
+  // Lucid's own UI font (Soft Pop theme), used by the panels.
+  'dm-sans': ['latin-400-normal', 'latin-500-normal', 'latin-600-normal'],
 };
 mkdirSync('dist/fonts', { recursive: true });
 for (const [pkg, variants] of Object.entries(FONTS)) {
