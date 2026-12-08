@@ -1517,7 +1517,7 @@ try {
   const panelRuler = await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const btn = document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]');
-    return { pressed: btn?.getAttribute('aria-pressed'), inAppearance: !!root.querySelector('.lucid-appearance .lucid-ruler-toggle') };
+    return { pressed: String(btn?.classList.contains('on')), inAppearance: !!root.querySelector('.lucid-appearance .lucid-ruler-toggle') };
   });
   check(panelRuler.pressed === 'true' && !panelRuler.inAppearance, `the header's Reading guide button shows it's on; Appearance has no guide settings (${JSON.stringify(panelRuler)})`);
   await page.screenshot({ path: 'test-results/ruler.png' });
@@ -1717,7 +1717,7 @@ try {
     const r = document.getElementById('lucid-dock-host').shadowRoot;
     const m = r.querySelector('.menu');
     return { on: r.querySelector('[data-dock="ruler"]').classList.contains('on'), open: !m.hidden && m.classList.contains('guide'), top: Math.round(m.getBoundingClientRect().top),
-      title: m.querySelector('.g-head strong')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent), styles: [...m.querySelectorAll('.seg button')].map((b) => b.textContent),
+      title: m.querySelector('.g-head strong')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent), styles: [...m.querySelectorAll('.seg label')].map((b) => b.textContent),
       order: [...document.documentElement.children].map((e) => e.id).filter((id) => id && id !== 'lucid-guide-off-host').join(',') };
   });
   const gd1 = await gp();
@@ -1751,6 +1751,44 @@ try {
   check(!(await page.evaluate(() => !!document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .guide-more, .menu .preview'))), `every option is upfront: no preview, no More options (${gd2.rows.join(', ')})`);
   check(!gd3.open && gd3.reader && /lucid-ruler-host,lucid-dock-host$/.test(gd3.order), `Esc closes the guide's panel, not reading view, and the header stays above the guide (${JSON.stringify(gd3)})`);
   check(gd4.open && !gd4.on && !gd4.ruler, `the switch in the panel turns the guide off (${JSON.stringify(gd4)})`);
+  // Keyboard and placement (Zag.js controls, Floating UI): focus goes into the panel,
+  // Tab stays inside it, Esc goes back to the button, and the panel stays on its button.
+  {
+    await dockClick('ruler');
+    await page.waitForTimeout(250);
+    const kb = () => page.evaluate(() => {
+      const r = document.getElementById('lucid-dock-host').shadowRoot;
+      const a = r.activeElement, btn = r.querySelector('[data-dock="ruler"]'), m = r.querySelector('.menu');
+      return { inMenu: !!a && m.contains(a), role: a?.getAttribute('role') ?? a?.type, name: a?.closest('label')?.querySelector('span')?.textContent ?? a?.getAttribute('aria-label'),
+        expanded: btn.getAttribute('aria-expanded'), controls: btn.getAttribute('aria-controls') === m.id, dialog: m.getAttribute('role'), open: !m.hidden };
+    });
+    const k1 = await kb();
+    const stops = [];
+    for (let i = 0; i < 9; i++) { await page.keyboard.press('Tab'); stops.push(await kb()); }
+    await page.keyboard.press('Home');
+    const vp = page.viewportSize();
+    await page.setViewportSize({ width: 900, height: vp.height });
+    await page.waitForTimeout(400);
+    const pos = await page.evaluate(() => {
+      const r = document.getElementById('lucid-dock-host').shadowRoot;
+      const m = r.querySelector('.menu').getBoundingClientRect(), b = r.querySelector('[data-dock="ruler"]').getBoundingClientRect();
+      return { left: Math.round(m.left), right: Math.round(m.right), top: Math.round(m.top), btnMid: Math.round(b.left + b.width / 2), btnBottom: Math.round(b.bottom), vw: innerWidth };
+    });
+    await page.setViewportSize(vp);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    const k2 = await page.evaluate(() => { const r = document.getElementById('lucid-dock-host').shadowRoot; return { focus: r.activeElement?.dataset.dock, open: !r.querySelector('.menu').hidden, expanded: r.querySelector('[data-dock="ruler"]').getAttribute('aria-expanded') }; });
+    check(k1.open && k1.inMenu && k1.role === 'switch' && k1.name === 'Show guide' && k1.expanded === 'true' && k1.controls && k1.dialog === 'dialog',
+      `opening the guide panel puts focus on its first control and tells assistive tech it's open (${JSON.stringify(k1)})`);
+    check(stops.every((x) => x.inMenu) && stops.some((x) => x.role === 'slider') && stops.slice(0, 7).filter((x) => x.role === 'radio').length === 1 && stops[6].name === 'Close' && stops[7].name === 'Show guide',
+      `Tab moves through the panel's controls and stays inside it; each radio group is one stop (${stops.map((x) => `${x.role}:${x.name}`).join(' > ')})`);
+    check(pos.left >= 8 && pos.right <= pos.vw - 8 && pos.left <= pos.btnMid && pos.right >= pos.btnMid && pos.top >= pos.btnBottom,
+      `when the window shrinks the panel stays under its button and inside the window (${JSON.stringify(pos)})`);
+    check(!k2.open && k2.focus === 'ruler' && k2.expanded === 'false', `Esc closes the panel and puts focus back on the Reading guide button (${JSON.stringify(k2)})`);
+    await send({ type: 'lucid:ruler', on: false });
+    await page.waitForTimeout(150);
+  }
   await page.mouse.click(200, 650);
   await page.mouse.move(800, 400); // over the article (the outline sits on the left)
   await page.mouse.wheel(0, 300);
@@ -2504,18 +2542,28 @@ try {
     const miniRows = () => dockEval(() => {
       const m = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu');
       return { shown: !m.hidden && m.classList.contains('mini'), title: m.querySelector('.title')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent),
-        styles: [...m.querySelectorAll('.seg button')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')), more: m.querySelector('.guide-more')?.textContent };
+        styles: [...m.querySelectorAll('.seg label')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')), more: m.querySelector('.guide-more')?.textContent };
     });
     const mini1 = await miniRows();
-    const dimOn = await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu input[aria-label="Dim everything else"]')?.checked);
+    const switchIn = (label) => dockEval((label) => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu label.row')].find((r) => r.querySelector('span')?.textContent === label)?.querySelector('input[role=switch]')?.checked, label);
+    const dimOn = await switchIn('Dim everything else');
     check(mini1.shown && mini1.title === 'Reading guide' && mini1.rows.join(',') === 'On this page,Width,Height,Dim everything else,Opacity,Follows cursor' && mini1.styles.join(',') === 'Line,Focus*' && !mini1.more && dimOn,
       `the Reading guide panel shows every option upfront; an old dimmed word pill becomes Focus (its width kept) with Dim everything else on, no colour row (${JSON.stringify(mini1)})`);
     const menuEval = (fn, arg) => dockEval(fn, arg);
-    const slide = (label, v) => menuEval(([label, v]) => {
-      const i = document.getElementById('lucid-dock-host').shadowRoot.querySelector(`.menu input[aria-label="${label}"]`);
-      i.value = String(v); i.dispatchEvent(new Event('input', { bubbles: true }));
+    // Sliders move with the keyboard, the way a person without a mouse would.
+    const slide = (label, v) => menuEval(async ([label, v]) => {
+      const t = document.getElementById('lucid-dock-host').shadowRoot.querySelector(`.menu [role=slider][aria-label="${label}"]`);
+      t.focus();
+      for (let i = 0; i < 400 && Number(t.getAttribute('aria-valuenow')) !== v; i++) {
+        t.dispatchEvent(new KeyboardEvent('keydown', { key: Number(t.getAttribute('aria-valuenow')) < v ? 'ArrowRight' : 'ArrowLeft', bubbles: true }));
+        await new Promise((r) => setTimeout(r, 0));
+      }
     }, [label, v]);
-    const toggle = (label) => menuEval((label) => document.getElementById('lucid-dock-host').shadowRoot.querySelector(`.menu input[aria-label="${label}"]`).click(), label);
+    const toggle = (label) => menuEval((label) => {
+      const rows = [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu label.row')];
+      const name = label === 'Reading guide on' ? 'On this page' : label;
+      rows.find((r) => r.querySelector('span')?.textContent === name).querySelector('input[role=switch]').click();
+    }, label);
     const savedRuler = () => sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler);
     const bandNow = () => pc.evaluate(() => {
       const b = document.getElementById('lucid-ruler-host')?.shadowRoot.querySelector('.band');
@@ -2539,7 +2587,7 @@ try {
     await toggle('Dim everything else');
     await pc.waitForTimeout(300);
     const rulerMore = await miniRows();
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .swatches .sw[data-color="pink"]').click());
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .swatches input[value="pink"]').click());
     await pc.waitForTimeout(300);
     await slide('Opacity', 30);
     await pc.waitForTimeout(300);
@@ -2548,7 +2596,7 @@ try {
     check(r2.style === 'ruler' && r2.color === 'pink' && r2.opacity === 30 && /255, 150, 200, 0\.3/.test(b2?.bg ?? '') && !b2.dim && rulerMore.rows.includes('Color') && rulerMore.rows.includes('Opacity'),
       `picking a colour makes a tinted band; Opacity sets its strength (${r2.color}, ${r2.opacity}%, ${b2?.bg})`);
     // A few words: a short window with its own width, still able to dim the rest.
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg [data-value="words"]').click());
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg input[value="words"]').click());
     await pc.waitForTimeout(300);
     const wRows = (await miniRows()).rows;
     await slide('Width', 200);
@@ -2561,7 +2609,7 @@ try {
     check(wRows.includes('Width') && rw.span === 'words' && rw.width === 200 && bw.w === 200 && !bw.dim && bwd.dim && bwd.w === 200,
       `Focus: a 200px window that can also dim the rest (${JSON.stringify({ wRows, bw, bwd, span: rw.span, width: rw.width })})`);
     await toggle('Dim everything else');
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg [data-value="line"]').click());
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg input[value="line"]').click());
     await pc.waitForTimeout(300);
     const bl = await bandNow();
     check(bl.w > 1000 && !(await miniRows()).rows.includes('Width'), `Line goes back to the full width (${bl.w})`);

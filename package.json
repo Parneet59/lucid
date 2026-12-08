@@ -20,6 +20,11 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",
-    "@mozilla/readability": "^0.6.0"
+    "@floating-ui/dom": "1.8.0",
+    "@mozilla/readability": "^0.6.0",
+    "@zag-js/radio-group": "1.49.1",
+    "@zag-js/slider": "1.49.1",
+    "@zag-js/switch": "1.49.1",
+    "@zag-js/vanilla": "1.49.1"
   }
 }

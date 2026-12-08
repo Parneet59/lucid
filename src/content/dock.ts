@@ -10,6 +10,8 @@ import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
 import { COMFY_LINE, DEFAULT_DOCK, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
+import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
+import { radioGroup, slider, switchRow, ZAG_CSS, type Control } from './zag';
 
 // The floating dock: a dot you can put anywhere in the window. It stays fully
 // visible (no fading). Click the dot to
@@ -365,14 +367,15 @@ async function build(asRail: boolean): Promise<void> {
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
   root = host.attachShadow({ mode: 'open' });
   watchMotion(host);
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS + MOTION_CSS }));
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + MOTION_CSS }));
 
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
   dot.innerHTML = '<span>L</span>';
   items = h('div', { class: 'items', role: 'toolbar', 'aria-label': 'Lucid' });
   dock = h('div', { class: asRail ? 'dock rail' : 'dock' }, dot, h('span', { class: 'brand' }, 'Lucid'), items);
   tip = h('div', { class: 'tip', role: 'tooltip' });
-  menu = h('div', { class: 'menu', role: 'menu', hidden: true });
+  menu = h('div', { class: 'menu', id: 'lucid-dock-menu', role: 'menu', hidden: true });
+  menu.addEventListener('keydown', onGuideKey);
   msg = h('div', { class: 'msg', role: 'status', hidden: true });
   hello = h('div', { class: 'hello', role: 'status', 'aria-live': 'polite' });
   settingsBox = h('div', { class: 'settings', role: 'dialog', 'aria-label': 'Lucid settings', hidden: true });
@@ -668,6 +671,8 @@ function render(): void {
     buttons.push(more);
   }
   items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
+  markGuideTrigger();
+  floatUpdate?.(); // the buttons were redrawn: keep the guide panel on its (new) button
   // (Not the reading guide's: re-rendering would interrupt a slider drag.)
   if (!menu.hidden && miniFor && miniFor !== 'ruler') renderMini(miniFor);
   sizeItems();
@@ -687,10 +692,14 @@ onPopupOpened((who) => {
 
 function closeMenu(): void {
   if (!menu.hidden && miniFor === 'ruler' && rail) lowerDockUnderGuide();
+  unfloat();
+  destroyGuideControls();
+  guideTrigger()?.setAttribute('aria-expanded', 'false');
   menu.hidden = true;
   menu.classList.remove('guide');
   menu.removeAttribute('role');
   menu.removeAttribute('aria-label');
+  menu.removeAttribute('aria-labelledby');
   delete menu.dataset.kind;
   menu.classList.remove('mini');
   if (miniFor) { miniFor = null; items.querySelectorAll('.more.open').forEach((m) => m.classList.remove('open')); }
@@ -712,7 +721,7 @@ function toggleMini(key: string, anchor: HTMLElement): void {
   items.querySelector(`[data-more="${key}"]`)?.classList.add('open');
   // Closing another popup may have redrawn the buttons: place against the one on screen now.
   const now = anchor.isConnected ? anchor : rail && key === 'ruler' ? guideAnchor() : items.querySelector<HTMLElement>(`[data-dock="${key}"]`) ?? anchor;
-  placeBeside(menu, now);
+  if (key === 'ruler') { floatGuide(); markGuideTrigger(); focusGuidePanel(); } else placeBeside(menu, now);
   dock.classList.remove('faded');
 }
 
@@ -761,6 +770,7 @@ async function openGuidePanel(): Promise<void> {
   toggleMini('ruler', guideAnchor());
   render();
   raiseDock(); // above the guide while you adjust it, so the dimming doesn't cover the panel
+  focusGuidePanel();
 }
 
 // The guide goes back on top of everything once its panel closes.
@@ -782,45 +792,159 @@ export function closeHeaderPopup(): boolean {
 
 function renderRulerMini(): void {
   const r = settings!.ruler;
+  // Redrawing replaces the controls: keep keyboard focus on the same one.
+  const had = (root.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-ctl]')?.dataset.ctl;
+  destroyGuideControls();
   // Saves (the guide on screen follows) and redraws the panel when its rows change.
   const set = (patch: Partial<RulerSettings>, redraw = false) => {
     Object.assign(r, patch);
     // Write the panel's whole state, so quick changes in a row can't undo each other.
     return updateSettings((s) => { s.ruler = { ...s.ruler, ...r }; }).then((s) => { settings = s; if (redraw && miniFor === 'ruler') renderRulerMini(); });
   };
-  const range = (name: string, lim: { min: number; max: number; step: number }, value: number, unit: string, apply: (v: number) => void) => {
-    const out = h('output', {}, `${value}${unit}`);
-    const input = h('input', { type: 'range', 'aria-label': name, min: String(lim.min), max: String(lim.max), step: String(lim.step), value: String(value) }) as HTMLInputElement;
-    input.addEventListener('input', () => { out.textContent = `${input.value}${unit}`; apply(Number(input.value)); });
-    return [input, out];
-  };
+  const rootNode = () => root;
+  const use = (c: Control) => { guideControls.push(c); return c.el; };
+  const range = (id: string, name: string, lim: { min: number; max: number; step: number }, value: number, unit: string, apply: (v: number) => void) =>
+    row(name === 'Dimming opacity' ? 'Opacity' : name, use(slider(id, name, lim, value, unit, rootNode, apply)));
+  const toggle = (id: string, label: string, on: boolean, change: (on: boolean) => void) => use(switchRow(id, label, on, rootNode, change));
   // Everything upfront: the guide itself is the preview. "Dim everything else"
   // is the Focus guide (a clear band, the rest of the page dimmed): it has no
   // colour, and Opacity then sets how dark the dimming is.
   const focus = r.style === 'focus';
   const close = h('button', { type: 'button', class: 'g-close', 'aria-label': 'Close', title: 'Close (Esc)' }, '×');
-  close.addEventListener('click', () => { closeMenu(); render(); });
+  close.addEventListener('click', () => { closeMenu(); render(); guideTrigger()?.focus({ preventScroll: true }); });
   const icon = h('span', { class: 'g-icon', 'aria-hidden': 'true' });
   icon.innerHTML = ICONS.lineGuide;
   menu.classList.toggle('guide', rail);
   menu.setAttribute('role', 'dialog');
-  menu.setAttribute('aria-label', 'Reading guide');
+  menu.removeAttribute('aria-label');
+  menu.setAttribute('aria-labelledby', 'lucid-guide-title');
+  const title = rail ? h('strong', { id: 'lucid-guide-title' }, 'Reading guide') : h('div', { class: 'title', id: 'lucid-guide-title' }, 'Reading guide');
   menu.replaceChildren(
-    rail ? h('div', { class: 'g-head' }, icon, h('strong', {}, 'Reading guide'), close) : h('div', { class: 'title' }, 'Reading guide'),
+    rail ? h('div', { class: 'g-head' }, icon, title, close) : title,
     // By priority: on/off, what it covers, its size, how it looks, then how it moves.
-    row(rail ? 'Show guide' : 'On this page', switchInput('Reading guide on', isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); }))),
+    toggle('lg-show', rail ? 'Show guide' : 'On this page', isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); })),
     // Line: a band across the whole line. Focus: a short window of a few words, with its own Width.
-    h('div', { class: 'row g-kind' }, seg<RulerSettings['span']>('Guide type', [['line', 'Line'], ['words', 'Focus']], r.span, (span) => void set({ span }, true))),
-    ...(r.span === 'words' ? [row('Width', ...range('Width', RULER_LIMITS.width, r.width, 'px', (width) => void set({ width })))] : []),
-    row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
-    row('Dim everything else', switchInput('Dim everything else', focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true))),
-    ...(focus ? [] : [row('Color', swatches<string>('Guide color', r.color, (color) => void set({ color: color as RulerSettings['color'] }, true)))]),
+    h('div', { class: 'row g-kind' }, use(radioGroup<RulerSettings['span']>('lg-kind', 'Guide type', [{ value: 'line', text: 'Line' }, { value: 'words', text: 'Focus' }], r.span, rootNode, (span) => void set({ span }, true), 'seg', 'seg-item'))),
+    ...(r.span === 'words' ? [range('lg-width', 'Width', RULER_LIMITS.width, r.width, 'px', (width) => void set({ width }))] : []),
+    range('lg-height', 'Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height })),
+    toggle('lg-dim', 'Dim everything else', focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true)),
+    ...(focus ? [] : [row('Color', use(radioGroup<string>('lg-color', 'Guide color', TINTS.map((t) => ({ value: t.id, title: t.name, css: { '--c': t.rgb } })), r.color, rootNode, (color) => void set({ color: color as RulerSettings['color'] }, true), 'swatches', 'sw')))]),
     focus
-      ? row('Opacity', ...range('Dimming opacity', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness })))
-      : row('Opacity', ...range('Opacity', RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity }))),
-    row('Follows cursor', switchInput('Follows cursor', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true))),
-    ...(r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
+      ? range('lg-dimness', 'Dimming opacity', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness }))
+      : range('lg-opacity', 'Opacity', RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity })),
+    toggle('lg-follow', 'Follows cursor', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true)),
+    ...(r.mode === 'fixed' ? [range('lg-position', 'Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position }))] : []),
   );
+  if (had) focusControl(had);
+}
+
+// ---------- Reading guide panel: keyboard, focus and placement (pilot: Zag.js + Floating UI) ----------
+
+let guideControls: Control[] = [];
+let floatUpdate: (() => void) | null = null;
+let floatStop: (() => void) | null = null;
+
+function destroyGuideControls(): void {
+  for (const c of guideControls) c.destroy();
+  guideControls = [];
+}
+
+// The button that opens the guide panel: the header's Reading guide button, or the dock arrow.
+function guideTrigger(): HTMLElement | null {
+  if (!items) return null;
+  return rail ? guideAnchor() : items.querySelector<HTMLElement>('[data-more="ruler"]');
+}
+
+function markGuideTrigger(): void {
+  const t = guideTrigger();
+  if (!t || t === dock) return;
+  const open = !!menu && !menu.hidden && miniFor === 'ruler';
+  t.setAttribute('aria-haspopup', 'dialog');
+  // In the header it opens a panel (aria-expanded); "on" is shown by the panel's own switch.
+  if (rail) t.removeAttribute('aria-pressed');
+  t.setAttribute('aria-expanded', String(open));
+  if (open) t.setAttribute('aria-controls', menu.id); else t.removeAttribute('aria-controls');
+}
+
+// The focusable part of a control: a switch or radio's input, a slider's thumb.
+function focusControl(id: string): void {
+  const box = menu.querySelector<HTMLElement>(`[data-ctl="${id}"]`);
+  const radio = box?.querySelector<HTMLInputElement>('input[type=radio]:checked') ?? box?.querySelector<HTMLInputElement>('input[type=radio]');
+  (radio ?? box?.querySelector<HTMLElement>('[role=slider], input'))?.focus({ preventScroll: true });
+}
+
+function focusGuidePanel(): void {
+  if (menu.hidden || miniFor !== 'ruler') return;
+  focusControl('lg-show');
+}
+
+function guideFocusables(): HTMLElement[] {
+  // One stop per control: radio groups are entered at their checked option.
+  return [...menu.querySelectorAll<HTMLElement>('button, input, [role=slider]')].filter((el) => {
+    if (el instanceof HTMLInputElement && el.type === 'radio') return el.checked;
+    if (el.hidden || (el instanceof HTMLInputElement && el.type === 'hidden')) return false; // a slider's form value
+    return !(el as HTMLButtonElement).disabled && el.tabIndex >= 0;
+  });
+}
+
+// Tab stays inside the open panel; Esc closes it and returns to its button.
+function onGuideKey(e: KeyboardEvent): void {
+  if (menu.hidden || miniFor !== 'ruler') return;
+  if (e.key === 'Escape') {
+    if (rail) return; // reading view's own Esc handling closes it (closeHeaderPopup)
+    e.preventDefault();
+    closeMenu();
+    guideTrigger()?.focus({ preventScroll: true });
+    return;
+  }
+  if (e.key !== 'Tab') return;
+  const list = guideFocusables();
+  if (!list.length) return;
+  const i = list.indexOf(root.activeElement as HTMLElement);
+  const next = e.shiftKey ? (i <= 0 ? list.length - 1 : i - 1) : (i === -1 || i === list.length - 1 ? 0 : i + 1);
+  e.preventDefault();
+  list[next].focus({ preventScroll: true });
+}
+
+// Floating UI keeps the panel attached to its button: below the header button
+// in reading view; beside the dock (facing the middle of the window) on a page.
+// It follows resizes and scrolling, flips when there's no room, stays 8px inside
+// the window and scrolls inside when the window is too short.
+function guidePlacement(r: DOMRect): Placement {
+  if (rail) return 'bottom';
+  if (isFlat()) return r.top + r.height / 2 > window.innerHeight / 2 ? 'top' : 'bottom';
+  return r.left + r.width / 2 > window.innerWidth / 2 ? 'left' : 'right';
+}
+
+function floatGuide(): void {
+  unfloat();
+  // The header redraws its buttons (resize, theme): always measure the one on screen now.
+  const reference = {
+    getBoundingClientRect: () => (rail ? guideAnchor() : guideTrigger()?.closest<HTMLElement>('.tool') ?? guideTrigger() ?? dock).getBoundingClientRect(),
+    contextElement: dock,
+  };
+  const update = () => {
+    if (menu.hidden || miniFor !== 'ruler') return;
+    void computePosition(reference, menu, {
+      strategy: 'fixed',
+      placement: guidePlacement(reference.getBoundingClientRect()),
+      middleware: [
+        offset(10),
+        flip({ padding: 8 }),
+        shift({ padding: 8 }),
+        size({ padding: 8, apply: ({ availableHeight }) => { menu.style.maxHeight = `${Math.max(160, Math.floor(availableHeight))}px`; } }),
+      ],
+    }).then(({ x, y }) => { menu.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`; });
+  };
+  floatUpdate = update;
+  floatStop = autoUpdate(reference, menu, update);
+}
+
+function unfloat(): void {
+  floatStop?.();
+  floatStop = null;
+  floatUpdate = null;
+  if (menu) menu.style.maxHeight = '';
 }
 
 function themeSelect(value: Theme, pick: (t: Theme) => void): HTMLElement {
@@ -1068,7 +1192,7 @@ function place(): void {
     else { s.bottom = 'auto'; s.top = `${Math.round(c.y - HALF)}px`; }
   }
   if (!msg.hidden) placeBeside(msg, anchorEl());
-  if (!menu.hidden && miniFor === 'ruler') placeBeside(menu, guideAnchor());
+  if (!menu.hidden && miniFor === 'ruler') floatUpdate?.();
   if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, anchorEl());
 }
 
