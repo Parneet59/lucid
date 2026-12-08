@@ -1,26 +1,32 @@
 import { h } from './dom';
-import { onUiChange } from './events';
+import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
+import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
+import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
-import { applyPreset, closeOverlay, currentPresetId, isOpen, isSideOpen, isTypographyOpen, openOverlay, toggleSide, toggleTypography } from './overlay';
-import { isRulerOn, setRuler } from './ruler';
-import { loadSettings, onSettingsChanged, presetForHost, type Settings } from '../shared/settings';
+import { highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { isRulerOn, raiseRuler, setRuler } from './ruler';
+import { isPagePanelOpen, togglePagePanel } from './pagepanel';
+import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
+import { COMFY_LINE, DEFAULT_DOCK, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
+import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
 
-// The floating dock: a dot at the screen edge. Hover to unfold its icon
-// buttons, click the dot to lock it open. Drag the dot to any edge; it glides
-// there and remembers. It fades while you read and returns when the mouse moves.
+// The floating dock: a dot you can put anywhere in the window. It stays fully
+// visible (no fading). Click the dot to
+// expand or collapse the toolbar. It stands up near the sides and lies flat near
+// the top or bottom edge, unfolding away from the edge; it remembers which. It remembers its spot.
 
-export type DockEdge = 'left' | 'right' | 'top' | 'bottom';
-interface DockPos { edge: DockEdge; offset: number } // offset: 0..1 along the edge
+interface DockPos { x: number; y: number } // centre of the dot, in px
 
 const KEY = 'dock';
+const EXPANDED_KEY = 'dockExpanded';
 const HOST_ID = 'lucid-dock-host';
-const DEFAULT_POS: DockPos = { edge: 'right', offset: 0.5 };
 const IDLE_FADE_MS = 3000;
 const GAP = 12;
-const SIZE = 40;      // dot and buttons are SIZE x SIZE
-const PAD = 5;
+const SIZE = 50;      // dot and buttons are SIZE x SIZE
+const PAD = 6;
 const ITEM_GAP = 4;
+const HEADER = 52;   // height of the reading-view header bar
 
 const CSS = `
 :host { all: initial; }
@@ -33,12 +39,53 @@ const CSS = `
   font: 500 13px/1.2 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg);
   background: var(--surface); border: 1px solid var(--border); border-radius: 999px; box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
-  transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .4s ease;
-  will-change: transform; user-select: none;
+  transition: opacity .4s ease; user-select: none; flex-direction: column;
 }
-.dock.vertical { flex-direction: column; }
-.dock.edge-bottom, .dock.edge-right { }
-.dock.faded { opacity: .25; }
+.dock.up { flex-direction: column-reverse; }
+/* Near the top or bottom edge the dock lies flat and unfolds sideways. */
+.dock.h { flex-direction: row; }
+.dock.h.left { flex-direction: row-reverse; }
+
+/* Reading view: a fixed header across the top, in the reader's own colours.
+   No logo; the tools sit on the right. Seamless with the page at the top;
+   a soft fade under it once the article scrolls beneath. */
+.brand { display: none; }
+.dock.rail {
+  left: 0 !important; right: 0 !important; top: 0 !important; bottom: auto !important; height: ${HEADER}px;
+  padding: 0 16px; gap: 8px; align-items: center; justify-content: flex-end; border-radius: 0;
+  border: 0; box-shadow: none; transform: none !important;
+  /* The tools keep Lucid's own colours whatever the reading theme; only the bar behind them matches the page. */
+  --fg: #1f2328; --border: rgba(15,23,42,.12); --ring: rgba(15,23,42,.28); --accent: #4f46e5; --accent-soft: #e9e8fc;
+  --hover: #f1f1f4; --btn-bg: #ffffff;
+  background: var(--bar-bg, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.dock.rail::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none;
+  background: linear-gradient(var(--bar-bg, var(--surface)), transparent); opacity: 0; transition: opacity .2s ease;
+}
+.dock.rail.scrolled::after { opacity: 1; }
+.dock.rail .dot { display: none; }
+.dock.rail .items { gap: 8px; overflow: visible; align-items: center; }
+.dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
+.dock.rail .items button { border-radius: 10px; border: 1px solid var(--border); color: var(--fg); background: var(--btn-bg); }
+.dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--hover); border-color: var(--ring, var(--border)); }
+.dock.rail .items button.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.dock.rail .items button.on:hover { background: #dedcfb; }
+.dock.rail .items button svg { width: 18px; height: 18px; }
+.dock.rail .sep { display: none; }
+.dock.rail .tool > button.more { width: 14px; height: 14px; right: -4px; bottom: -4px; border: 1px solid var(--border); border-radius: 50%; background: var(--bar-bg, var(--surface)); color: var(--fg); box-shadow: none; }
+.dock.rail .tool > button.more:hover, .dock.rail .tool > button.more.open { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #fff); }
+.dock.rail .tool > button.more svg { width: 9px; height: 9px; }
+.dock.rail .items button[data-dock="notes"] { position: relative; }
+.dock.rail .items .badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #4f46e5; color: #fff; font: 600 10px/16px ui-sans-serif, system-ui, sans-serif; text-align: center; pointer-events: none; }
+.dock.rail .items button.close { border-color: var(--border); margin-left: 2px; color: var(--fg); }
+/* Read aloud as one pill: play/pause, previous, next, speed. */
+.dock.rail .player { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.dock.rail .player button { width: 30px; height: 30px; border: 0; border-radius: 999px; color: var(--accent); background: transparent; }
+.dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: rgba(79,70,229,.12); border-color: transparent; }
+.dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
+.dock.rail .player button svg { width: 19px; height: 19px; }
+.dock.rail .player button.rate { width: auto; min-width: 46px; padding: 0 6px; font: 650 12.5px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 16px 40px rgba(15,23,42,.22); }
 .dot {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD + 0}px; height: ${SIZE - 2 * PAD + 0}px; flex: none; border-radius: 50%;
@@ -48,19 +95,42 @@ const CSS = `
   transition: transform .15s ease;
 }
 .dot:hover { transform: scale(1.06); }
+.dot span { font-size: 17px; }
+/* Entrance: pops in, then a soft glow ring pulses twice so you notice it. */
+.dock.intro { animation: lucid-dock-in .5s cubic-bezier(.2,1.4,.4,1) both; }
+.dock.intro .dot::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 0 rgba(99,102,241,.55); animation: lucid-dock-glow 1.1s ease-out .35s 2;
+}
+@keyframes lucid-dock-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+@keyframes lucid-dock-glow { from { box-shadow: 0 0 0 0 rgba(99,102,241,.55); } to { box-shadow: 0 0 0 16px rgba(99,102,241,0); } }
+.hello {
+  position: fixed; left: 0; top: 0; pointer-events: none; padding: 9px 13px; border-radius: 12px; max-width: 240px;
+  background: #111827; color: #fff; font: 500 13px/1.35 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 10px 28px rgba(0,0,0,.25);
+  opacity: 0; transition: opacity .25s ease;
+}
+.hello.show { opacity: 1; }
+.hello strong { display: block; font-weight: 600; }
+.hello span { color: #c7d2fe; font-size: 12px; }
 .dot:active { cursor: grabbing; }
 .dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.dot .badge {
-  position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 50%;
-  display: none; place-items: center; background: var(--fg); color: var(--surface);
-}
-.dot .badge svg { width: 9px; height: 9px; stroke-width: 2.4; }
-.dock.pinned .dot .badge { display: grid; }
 .items { display: flex; gap: ${ITEM_GAP}px; overflow: hidden; transition: max-height .26s cubic-bezier(.2,.8,.2,1), max-width .26s cubic-bezier(.2,.8,.2,1), opacity .18s ease; }
-.dock.vertical .items { flex-direction: column; max-height: 0; }
-.dock:not(.vertical) .items { max-width: 0; }
+.items { flex-direction: column; max-height: 0; }
+.dock.up .items { flex-direction: column-reverse; }
+.dock.h .items { flex-direction: row; max-height: none; }
+.dock.h.left .items { flex-direction: row-reverse; }
+.dock.h .sep { width: 1px; height: auto; margin: 6px 2px; }
 .dock.expanded .items { opacity: 1; }
 .dock:not(.expanded) .items { opacity: 0; pointer-events: none; }
+.tool { position: relative; flex: none; width: ${SIZE - 2 * PAD}px; height: ${SIZE - 2 * PAD}px; }
+.tool > button.more {
+  position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--surface); color: var(--muted); box-shadow: 0 1px 4px rgba(15,23,42,.25); transition: background .15s ease, color .15s ease;
+}
+.tool > button.more svg { width: 10px; height: 10px; }
+.tool > button.more.open { background: var(--accent); color: #fff; }
+.tool > button.more:hover { background: var(--accent); color: #fff; }
+.items button svg { width: 21px; height: 21px; }
 .items button {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD}px; height: ${SIZE - 2 * PAD}px; flex: none; border-radius: 50%;
   display: grid; place-items: center; cursor: pointer; color: var(--fg); transition: background .15s ease, color .15s ease;
@@ -69,9 +139,11 @@ const CSS = `
 .items button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .items button.on { background: var(--accent-soft); color: var(--accent); }
 .items button.close { color: var(--muted); }
+/* Reading view is the way in: the one filled button on the dock. */
+.dock:not(.rail) .items button[data-dock="read"] { background: var(--accent); color: var(--accent-fg, #fff); }
+.dock:not(.rail) .items button[data-dock="read"]:hover { background: var(--accent); filter: brightness(1.08); }
 .sep { flex: none; background: var(--border); }
-.dock.vertical .sep { height: 1px; margin: 2px 6px; }
-.dock:not(.vertical) .sep { width: 1px; margin: 6px 2px; }
+.sep { height: 1px; margin: 2px 6px; }
 
 .tip {
   position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; padding: 6px 10px; border-radius: 8px;
@@ -81,8 +153,6 @@ const CSS = `
 }
 .tip.show { opacity: 1; }
 .tip .key { color: #9ca3af; margin-left: 6px; }
-.tip.hint { background: #4f46e5; }
-.tip.hint .key { color: rgba(255,255,255,.75); }
 
 .menu {
   position: fixed; left: 0; top: 0; pointer-events: auto; min-width: 200px; padding: 6px; border-radius: 14px;
@@ -99,24 +169,92 @@ const CSS = `
 .menu button:hover, .menu button:focus-visible { background: rgba(15,23,42,.06); }
 .menu button.on { color: #4f46e5; }
 .menu button svg { width: 16px; height: 16px; }
+.menu.mini { width: 284px; padding: 8px 10px 10px; }
+.mini .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 2px; }
+.mini .row + .row { border-top: 1px solid rgba(15,23,42,.07); }
+.mini .row > span { color: inherit; }
+.mini .row output { min-width: 42px; text-align: right; color: #6b7280; font-variant-numeric: tabular-nums; }
+.mini input[type=range] { flex: 1; min-width: 0; accent-color: #4f46e5; }
+.mini .seg { display: inline-flex; padding: 2px; border-radius: 9px; background: rgba(15,23,42,.06); }
+.mini .seg button { width: auto; padding: 5px 7px; border-radius: 7px; font-size: 12px; justify-content: center; }
+.mini .seg button.on { background: #fff; color: #4f46e5; box-shadow: 0 1px 3px rgba(15,23,42,.15); }
+.mini .step { display: inline-flex; align-items: center; gap: 4px; }
+.mini .step button { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 8px; background: rgba(15,23,42,.06); }
+.mini .link { width: auto; padding: 8px 2px 2px; color: #4f46e5; font-weight: 600; justify-content: flex-start; }
+.mini .link:hover { background: none; text-decoration: underline; }
+.mini .swatches { display: inline-flex; gap: 6px; }
+.mini .swatches .sw { width: 22px; height: 22px; padding: 0; border-radius: 50%; background: rgb(var(--c)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.mini .swatches .sw.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #4f46e5; }
+.mini .swatches .sw:hover { background: rgb(var(--c)); filter: brightness(.95); }
+.mini .swatches .sw.none, .mini .swatches .sw.none:hover { background: linear-gradient(135deg, transparent 45%, #ef4444 45%, #ef4444 55%, transparent 55%), #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.mini .swatches .sw.none.on { box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), 0 0 0 2px #fff, 0 0 0 4px #4f46e5; }
+.mini .preview { position: relative; overflow: hidden; margin: 6px 2px 4px; padding: 10px 12px; border-radius: 10px; background: #f6f6f7; cursor: default; isolation: isolate; }
+.mini .preview p { margin: 0; font: 400 13px/1.7 ui-sans-serif, system-ui, sans-serif; color: #1f2328; position: relative; }
+.mini .pv-guide { position: absolute; pointer-events: none; mix-blend-mode: multiply; transition: width .15s ease, height .15s ease; }
+.mini .theme-select { font: 500 12px/1.2 ui-sans-serif, system-ui, sans-serif; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(15,23,42,.15); background: #fff; color: inherit; }
+.mini .note { color: #575e6b; font-size: 12px; padding: 4px 2px; line-height: 1.4; }
+.mini input[type=checkbox] { appearance: none; width: 32px; height: 19px; margin: 0; flex: none; border-radius: 999px; cursor: pointer; background: rgba(15,23,42,.15); position: relative; transition: background .18s ease; }
+.mini input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
+.mini input[type=checkbox]:checked { background: #4f46e5; }
+.mini input[type=checkbox]:checked::after { transform: translateX(13px); }
+.menu.mini.guide { width: 340px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 0 16px 12px; border-radius: 16px; background: #fff;
+  font: 500 14px/1.3 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-backdrop-filter: none; backdrop-filter: none;
+  max-height: calc(100vh - 72px); overflow-y: auto; }
+.guide .g-head { display: flex; align-items: center; gap: 10px; margin: 0 -16px 4px; padding: 12px 12px 12px 16px; border-bottom: 1px solid rgba(15,23,42,.08); }
+.guide .g-head strong { flex: 1; font-size: 15px; font-weight: 650; }
+.guide .g-icon { display: grid; place-items: center; }
+.guide .g-icon svg { width: 20px; height: 20px; }
+.menu.guide button.g-close { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 8px; font-size: 20px; color: #6b7280; }
+.guide .row { min-height: 40px; padding: 6px 0; }
+.guide .row + .row { border-top: 1px solid rgba(15,23,42,.08); }
+.guide .seg button { font-size: 12.5px; padding: 6px 9px; }
+.guide .g-kind .seg { display: flex; flex: 1; }
+.guide .g-kind .seg button { flex: 1; }
+.guide .preview { margin: 8px 0 4px; }
+.guide .link { padding: 10px 0 4px; }
+.settings {
+  position: fixed; left: 0; top: 0; pointer-events: auto; width: 400px; max-width: calc(100vw - 24px);
+  height: min(640px, calc(100vh - 24px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 16px;
+  background: #f6f6f8; border: 1px solid rgba(15,23,42,.1); box-shadow: 0 24px 60px rgba(15,23,42,.25);
+  font: 500 13px/1.2 ui-sans-serif, system-ui, sans-serif; color: #1f2328;
+}
+.settings[hidden] { display: none; }
+.settings header { display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 16px; border-bottom: 1px solid rgba(15,23,42,.08); background: #fff; }
+.settings header strong { flex: 1; font-size: 14px; font-weight: 600; }
+.settings header button { all: unset; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #6b7280; }
+.settings header button:hover { background: rgba(15,23,42,.06); color: #1f2328; }
+.settings iframe { flex: 1; width: 100%; border: 0; background: transparent; color-scheme: normal; }
+@media (prefers-color-scheme: dark) {
+  .settings { background: #18191c; border-color: rgba(255,255,255,.1); color: #ececf1; }
+  .settings header { background: #222327; border-color: rgba(255,255,255,.08); }
+  .settings header button:hover { background: rgba(255,255,255,.08); color: #ececf1; }
+}
 .msg {
   position: fixed; left: 0; top: 0; pointer-events: none; max-width: 260px; padding: 8px 12px; border-radius: 10px;
   background: #111827; color: #fff; font: 500 12px/1.35 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.25);
 }
 .msg[hidden] { display: none; }
+.msg { display: flex; align-items: flex-start; gap: 7px; }
+.msg .ico { display: inline-flex; flex: none; margin-top: -1px; color: #fca5a5; }
+.msg .ico svg .g { stroke: #111827; }
 @media (prefers-color-scheme: dark) {
   .dock { --surface: rgba(30,31,36,.86); --border: rgba(255,255,255,.1); --fg: #ececf1; --muted: #9ca3af;
     --hover: rgba(255,255,255,.08); --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.16); --shadow: 0 10px 30px rgba(0,0,0,.45); }
   .menu { background: rgba(30,31,36,.96); color: #ececf1; border-color: rgba(255,255,255,.1); }
   .menu button:hover { background: rgba(255,255,255,.08); }
   .menu button.on { color: #a5b4fc; }
+  .mini .row + .row { border-color: rgba(255,255,255,.08); }
+  .mini .seg, .mini .step button { background: rgba(255,255,255,.08); }
+  .mini .seg button.on { background: #2f3037; color: #a5b4fc; }
+  .mini .link { color: #a5b4fc; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dock, .items, .tip, .dot { transition: none !important; }
+  .dock.intro, .dock.intro .dot::after { animation: none !important; }
 }
 `;
 
-interface Item { key: string; name: string; hint?: string; icon: string; on?: () => boolean; run: () => void | Promise<void> }
+interface Item { key: string; name: string; hint?: string; icon: string; badge?: number; on?: () => boolean; run: () => void | Promise<void> }
 
 let host: HTMLElement | null = null;
 let root: ShadowRoot;
@@ -126,78 +264,169 @@ let items: HTMLElement;
 let tip: HTMLElement;
 let menu: HTMLElement;
 let msg: HTMLElement;
-let pos: DockPos = DEFAULT_POS;
+let hello: HTMLElement;
+let helloTimer = 0;
+let introTimer = 0;
+let pendingHello = false;
+let saidHello = false;
+let miniFor: string | null = null;
+let settingsBox: HTMLElement;
+let settingsFrame: HTMLIFrameElement | null = null;
+// Esc inside the settings window (focus is in its frame) closes it, like the other panels.
+window.addEventListener('message', (e) => {
+  if (settingsFrame && e.source === settingsFrame.contentWindow && e.data === 'lucid:close-settings') { closeSettings(); render(); }
+});
+let pos: DockPos = defaultPos();
 let settings: Settings | null = null;
-let pinned = false;
+let expanded = false;
 let hovering = false;
 let dragging = false;
-let collapseTimer = 0;
 let idleTimer = 0;
 let msgTimer = 0;
-let hintTimer = 0;
-let hintShown = false;
 let wired = false;
 let showing = false;
+let rail = false;
 
-export function isDockShown(): boolean {
+// The host is up: either the floating dock or, in reading view with the dock
+// turned off, the slim rail.
+function isUp(): boolean {
   return host !== null && host.isConnected;
 }
 
-export async function showDock(): Promise<void> {
-  if (isDockShown() || showing || document.getElementById(HOST_ID)) return;
+export function isDockShown(): boolean {
+  return isUp() && !rail;
+}
+
+export function isRailShown(): boolean {
+  return isUp() && rail;
+}
+
+// announce: the user just asked for Lucid (toolbar icon, shortcut), so the dock
+// pops in with a glow, and says hello the first time on a page.
+export async function showDock(announce = false): Promise<void> {
+  // In reading view the header holds the tools; the dock comes back on close.
+  if (isOpen()) { dockAfterReader = true; if (!isUp()) await showRail(); return; }
+  if (isUp() && rail) { setRail(false); if (announce) announceDock(); return; }
+  if (isUp() || showing || document.getElementById(HOST_ID)) {
+    if (announce) { if (showing) pendingHello = true; else announceDock(); }
+    return;
+  }
+  await build(false);
+  if (announce || pendingHello) { pendingHello = false; announceDock(); }
+}
+
+// Reading view: no floating dock. A header bar across the top holds every
+// tool, in the reader's colours. It slides away while you scroll down and comes
+// back when you scroll up or move the mouse. The dock returns when you leave.
+let dockAfterReader = false;
+
+export async function showRail(): Promise<void> {
+  if (isUp() && !rail) { dockAfterReader = true; setRail(true); return; }
+  if (isUp() || showing || document.getElementById(HOST_ID)) return;
+  await build(true);
+  setHeaderSpace(true);
+}
+
+// The text column moved or changed width.
+export function railFollow(): void {
+  if (isUp() && rail) place();
+}
+
+// Reading view closed: the header goes, and the dock comes back if it was up.
+export function readerGone(): void {
+  if (!isUp() || !rail) return;
+  if (dockAfterReader) setRail(false); else removeHost();
+  dockAfterReader = false;
+}
+
+function setRail(on: boolean): void {
+  rail = on;
+  hovering = false; // the dock just moved out from under the mouse
+  dock.classList.toggle('rail', on);
+  if (on) hello?.classList.remove('show'); // the dock's hello doesn't belong to the header
+  setHeaderSpace(on);
+  if (!on) dock.classList.remove('scrolled');
+  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--fg', '--border', '--ring', '--accent', '--accent-soft']) dock.style.removeProperty(v);
+  closeMenu();
+  closeSettings();
+  hideTip();
+  render();
+  expand(on ? true : expanded);
+  if (on) dock.style.removeProperty('right');
+  place();
+  if (on) armIdle();
+}
+
+async function build(asRail: boolean): Promise<void> {
   showing = true;
+  rail = asRail;
   host = document.createElement('div');
   host.id = HOST_ID;
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
   root = host.attachShadow({ mode: 'open' });
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS }));
+  watchMotion(host);
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + MOTION_CSS }));
 
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
-  dot.innerHTML = `<span>L</span><span class="badge">${ICONS.lock}</span>`;
+  dot.innerHTML = '<span>L</span>';
   items = h('div', { class: 'items', role: 'toolbar', 'aria-label': 'Lucid' });
-  dock = h('div', { class: 'dock' }, dot, items);
+  dock = h('div', { class: asRail ? 'dock rail' : 'dock' }, dot, h('span', { class: 'brand' }, 'Lucid'), items);
   tip = h('div', { class: 'tip', role: 'tooltip' });
   menu = h('div', { class: 'menu', role: 'menu', hidden: true });
   msg = h('div', { class: 'msg', role: 'status', hidden: true });
-  root.append(dock, menu, tip, msg);
+  hello = h('div', { class: 'hello', role: 'status', 'aria-live': 'polite' });
+  settingsBox = h('div', { class: 'settings', role: 'dialog', 'aria-label': 'Lucid settings', hidden: true });
+  root.append(dock, menu, settingsBox, tip, msg, hello);
   // Keep the page from reacting to clicks and keys aimed at the dock.
   for (const type of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'click', 'pointerdown', 'pointerup']) {
     host.addEventListener(type, (e) => e.stopPropagation());
   }
 
-  const enter = () => {
-    hovering = true;
-    window.clearTimeout(collapseTimer);
-    unfade();
-    if (!dragging && !dock.classList.contains('expanded')) { expand(true); maybeHint(); }
-  };
-  const leave = () => {
-    hovering = false;
-    collapseTimer = window.setTimeout(() => { if (!pinned && !hovering && menu.hidden) { expand(false); hideTip(); } }, 450);
-  };
+  const enter = () => { hovering = true; unfade(); };
+  const leave = () => { hovering = false; };
   dock.addEventListener('mouseenter', enter);
   dock.addEventListener('mouseleave', leave);
   menu.addEventListener('mouseenter', enter);
   menu.addEventListener('mouseleave', leave);
-  dot.addEventListener('mouseenter', () => { if (!dragging) showTip(dot, pinned ? 'Click to unlock' : 'Click to lock open', 'drag to move', !pinned && !hintShown); });
+  dot.addEventListener('mouseenter', () => { if (!dragging) dotTip(); });
   dot.addEventListener('mouseleave', () => hideTip());
   dragBehaviour();
 
   document.documentElement.appendChild(host);
   pos = await loadPos();
+  expanded = !!(await chrome.storage.local.get(EXPANDED_KEY))[EXPANDED_KEY];
   settings = await loadSettings();
   showing = false;
   render();
-  place(false);
+  expand(rail || expanded);
+  place();
   addWindowListeners();
   if (wired) return;
   wired = true;
 
-  onUiChange(() => { if (isDockShown()) render(); });
-  onSettingsChanged((s) => { settings = s; if (isDockShown()) render(); });
+  // The rail follows the text column (side panel, width changes).
+  onUiChange(() => { if (isUp()) { render(); if (menu && !menu.hidden && miniFor === 'ruler') renderRulerMini(); if (rail) { place(); window.setTimeout(place, 260); } } });
+  onSettingsChanged((s) => { settings = s; if (isUp()) render(); });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes[KEY]?.newValue && !dragging) { pos = changes[KEY].newValue as DockPos; place(true); }
+    const v = changes[KEY]?.newValue as DockPos | undefined;
+    if (area === 'local' && v && typeof v.x === 'number' && !dragging) { pos = v; place(); }
   });
+}
+
+function announceDock(): void {
+  if (!host || rail) return; // reading view's header needs no introduction
+  dock.classList.remove('intro', 'faded');
+  void dock.offsetWidth; // restart the animation
+  dock.classList.add('intro');
+  window.clearTimeout(introTimer);
+  introTimer = window.setTimeout(() => dock.classList.remove('intro'), 2600);
+  armIdle();
+  if (saidHello) return;
+  saidHello = true;
+  hello.replaceChildren(h('strong', {}, 'Lucid is here'), h('span', {}, expanded ? 'Your reading tools. Drag the dot to move them.' : 'Click the dot for your reading tools.'));
+  window.setTimeout(() => { if (!host || rail) return; placeBeside(hello, dot); hello.classList.add('show'); }, 350);
+  window.clearTimeout(helloTimer);
+  helloTimer = window.setTimeout(() => hello.classList.remove('show'), 3600);
 }
 
 function addWindowListeners(): void {
@@ -209,7 +438,17 @@ function addWindowListeners(): void {
   armIdle();
 }
 
+// Hide the dock on this page. (In reading view the header stays; the dock
+// just won't come back when reading view closes.)
 export function hideDock(): void {
+  dockAfterReader = false;
+  if (isUp() && rail) return;
+  removeHost();
+}
+
+function removeHost(): void {
+  if (rail) setHeaderSpace(false);
+  rail = false;
   host?.remove();
   host = null;
   window.removeEventListener('resize', onResize);
@@ -219,29 +458,33 @@ export function hideDock(): void {
   window.removeEventListener('pointerdown', onOutside, true);
 }
 
-// The reading view and line guide are appended later; keep the dock on top.
+// The reading view and reading guide are appended later; keep the dock on top.
 export function raiseDock(): void {
   if (host && host.isConnected) document.documentElement.appendChild(host);
+  // The guide's "Turn off" button stays reachable above the header bar.
+  const off = document.getElementById('lucid-guide-off-host');
+  if (off) document.documentElement.appendChild(off);
 }
 
-const onResize = () => place(false);
+const onResize = () => { if (rail) render(); place(); };
 
 function expand(on: boolean): void {
+  if (rail) on = true; // the rail is always open
   if (dock.classList.contains('expanded') === on) return;
   dock.classList.toggle('expanded', on);
   dot.setAttribute('aria-expanded', String(on));
   sizeItems();
-  place(true);
-  if (!on) menu.hidden = true;
+  place();
+  if (!on) closeMenu();
 }
 
 // Animate the unfold by giving the item strip its natural length.
 function sizeItems(): void {
-  const vertical = dock.classList.contains('vertical');
-  const open = dock.classList.contains('expanded');
-  const len = open ? `${itemsLength()}px` : '0px';
-  items.style.maxHeight = vertical ? len : '';
-  items.style.maxWidth = vertical ? '' : len;
+  if (rail) { items.style.maxHeight = 'none'; items.style.maxWidth = ''; return; }
+  const len = dock.classList.contains('expanded') ? `${itemsLength()}px` : '0px';
+  const flat = dock.classList.contains('h');
+  items.style.maxHeight = flat ? '' : len;
+  items.style.maxWidth = flat ? len : '';
 }
 
 function itemsLength(): number {
@@ -256,70 +499,444 @@ function currentPreset(): string {
   return currentPresetId() ?? presetForHost(settings!, location.hostname).id;
 }
 
+// On the page: the tools that work there (Reading view first, as the way in).
+// In reading view's header: the same tools in the same order, then Text
+// settings (with presets); Reading view itself is the header's close button.
 function list(): Item[] {
-  const open = isOpen();
+  const all = allItems();
+  const cfg = settings!.dock;
+  const byKey = new Map(all.map((it) => [it.key, it]));
+  // Reading view's header always has the same four, as designed: the read-aloud
+  // player, Reading guide, Appearance, Settings (then ×). Outline & notes has its own handle.
+  if (rail) {
+    const guide = byKey.get('ruler')!;
+    const aa = byKey.get('aa')!;
+    // Highlights & notes shows once this article has one, so marked text is always one click away.
+    const n = highlightCount();
+    const notes: Item[] = n ? [{ key: 'notes', name: `Highlights & notes (${n})`, icon: ICONS.highlighter, badge: n, on: () => isHighlightsOpen(), run: () => toggleHighlights() }] : [];
+    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!];
+  }
+  // Dock settings were removed from Settings: every tool shows, in the standard order.
+  void cfg;
+  const shown = DEFAULT_DOCK.order.map((k) => byKey.get(k)).filter((x): x is Item => !!x);
+  return [...shown, byKey.get('settings')!];
+}
+
+// Tools with a mini panel of their own settings, opened from the small arrow
+// on the tool. (No right-click: it was hidden, and it took over the browser's menu.)
+const MINI: Record<string, string> = { ruler: 'Reading guide', aa: 'Text', listen: 'Listen' };
+
+// Read aloud works in both: the article in reading view, or on the page itself.
+function lState(): 'playing' | 'paused' | null {
+  return isOpen() ? listenState() : pageListenState();
+}
+async function listenNow(): Promise<void> {
+  if (isOpen()) toggleListen(); else await toggleListenOnPage();
+  render();
+}
+
+function allItems(): Item[] {
+  const st = lState();
   return [
-    { key: 'read', name: open ? 'Turn reading view off' : 'Reading view', hint: 'Alt+Shift+R', icon: ICONS.read, on: () => isOpen(),
-      run: async () => { if (isOpen()) closeOverlay(); else await openWith(currentPreset()); } },
-    { key: 'preset', name: 'Presets', icon: ICONS.presets, run: () => togglePresetMenu() },
-    { key: 'ruler', name: isRulerOn() ? 'Turn line guide off' : 'Line guide', hint: 'Alt+Shift+L', icon: ICONS.guide, on: () => isRulerOn(),
-      run: () => setRuler(!isRulerOn()) },
-    { key: 'aa', name: 'Text settings', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
-      run: async () => { if (!isOpen()) await openWith(currentPreset()); toggleTypography(); } },
-    { key: 'panel', name: 'Outline & notes', hint: 'M', icon: ICONS.outline, on: () => isOpen() && isSideOpen(),
-      run: async () => { if (!isOpen()) await openWith(currentPreset()); toggleSide(); } },
+    { key: 'read', name: 'Reading view', hint: 'Alt+Shift+R', icon: ICONS.read, on: () => isOpen(),
+      run: async () => { if (isOpen()) closeOverlay(); else await openWith(); } },
+    { key: 'listen', name: st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Listen to the article',
+      icon: st === 'playing' ? ICONS.pause : ICONS.listen, on: () => lState() !== null, run: () => listenNow() },
+    { key: 'ruler', name: isRulerOn() && !rail ? 'Turn reading guide off' : 'Reading guide', hint: 'Alt+Shift+L', icon: ICONS.guide, on: () => isRulerOn(),
+      run: () => (rail ? openGuidePanel() : setRuler(!isRulerOn())) },
+    { key: 'panel', name: 'Outline & notes', hint: 'M', icon: ICONS.outline, on: () => (isOpen() && isSideOpen()) || isPagePanelOpen(),
+      // In reading view it's the docked side panel; on the page itself, a panel that moves the page over.
+      run: async () => { if (isOpen()) toggleSide(); else await togglePagePanel(); } },
+    { key: 'aa', name: 'Text settings & presets', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
+      run: () => toggleTypography() },
+    // In reading view the gear opens Reading settings; elsewhere, Lucid's Settings.
+    { key: 'settings', name: rail ? 'Reading settings' : 'Settings', hint: rail ? 'Content, listening, motion' : 'AI, voices, translate', icon: ICONS.settings,
+      on: () => (rail ? isReadingSettingsOpen() : !settingsBox.hidden), run: () => (rail ? toggleReadingSettings() : toggleSettings()) },
   ];
 }
 
-function render(): void {
-  if (!settings) return;
-  const buttons: HTMLElement[] = list().map((it) => {
-    const on = !!it.on?.();
-    const b = h('button', { type: 'button', 'data-dock': it.key, 'aria-label': it.name, 'aria-pressed': String(on), class: on ? 'on' : '' });
-    b.innerHTML = it.icon;
-    b.addEventListener('click', () => void run(it.run));
-    b.addEventListener('mouseenter', () => showTip(b, it.name, it.hint));
-    b.addEventListener('mouseleave', () => hideTip());
-    b.addEventListener('focus', () => showTip(b, it.name, it.hint));
-    b.addEventListener('blur', () => hideTip());
-    return b;
-  });
-  const hide = h('button', { type: 'button', 'data-dock': 'hide', 'aria-label': 'Hide the dock on this page', class: 'close' });
-  hide.innerHTML = ICONS.close;
-  hide.addEventListener('click', () => hideDock());
-  hide.addEventListener('mouseenter', () => showTip(hide, 'Hide on this page'));
-  hide.addEventListener('mouseleave', () => hideTip());
-  items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
-  dock.classList.toggle('pinned', pinned);
-  if (!menu.hidden) renderPresetMenu();
-  sizeItems();
+// In a narrow window (or zoomed in) the header can't fit every tool: the
+// last ones fold into a More menu. Settings and close always stay.
+function foldForHeader(all: Item[]): { shown: Item[]; folded: Item[] } {
+  if (!rail) return { shown: all, folded: [] };
+  // 44px a button (with its gap), the read-aloud pill counts as four.
+  const need = (xs: Item[]) => xs.reduce((n, x) => n + (x.key === 'listen' ? 4 : 1), 0);
+  const slots = Math.floor((window.innerWidth - 32) / 44) - 1; // minus close
+  if (need(all) <= slots) return { shown: all, folded: [] };
+  const tools = all.filter((x) => x.key !== 'settings');
+  let room = Math.max(0, slots - 2); // room for Settings and More
+  let keep = 0;
+  while (keep < tools.length && need([tools[keep]]) <= room) { room -= need([tools[keep]]); keep++; }
+  return { shown: [...tools.slice(0, keep), ...all.filter((x) => x.key === 'settings')], folded: tools.slice(keep) };
 }
 
-function togglePresetMenu(): void {
-  if (!menu.hidden) { menu.hidden = true; return; }
-  renderPresetMenu();
+let folded: Item[] = [];
+
+function toggleFoldMenu(anchor: HTMLElement): void {
+  if (!menu.hidden && menu.dataset.kind === 'fold') { closeMenu(); return; }
+  closeMenu();
+  menu.dataset.kind = 'fold';
+  menu.replaceChildren(h('div', { class: 'title' }, 'More tools'), ...folded.map((it) => {
+    const b = h('button', { type: 'button', role: 'menuitem', 'data-fold': it.key, class: it.on?.() ? 'on' : '' }, h('span', {}, it.name));
+    b.insertAdjacentHTML('afterbegin', it.icon);
+    b.style.justifyContent = 'flex-start';
+    b.addEventListener('click', () => { closeMenu(); void run(it.run); });
+    return b;
+  }));
+  closeOthers();
   menu.hidden = false;
-  placeBeside(menu, items.querySelector('[data-dock="preset"]') as HTMLElement);
+  placeBeside(menu, anchor);
   hideTip();
 }
 
-function renderPresetMenu(): void {
-  const current = currentPreset();
-  menu.replaceChildren(h('div', { class: 'title' }, 'Presets'), ...settings!.presets.map((p) => {
-    const b = h('button', { type: 'button', role: 'menuitemradio', 'data-preset': p.id, 'aria-checked': String(p.id === current), class: p.id === current ? 'on' : '' },
-      h('span', {}, p.name));
-    if (p.id === current) b.insertAdjacentHTML('beforeend', ICONS.check);
-    b.addEventListener('click', () => void run(async () => { menu.hidden = true; await openWith(p.id); }));
+// The header's read-aloud pill: play/pause, previous and next paragraph, speed.
+function playerPill(): HTMLElement {
+  const st = lState();
+  const btn = (key: string, label: string, icon: string, fn: () => void, disabled = false) => {
+    const b = h('button', { type: 'button', 'data-dock': key, 'aria-label': label }) as HTMLButtonElement;
+    b.innerHTML = icon;
+    b.disabled = disabled;
+    b.addEventListener('click', fn);
+    b.addEventListener('mouseenter', () => showTip(b, label));
+    b.addEventListener('mouseleave', () => hideTip());
+    return b;
+  };
+  const toggleLabel = st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Listen to the article';
+  const rate = h('button', { type: 'button', class: 'rate', 'data-dock': 'rate', 'aria-label': `Reading speed ${railRate}×` }, `${railRate}x`) as HTMLButtonElement;
+  rate.addEventListener('click', () => {
+    const i = RATES.indexOf(railRate);
+    railRate = RATES[(i + 1) % RATES.length];
+    setListenRate(railRate);
+    void saveVoiceSettings({ rate: railRate });
+    render();
+  });
+  rate.addEventListener('mouseenter', () => showTip(rate, 'Reading speed'));
+  rate.addEventListener('mouseleave', () => hideTip());
+  return h('div', { class: 'player', role: 'group', 'aria-label': 'Read aloud', 'data-dock': 'listen', 'data-state': st ?? 'stopped' },
+    btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pauseCircle : ICONS.playCircle, () => void listenNow()),
+    btn('listen-prev', 'Previous paragraph', ICONS.skipBack, () => { listenSkip(-1); }, st === null),
+    btn('listen-next', 'Next paragraph', ICONS.skipFwd, () => { listenSkip(1); }, st === null),
+    rate);
+}
+
+let railRate = 1;
+const syncRate = () => void loadVoiceSettings().then((v) => {
+  const r = RATES.includes(v.rate) ? v.rate : 1;
+  if (r !== railRate) { railRate = r; if (isUp() && rail) render(); }
+}).catch(() => {});
+syncRate();
+// Speed changed elsewhere (Settings, the Listen panel): the pill follows.
+chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.voice) syncRate(); });
+
+function render(): void {
+  if (!settings) return;
+  const fold = foldForHeader(list());
+  folded = fold.folded;
+  const buttons: HTMLElement[] = fold.shown.map((it) => {
+    if (rail && it.key === 'listen') return playerPill();
+    const on = !!it.on?.();
+    const b = h('button', { type: 'button', 'data-dock': it.key, 'aria-label': it.name, 'aria-pressed': String(on), class: on ? 'on' : '' });
+    b.innerHTML = it.icon;
+    if (it.badge) b.append(h('span', { class: 'badge', 'aria-hidden': 'true' }, it.badge > 99 ? '99+' : String(it.badge)));
+    b.addEventListener('click', () => { hideTip(); void run(it.run); });
+    const mini = rail ? undefined : MINI[it.key]; // the header has no option arrows
+    const hint = it.hint;
+    b.addEventListener('mouseenter', () => showTip(b, it.name, hint));
+    b.addEventListener('mouseleave', () => hideTip());
+    b.addEventListener('focus', () => showTip(b, it.name, hint));
+    b.addEventListener('blur', () => hideTip());
+    if (!mini) return b;
+    const more = h('button', { type: 'button', class: `more${miniFor === it.key ? ' open' : ''}`, 'data-more': it.key, 'aria-label': `${mini} options`, 'aria-haspopup': 'dialog' });
+    more.innerHTML = ICONS.chevron;
+    more.addEventListener('click', (e) => { e.stopPropagation(); toggleMini(it.key, b); });
+    more.addEventListener('mouseenter', () => showTip(more, `${mini} options`));
+    more.addEventListener('mouseleave', () => hideTip());
+    return h('div', { class: 'tool' }, b, more);
+  });
+  const hideLabel = rail ? 'Close reading view' : 'Hide on this page';
+  const hide = h('button', { type: 'button', 'data-dock': 'hide', 'aria-label': hideLabel, class: 'close' });
+  hide.innerHTML = ICONS.close;
+  hide.addEventListener('click', () => { if (rail) closeOverlay(); else hideDock(); });
+  hide.addEventListener('mouseenter', () => showTip(hide, hideLabel));
+  hide.addEventListener('mouseleave', () => hideTip());
+  if (folded.length) {
+    const more = h('button', { type: 'button', 'data-dock': 'more', 'aria-label': 'More tools', 'aria-haspopup': 'menu' }, '⋯');
+    more.style.fontSize = '20px';
+    more.addEventListener('click', () => toggleFoldMenu(more));
+    more.addEventListener('mouseenter', () => showTip(more, 'More tools'));
+    more.addEventListener('mouseleave', () => hideTip());
+    buttons.push(more);
+  }
+  items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
+  // (Not the reading guide's: re-rendering would interrupt a slider drag.)
+  if (!menu.hidden && miniFor && miniFor !== 'ruler') renderMini(miniFor);
+  sizeItems();
+}
+
+// Only one popup at a time: opening one of the dock's closes the others.
+function closeOthers(): void {
+  popupOpened('dock');
+}
+
+// Another popup opened (the full text panel, a selection card): put the dock's away.
+onPopupOpened((who) => {
+  if (who === 'dock' || !host) return;
+  if (menu && !menu.hidden) closeMenu();
+  if (settingsBox && !settingsBox.hidden) { closeSettings(); render(); }
+});
+
+function closeMenu(): void {
+  if (!menu.hidden && miniFor === 'ruler' && rail) lowerDockUnderGuide();
+  menu.hidden = true;
+  menu.classList.remove('guide');
+  menu.removeAttribute('role');
+  menu.removeAttribute('aria-label');
+  delete menu.dataset.kind;
+  menu.classList.remove('mini');
+  if (miniFor) { miniFor = null; items.querySelectorAll('.more.open').forEach((m) => m.classList.remove('open')); }
+}
+
+// ---------- mini panels: each tool's own settings, beside the dock ----------
+
+function toggleMini(key: string, anchor: HTMLElement): void {
+  if (!menu.hidden && miniFor === key) { closeMenu(); return; }
+  closeMenu();
+  closeSettings();
+  hideTip();
+  miniFor = key;
+  miniAnchor = anchor;
+  menu.classList.add('mini');
+  renderMini(key);
+  closeOthers();
+  menu.hidden = false;
+  items.querySelector(`[data-more="${key}"]`)?.classList.add('open');
+  // Closing another popup may have redrawn the buttons: place against the one on screen now.
+  const now = anchor.isConnected ? anchor : rail && key === 'ruler' ? guideAnchor() : items.querySelector<HTMLElement>(`[data-dock="${key}"]`) ?? anchor;
+  placeBeside(menu, now);
+  dock.classList.remove('faded');
+}
+
+function row(label: string, ...controls: (Node | string)[]): HTMLElement {
+  return h('div', { class: 'row' }, h('span', {}, label), ...controls);
+}
+
+function seg<T extends string | number>(name: string, options: [T, string][], value: T, pick: (v: T) => void): HTMLElement {
+  return h('div', { class: 'seg', role: 'radiogroup', 'aria-label': name }, ...options.map(([v, text]) => {
+    const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === value), class: v === value ? 'on' : '', 'data-value': String(v) }, text);
+    b.addEventListener('click', () => pick(v));
     return b;
   }));
 }
 
-function onOutside(e: Event): void {
-  if (!menu.hidden && !e.composedPath().includes(host!)) menu.hidden = true;
+function swatches<T extends string>(name: string, value: string, pick: (c: T) => void, withNone = false): HTMLElement {
+  const opts: { id: string; name: string; rgb?: string }[] = [...TINTS, ...(withNone ? [{ id: 'none', name: 'None (dim the rest of the page)' }] : [])];
+  return h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': name }, ...opts.map((t) => {
+    const b = h('button', { type: 'button', role: 'radio', class: `sw${t.id === value ? ' on' : ''}${t.rgb ? '' : ' none'}`, 'data-color': t.id, 'aria-label': t.name, 'aria-checked': String(t.id === value), title: t.name });
+    if (t.rgb) b.style.setProperty('--c', t.rgb);
+    b.addEventListener('click', () => pick(t.id as T));
+    return b;
+  }));
 }
 
-async function openWith(presetId: string): Promise<void> {
-  if (isOpen()) { applyPreset(presetId); return; }
+function switchInput(name: string, on: boolean, change: (on: boolean) => void): HTMLInputElement {
+  const c = h('input', { type: 'checkbox', 'aria-label': name }) as HTMLInputElement;
+  c.checked = on;
+  c.addEventListener('change', () => change(c.checked));
+  return c;
+}
+
+let miniAnchor: HTMLElement | null = null;
+
+function renderMini(key: string): void {
+  if (key === 'ruler') renderRulerMini();
+  else if (key === 'aa') renderTextMini();
+  else if (key === 'listen') void renderListenMini();
+}
+
+
+// In reading view's header the Reading guide button opens its panel (turning the guide on if it's off).
+async function openGuidePanel(): Promise<void> {
+  if (!menu.hidden && miniFor === 'ruler') { closeMenu(); return; }
+  if (!isRulerOn()) await setRuler(true);
+  toggleMini('ruler', guideAnchor());
+  render();
+  raiseDock(); // above the guide while you adjust it, so the dimming doesn't cover the panel
+}
+
+// The guide goes back on top of everything once its panel closes.
+function lowerDockUnderGuide(): void {
+  raiseRuler();
+}
+
+function guideAnchor(): HTMLElement {
+  return items.querySelector<HTMLElement>('[data-dock="ruler"]') ?? items.querySelector<HTMLElement>('[data-dock="more"]') ?? dock;
+}
+
+// Esc in reading view: closes the header's open menu or panel first (true if it did).
+export function closeHeaderPopup(): boolean {
+  if (!host || !rail) return false;
+  if (menu && !menu.hidden) { const guide = miniFor === 'ruler'; closeMenu(); render(); if (guide) guideAnchor().focus({ preventScroll: true }); return true; }
+  if (settingsBox && !settingsBox.hidden) { closeSettings(); render(); return true; }
+  return false;
+}
+
+function renderRulerMini(): void {
+  const r = settings!.ruler;
+  // Saves (the guide on screen follows) and redraws the panel when its rows change.
+  const set = (patch: Partial<RulerSettings>, redraw = false) => {
+    Object.assign(r, patch);
+    // Write the panel's whole state, so quick changes in a row can't undo each other.
+    return updateSettings((s) => { s.ruler = { ...s.ruler, ...r }; }).then((s) => { settings = s; if (redraw && miniFor === 'ruler') renderRulerMini(); });
+  };
+  const range = (name: string, lim: { min: number; max: number; step: number }, value: number, unit: string, apply: (v: number) => void) => {
+    const out = h('output', {}, `${value}${unit}`);
+    const input = h('input', { type: 'range', 'aria-label': name, min: String(lim.min), max: String(lim.max), step: String(lim.step), value: String(value) }) as HTMLInputElement;
+    input.addEventListener('input', () => { out.textContent = `${input.value}${unit}`; apply(Number(input.value)); });
+    return [input, out];
+  };
+  // Everything upfront: the guide itself is the preview. "Dim everything else"
+  // is the Focus guide (a clear band, the rest of the page dimmed): it has no
+  // colour, and Opacity then sets how dark the dimming is.
+  const focus = r.style === 'focus';
+  const close = h('button', { type: 'button', class: 'g-close', 'aria-label': 'Close', title: 'Close (Esc)' }, '×');
+  close.addEventListener('click', () => { closeMenu(); render(); });
+  const icon = h('span', { class: 'g-icon', 'aria-hidden': 'true' });
+  icon.innerHTML = ICONS.lineGuide;
+  menu.classList.toggle('guide', rail);
+  menu.setAttribute('role', 'dialog');
+  menu.setAttribute('aria-label', 'Reading guide');
+  menu.replaceChildren(
+    rail ? h('div', { class: 'g-head' }, icon, h('strong', {}, 'Reading guide'), close) : h('div', { class: 'title' }, 'Reading guide'),
+    // By priority: on/off, what it covers, its size, how it looks, then how it moves.
+    row(rail ? 'Show guide' : 'On this page', switchInput('Reading guide on', isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); }))),
+    // Line: a band across the whole line. Focus: a short window of a few words, with its own Width.
+    h('div', { class: 'row g-kind' }, seg<RulerSettings['span']>('Guide type', [['line', 'Line'], ['words', 'Focus']], r.span, (span) => void set({ span }, true))),
+    ...(r.span === 'words' ? [row('Width', ...range('Width', RULER_LIMITS.width, r.width, 'px', (width) => void set({ width })))] : []),
+    row('Height', ...range('Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height }))),
+    row('Dim everything else', switchInput('Dim everything else', focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true))),
+    ...(focus ? [] : [row('Color', swatches<string>('Guide color', r.color, (color) => void set({ color: color as RulerSettings['color'] }, true)))]),
+    focus
+      ? row('Opacity', ...range('Dimming opacity', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness })))
+      : row('Opacity', ...range('Opacity', RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity }))),
+    row('Follows cursor', switchInput('Follows cursor', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true))),
+    ...(r.mode === 'fixed' ? [row('Position', ...range('Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position })))] : []),
+  );
+}
+
+function themeSelect(value: Theme, pick: (t: Theme) => void): HTMLElement {
+  const sel = h('select', { class: 'theme-select', 'aria-label': 'Theme' }) as HTMLSelectElement;
+  for (const [v, label] of THEMES) sel.append(new Option(label, v, false, v === value));
+  sel.addEventListener('change', () => pick(sel.value as Theme));
+  return sel;
+}
+
+function presetSelect(): HTMLElement {
+  const sel = h('select', { class: 'theme-select', 'aria-label': 'Preset', 'data-preset-select': '' }) as HTMLSelectElement;
+  const cur = currentPreset();
+  for (const p of settings!.presets) sel.append(new Option(p.name, p.id, false, p.id === cur));
+  sel.addEventListener('change', () => void run(async () => { await openWith(sel.value); renderTextMini(); }));
+  return sel;
+}
+
+function renderTextMini(): void {
+  const t = currentTypography();
+  if (!t) {
+    const b = h('button', { type: 'button', class: 'link' }, 'Open reading view');
+    b.addEventListener('click', () => void run(async () => { await openWith(); renderMini('aa'); }));
+    menu.replaceChildren(h('div', { class: 'title' }, 'Text'), h('div', { class: 'note' }, 'Text settings apply in reading view.'), b);
+    return;
+  }
+  const step = (name: string, value: string, dec: () => void, inc: () => void) => {
+    const minus = h('button', { type: 'button', 'aria-label': `Smaller ${name}`, 'data-step': `${name}-` }, '−');
+    const plus = h('button', { type: 'button', 'aria-label': `Larger ${name}`, 'data-step': `${name}+` }, '+');
+    minus.addEventListener('click', dec);
+    plus.addEventListener('click', inc);
+    return h('div', { class: 'step' }, minus, h('output', {}, value), plus);
+  };
+  const clamp = (v: number, l: { min: number; max: number }) => Math.max(l.min, Math.min(l.max, Math.round(v * 100) / 100));
+  const tweak = (patch: Parameters<typeof tweakTypography>[0]) => { tweakTypography(patch); renderTextMini(); };
+  const all = h('button', { type: 'button', class: 'link' }, 'All text settings');
+  all.addEventListener('click', () => { closeMenu(); toggleTypography(true); render(); });
+  all.title = 'Opens beside the dock';
+  menu.replaceChildren(
+    h('div', { class: 'title' }, 'Text · this page'),
+    row('Preset', presetSelect()),
+    row('Size', step('size', `${t.fontSize}px`, () => tweak({ fontSize: clamp(t.fontSize - 1, LIMITS.fontSize) }), () => tweak({ fontSize: clamp(t.fontSize + 1, LIMITS.fontSize) }))),
+    row('Line spacing', step('spacing', t.lineHeight.toFixed(1), () => tweak({ lineHeight: clamp(t.lineHeight - 0.1, LIMITS.lineHeight) }), () => tweak({ lineHeight: clamp(t.lineHeight + 0.1, LIMITS.lineHeight) }))),
+    row('Line length', step('width', `${lineLength()} ch`, () => tweak({ width: clamp(t.width - 40, LIMITS.width) }), () => tweak({ width: clamp(t.width + 40, LIMITS.width) }))),
+    ...(lineLength() > COMFY_LINE ? [h('div', { class: 'note' }, 'Long lines can be harder to follow.')] : []),
+    row('Theme', themeSelect(t.theme, (theme) => tweak({ theme }))),
+    all,
+  );
+}
+
+async function renderListenMini(): Promise<void> {
+  const v = await loadVoiceSettings();
+  if (miniFor !== 'listen') return;
+  const parsed = parseVoice(v.voice);
+  const voice = parsed.kind === 'auto' ? 'Automatic (best in this browser)' : parsed.name;
+  const state = lState();
+  const go = h('button', { type: 'button', class: 'link', 'data-act': 'listen' }, state === 'playing' ? 'Pause' : state === 'paused' ? 'Resume' : 'Listen from here');
+  go.addEventListener('click', () => void run(async () => { await listenNow(); void renderListenMini(); }));
+  const change = h('button', { type: 'button', class: 'link' }, 'Change voice');
+  change.addEventListener('click', () => { closeMenu(); void run(() => toggleSettings()); });
+  menu.replaceChildren(
+    h('div', { class: 'title' }, 'Listen'),
+    row('Speed', seg<number>('Speed', RATES.filter((r) => [0.9, 1, 1.25, 1.5, 2].includes(r)).map((r) => [r, `${r}×`]), v.rate, (rate) => {
+      void saveVoiceSettings({ rate }).then(() => renderListenMini());
+      setListenRate(rate);
+      pageTools()?.setRate(rate);
+    })),
+    row('Voice', h('span', { class: 'note' }, voice)),
+    h('div', { class: 'row' }, go, change),
+  );
+  // Filled in after a wait: place it again now that it has its real size.
+  if (miniAnchor?.isConnected && !menu.hidden) placeBeside(menu, miniAnchor);
+}
+
+function onOutside(e: Event): void {
+  if (e.composedPath().includes(host!)) return;
+  if (!menu.hidden) closeMenu();
+  if (!settingsBox.hidden) { closeSettings(); render(); }
+}
+
+// ---------- settings (an extension page in a frame, so keys never touch the page) ----------
+
+async function toggleSettings(): Promise<void> {
+  if (!settingsBox.hidden) { closeSettings(); return; }
+  closeMenu();
+  hideTip();
+  // A one-time token proves the frame was opened by Lucid, not framed by a site.
+  const res = await chrome.runtime.sendMessage({ type: 'lucid:settingsToken' }) as { token?: string } | undefined;
+  if (!res?.token) throw new Error("Couldn't open settings.");
+  const close = h('button', { type: 'button', 'aria-label': 'Close settings', title: 'Close' });
+  close.innerHTML = ICONS.close;
+  close.addEventListener('click', () => { closeSettings(); render(); });
+  const tab = h('button', { type: 'button', 'aria-label': 'Open settings in a tab', title: 'Open in a tab' });
+  tab.innerHTML = ICONS.external;
+  tab.addEventListener('click', () => { void chrome.runtime.sendMessage({ type: 'lucid:openOptions' }); closeSettings(); render(); });
+  settingsFrame = h('iframe', { title: 'Lucid settings', allow: 'language-model', src: chrome.runtime.getURL(`options.html?embed=1#${res.token}`) }) as HTMLIFrameElement;
+  settingsBox.replaceChildren(h('header', {}, h('strong', {}, 'Settings'), tab, close), settingsFrame);
+  closeOthers();
+  settingsBox.hidden = false;
+  placeBeside(settingsBox, anchorEl());
+  dock.classList.remove('faded');
+}
+
+// Lucid's full Settings (AI, voices, languages), from Reading settings' link.
+export function openFullSettings(): void {
+  if (settingsBox && settingsBox.hidden) void run(() => toggleSettings());
+}
+
+function closeSettings(): void {
+  if (!settingsBox || settingsBox.hidden) return;
+  settingsBox.hidden = true;
+  settingsBox.replaceChildren();
+  settingsFrame = null;
+}
+
+async function openWith(presetId?: string): Promise<void> {
+  if (isOpen()) { if (presetId) applyPreset(presetId); return; }
   const article = extractArticle();
   if (!article) throw new Error("Couldn't find an article on this page.");
   await openOverlay(article, presetId);
@@ -335,9 +952,12 @@ async function run(fn: () => void | Promise<unknown>): Promise<void> {
   render();
 }
 
+// Dock messages are problems (no article here, and so on): a red icon with the words.
 function say(text: string): void {
   hideTip();
-  msg.textContent = text;
+  const ico = h('span', { class: 'ico' });
+  ico.innerHTML = TONE_ICONS.alert; // fixed markup
+  msg.replaceChildren(ico, h('span', {}, text));
   msg.hidden = false;
   placeBeside(msg, dock);
   window.clearTimeout(msgTimer);
@@ -346,10 +966,9 @@ function say(text: string): void {
 
 // ---------- tooltips ----------
 
-function showTip(anchor: HTMLElement, text: string, hint?: string, accent = false): void {
+function showTip(anchor: HTMLElement, text: string, hint?: string): void {
   if (dragging) return;
   tip.replaceChildren(text, ...(hint ? [h('span', { class: 'key' }, hint)] : []));
-  tip.classList.toggle('hint', accent);
   placeBeside(tip, anchor);
   tip.classList.add('show');
 }
@@ -358,88 +977,153 @@ function hideTip(): void {
   tip.classList.remove('show');
 }
 
-// First unfold by hover: point out that a click keeps it open.
-function maybeHint(): void {
-  if (pinned || hintShown) return;
-  window.clearTimeout(hintTimer);
-  hintTimer = window.setTimeout(() => {
-    if (!dock.classList.contains('expanded') || pinned || dragging || tip.classList.contains('show')) return;
-    showTip(dot, 'Click to lock open', 'drag to move', true);
-    hintShown = true;
-    window.setTimeout(() => { if (tip.classList.contains('hint')) hideTip(); }, 2200);
-  }, 350);
+function dotTip(): void {
+  if (rail) return;
+  showTip(dot, expanded ? 'Collapse toolbar' : 'Expand toolbar', 'drag to move');
 }
 
-// Puts a floating element beside an anchor, on the side away from the dock's edge.
+// Puts a floating element beside an anchor, on the side with more room.
+// A flat dock (top or bottom edge) puts things above or below it instead.
 function placeBeside(el: HTMLElement, anchor: HTMLElement): void {
-  const r = anchor.getBoundingClientRect();
-  const w = el.offsetWidth, ht = el.offsetHeight;
+  const { x, y } = besideRect(anchor.getBoundingClientRect(), el.offsetWidth, el.offsetHeight, isFlat());
+  el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+}
+
+export function isFlat(): boolean {
+  return !!dock && dock.classList.contains('h');
+}
+
+// Where a box of w x ht goes beside anchor r, on the side facing the middle of the window.
+export function besideRect(r: DOMRect, w: number, ht: number, flat: boolean): { x: number; y: number } {
   const W = window.innerWidth, H = window.innerHeight;
   let x: number, y: number;
-  switch (pos.edge) {
-    case 'right': x = r.left - w - 10; y = r.top + r.height / 2 - ht / 2; break;
-    case 'left': x = r.right + 10; y = r.top + r.height / 2 - ht / 2; break;
-    case 'top': x = r.left + r.width / 2 - w / 2; y = r.bottom + 10; break;
-    default: x = r.left + r.width / 2 - w / 2; y = r.top - ht - 10;
+  if (flat) {
+    const above = r.top + r.height / 2 > H / 2;
+    y = above ? r.top - ht - 10 : r.bottom + 10;
+    x = r.left + r.width / 2 - w / 2;
+  } else {
+    const leftSide = r.left + r.width / 2 > W / 2;
+    x = leftSide ? r.left - w - 10 : r.right + 10;
+    y = r.top + r.height / 2 - ht / 2;
   }
   x = Math.max(8, Math.min(W - w - 8, x));
   y = Math.max(8, Math.min(H - ht - 8, y));
-  el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+  return { x: Math.round(x), y: Math.round(y) };
+}
+
+// Where the dock's Text button is (for the full text panel to sit beside it).
+export function dockAnchor(key: string): DOMRect | null {
+  if (!isUp()) return null;
+  const b = items.querySelector<HTMLElement>(`[data-dock="${key}"]`);
+  const r = b && dock.classList.contains('expanded') ? b.getBoundingClientRect() : dot.getBoundingClientRect();
+  return r.width ? r : null;
 }
 
 // ---------- position ----------
 
-let x = 0, y = 0;
+const DOT = SIZE - 2 * PAD;       // dot diameter
+const HALF = DOT / 2 + PAD + 1;   // dot centre to the dock's outer edge (incl. border)
 
-function setXY(nx: number, ny: number): void {
-  x = nx; y = ny;
-  dock.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+function defaultPos(): DockPos {
+  return { x: window.innerWidth - GAP - HALF, y: window.innerHeight / 2 };
 }
 
-function place(animate: boolean): void {
-  if (!host) return;
-  const vertical = pos.edge === 'left' || pos.edge === 'right';
-  dock.classList.toggle('vertical', vertical);
-  for (const e of ['left', 'right', 'top', 'bottom']) dock.classList.toggle(`edge-${e}`, pos.edge === e);
-  if (!animate) dock.style.transition = 'none';
-  sizeItems();
+// Keep the whole dot on screen (e.g. after the window shrinks).
+function clampPos(p: DockPos): DockPos {
   const W = window.innerWidth, H = window.innerHeight;
-  // The dot stays where it was dropped and the buttons unfold after it, so the
-  // dot never moves out from under the mouse. Clamp using the unfolded length.
-  const across = SIZE;
-  const along = SIZE + itemsLength();
-  const half = SIZE / 2;
-  const clamp = (v: number, max: number) => Math.max(GAP, Math.min(max - GAP, v));
-  let nx: number, ny: number;
-  if (vertical) {
-    ny = clamp(pos.offset * H - half, H - along);
-    nx = pos.edge === 'left' ? GAP : W - across - GAP;
-    // Don't sit on top of the side panel.
-    if (pos.edge === 'right' && isOpen() && isSideOpen()) nx = W - 12 - Math.min(320, W - 24) - 10 - across;
+  return {
+    x: Math.max(GAP + HALF, Math.min(W - GAP - HALF, p.x)),
+    y: Math.max(GAP + HALF, Math.min(H - GAP - HALF, p.y)),
+  };
+}
+
+function place(): void {
+  if (!host) return;
+  const W = window.innerWidth, H = window.innerHeight;
+  if (rail) { placeRail(W, H); return; }
+  const c = clampPos(pos);
+  // Lie flat near the top or bottom edge, stand up near the sides.
+  const flat = Math.min(c.y, H - c.y) < Math.min(c.x, W - c.x);
+  dock.classList.toggle('h', flat);
+  sizeItems();
+  // Unfold away from the nearest edge in that direction. The dot itself never
+  // moves: the dock is anchored at the dot's near side.
+  const need = itemsLength() + GAP;
+  const s = dock.style;
+  if (flat) {
+    const right = W - (c.x + HALF), left = c.x - HALF;
+    const rev = right < need && left > right;
+    dock.classList.toggle('left', rev);
+    dock.classList.remove('up');
+    s.top = `${Math.round(c.y - HALF)}px`; s.bottom = 'auto';
+    if (rev) { s.left = 'auto'; s.right = `${Math.round(W - c.x - HALF)}px`; }
+    else { s.right = 'auto'; s.left = `${Math.round(c.x - HALF)}px`; }
   } else {
-    nx = clamp(pos.offset * W - half, W - along);
-    ny = pos.edge === 'top' ? GAP : H - across - GAP;
+    const below = H - (c.y + HALF), above = c.y - HALF;
+    const up = below < need && above > below;
+    dock.classList.toggle('up', up);
+    dock.classList.remove('left');
+    s.right = 'auto'; s.left = `${Math.round(c.x - HALF)}px`;
+    if (up) { s.top = 'auto'; s.bottom = `${Math.round(H - c.y - HALF)}px`; }
+    else { s.bottom = 'auto'; s.top = `${Math.round(c.y - HALF)}px`; }
   }
-  setXY(nx, ny);
-  if (!animate) { void dock.offsetWidth; dock.style.transition = ''; }
-  if (!msg.hidden) placeBeside(msg, dock);
+  if (!msg.hidden) placeBeside(msg, anchorEl());
+  if (!menu.hidden && miniFor === 'ruler') placeBeside(menu, guideAnchor());
+  if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, anchorEl());
+}
+
+// The header spans the window; its contents line up with the text column.
+function placeRail(W: number, _H: number): void {
+  dock.classList.remove('left', 'up');
+  dock.classList.add('h');
+  void W;
+  watchReaderScroll();
+  const c = readerPalette();
+  if (c) dock.style.setProperty('--bar-bg', c.bg); // the bar matches the page; the tools keep their own look
+  if (!msg.hidden) placeBeside(msg, anchorEl());
+  if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, anchorEl());
+}
+
+// Popovers sit beside the dot on the dock, and under Settings in the header (no dot there).
+function anchorEl(): HTMLElement {
+  return rail ? (items.querySelector<HTMLElement>('[data-dock="settings"]') ?? dock) : dot;
+}
+
+// The soft fade under the header shows only once the article has scrolled under it.
+let watchedScroller: HTMLElement | null = null;
+function watchReaderScroll(): void {
+  const sc = readerScroller();
+  if (!sc) return;
+  const sync = () => dock?.classList.toggle('scrolled', rail && sc.scrollTop > 2);
+  if (sc !== watchedScroller) {
+    watchedScroller = sc;
+    sc.addEventListener('scroll', sync, { passive: true });
+  }
+  sync();
 }
 
 async function loadPos(): Promise<DockPos> {
-  const p = (await chrome.storage.local.get(KEY))[KEY] as DockPos | undefined;
-  return p && ['left', 'right', 'top', 'bottom'].includes(p.edge) ? p : DEFAULT_POS;
+  const p = (await chrome.storage.local.get(KEY))[KEY] as (Partial<DockPos> & { edge?: string; offset?: number }) | undefined;
+  if (p && typeof p.x === 'number' && typeof p.y === 'number') return { x: p.x, y: p.y };
+  if (p?.edge) {
+    // Saved by the earlier edge-snapping dock: start from the same spot.
+    const W = window.innerWidth, H = window.innerHeight, o = p.offset ?? 0.5;
+    const e = GAP + HALF;
+    return p.edge === 'left' ? { x: e, y: o * H } : p.edge === 'right' ? { x: W - e, y: o * H }
+      : p.edge === 'top' ? { x: o * W, y: e } : { x: o * W, y: H - e };
+  }
+  return defaultPos();
 }
 
-// Click the dot = lock open / unlock. Drag it = move the dock with the pointer;
-// on release it glides to the nearest edge.
+// Click the dot = lock open / unlock. Drag it = move the dock anywhere; it stays where you drop it.
 function dragBehaviour(): void {
   let start: { px: number; py: number; x: number; y: number } | null = null;
   let moved = false;
   let frame = 0;
-  let last = { x: 0, y: 0 };
   dot.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    start = { px: e.clientX, py: e.clientY, x, y };
+    if (e.button !== 0 || rail) return;
+    const c = clampPos(pos);
+    start = { px: e.clientX, py: e.clientY, x: c.x, y: c.y };
     moved = false;
     try { dot.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
   });
@@ -451,49 +1135,46 @@ function dragBehaviour(): void {
       moved = true;
       dragging = true;
       hideTip();
-      menu.hidden = true;
+      closeMenu();
+      closeSettings();
+      if (isTypographyOpen()) toggleTypography(false);
       dock.classList.add('dragging');
       expand(false);
     }
-    last = { x: start.x + dx, y: start.y + dy };
-    if (!frame) frame = requestAnimationFrame(() => { frame = 0; setXY(last.x, last.y); });
+    pos = clampPos({ x: start.x + dx, y: start.y + dy });
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; place(); });
   });
-  const end = (e: PointerEvent) => {
+  const end = () => {
     if (!start) return;
     start = null;
     if (!moved) return;
     cancelAnimationFrame(frame);
     frame = 0;
     dock.classList.remove('dragging');
-    pos = snap(e.clientX, e.clientY);
-    place(true);
+    place();
     void chrome.storage.local.set({ [KEY]: pos });
+    expand(expanded); // back to how it was before the drag
     window.setTimeout(() => { dragging = false; }, 50);
   };
   dot.addEventListener('pointerup', end);
   dot.addEventListener('pointercancel', end);
   dot.addEventListener('click', (e) => {
     if (moved) { moved = false; e.preventDefault(); return; }
-    pinned = !pinned;
-    dock.classList.toggle('pinned', pinned);
-    expand(pinned || hovering);
-    showTip(dot, pinned ? 'Locked open' : 'Unlocked', pinned ? 'click to unlock' : undefined);
+    if (rail) return; // the header's logo is just a logo
+    expanded = !expanded;
+    expand(expanded);
+    void chrome.storage.local.set({ [EXPANDED_KEY]: expanded });
+    dotTip();
   });
-}
-
-export function snap(px: number, py: number): DockPos {
-  const W = window.innerWidth, H = window.innerHeight;
-  const d = { left: px, right: W - px, top: py, bottom: H - py };
-  const edge = (Object.keys(d) as DockEdge[]).reduce((a, b) => (d[b] < d[a] ? b : a));
-  const offset = edge === 'left' || edge === 'right' ? py / H : px / W;
-  return { edge, offset: Math.max(0, Math.min(1, offset)) };
 }
 
 // ---------- fade while reading ----------
 
+// Only the reading-view header gets out of the way (slides up while you
+// scroll down). The floating dock stays fully visible at all times.
+// The header used to slide away while you scrolled; now it stays put.
 function fade(): void {
-  if (hovering || pinned || !host || !menu.hidden) return;
-  dock.classList.add('faded');
+  /* nothing fades */
 }
 
 function unfade(): void {
@@ -503,16 +1184,28 @@ function unfade(): void {
 
 function armIdle(): void {
   window.clearTimeout(idleTimer);
-  idleTimer = window.setTimeout(fade, IDLE_FADE_MS);
+  // The header only goes away when you scroll down, not just because time passed.
+  idleTimer = window.setTimeout(() => { if (!rail) fade(); }, IDLE_FADE_MS);
 }
 
+let lastScroll = 0;
+
 function onMouseMove(): void {
+  // The header stays away while you're scrolling (a trackpad nudges the
+  // pointer too); it comes back once the pointer really moves.
+  if (rail && Date.now() - lastScroll < 600) return;
   if (dock.classList.contains('faded')) dock.classList.remove('faded');
   armIdle();
 }
 
-function onReading(): void { fade(); }
+function onReading(e: Event): void {
+  // The top toolbar comes back when you scroll up (looking for it).
+  if (rail && e instanceof WheelEvent && e.deltaY < 0) { unfade(); return; }
+  lastScroll = Date.now();
+  fade();
+}
 
 function onKeyReading(e: KeyboardEvent): void {
+  if (rail && ['ArrowUp', 'PageUp', 'Home', 'k'].includes(e.key)) { unfade(); return; }
   if ([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'j', 'k'].includes(e.key)) fade();
 }

@@ -1,31 +1,56 @@
 import type { Article } from './extract';
+import { MOTION_CSS, watchMotion } from './motion';
 import { READER_CSS } from './styles';
 import { buildControls, typographyVars, type ControlsState } from './controls';
-import { addWordAnchors, ParagraphFocus } from './aids';
+import { buildReadingSettings } from './readsettings';
+import { loadContent, onContentChanged, type ReadingContent } from '../shared/reading';
+import { addWordAnchors } from './aids';
 import { ensureFonts } from './fonts';
-import { ArticleMap, ResumeTracker } from './nav';
+import { ArticleMap, articleKey, flash, ResumeTracker } from './nav';
+import { removeWhenScrolledPast, RESUME_BAR_CSS, resumeBar } from './resumebar';
+import { hidePausePrompt, readerClosed } from './pause';
+import { closePagePanel } from './pagepanel';
 import { h } from './dom';
 import { raiseRuler } from './ruler';
 import { SelectionTools } from './selection';
+import type { Highlights } from './highlights';
+import { reloadPageHighlights } from './pagehl';
+import { pageTools } from './pagetools';
 import { SidePanel } from './sidepanel';
-import { uiChanged } from './events';
-import { raiseDock } from './dock';
-import { loadSettings, onSettingsChanged, presetById, presetForHost, type Typography } from '../shared/settings';
+import { HL_LIST_CSS } from './hllist';
+import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
+import { KeyPoints } from './keypoints';
+import { ICONS } from './icons';
+import { besideRect, closeHeaderPopup, dockAnchor, openFullSettings, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
+import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
+import { isDarkBg, loadAppearance, onAppearanceChanged, resolveTheme, saveAppearance, themeVars, type Appearance } from '../shared/colors';
 
 const HOST_ID = 'lucid-reader-host';
 
 let host: HTMLElement | null = null;
 let state: ControlsState | null = null;
 let refreshControls: (() => void) | null = null;
+let persistTypography: ((now?: boolean) => void) | null = null;
+let panelBack: (() => boolean) | null = null;
 let savedOverflow = '';
 let savedScrollY = 0;
 let listening = false;
-let focus: ParagraphFocus | null = null;
 let map: ArticleMap | null = null;
 let resume: ResumeTracker | null = null;
-let tools: SelectionTools | null = null;
+let tools: SelectionTools<Highlights> | null = null;
 let side: SidePanel | null = null;
 let panelEl: HTMLElement | null = null;
+let readingEl: HTMLElement | null = null;
+let readingRefresh: (() => void) | null = null;
+let readingBack: (() => boolean) | null = null;
+let offContent: (() => void) | null = null;
+let columnWatch: ResizeObserver | null = null;
+let keyPoints: KeyPoints | null = null;
+let offUi: (() => void) | null = null;
+// Colours are separate from text settings: one choice for every article.
+let appearance: Appearance = { theme: 'default', custom: [] };
+let offLook: (() => void) | null = null;
+let saveLookTimer = 0;
 
 export function isOpen(): boolean {
   return host !== null && host.isConnected;
@@ -34,8 +59,13 @@ export function isOpen(): boolean {
 export async function openOverlay(article: Article, presetId?: string): Promise<void> {
   if (isOpen()) return;
   const settings = await loadSettings();
-  const preset = presetById(settings, presetId) ?? presetForHost(settings, location.hostname);
-  state = { settings, presetId: preset.id, typography: { ...preset.typography }, host: location.hostname };
+  // A preset asked for by name (one click from the dock), else whatever was
+  // saved for this page, this site or everywhere, else the default preset.
+  const pageKey = articleKey();
+  const chosen = presetById(settings, presetId);
+  const start = chosen ? { presetId: chosen.id, typography: { ...chosen.typography }, source: null } : typographyFor(settings, location.hostname, pageKey);
+  state = { settings, ...start, host: location.hostname, pageKey };
+  appearance = await loadAppearance(start.typography.theme);
 
   savedScrollY = window.scrollY;
   savedOverflow = document.documentElement.style.overflow;
@@ -45,7 +75,8 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   // Everything lives in a shadow root so page CSS can't leak in and ours can't leak out.
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
   const root = host.attachShadow({ mode: 'open' });
-  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS }));
+  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + RESUME_BAR_CSS + HL_LIST_CSS + MOTION_CSS }));
+  watchMotion(host);
 
   const scroller = document.createElement('div');
   scroller.className = 'lucid-scroller';
@@ -54,25 +85,89 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   ensureFonts();
   const articleEl = renderArticle(article);
   const body = articleEl.querySelector('.lucid-body') as HTMLElement;
-  focus = new ParagraphFocus(scroller, body);
 
   map = new ArticleMap(scroller, body, article.title);
+  map.setMinutes(Number(articleEl.querySelector<HTMLElement>('.lucid-time')?.dataset.minutes) || 0);
   // The dock replaces the old top bar; only the Aa panel from controls is used.
-  const { panel, refresh, setOnHide } = buildControls(state, (t) => applyStyle(scroller, body, t));
+  const { panel, flyout, refresh, setOnHide, back, persist } = buildControls(state, (t) => { applyStyle(scroller, body, t); uiChanged(); }, {
+    get: () => appearance,
+    set: (a) => {
+      appearance = a;
+      applyColors();
+      // Saved a moment later, so dragging a colour picker doesn't write on every step.
+      window.clearTimeout(saveLookTimer);
+      saveLookTimer = window.setTimeout(() => void saveAppearance(appearance), 250);
+    },
+  });
   setOnHide(() => uiChanged());
   refreshControls = refresh;
+  panelBack = back;
+  persistTypography = persist;
   panelEl = panel;
 
-  scroller.append(map.progress, panel, articleEl);
+  // A main landmark for screen readers, holding the article.
+  // Reading settings (the header's gear): content, listening, motion.
+  const applyContent = (c: ReadingContent) => {
+    scroller.classList.toggle('lucid-hide-images', !c.images);
+    scroller.classList.toggle('lucid-hide-videos', !c.videos);
+    scroller.classList.toggle('lucid-hide-links', !c.links);
+  };
+  void loadContent().then(applyContent);
+  scroller.classList.toggle('lucid-plain-links', !settings.underlineLinks);
+  offContent = onContentChanged(applyContent);
+  const rs = buildReadingSettings({
+    outlineOn: () => !!side?.isOpen() && side.currentTab === 'contents',
+    setOutline: (on) => (on ? side?.show('contents') : side?.toggle(false)),
+    applyContent,
+    openAllSettings: () => openFullSettings(),
+    lang: () => article.lang || document.documentElement.lang || navigator.language,
+  });
+  rs.setOnHide(() => uiChanged());
+  readingEl = rs.panel;
+  readingRefresh = rs.refresh;
+  readingBack = rs.back;
+
+  scroller.append(map.progress, panel, flyout, rs.panel, rs.flyout, h('main', { class: 'lucid-main' }, articleEl));
   root.appendChild(scroller);
   applyStyle(scroller, body, state.typography);
+  // Another tab (or Settings) changed the colours.
+  offLook = onAppearanceChanged((a) => {
+    if (JSON.stringify(a) === JSON.stringify(appearance)) return;
+    appearance = a;
+    applyColors();
+    refreshControls?.();
+  });
 
-  tools = new SelectionTools(root, scroller, body, article.title);
-  side = new SidePanel(scroller, map, tools.highlights, () => uiChanged());
-  scroller.append(side.el);
+  tools = SelectionTools.forReader(root, scroller, body, article.title);
+  // Click an image or diagram to see it full size.
+  body.addEventListener('click', (e) => {
+    const img = (e.target as Element).closest?.('img');
+    if (!img || !(img instanceof HTMLImageElement)) return;
+    e.preventDefault();
+    openLightbox(scroller, img);
+  });
+  // Summary, under the headline. (Listen lives on the dock, next to the player.)
+  keyPoints = new KeyPoints(scroller, body, article.title);
+  const kp = keyPoints;
+  const kpBtn = h('button', { type: 'button', class: 'lucid-act', 'data-act': 'keypoints', onclick: () => { kp.toggle(); syncActs(); } });
+  kpBtn.innerHTML = `${ICONS.spark}<span>Summary</span>`;
+  const syncActs = () => {
+    kpBtn.classList.toggle('on', kp.isOpen());
+  };
+  syncActs();
+  offUi = onUiChange(syncActs);
+  body.before(h('div', { class: 'lucid-acts' }, kpBtn), kp.el);
+  side = new SidePanel(scroller, map, tools.highlights, () => { readingRefresh?.(); uiChanged(); });
+  scroller.append(side.el, side.handle);
+  void side.restore();
 
   document.documentElement.appendChild(host);
   raiseDock();
+  void showRail(); // reading view: the header replaces the dock
+  pageTools()?.dismissBar();
+  pageTools()?.closeCard();
+  columnWatch = new ResizeObserver(() => railFollow());
+  columnWatch.observe(articleEl);
   raiseRuler();
   document.documentElement.style.overflow = 'hidden';
   // Window capture runs before the page's own shortcut handlers.
@@ -84,14 +179,27 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   }
   scroller.focus({ preventScroll: true });
   window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('resize', onWinResize);
 
   void tools.highlights.restore();
   resume = new ResumeTracker(scroller, body);
   const r = resume;
-  // Wait a frame so fonts/layout settle before measuring.
-  requestAnimationFrame(async () => {
-    const pct = await r.restore();
-    if (pct !== null && isOpen()) showResumeToast(scroller, pct, r);
+  hidePausePrompt();
+  closePagePanel();
+  // If there's a saved spot in this article, offer it above the headline.
+  // Nothing moves until the reader chooses.
+  void r.find().then((at) => {
+    if (!at || !isOpen() || resume !== r) return;
+    const title = scroller.querySelector('.lucid-title');
+    if (!title) return;
+    let stop = () => {};
+    const bar = resumeBar(at.text,
+      () => { stop(); bar.remove(); r.jump(at); flash(at.el); },
+      () => { stop(); bar.remove(); void r.forget(); },
+    );
+    title.before(bar);
+    stop = removeWhenScrolledPast(bar, scroller, () => scroller.getBoundingClientRect().top,
+      (dy) => { scroller.scrollTop += dy; }, () => {});
   });
 
   // Keep presets in sync if they change elsewhere (popup, another tab).
@@ -100,20 +208,140 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     onSettingsChanged((s) => {
       if (!state || !isOpen()) return;
       state.settings = s;
+      host?.shadowRoot?.querySelector('.lucid-scroller')?.classList.toggle('lucid-plain-links', !s.underlineLinks);
       refreshControls?.();
     });
   }
   uiChanged();
 }
 
+// Whole-article read aloud: start, or pause/resume if already reading.
+export function toggleListen(): void {
+  if (!tools) return;
+  if (tools.isSpeaking()) tools.togglePause();
+  else tools.listen();
+}
+
+export function listenSkip(d: number): void {
+  tools?.skipParagraph(d);
+}
+
+export function readerScroller(): HTMLElement | null {
+  return host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller') ?? null;
+}
+
+export function setListenRate(rate: number): void {
+  tools?.setRate(rate);
+}
+
+// Quick text tweaks from the dock (this page only, like Text settings).
+export function currentTypography(): Typography | null {
+  return isOpen() && state ? { ...state.typography } : null;
+}
+
+export function tweakTypography(patch: Partial<Typography>): void {
+  if (!state || !isOpen()) return;
+  state.typography = { ...state.typography, ...patch };
+  const scroller = host!.shadowRoot!.querySelector('.lucid-scroller') as HTMLElement;
+  applyStyle(scroller, scroller.querySelector('.lucid-body') as HTMLElement, state.typography);
+  refreshControls?.();
+  uiChanged();
+}
+
+export function listenState(): 'playing' | 'paused' | null {
+  return tools?.playerState() ?? null;
+}
+
 export function isTypographyOpen(): boolean { return !!panelEl && !panelEl.hidden; }
 export function isSideOpen(): boolean { return !!side?.isOpen(); }
+
+// Another popup opened: the full text panel closes (and Reading settings).
+onPopupOpened((who) => {
+  if (who !== 'text' && panelEl && !panelEl.hidden) toggleTypography(false);
+  if (who !== 'reading' && readingEl && !readingEl.hidden) toggleReadingSettings(false);
+});
+
+export function isReadingSettingsOpen(): boolean { return !!readingEl && !readingEl.hidden; }
+
+export function toggleReadingSettings(force?: boolean): void {
+  if (!readingEl) return;
+  readingEl.hidden = force === undefined ? !readingEl.hidden : !force;
+  if (!readingEl.hidden) { popupOpened('reading'); readingRefresh?.(); placeTypography(readingEl, 'settings'); }
+  else readingBack?.();
+  readingRefresh?.();
+  uiChanged();
+}
 
 export function toggleTypography(force?: boolean): void {
   if (!panelEl) return;
   panelEl.hidden = force === undefined ? !panelEl.hidden : !force;
+  // One popup at a time: the dock's menus and panels close.
+  if (!panelEl.hidden) { popupOpened('text'); placeTypography(panelEl); }
+  else panelBack?.(); // next time it opens on the main view
   refreshControls?.();
   uiChanged();
+}
+
+// The full text panel sits beside the dock's Text button, on the side away
+// from the screen edge, so it reads as part of the dock.
+function placeTypography(el: HTMLElement, key = 'aa'): void {
+  const r = dockAnchor(key);
+  if (!r) { el.style.left = ''; el.style.top = ''; el.style.maxHeight = ''; el.classList.remove('lucid-panel-docked'); return; }
+  let { x, y } = besideRect(r, el.offsetWidth, el.offsetHeight, isFlat());
+  // Under the header: always below it, scrolling inside if it's taller than the room left.
+  if (isRailShown()) { y = Math.round(r.bottom + 10); el.style.maxHeight = `${window.innerHeight - y - 8}px`; }
+  else el.style.maxHeight = '';
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  el.classList.add('lucid-panel-docked');
+}
+
+// Characters per line in the reading column, measured with the current font.
+export function lineLength(): number {
+  const article = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-article');
+  const body = article?.querySelector<HTMLElement>('.lucid-body');
+  if (!article || !body) return 0;
+  const probe = document.createElement('span');
+  probe.textContent = 'the quick brown fox jumps over a lazy dog and reads on '.repeat(2); // ~110 chars of ordinary text
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;';
+  body.append(probe);
+  const per = probe.getBoundingClientRect().width / probe.textContent.length;
+  probe.remove();
+  const cs = getComputedStyle(article);
+  const inner = article.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  return per > 0 ? Math.round(inner / per) : 0;
+}
+
+// Room at the top for the header bar (reading view with the dock off).
+export function setHeaderSpace(on: boolean): void {
+  host?.shadowRoot?.querySelector('.lucid-scroller')?.classList.toggle('lucid-has-header', on);
+}
+
+// The reader's colours for the header bar, so it matches the theme.
+export function readerPalette(): { bg: string; fg: string; line: string; ring: string; accent: string; accentSoft: string } | null {
+  const sc = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller');
+  if (!sc) return null;
+  const cs = getComputedStyle(sc);
+  const v = (n: string) => cs.getPropertyValue(n).trim();
+  return { bg: v('--bg'), fg: v('--fg'), line: v('--line'), ring: v('--muted'), accent: v('--accent'), accentSoft: v('--accent-soft') };
+}
+
+// The text column on screen (the header lines up with it).
+export function readingColumn(): DOMRect | null {
+  const el = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-article');
+  const r = el?.getBoundingClientRect();
+  return r && r.width ? r : null;
+}
+
+// Highlights and notes for this article, whatever "Show outline" is set to:
+// the header's Highlights button opens the panel on that tab without changing
+// the Show outline preference.
+export function highlightCount(): number { return tools?.highlights.count() ?? 0; }
+export function isHighlightsOpen(): boolean { return !!side?.isOpen() && side.currentTab === 'highlights'; }
+export function toggleHighlights(): void {
+  if (!side) return;
+  if (isHighlightsOpen()) side.toggle(false, false);
+  else side.show('highlights', false);
 }
 
 export function toggleSide(force?: boolean): void {
@@ -130,6 +358,7 @@ export function applyPreset(presetId: string): boolean {
   const scroller = host!.shadowRoot!.querySelector('.lucid-scroller') as HTMLElement;
   applyStyle(scroller, scroller.querySelector('.lucid-body') as HTMLElement, state.typography);
   refreshControls?.();
+  persistTypography?.();
   uiChanged();
   return true;
 }
@@ -140,6 +369,7 @@ export function currentPresetId(): string | undefined {
 
 export function closeOverlay(): void {
   if (!host) return;
+  persistTypography?.(true);
   resume?.saveNow();
   resume = null;
   map = null;
@@ -147,14 +377,33 @@ export function closeOverlay(): void {
   panelEl = null;
   tools?.destroy();
   tools = null;
+  keyPoints?.destroy();
+  keyPoints = null;
+  offUi?.();
+  offUi = null;
+  offLook?.();
+  offLook = null;
+  window.clearTimeout(saveLookTimer);
+  void saveAppearance(appearance);
   window.removeEventListener('pagehide', onPageHide);
+  window.removeEventListener('resize', onWinResize);
   host.remove();
   host = null;
   state = null;
   refreshControls = null;
-  focus = null;
+  offContent?.();
+  offContent = null;
+  readingEl = null;
+  readingRefresh = null;
+  readingBack = null;
+  persistTypography = null;
   document.documentElement.style.overflow = savedOverflow;
   window.removeEventListener('keydown', onKeyDown, true);
+  readerClosed();
+  readerGone();
+  void reloadPageHighlights(); // reading view may have changed them
+  columnWatch?.disconnect();
+  columnWatch = null;
   window.scrollTo(0, savedScrollY);
   uiChanged();
 }
@@ -162,19 +411,13 @@ export function closeOverlay(): void {
 function renderArticle(article: Article): HTMLElement {
   const articleEl = document.createElement('article');
   articleEl.className = 'lucid-article';
+  // So screen readers (and hyphenation) use the article's own language.
+  if (article.lang) articleEl.lang = article.lang;
 
   const h1 = document.createElement('h1');
   h1.className = 'lucid-title';
   h1.textContent = article.title;
   articleEl.appendChild(h1);
-
-  const meta = [article.byline, article.siteName].filter(Boolean).join(' · ');
-  if (meta) {
-    const p = document.createElement('p');
-    p.className = 'lucid-meta';
-    p.textContent = meta;
-    articleEl.appendChild(p);
-  }
 
   const body = document.createElement('div');
   body.className = 'lucid-body';
@@ -182,48 +425,108 @@ function renderArticle(article: Article): HTMLElement {
   body.innerHTML = article.contentHtml;
   hardenLinks(body);
   dropDuplicateTitle(body, article.title);
+  articleEl.appendChild(articleInfo(article, body));
   articleEl.appendChild(body);
   return articleEl;
 }
 
+// Reading time: ~230 words a minute, plus a little for each figure.
+export function readingMinutes(words: number, figures: number): number {
+  return Math.max(1, Math.round(words / 230 + (figures * 10) / 60));
+}
+
+// The info under the headline: who and where, when, and how long it takes.
+function articleInfo(article: Article, body: HTMLElement): HTMLElement {
+  const site = article.siteName || location.hostname.replace(/^www\./, '');
+  const by = article.byline && !site.toLowerCase().includes(article.byline.toLowerCase()) ? `By ${article.byline}` : null;
+  const date = article.published
+    ? article.published.toLocaleDateString(article.lang || undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+    : null;
+  const figures = body.querySelectorAll('img, svg, video').length;
+  const mins = readingMinutes(article.words, figures);
+  const sep = () => h('span', { class: 'lucid-sep', 'aria-hidden': 'true' }, '·');
+  const join = (parts: (HTMLElement | null)[]) => parts.filter((x): x is HTMLElement => !!x).flatMap((x, i) => (i ? [sep(), x] : [x]));
+
+  const who = join([
+    by ? h('span', { class: 'lucid-by' }, by) : null,
+    h('span', { class: 'lucid-site' }, site),
+    date ? h('time', { datetime: article.published!.toISOString() }, date) : null,
+  ]);
+  const stats = join([
+    h('span', { class: 'lucid-time', 'data-minutes': String(mins) }, `${mins} min read`),
+  ]);
+  return h('div', { class: 'lucid-info' },
+    h('p', { class: 'lucid-meta' }, ...who),
+    h('p', { class: 'lucid-stats' }, ...stats),
+  );
+}
+
 function applyStyle(scroller: HTMLElement, body: HTMLElement, t: Typography): void {
   scroller.setAttribute('style', typographyVars(t));
-  scroller.dataset.theme = t.theme;
+  setColors(scroller);
   if (t.anchors) addWordAnchors(body);
   scroller.classList.toggle('lucid-anchors-on', t.anchors);
-  // Let layout settle so focus measures the restyled text.
-  requestAnimationFrame(() => focus?.setEnabled(t.focus));
+}
+
+// The colour theme's variables on the reader (everything else reads them).
+function setColors(scroller: HTMLElement): void {
+  const theme = resolveTheme(appearance);
+  for (const [k, v] of Object.entries(themeVars(theme))) scroller.style.setProperty(k, v);
+  scroller.dataset.theme = theme.id;
+  scroller.dataset.tone = isDarkBg(theme.bg) ? 'dark' : 'light';
+}
+
+function applyColors(): void {
+  const scroller = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller');
+  if (!scroller) return;
+  setColors(scroller);
+  uiChanged(); // the header takes the new colours
+}
+
+export function currentAppearance(): Appearance { return appearance; }
+
+// The window changed size: the open Appearance panel stays beside its button, on screen.
+function onWinResize(): void {
+  if (panelEl && !panelEl.hidden) { placeTypography(panelEl); refreshControls?.(); }
+  if (readingEl && !readingEl.hidden) { placeTypography(readingEl, 'settings'); readingRefresh?.(); }
 }
 
 function onPageHide(): void {
+  persistTypography?.(true);
   resume?.saveNow();
 }
 
-function showResumeToast(scroller: HTMLElement, pct: number, r: ResumeTracker): void {
-  const toast = h('div', { class: 'lucid-toast', role: 'status' },
-    h('span', {}, `Resumed where you left off (${pct}%).`),
-    h('button', {
-      type: 'button',
-      onclick: () => { scroller.scrollTo({ top: 0 }); void r.forget(); toast.remove(); },
-    }, 'Start from the top'),
-    h('button', { type: 'button', 'aria-label': 'Dismiss', onclick: () => toast.remove() }, '×'),
+function openLightbox(scroller: HTMLElement, img: HTMLImageElement): void {
+  closeLightbox();
+  const src = img.currentSrc || img.src;
+  const caption = img.closest('figure')?.querySelector('figcaption')?.textContent?.trim() || img.alt;
+  const box = h('div', { class: 'lucid-lightbox', role: 'dialog', 'aria-label': 'Image', onclick: (e: Event) => { if ((e.target as Element).tagName !== 'A') closeLightbox(); } },
+    h('img', { src, alt: img.alt }),
+    h('p', {}, ...(caption ? [caption, ' · '] : []), h('a', { href: src, target: '_blank', rel: 'noopener noreferrer' }, 'Open original')),
   );
-  scroller.append(toast);
-  window.setTimeout(() => toast.remove(), 8000);
+  scroller.append(box);
+}
+
+function closeLightbox(): boolean {
+  const box = host?.shadowRoot?.querySelector('.lucid-lightbox');
+  box?.remove();
+  return !!box;
 }
 
 function onKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.stopPropagation();
+    if (closeLightbox()) return;
     // Esc closes the innermost thing first.
     if (tools?.hasCard()) tools.closeCard();
+    else if (tools?.dismissBar()) return;
     else if (tools?.isSpeaking()) tools.stopReading();
-    else if (isTypographyOpen()) toggleTypography(false);
-    else if (isSideOpen()) toggleSide(false);
+    else if (isTypographyOpen()) { if (!panelBack?.()) toggleTypography(false); }
+    else if (isReadingSettingsOpen()) { if (!readingBack?.()) toggleReadingSettings(false); }
+    else if (closeHeaderPopup()) return;
     else closeOverlay();
     return;
   }
-  // j / k step through paragraphs while paragraph focus is on.
   const typing = (e.composedPath()[0] as HTMLElement)?.matches?.('input, textarea, select, [contenteditable]');
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (tools?.hasSelection() && tools.handleKey(e.key)) {
@@ -236,12 +539,6 @@ function onKeyDown(e: KeyboardEvent): void {
     e.stopPropagation();
     side.toggle();
     return;
-  }
-  if (!focus?.isEnabled()) return;
-  if (e.key === 'j' || e.key === 'k') {
-    e.preventDefault();
-    e.stopPropagation();
-    focus.step(e.key === 'j' ? 1 : -1);
   }
 }
 

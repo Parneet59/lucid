@@ -1,61 +1,204 @@
 import { initVoices } from './voices';
-import { LANGUAGES, PROVIDERS, loadExplainConfig, loadTranslateTo, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
+import { initReading } from './reading';
+import { initInstructions } from './instructions';
+import { initSites } from './sites';
+import { initPrivacy } from './privacy';
+import { LANGUAGES, PROVIDERS, baseUrlOf, builtInAiName, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
+import { requestOrigins } from './permissions';
+import { setStatus, setStatusParts } from './status';
+import type { Tone } from '../shared/tone';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const providerSel = $<HTMLSelectElement>('provider');
 const keyInput = $<HTMLInputElement>('key');
 const modelSel = $<HTMLSelectElement>('model');
+const modelName = $<HTMLInputElement>('model-name');
+const baseInput = $<HTMLInputElement>('base-url');
 const keyLink = $<HTMLAnchorElement>('key-link');
 const statusEl = $<HTMLDivElement>('status');
+const OTHER = '__other';
 
-function status(text: string, ok = true): void {
-  statusEl.textContent = text;
-  statusEl.className = ok ? 'ok' : 'err';
+function status(text: string, ok: boolean | Tone = true): void {
+  setStatus(statusEl, text, ok);
 }
 
-function fillModels(provider: ProviderId, selected?: string): void {
+// Shows the fields this provider needs: a key (or not), a base URL (custom),
+// and a model list with "Other model…" for any name the provider offers.
+function fillProvider(provider: ProviderId, cfg?: ExplainConfig | null): void {
   const info = providerInfo(provider);
-  modelSel.replaceChildren(...info.models.map((m) => new Option(m.label, m.id)));
-  modelSel.value = selected && info.models.some((m) => m.id === selected) ? selected : info.defaultModel;
+  $('provider-note').textContent = info.note;
+  $('base-row').hidden = provider !== 'custom';
+  $('key-row').hidden = info.key === 'none';
+  $('key-get').hidden = !info.keyUrl;
   keyInput.placeholder = info.keyHint;
   keyLink.href = info.keyUrl;
+  const listed = info.models.map((m) => new Option(m.label, m.id));
+  if (info.models.length && provider !== 'chrome') listed.push(new Option('Other model…', OTHER));
+  modelSel.replaceChildren(...listed);
+  modelSel.hidden = !info.models.length || provider === 'chrome';
+  $('model-label').hidden = modelSel.hidden && provider !== 'custom';
+  const want = cfg?.provider === provider ? cfg.model : undefined;
+  if (want && !info.models.some((m) => m.id === want) && info.models.length) { modelSel.value = OTHER; modelName.value = want; }
+  else { modelSel.value = want ?? info.defaultModel; modelName.value = provider === 'custom' ? want ?? '' : ''; }
+  modelName.hidden = !(provider === 'custom' || modelSel.value === OTHER);
+  baseInput.value = cfg?.provider === provider ? cfg.baseUrl ?? '' : baseInput.value;
+  $('test').textContent = info.key === 'none' ? 'Check it works' : 'Test connection';
+  // The built-in AI's one-time download starts here, when the reader asks for it.
+  if (provider === 'chrome') void builtInState().then((st) => {
+    if (providerSel.value !== 'chrome') return;
+    if (st === 'downloadable') $('test').textContent = 'Download (one time)';
+    else if (st === 'downloading') $('test').textContent = 'Downloading…';
+  });
 }
 
 function current(): ExplainConfig {
-  return { provider: providerSel.value as ProviderId, apiKey: keyInput.value.trim(), model: modelSel.value };
+  const provider = providerSel.value as ProviderId;
+  const model = provider === 'chrome' ? providerInfo('chrome').defaultModel
+    : modelSel.hidden || modelSel.value === OTHER ? modelName.value.trim() : modelSel.value;
+  const cfg: ExplainConfig = { provider, apiKey: providerInfo(provider).key === 'none' ? '' : keyInput.value.trim(), model };
+  if (provider === 'custom') cfg.baseUrl = baseInput.value.trim();
+  return cfg;
+}
+
+// What's missing before this can be saved or tested, if anything.
+function missing(cfg: ExplainConfig): string | null {
+  const info = providerInfo(cfg.provider);
+  if (cfg.provider === 'custom' && !originPattern(cfg.baseUrl ?? '')) return 'Enter the service\'s base URL first (starting with https:// or http://).';
+  if (info.key === 'required' && !cfg.apiKey) return 'Enter an API key first.';
+  if (!cfg.model) return 'Enter the model name first.';
+  return null;
+}
+
+// Cloud providers need Chrome's OK to reach their address (asked once).
+async function allow(cfg: ExplainConfig): Promise<boolean> {
+  if (cfg.provider === 'anthropic' || cfg.provider === 'chrome') return true;
+  const origin = originPattern(baseUrlOf(cfg));
+  if (!origin) return false;
+  const ok = await requestOrigins([origin]);
+  if (ok === true) return true;
+  status(ok === 'unsupported'
+    ? 'Chrome needs your OK for Lucid to reach this service. Open settings in a tab (the arrow at the top) and save there.'
+    : 'Lucid needs permission to reach this service to use it.', false);
+  return false;
+}
+
+type Lm = { availability(): Promise<string>; create(o?: { monitor?: (m: EventTarget) => void }): Promise<{ destroy(): void }> };
+const lm = () => (globalThis as unknown as { LanguageModel?: Lm }).LanguageModel;
+// The built-in AI's state where answers actually run (Lucid's background), so this
+// page always agrees with the AI cards. 'missing': this browser has no built-in AI.
+const builtInState = async (): Promise<string> => {
+  try { return (await chrome.runtime.sendMessage({ type: 'lucid:builtInState' }))?.state ?? 'error'; } catch { return 'error'; }
+};
+const builtInUsable = (st: string) => st === 'available' || st === 'downloadable' || st === 'downloading';
+
+// The built-in AI's one-time download. It runs here, in the page, because Chrome
+// only starts it after a click. Also used to follow a download already under way.
+let downloading = false;
+async function downloadBuiltIn(): Promise<void> {
+  const api = lm();
+  if (downloading) return;
+  // Settings inside a webpage's window may not be allowed to start it: finish in a tab.
+  if (!api) {
+    status('Opening Settings in a tab to start the download…', 'info');
+    void chrome.tabs.create({ url: chrome.runtime.getURL('options.html?pane=ai') });
+    return;
+  }
+  downloading = true;
+  $<HTMLButtonElement>('test').disabled = true;
+  $('test').textContent = 'Downloading…';
+  // The line at the top follows the download too.
+  setStatusParts($('ai-current'), 'info', 'progress', [Object.assign(document.createElement('b'), { textContent: builtInAiName() }), ' is getting ready (one-time download in progress).']);
+  status('Downloading… This can take a few minutes. You can leave this page; the download carries on.', 'info');
+  try {
+    const s = await api.create({ monitor: (m) => m.addEventListener('downloadprogress', (e) => {
+      status(`Downloading… ${Math.round(((e as unknown as { loaded: number }).loaded ?? 0) * 100)}%. You can leave this page; the download carries on.`, 'info');
+    }) });
+    s.destroy();
+    await saveExplainConfig({ provider: 'chrome', apiKey: '', model: 'gemini-nano' });
+    status(`${builtInAiName()} is ready. Explain will use it.`);
+  } catch {
+    status("The download didn't start. Check your connection and free disk space, then try again.", false);
+  } finally {
+    downloading = false;
+    $<HTMLButtonElement>('test').disabled = false;
+    fillProvider(providerSel.value as ProviderId, await loadExplainConfig());
+    void showCurrent();
+  }
+}
+
+// "Using Chrome built-in AI · Free, on this device": which AI answers right now.
+async function showCurrent(): Promise<void> {
+  const el = $('ai-current');
+  const cfg = await loadExplainConfig();
+  const state = await builtInState();
+  const b = (t: string) => Object.assign(document.createElement('b'), { textContent: t });
+  if (cfg && cfg.provider !== 'chrome') {
+    const info = providerInfo(cfg.provider);
+    const name = info.label.replace(/ · .*$/, '');
+    const model = info.models.find((m) => m.id === cfg.model)?.label.replace(/ \(.*\)$/, '') ?? cfg.model;
+    setStatusParts(el, 'ok', 'check', ['Using ', b(name), ` · model: ${model}`]);
+  } else if (state === 'available') setStatusParts(el, 'ok', 'check', ['Using ', b(builtInAiName()), ' · Free, runs on this computer']);
+  else if (state === 'downloading') setStatusParts(el, 'info', 'progress', [b(builtInAiName()), ' is getting ready (one-time download in progress).']);
+  else if (state === 'downloadable') setStatusParts(el, 'warn', 'download', [b(builtInAiName()), ' needs a one-time download. Click ', b('Download (one time)'), ' below.']);
+  else if (cfg?.provider === 'chrome') setStatusParts(el, 'err', 'cross', [b(builtInAiName()), " isn't available in this browser. Choose another AI below."]);
+  else setStatusParts(el, 'warn', 'alert', ['No AI set up yet. Choose one below to use Explain.']);
 }
 
 async function init(): Promise<void> {
-  providerSel.replaceChildren(...PROVIDERS.map((p) => new Option(p.label, p.id)));
+  // Every AI in one list. The built-in one is always listed; when this browser
+  // can't run it, it says so and can't be picked.
+  const state = await builtInState();
+  const usable = builtInUsable(state);
   const cfg = await loadExplainConfig();
-  providerSel.value = cfg?.provider ?? PROVIDERS[0].id;
-  fillModels(providerSel.value as ProviderId, cfg?.model);
+  providerSel.replaceChildren(...PROVIDERS.map((p) => {
+    if (p.id !== 'chrome' || usable) return new Option(p.label, p.id);
+    const o = new Option(`${builtInAiName()} (not available in this browser)`, p.id);
+    o.disabled = cfg?.provider !== 'chrome';
+    return o;
+  }));
+  // Show the AI that's really answering: the saved one, else the built-in AI when it can run.
+  providerSel.value = cfg?.provider ?? (usable ? 'chrome' : PROVIDERS.find((p) => p.id !== 'chrome')!.id);
+  fillProvider(providerSel.value as ProviderId, cfg);
   keyInput.value = cfg?.apiKey ?? '';
-  if (!cfg) status('No key saved yet.', false);
+  await showCurrent();
+  // A download already under way (started here earlier, or by Chrome): show its progress.
+  if (providerSel.value === 'chrome' && state === 'downloading' && lm()) void downloadBuiltIn();
 }
 
-providerSel.addEventListener('change', () => fillModels(providerSel.value as ProviderId));
+providerSel.addEventListener('change', () => { keyInput.value = ''; fillProvider(providerSel.value as ProviderId); status(''); });
+modelSel.addEventListener('change', () => { modelName.hidden = modelSel.value !== OTHER; if (!modelName.hidden) modelName.focus(); });
 
 $('save').addEventListener('click', async () => {
   const cfg = current();
-  if (!cfg.apiKey) return status('Enter an API key first.', false);
+  const why = missing(cfg);
+  if (why) return status(why, false);
+  if (!(await allow(cfg))) return;
   await saveExplainConfig(cfg);
   status('Saved.');
+  void showCurrent();
 });
 
 $('test').addEventListener('click', async () => {
   const cfg = current();
-  if (!cfg.apiKey) return status('Enter an API key first.', false);
+  const why = missing(cfg);
+  if (why) return status(why, false);
+  if (!(await allow(cfg))) return;
+  if (cfg.provider === 'chrome') {
+    const st = await builtInState();
+    if (st === 'downloadable' || st === 'downloading') return void downloadBuiltIn();
+    if (st !== 'available') return status(`${builtInAiName()} isn't available in this browser. Choose another AI.`, false);
+  }
   status('Testing…');
   const res = await chrome.runtime.sendMessage({ type: 'lucid:testKey', cfg });
-  if (res?.ok) status('Key works with this model.');
+  if (res?.ok) { status(cfg.provider === 'chrome' ? `${builtInAiName()} is ready.` : 'It works with this model.'); void showCurrent(); }
   else status(res?.error ?? 'Test failed.', false);
 });
 
 $('clear').addEventListener('click', async () => {
   await saveExplainConfig(null);
   keyInput.value = '';
-  status('Key removed.');
+  status('AI settings removed.');
+  await init();
 });
 
 async function initLang(): Promise<void> {
@@ -67,6 +210,67 @@ async function initLang(): Promise<void> {
   sel.addEventListener('change', () => void saveTranslateTo(sel.value));
 }
 
-init();
-initLang();
-void initVoices();
+// All sections on one page, one below the other. The side nav jumps to a
+// section and marks the one you're reading as you scroll.
+function initNav(): () => void {
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('nav.side [data-pane]')];
+  const paneOf = (id: string) => document.getElementById(`pane-${id}`);
+  const mark = (id: string) => {
+    for (const b of buttons) { const on = b.dataset.pane === id; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'location' : 'false'); }
+  };
+  let jumping = 0;
+  const jump = (id: string, smooth = true) => {
+    const p = paneOf(id);
+    if (!p) return;
+    mark(id);
+    // Don't let the scroll spy flicker through the sections on the way.
+    window.clearTimeout(jumping);
+    jumping = window.setTimeout(() => { jumping = 0; }, 700);
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    p.scrollIntoView({ block: 'start', behavior: smooth && !reduce ? 'smooth' : 'auto' });
+  };
+  for (const b of buttons) b.addEventListener('click', () => jump(b.dataset.pane!));
+  const spy = () => {
+    if (jumping) return;
+    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    let current = buttons[0]?.dataset.pane ?? '';
+    for (const b of buttons) {
+      const p = paneOf(b.dataset.pane!);
+      if (p && p.getBoundingClientRect().top <= 80) current = b.dataset.pane!;
+    }
+    if (atEnd && window.scrollY > 0) current = buttons[buttons.length - 1].dataset.pane!;
+    mark(current);
+  };
+  window.addEventListener('scroll', spy, { passive: true });
+  const v = document.getElementById('version');
+  if (v) v.textContent = chrome.runtime.getManifest().version;
+  // The first jump (?pane=) waits until the sections are filled in.
+  return () => {
+    const start = new URLSearchParams(location.search).get('pane');
+    if (start && buttons.some((b) => b.dataset.pane === start)) jump(start, false); else spy();
+  };
+}
+
+// Embedded in the dock (options.html?embed=1#token): only when Lucid opened it.
+async function main(): Promise<void> {
+  if (new URLSearchParams(location.search).has('embed')) {
+    document.documentElement.classList.add('embed');
+    // Esc closes Lucid's settings window, as it does every other panel.
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) parent.postMessage('lucid:close-settings', '*'); });
+    const token = location.hash.slice(1);
+    const res = token ? await chrome.runtime.sendMessage({ type: 'lucid:checkSettingsToken', token }) : null;
+    if (!res?.ok) {
+      document.body.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Open Lucid settings from the Lucid dock or the extension menu.' }));
+      return;
+    }
+  }
+  const firstJump = initNav();
+  initPrivacy();
+  // Fill every section first, so a jump to one (?pane=) lands where it ends up.
+  // (Voices can be slow to load: don't hold the page for more than a moment.)
+  await Promise.race([Promise.allSettled([init(), initLang(), initVoices(), initReading(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);
+  firstJump();
+  document.getElementById('shortcut-edit')?.addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+}
+
+void main();

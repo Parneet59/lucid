@@ -1,150 +1,267 @@
-import type { AiAction, ExplainEvent, ExplainRequest } from '../shared/explain';
+import type { AiAction } from '../shared/explain';
+import { loadTranslateTo } from '../shared/explain';
+import { AiChat } from './aichat';
+import { scrollBehavior } from './motion';
 import { h } from './dom';
-import { Highlights } from './highlights';
+import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
-import { RATES, saveVoiceSettings } from '../shared/voices';
+import { loadVoiceSettings, RATES, saveVoiceSettings, type VoiceHighlight } from '../shared/voices';
+import { ICONS } from './icons';
+import { TINTS } from '../shared/settings';
+import { onPopupOpened, popupOpened, uiChanged } from './events';
 
 const MAX_SELECTION = 6000;
 const MAX_CONTEXT = 3000;
+// A stretch to read aloud: its text, its block, and where in the DOM it starts
+// (the selection point for the first one; the block's start otherwise).
+type QueueItem = { text: string; block: HTMLElement | null; from?: Range };
+
 const BLOCK = 'p, li, blockquote, h1, h2, h3, h4, h5, h6, dd, dt, td, th, figcaption, pre';
 
-const AI_LABEL: Record<AiAction, string> = {
-  explain: 'Explain', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize',
+// What counts as a selection worth a toolbar, a single word (Define instead
+// of Explain), and a passage long enough to be worth summarizing.
+const WORDISH = /[\p{L}\p{N}]/u;
+const SUMMARY_WORDS = 60;
+const singleWord = (t: string) => /^[\p{L}\p{N}][\p{L}\p{N}'’\-]*$/u.test(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''));
+const wordCount = (t: string) => (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
+
+// Toolbar icons: small strokes beside each label.
+const svg = (body: string) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const TOOL_ICONS = {
+  explain: svg('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>'),
+  define: svg('<path d="M4 19V6a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2"/><path d="M8.5 13 11 7l2.5 6M9.3 11h3.4"/>'),
+  simplify: svg('<path d="M4 6h16M4 12h11M4 18h7"/>'),
+  summarize: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>'),
+  ask: svg('<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/><path d="M9.8 9.5a2.3 2.3 0 0 1 4.4.8c0 1.5-2.2 1.9-2.2 3.2M12 16.5h.01"/>'),
+  listen: svg('<path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+  highlight: svg('<path d="m14.5 4.5 5 5L10 19H5v-5z"/><path d="M4 21h16"/>'),
+  translate: svg('<path d="M4 5h8M8 3v2M5.5 5c.8 3 3 5.5 6 7M10.5 5c-.8 3-3 5.5-6 7"/><path d="m13 21 4-9 4 9M14.3 18h5.4"/>'),
+  note: svg('<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>'),
 };
 
-// The toolbar that appears over selected text in the reader.
-// Main: Explain, Simplify, Ask, Translate (AI, your key), Highlight (local), Read aloud (browser voice).
-// More: Summarize, Copy as quote.
-export class SelectionTools {
+// Where the toolbar lives: reading view (a shadow root with its own
+// scroller), or the original page (selections in the document, UI in a
+// shadow host of its own).
+export interface ToolsSetup<S extends MarkStore = MarkStore> {
+  selRoot: ShadowRoot | Document;   // where the selection is
+  ui: HTMLElement;                  // where the toolbar, cards and toasts go
+  events: HTMLElement | Document;   // mouseup / keyup come from here
+  body: HTMLElement;                // the article text
+  title: string;
+  highlights: S;
+  isOwnUi: (target: Element) => boolean; // clicks in Lucid's own UI aren't selections
+  scrollTop: () => number;
+  topInset?: () => number; // space at the top the toolbar shouldn't go under (reading view's header)
+  scrollTarget: HTMLElement | Window;
+  active?: () => boolean;           // false: ignore selections (e.g. reading view is over the page)
+  readRoot?: () => HTMLElement;     // Listen reads the blocks in here (default: body)
+}
+
+// The toolbar that appears over selected text, in reading view and on the page.
+// Always the same six, in the same order: Explain, Simplify, Ask, Listen,
+// Highlight, Translate. Two slots change with the selection: one word gets
+// Define in Explain's place, and a long passage gets Summarize in Simplify's. Copying is
+// left to the browser (the toolbar never takes the selection away).
+export class SelectionTools<S extends MarkStore = MarkStore> {
   private bar: HTMLElement;
   private card: HTMLElement | null = null;
-  private port: chrome.runtime.Port | null = null;
+  private chat: AiChat | null = null;
+  private translateTo = '';
   private pending: { text: string; range: Range } | null = null;
   private speaking: HTMLElement | null = null;
   private reading: HTMLElement | null = null; // block being read aloud
   private speaker: Speaker | null = null;
   private toastTimer = 0;
-  readonly highlights: Highlights;
+  readonly highlights: S;
+  private root: ShadowRoot | Document;
+  private ui: HTMLElement;
+  private body: HTMLElement;
+  private title: string;
+  private cleanup: (() => void)[] = [];
 
-  constructor(private root: ShadowRoot, private scroller: HTMLElement, private body: HTMLElement, private title: string) {
-    this.highlights = new Highlights(body);
+  // Reading view: (shadow root, scroller, article body, title).
+  static forReader(root: ShadowRoot, scroller: HTMLElement, body: HTMLElement, title: string): SelectionTools<Highlights> {
+    const article = body.parentElement ?? body;
+    return new SelectionTools({
+      selRoot: root, ui: scroller, events: scroller, body, title, highlights: new Highlights(body),
+      isOwnUi: (t) => t !== scroller && !(t as HTMLElement).classList?.contains('lucid-main') && !article.contains(t),
+      scrollTop: () => scroller.scrollTop, scrollTarget: scroller, topInset: () => 56,
+    });
+  }
+
+  constructor(private setup: ToolsSetup<S>) {
+    this.root = setup.selRoot;
+    this.ui = setup.ui;
+    this.body = setup.body;
+    this.title = setup.title;
+    this.highlights = setup.highlights;
     this.bar = h('div', { class: 'lucid-selbar', role: 'toolbar', 'aria-label': 'Selection tools', hidden: true });
     // Keep the selection when pressing toolbar buttons.
     this.bar.addEventListener('mousedown', (e) => e.preventDefault());
-    scroller.append(this.bar);
+    this.ui.append(this.bar);
 
+    // Listen on the whole reader (or page), not just the article text: a drag or a
+    // triple-click often ends in the margin or just past the paragraph.
     // composedPath() is empty once dispatch ends, so read the target now.
-    const check = (e: Event) => {
-      const target = e.type === 'mouseup' ? (e.composedPath()[0] as Element | undefined) : undefined;
-      window.setTimeout(() => this.onSelection(target), 0);
+    const on = <K extends string>(t: EventTarget, type: K, fn: (e: Event) => void, opts?: AddEventListenerOptions | boolean) => {
+      t.addEventListener(type, fn, opts);
+      this.cleanup.push(() => t.removeEventListener(type, fn, opts));
     };
-    body.addEventListener('mouseup', check);
-    body.addEventListener('keyup', check);
-    scroller.addEventListener('scroll', () => this.placeBar(), { passive: true });
+    const check = (e: Event) => {
+      const target = e.composedPath()[0] as Element | undefined;
+      // Clicks and typing in the toolbar, cards and panels aren't selections.
+      if (target && setup.isOwnUi(target)) return;
+      const pt = e instanceof MouseEvent ? { x: e.clientX, y: e.clientY } : undefined;
+      window.setTimeout(() => this.onSelection(e.type === 'mouseup' ? target : undefined, pt), 0);
+    };
+    on(setup.events, 'mouseup', check);
+    on(setup.events, 'keyup', check);
+    // Catch-all for selections made without a mouseup or keyup we see
+    // (keyboard focus outside the reader, Select All, context menu).
+    let mouseDown = false;
+    let settle = 0;
+    on(setup.events, 'mousedown', () => { mouseDown = true; });
+    on(window, 'mouseup', () => { mouseDown = false; }, true);
+    on(document, 'selectionchange', () => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => {
+        if (mouseDown || !this.body.isConnected) return;
+        const active = this.root.activeElement;
+        if (active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || (active as HTMLElement).isContentEditable)) return;
+        const live = this.currentRange();
+        // Only react when the selection differs from what the toolbar shows.
+        const same = live && this.pending && live.toString() === this.pending.range.toString();
+        if (!same && (live || this.pending)) this.onSelection();
+      }, 250);
+    });
+    // Page scrolls (the reader's scroller, the window, or any scrolling box the
+    // article sits in) and window resizes: one update per frame at most.
+    let frame = 0;
+    const onMove = (e: Event) => {
+      // Scrolling inside the card itself moves nothing else.
+      if (this.card && e.composedPath().includes(this.card)) return;
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; this.followPage(e.type === 'resize'); });
+    };
+    on(setup.scrollTarget, 'scroll', onMove, { passive: true });
+    on(document, 'scroll', onMove, { passive: true, capture: true });
+    on(window, 'resize', onMove);
+    this.cleanup.push(() => cancelAnimationFrame(frame));
+    // A click outside the card closes it (a click in the card, or on the toolbar that opens one, doesn't).
+    on(window, 'click', (e) => {
+      if (!this.card) return;
+      const path = e.composedPath();
+      if (path.includes(this.card) || path.includes(this.bar)) return;
+      // Finishing a text selection isn't a click away.
+      if (this.currentRange()) return;
+      this.closeCard();
+    }, true);
+    // Arrow keys move between the toolbar's buttons once one has focus.
+    on(this.bar, 'keydown', (e) => {
+      const k = (e as KeyboardEvent).key;
+      if (k !== 'ArrowRight' && k !== 'ArrowLeft' && k !== 'Home' && k !== 'End') return;
+      const btns = [...this.bar.querySelectorAll<HTMLButtonElement>('button')];
+      const i = btns.indexOf(this.root.activeElement as HTMLButtonElement);
+      const next = k === 'Home' ? 0 : k === 'End' ? btns.length - 1 : (i + (k === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
+      btns[next]?.focus();
+      e.preventDefault();
+    });
+    // Translate's tooltip names the language you chose last.
+    void loadTranslateTo().then((l) => { this.translateTo = l; });
+    void loadVoiceSettings().then((v) => { this.hl = v.highlight; this.voice = v.voice; });
+    const onStore = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'local') return;
+      if (changes.translateTo) this.translateTo = String(changes.translateTo.newValue ?? '');
+      if (changes.voice) void loadVoiceSettings().then((v) => {
+        const voiceChanged = v.voice !== this.voice;
+        this.voice = v.voice;
+        if (v.highlight !== this.hl) { this.hl = v.highlight; this.repaintHighlight(); }
+        // A new voice takes over from the paragraph being read.
+        if (voiceChanged && this.playing) { this.runToken++; this.speaker?.stop(); this.speaker = null; this.runPlayer(); }
+      });
+    };
+    chrome.storage.onChanged.addListener(onStore);
+    this.cleanup.push(() => chrome.storage.onChanged.removeListener(onStore));
+    // Another popup opened (a dock menu, the text panel): this card closes.
+    this.cleanup.push(onPopupOpened((who) => { if (who !== 'card' && this.card) this.closeCard(); }));
   }
 
   hasCard(): boolean { return this.card !== null; }
   isSpeaking(): boolean { return this.speaking !== null; }
   hasSelection(): boolean { return this.pending !== null; }
+  barShown(): boolean { return !this.bar.hidden; }
 
-  // Keyboard shortcuts while text is selected.
+  // Esc: put the selection toolbar away (and drop the selection) if it's up.
+  dismissBar(): boolean {
+    if (this.bar.hidden) return false;
+    this.clearSelection();
+    this.pending = null;
+    this.hideBar();
+    return true;
+  }
+
+  // Keyboard shortcuts while text is selected (the same letters the toolbar's tooltips show).
   handleKey(key: string): boolean {
     if (!this.pending) return false;
     const map: Record<string, () => void> = {
-      e: () => this.ask('explain'), s: () => this.ask('simplify'), a: () => this.openAsk(),
-      t: () => this.ask('translate'), h: () => void this.highlight(), r: () => this.readAloud(),
+      e: () => this.explain(), d: () => this.explain(), s: () => this.ask('simplify'), a: () => this.openAsk(),
+      l: () => this.readAloud(), r: () => this.readAloud(), h: () => void this.highlight(), t: () => this.ask('translate'),
     };
+    if (wordCount(this.pending.text) >= SUMMARY_WORDS) map.u = () => this.ask('summarize');
+    if (this.bar.dataset.mode === 'mark' && this.bar.dataset.hl) {
+      const id = this.bar.dataset.hl;
+      map.h = () => {}; // already highlighted
+      map.n = () => this.editNote(id);
+    }
     const fn = map[key];
     if (!fn) return false;
     fn();
     return true;
   }
 
-  // Opens a card for the current selection; returns its answer area.
-  private openCard(action: string, label: string): { card: HTMLElement; answer: HTMLElement; text: string; range: Range } | null {
-    if (!this.pending) return null;
+  // Explain, or Define when the selection is a single word.
+  explain(): void {
+    if (!this.pending) return;
+    this.ask(singleWord(this.pending.text) ? 'define' : 'explain');
+  }
+
+  // Opens the conversation card for the current selection. The selection stays
+  // marked on the page while the card is open, so follow-ups have something to point at.
+  ask(action: AiAction): void {
+    if (!this.pending) return;
     const { text, range } = this.pending;
     this.closeCard();
     this.hideBar();
-    const answer = h('div', { class: 'lucid-explain-text' });
-    const card = h('div', { class: 'lucid-explain-card', role: 'dialog', 'aria-label': label },
-      h('div', { class: 'lucid-explain-head' },
-        h('strong', {}, label),
-        h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close', onclick: () => this.closeCard() }, '×'),
-      ),
-      h('blockquote', { class: 'lucid-explain-quote' }, text.length > 180 ? text.slice(0, 180) + '…' : text),
-      answer,
-    );
-    card.dataset.action = action;
-    this.card = card;
-    this.scroller.append(card);
-    this.positionNear(card, range.getBoundingClientRect(), 8);
-    return { card, answer, text, range };
+    const chat = new AiChat({ action, text: clip(text), context: contextFor(range, this.body), section: sectionFor(range, this.body), title: this.title, url: location.href },
+      () => this.closeCard(), { beforeListen: () => this.stopReading() });
+    this.chat = chat;
+    this.card = chat.el;
+    chat.el.dataset.text = text;
+    popupOpened('card');
+    this.ui.append(chat.el);
+    this.anchorCard(chat.el, range);
+    setActive(range);
+    chat.start();
   }
 
-  ask(action: AiAction, question?: string): void {
-    const c = this.openCard(action, AI_LABEL[action]);
-    if (!c) return;
-    if (question) c.answer.before(h('p', { class: 'lucid-ask-q' }, question));
-    this.stream({ action, question, selection: c.text, context: contextFor(c.range, this.body), title: this.title, url: location.href }, c.answer);
-  }
-
-  // Ask: a question box in the card, answered about the selection.
+  // Ask: the same card, starting with an empty question box.
   openAsk(): void {
-    const c = this.openCard('ask', 'Ask');
-    if (!c) return;
-    const input = h('input', { type: 'text', class: 'lucid-ask-input', placeholder: 'Ask about this text…', 'aria-label': 'Your question' }) as HTMLInputElement;
-    const form = h('form', { class: 'lucid-ask-form' }, input, h('button', { type: 'submit' }, 'Ask'));
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const q = input.value.trim();
-      if (!q) return;
-      form.replaceWith(h('p', { class: 'lucid-ask-q' }, q));
-      this.stream({ action: 'ask', question: q, selection: c.text, context: contextFor(c.range, this.body), title: this.title, url: location.href }, c.answer);
-    });
-    c.answer.before(form);
-    input.focus();
-  }
-
-  private stream(req: ExplainRequest, answer: HTMLElement): void {
-    answer.replaceChildren(h('span', { class: 'lucid-muted' }, 'Thinking…'));
-    const port = chrome.runtime.connect({ name: 'lucid-explain' });
-    this.port = port;
-    let started = false;
-    port.onMessage.addListener((e: ExplainEvent) => {
-      if (this.port !== port) return;
-      if (e.type === 'text') {
-        if (!started) { answer.textContent = ''; started = true; }
-        answer.append(e.text);
-      } else if (e.type === 'done') {
-        port.disconnect();
-        this.port = null;
-      } else if (e.type === 'error') {
-        answer.replaceChildren(h('span', { class: 'lucid-error' }, e.error));
-        if (e.needsKey) {
-          answer.append(' ', h('button', {
-            type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }),
-          }, 'Open options'));
-        }
-        port.disconnect();
-        this.port = null;
-      }
-    });
-    port.postMessage(req);
+    this.ask('ask');
   }
 
   async highlight(): Promise<void> {
     if (!this.pending) return;
     const range = this.pending.range;
+    const existing = this.highlights.idCovering(range);
+    if (existing) { this.showMarkBar(existing, true); return; }
     this.clearSelection();
     const id = await this.highlights.add(range);
     // Offer the note right away; ignoring the bar keeps a plain highlight.
-    const mark = id ? this.highlights.marks(id)[0] : undefined;
-    if (mark) this.showMarkBar(mark);
+    if (id) this.showMarkBar(id);
   }
 
   editNote(id: string): void {
-    const mark = this.highlights.marks(id)[0];
+    const mark = this.highlights.rangeOf(id);
     if (!mark) return;
     this.closeCard();
     this.hideBar();
@@ -164,27 +281,10 @@ export class SelectionTools {
     });
     card.dataset.action = 'note';
     this.card = card;
-    this.scroller.append(card);
-    this.positionNear(card, mark.getBoundingClientRect(), 8);
+    popupOpened('card');
+    this.ui.append(card);
+    this.anchorCard(card, mark);
     area.focus();
-  }
-
-  async copyQuote(): Promise<void> {
-    if (!this.pending) return;
-    const text = this.pending.text;
-    this.clearSelection();
-    const quote = `“${text}”\n— ${this.title}, ${location.href}`;
-    let ok = true;
-    try { await navigator.clipboard.writeText(quote); } catch {
-      // Fallback for pages where the async clipboard is blocked.
-      const ta = document.createElement('textarea');
-      ta.value = quote;
-      this.root.append(ta);
-      ta.select();
-      ok = document.execCommand('copy');
-      ta.remove();
-    }
-    this.toast(ok ? 'Copied as quote' : 'Couldn\'t copy');
   }
 
   // Reads from the selection onward: the rest of its block, then each block after it,
@@ -192,58 +292,165 @@ export class SelectionTools {
   readAloud(from: Range | undefined = this.pending?.range): void {
     if (!from) return;
     const queue = this.readingQueue(from);
-    if (!queue.length) return;
+    if (queue.length) this.startPlayer(queue);
+  }
+
+  // Listen to the whole article: from the paragraph at the top of the screen
+  // (or the start, if you haven't scrolled into it yet).
+  listen(): void {
+    const blocks = this.allBlocks(this.setup.readRoot?.());
+    const top = 80;
+    let i = blocks.findIndex((b) => b.getBoundingClientRect().bottom > top);
+    if (i < 0 || this.setup.scrollTop() < 120) i = 0;
+    const queue = blocks.slice(i).map((b) => ({ text: (b.textContent ?? '').replace(/\s+/g, ' ').trim(), block: b as HTMLElement | null })).filter((q) => q.text);
+    if (queue.length) this.startPlayer(queue);
+  }
+
+  // 'playing' | 'paused' | null, for the dock and the Listen button.
+  playerState(): 'playing' | 'paused' | null {
+    if (!this.speaking) return null;
+    return this.playing ? 'playing' : 'paused';
+  }
+
+  setRate(rate: number): void {
+    this.speaker?.setRate(rate);
+    if (this.playerUi) this.playerUi.speed.value = String(rate);
+  }
+
+  togglePause(): void {
+    if (!this.speaking) return;
+    if (this.playing) this.pausePlayer(); else this.runPlayer();
+  }
+
+  private queue: QueueItem[] = [];
+  private index = 0;
+  private playing = false;
+  private runToken = 0;
+  private playerUi: { label: HTMLElement; count: HTMLElement; toggle: HTMLButtonElement; speed: HTMLSelectElement } | null = null;
+
+  private startPlayer(queue: QueueItem[]): void {
     this.stopReading();
+    this.chat?.stopListening(); // one voice at a time
     this.clearSelection();
-    const label = h('span', {}, 'Reading aloud…');
+    this.queue = queue;
+    this.index = 0;
+    const icon = (svg: string, label: string, act: string, fn: () => void) => {
+      const b = h('button', { type: 'button', class: 'lucid-pbtn', 'data-act': act, 'aria-label': label, title: label, onclick: fn }) as HTMLButtonElement;
+      b.innerHTML = svg;
+      return b;
+    };
+    const label = h('span', { class: 'lucid-plabel' }, 'Reading aloud…');
+    const count = h('span', { class: 'lucid-pcount' });
     const speed = h('select', { class: 'lucid-speed', 'aria-label': 'Speed', title: 'Speed' }) as HTMLSelectElement;
     for (const r of RATES) speed.append(h('option', { value: String(r) }, `${r}×`));
-    const toast = h('div', { class: 'lucid-toast lucid-speaking', role: 'status' },
-      label, speed,
-      h('button', { type: 'button', title: 'Choose a voice', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Voice'),
-      h('button', { type: 'button', onclick: () => this.stopReading() }, 'Stop'),
+    speed.addEventListener('change', () => {
+      const rate = Number(speed.value);
+      this.speaker?.setRate(rate);
+      void saveVoiceSettings({ rate });
+    });
+    const toggle = icon(ICONS.pause, 'Pause', 'toggle', () => this.togglePause());
+    const toast = h('div', { class: 'lucid-toast lucid-speaking lucid-player', role: 'region', 'aria-label': 'Read aloud' },
+      icon(ICONS.prev, 'Previous paragraph', 'prev', () => this.skip(-1)),
+      toggle,
+      icon(ICONS.next, 'Next paragraph', 'next', () => this.skip(1)),
+      h('span', { class: 'lucid-ptext' }, label, count),
+      speed,
+      h('button', { type: 'button', class: 'lucid-pvoice', title: 'Choose a voice', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Voice'),
+      h('button', { type: 'button', class: 'lucid-pstop', 'data-act': 'stop', 'aria-label': 'Stop', title: 'Stop', onclick: () => this.stopReading() }, 'Stop'),
     );
     toast.dataset.queue = String(queue.length);
     this.speaking = toast;
-    this.scroller.append(toast);
-    this.markReading(queue[0].block);
+    this.playerUi = { label, count, toggle, speed };
+    this.ui.append(toast);
+    void loadVoiceSettings().then((v) => { speed.value = String(RATES.includes(v.rate) ? v.rate : 1); });
+    this.runPlayer();
+  }
 
+  private updatePlayer(): void {
+    const ui = this.playerUi;
+    if (!ui || !this.speaking) return;
+    ui.count.textContent = ` · ${this.index + 1} of ${this.queue.length}`;
+    ui.toggle.innerHTML = this.playing ? ICONS.pause : ICONS.play;
+    ui.toggle.setAttribute('aria-label', this.playing ? 'Pause' : 'Resume');
+    ui.toggle.title = this.playing ? 'Pause' : 'Resume';
+    this.speaking.dataset.state = this.playing ? 'playing' : 'paused';
+    uiChanged();
+  }
+
+  private pausePlayer(): void {
+    this.runToken++;
+    this.playing = false;
+    this.speaker?.stop();
+    this.speaker = null;
+    if (this.playerUi) this.playerUi.label.textContent = 'Paused';
+    this.updatePlayer();
+  }
+
+  skipParagraph(d: number): void { this.skip(d); }
+
+  // Moves a paragraph back or forward; keeps playing if it was.
+  private skip(d: number): void {
+    if (!this.speaking) return;
+    this.index = Math.max(0, Math.min(this.queue.length - 1, this.index + d));
+    if (this.playing) {
+      this.runToken++;
+      this.speaker?.stop();
+      this.speaker = null;
+      this.runPlayer();
+    } else {
+      this.markReading(this.queue[this.index].block);
+      this.updatePlayer();
+    }
+  }
+
+  // Plays from the current paragraph. Pausing restarts that paragraph on resume.
+  private runPlayer(): void {
+    const toast = this.speaking;
+    if (!toast || !this.playerUi) return;
+    const token = ++this.runToken;
+    const { label } = this.playerUi;
+    this.playing = true;
+    this.markReading(this.queue[this.index]?.block ?? null);
+    this.updatePlayer();
     const lang = document.documentElement.lang || navigator.language;
     void (async () => {
       let speaker: Speaker;
       try { speaker = await createSpeaker(lang); } catch (err) { label.textContent = (err as Error).message; return; }
-      if (this.speaking !== toast) { speaker.stop(); return; }
+      if (this.runToken !== token || this.speaking !== toast) { speaker.stop(); return; }
       this.speaker = speaker;
       label.textContent = `Reading aloud · ${speaker.label}`;
       toast.dataset.voice = speaker.label;
-      speed.value = String(RATES.includes(speaker.rate) ? speaker.rate : 1);
-      speed.addEventListener('change', () => {
-        const rate = Number(speed.value);
-        speaker.setRate(rate);
-        void saveVoiceSettings({ rate });
-      });
-      for (let i = 0; i < queue.length; i++) {
-        if (this.speaking !== toast) return;
-        this.markReading(queue[i].block);
+      for (let i = this.index; i < this.queue.length; i++) {
+        if (this.runToken !== token) return;
+        this.index = i;
+        this.markReading(this.queue[i].block);
+        this.updatePlayer();
         try {
-          await speaker.speak(queue[i].text, queue[i + 1]?.text);
+          await speaker.speak(this.queue[i].text, this.queue[i + 1]?.text, this.wordFollower(this.queue[i], token));
         } catch (err) {
-          if (this.speaking !== toast) return;
+          if (this.runToken !== token) return;
           // Say why instead of silently vanishing (no voices, bad key, ...).
           label.textContent = (err as Error).message;
+          toast.dataset.error = '1'; // shown even where the header's pill is the player
           if (err instanceof SpeakError && err.needsKey) {
-            label.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open options'));
+            label.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open Settings'));
           }
           speaker.stop();
           window.setTimeout(() => { if (this.speaking === toast) this.stopReading(); }, 6000);
           return;
         }
       }
-      if (this.speaking === toast) this.stopReading();
+      if (this.runToken === token && this.speaking === toast) this.stopReading();
     })();
   }
 
-  private readingQueue(from: Range): { text: string; block: HTMLElement | null }[] {
+  private allBlocks(within: HTMLElement = this.body): HTMLElement[] {
+    // On the original page, skip what isn't shown (menus, hidden text) and Lucid's own UI.
+    return [...within.querySelectorAll<HTMLElement>(BLOCK)].filter((el) => !el.parentElement?.closest(BLOCK)
+      && (this.root instanceof ShadowRoot ? true : el.getClientRects().length > 0 && !el.closest('nav, header, footer, aside, [aria-hidden="true"], [id^="lucid-"]')));
+  }
+
+  private readingQueue(from: Range): QueueItem[] {
     const startEl = from.startContainer instanceof Element ? from.startContainer : from.startContainer.parentElement;
     const block = startEl?.closest<HTMLElement>(BLOCK) ?? null;
     if (!block || !this.body.contains(block)) {
@@ -253,10 +460,10 @@ export class SelectionTools {
     const rest = document.createRange();
     rest.setStart(from.startContainer, from.startOffset);
     rest.setEnd(block, block.childNodes.length);
-    const out: { text: string; block: HTMLElement | null }[] = [];
+    const out: QueueItem[] = [];
     const first = rest.toString().replace(/\s+/g, ' ').trim();
-    if (first) out.push({ text: first, block });
-    const all = [...this.body.querySelectorAll<HTMLElement>(BLOCK)].filter((el) => !el.parentElement?.closest(BLOCK));
+    if (first) out.push({ text: first, block, from: rest });
+    const all = this.allBlocks();
     for (const el of all.slice(all.indexOf(block) + 1)) {
       const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
       if (t) out.push({ text: t, block: el });
@@ -264,44 +471,119 @@ export class SelectionTools {
     return out;
   }
 
+  // Highlights each word as the voice says it (CSS Custom Highlight API, so
+  // the text itself isn't touched). The spoken text is the block's text with
+  // whitespace collapsed; map each of its characters back to a text node.
+  private wordFollower(item: QueueItem, token: number): ((start: number, len: number) => void) | undefined {
+    const root = item.block ?? (item.from?.commonAncestorContainer as Node | undefined);
+    if (!root) return undefined;
+    let map: { node: Text; off: number }[] | null = null;
+    const build = () => {
+      const out: { node: Text; off: number }[] = [];
+      const range = item.from ?? (() => { const r = document.createRange(); r.selectNodeContents(root); return r; })();
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let space = true; // collapse leading whitespace too (the text was trimmed)
+      for (let n = walker.currentNode.nodeType === Node.TEXT_NODE ? walker.currentNode as Text : walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+        if (!range.intersectsNode(n)) continue;
+        const from = n === range.startContainer ? range.startOffset : 0;
+        const to = n === range.endContainer ? range.endOffset : n.data.length;
+        for (let k = from; k < to; k++) {
+          const ws = /\s/.test(n.data[k]);
+          if (ws && space) continue;
+          space = ws;
+          out.push({ node: n, off: k });
+        }
+      }
+      return out;
+    };
+    return (start, len) => {
+      if (this.runToken !== token || this.hl === 'off') return;
+      map ??= build();
+      let from = start, to = Math.min(start + len, map.length) - 1;
+      if (this.hl === 'sentence') {
+        // The sentence around the word: from after the last . ! ? to the next one.
+        const text = map.map((m) => m.node.data[m.off]).join('');
+        const before = text.slice(0, start).search(/[.!?…]["'”’)\]]*\s[^.!?…]*$/);
+        from = before < 0 ? 0 : before + text.slice(before).search(/\s/) + 1;
+        const after = text.slice(start).search(/[.!?…]["'”’)\]]*(\s|$)/);
+        to = after < 0 ? map.length - 1 : start + after + (text.slice(start + after).match(/^[.!?…]["'”’)\]]*/)?.[0].length ?? 1) - 1;
+      }
+      const a = map[from], b = map[to];
+      if (!a || !b) return;
+      const r = document.createRange();
+      r.setStart(a.node, a.off);
+      r.setEnd(b.node, b.off + 1);
+      if (this.hl === 'sentence') setSentence(r); else setWord(r);
+      // A long paragraph: keep the word on screen.
+      const rect = r.getBoundingClientRect();
+      if (rect.height && (rect.bottom > window.innerHeight - 40 || rect.top < 60)) a.node.parentElement?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+    };
+  }
+
+  // Reading settings → Voice highlighting.
+  private hl: VoiceHighlight = 'adaptive';
+  private voice = '';
+
+  private repaintHighlight(): void {
+    setWord(null);
+    setSentence(null);
+    this.reading?.classList.toggle('lucid-reading', this.hl === 'adaptive');
+  }
+
   private markReading(block: HTMLElement | null): void {
+    setWord(null);
+    setSentence(null);
     this.reading?.classList.remove('lucid-reading');
     this.reading = block;
     if (!block) return;
-    block.classList.add('lucid-reading');
+    if (this.hl === 'adaptive') block.classList.add('lucid-reading');
     const r = block.getBoundingClientRect();
-    if (r.top < 60 || r.bottom > window.innerHeight - 60) block.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (r.top < 60 || r.bottom > window.innerHeight - 60) block.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
   }
 
   stopReading(): void {
+    setWord(null);
+    setSentence(null);
+    this.runToken++;
+    this.playing = false;
     this.speaker?.stop();
     this.speaker = null;
+    const was = !!this.speaking;
     if (this.speaking) {
       speechSynthesis.cancel();
       this.speaking.remove();
       this.speaking = null;
     }
+    this.playerUi = null;
     this.markReading(null);
+    if (was) uiChanged();
   }
 
   private toast(msg: string): void {
-    this.scroller.querySelector('.lucid-toast-msg')?.remove();
+    this.ui.querySelector('.lucid-toast-msg')?.remove();
     const t = h('div', { class: 'lucid-toast lucid-toast-msg', role: 'status' }, msg);
-    this.scroller.append(t);
+    this.ui.append(t);
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => t.remove(), 2000);
   }
 
   closeCard(): void {
-    this.port?.disconnect();
-    this.port = null;
+    this.chat?.stop();
+    this.chat = null;
     this.card?.remove();
     this.card = null;
+    this.cardAnchor = null;
+    this.cardObserver?.disconnect();
+    this.cardObserver = null;
+    setActive(null);
   }
 
   destroy(): void {
     this.closeCard();
     this.stopReading();
+    for (const fn of this.cleanup) fn();
+    this.cleanup = [];
+    this.bar.remove();
   }
 
   private selection(): Selection | null {
@@ -319,102 +601,334 @@ export class SelectionTools {
 
   private hideBar(): void {
     this.bar.hidden = true;
+    this.barRange = null;
   }
 
-  private onSelection(target?: Element): void {
+  // The selection, trimmed to the article text. A triple-click or a drag
+  // past the last paragraph can end outside the article body; the part
+  // inside still counts.
+  private currentRange(): Range | null {
     const sel = this.selection();
-    const text = sel?.toString().replace(/\s+/g, ' ').trim() ?? '';
-    const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
+    const range = sel.getRangeAt(0).cloneRange();
+    const common = range.commonAncestorContainer;
+    const el = common instanceof Element ? common : common.parentElement;
+    // Typing in a form field or editor isn't reading.
+    if (el?.closest('input, textarea, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]')) return null;
+    if (this.body.contains(common)) return range;
+    if (!range.intersectsNode(this.body)) return null;
+    const whole = document.createRange();
+    whole.selectNodeContents(this.body);
+    if (range.compareBoundaryPoints(Range.START_TO_START, whole) < 0) range.setStart(whole.startContainer, whole.startOffset);
+    if (range.compareBoundaryPoints(Range.END_TO_END, whole) > 0) range.setEnd(whole.endContainer, whole.endOffset);
+    return range;
+  }
 
-    if (!text || !range || !this.body.contains(range.commonAncestorContainer)) {
+  private onSelection(target?: Element, pt?: { x: number; y: number }): void {
+    if (this.setup.active && !this.setup.active()) { this.pending = null; this.hideBar(); return; }
+    const range = this.currentRange();
+    const text = range?.toString().replace(/\s+/g, ' ').trim() ?? '';
+
+    // A stray click-drag (a letter or two, only punctuation) isn't a selection to act on.
+    if (!text || !range || text.length < 2 || !WORDISH.test(text)) {
       this.pending = null;
-      // A click on an existing highlight offers to remove it.
-      const mark = target?.closest?.('mark.lucid-hl') as HTMLElement | null | undefined;
-      if (mark) this.showMarkBar(mark);
+      // A click on an existing highlight offers its actions.
+      const id = target ? this.highlights.idAt(target, pt?.x ?? -1, pt?.y ?? -1) : null;
+      if (id) this.showMarkBar(id);
       else this.hideBar();
       return;
     }
-    if (text.length > MAX_SELECTION) {
-      this.pending = null;
-      this.hideBar();
-      return;
-    }
-    this.pending = { text, range: range.cloneRange() };
-    this.showSelectionBar();
+    this.pending = { text, range };
+    // Selecting text that's already highlighted: offer that highlight's
+    // actions (color, note, remove), not Highlight again.
+    const hid = this.highlights.idCovering(range);
+    if (hid && this.highlights.rangeOf(hid)) this.showMarkBar(hid, true);
+    else this.showSelectionBar();
   }
 
-  private button(label: string, key: string, title: string, fn: () => void, action?: string): HTMLButtonElement {
-    return h('button', {
-      type: 'button', title: key ? `${title} (${key})` : title,
+  // An icon and a label; the tooltip names the shortcut letter.
+  private button(label: string, key: string, title: string, fn: () => void, action?: string, icon?: string): HTMLButtonElement {
+    const b = h('button', {
+      type: 'button', title: key ? `${title} (${key.toUpperCase()})` : title, ...(key ? { 'aria-keyshortcuts': key } : {}),
       'data-action': action ?? label.toLowerCase().replace(/\s+/g, '-'), onclick: fn,
-    }, label);
+    }) as HTMLButtonElement;
+    if (icon) b.insertAdjacentHTML('afterbegin', icon);
+    b.append(h('span', {}, label));
+    return b;
   }
 
   private showSelectionBar(): void {
-    const menu = h('div', { class: 'lucid-more-menu', role: 'menu', hidden: true },
-      this.button('Summarize', '', 'Key points as bullets', () => this.ask('summarize')),
-      this.button('Copy as quote', '', 'Copy with the title and link', () => void this.copyQuote()),
-    );
-    const more = h('button', {
-      type: 'button', class: 'lucid-more', 'data-action': 'more', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: 'More actions',
-      onclick: () => {
-        menu.hidden = !menu.hidden;
-        more.setAttribute('aria-expanded', String(!menu.hidden));
-      },
-    }, 'More ▾');
+    const text = this.pending?.text ?? '';
+    // The card for this very selection is open: the toolbar would only cover it.
+    if (this.card && this.card.dataset.text === text) return;
+    const word = singleWord(text);
+    const long = wordCount(text) >= SUMMARY_WORDS;
+    this.bar.dataset.mode = 'selection';
+    delete this.bar.dataset.hl;
     this.bar.replaceChildren(
-      this.button('Explain', 'e', 'Explain in context', () => this.ask('explain')),
-      this.button('Simplify', 's', 'Rewrite in plain, easy words', () => this.ask('simplify')),
-      this.button('Ask', 'a', 'Ask a question about this text', () => this.openAsk()),
-      this.button('Translate', 't', 'Translate (language set in Options)', () => this.ask('translate')),
-      this.button('Highlight', 'h', 'Highlight and save, with an optional note', () => void this.highlight()),
-      this.button('Read aloud', 'r', 'Read aloud from here', () => this.readAloud()),
-      h('span', { class: 'lucid-more-wrap' }, more, menu),
+      word
+        ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
+        : this.button('Explain', 'e', 'Explain in context, with follow-up questions', () => this.explain(), 'explain', TOOL_ICONS.explain),
+      // A long passage: Summarize takes Simplify's place, so the row keeps six buttons (S still simplifies).
+      long
+        ? this.button('Summarize', 'u', 'The main idea of this passage', () => this.ask('summarize'), 'summarize', TOOL_ICONS.summarize)
+        : this.button('Simplify', 's', 'Rewrite in shorter, clearer sentences', () => this.ask('simplify'), 'simplify', TOOL_ICONS.simplify),
+      this.button('Ask', 'a', 'Ask your own question about this text', () => this.openAsk(), 'ask', TOOL_ICONS.ask),
+      this.button('Listen', 'l', 'Read aloud from here', () => this.readAloud(), 'listen', TOOL_ICONS.listen),
+      this.button('Highlight', 'h', 'Highlight; add a note if you like', () => void this.highlight(), 'highlight', TOOL_ICONS.highlight),
+      this.button('Translate', 't', this.translateTo ? `Translate to ${this.translateTo}` : 'Translate', () => this.ask('translate'), 'translate', TOOL_ICONS.translate),
     );
     this.bar.hidden = false;
     this.placeBar();
   }
 
-  private showMarkBar(mark: HTMLElement): void {
-    const id = mark.dataset.hl!;
+  // Actions for an existing highlight: color, note, listen, remove
+  // (and Explain, when it was reached by selecting its text).
+  private showMarkBar(id: string, selected = false): void {
+    const whole = this.highlights.rangeOf(id);
+    if (!whole) return;
     const hasNote = !!this.highlights.noteFor(id);
-    const range = document.createRange();
-    range.selectNodeContents(this.highlights.marks(id)[0] ?? mark);
+    const range = whole.cloneRange();
+    range.collapse(true);
+    const current = this.highlights.colorOf(id);
+    const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight color' }, ...TINTS.map((t) => {
+      const b = h('button', {
+        type: 'button', role: 'radio', class: `lucid-sw${t.id === current ? ' on' : ''}`, 'data-color': t.id, title: t.name, 'aria-label': t.name, 'aria-checked': String(t.id === current),
+        onclick: () => { void this.highlights.setColor(id, t.id).then(() => this.showMarkBar(id, selected)); },
+      });
+      b.style.setProperty('--c', t.rgb);
+      return b;
+    }));
+    const word = selected && this.pending && singleWord(this.pending.text);
     this.bar.replaceChildren(
-      this.button(hasNote ? 'Edit note' : 'Add note', '', 'Attach a note to this highlight', () => this.editNote(id), 'note'),
-      this.button('Read aloud', '', 'Read aloud from here', () => this.readAloud(range)),
-      this.button('Remove highlight', '', 'Remove this highlight', () => { void this.highlights.remove(id); this.hideBar(); }),
+      colors,
+      this.button(hasNote ? 'Edit note' : 'Add note', 'n', 'Attach a note to this highlight', () => this.editNote(id), 'note', TOOL_ICONS.note),
+      ...(selected && this.pending ? [word
+        ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
+        : this.button('Explain', 'e', 'Explain in context', () => this.explain(), 'explain', TOOL_ICONS.explain)] : []),
+      this.button('Listen', '', 'Read aloud from here', () => this.readAloud(range), 'listen', TOOL_ICONS.listen),
+      this.button('Remove highlight', '', 'Remove this highlight', () => { void this.highlights.remove(id); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight'),
     );
+    this.bar.dataset.mode = 'mark';
+    this.bar.dataset.hl = id;
     this.bar.hidden = false;
-    this.placeBar(mark.getBoundingClientRect());
+    this.placeBar(whole);
   }
 
-  private placeBar(rect?: DOMRect): void {
+  // The toolbar sits above the selection's first line, centred on it; below
+  // the last line when there's no room above; always inside the window.
+  private barRange: Range | null = null;
+  private barTop = 0;
+
+  private placeBar(range?: Range): void {
     if (this.bar.hidden) return;
-    const r = rect ?? (this.pending ? this.pending.range.getBoundingClientRect() : null);
+    const r = range ?? this.pending?.range;
     if (!r) return;
-    const w = this.bar.offsetWidth || 320;
-    this.bar.style.top = `${Math.max(56, r.top - 44)}px`;
-    this.bar.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+    this.barRange = r;
+    const { first, last, all } = lineRects(r);
+    if (!all) return;
+    // Measure at the left edge, so the old spot doesn't squeeze it onto two rows.
+    this.bar.style.left = '0px';
+    // Layout size, unaffected by the pop-in animation's scale (border-box, so padding included).
+    const cs = getComputedStyle(this.bar);
+    const w = parseFloat(cs.width) || 320;
+    const hgt = parseFloat(cs.height) || 40;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const topInset = this.setup.topInset?.() ?? BAR_EDGE;
+    let top = first.top - hgt - BAR_GAP;
+    let line = first;
+    if (top < topInset) {
+      // No room above: below the last line, if that's on screen; else at the top.
+      const below = last.bottom + BAR_GAP;
+      if (below + hgt <= vh - BAR_EDGE) { top = below; line = last; } else top = topInset;
+    }
+    top = Math.max(BAR_EDGE, Math.min(top, vh - hgt - BAR_EDGE));
+    const left = Math.max(BAR_EDGE, Math.min(vw - w - BAR_EDGE, line.left + line.width / 2 - w / 2));
+    this.bar.style.top = `${top}px`;
+    this.bar.style.left = `${left}px`;
+    this.barTop = all.top;
   }
 
-  private positionNear(el: HTMLElement, r: DOMRect, gap: number): void {
-    const width = Math.min(420, window.innerWidth - 24);
+  // The page moved under the toolbar or the card.
+  private followPage(resized: boolean): void {
+    // The toolbar goes away once the page scrolls (a small nudge doesn't count); on a resize it follows.
+    if (!this.bar.hidden && this.barRange) {
+      const moved = Math.abs(this.barRange.getBoundingClientRect().top - this.barTop);
+      if (!resized && moved > BAR_SCROLL_SLACK) this.hideBar();
+      else this.placeBar(this.barRange);
+    }
+    if (this.card && this.cardAnchor) {
+      const r = this.cardAnchor.range.getBoundingClientRect();
+      // The text it's about has left the window: the card goes too.
+      if (!resized && (r.bottom <= 0 || r.top >= window.innerHeight || (!r.width && !r.height))) { this.closeCard(); return; }
+      this.placeCard();
+    }
+  }
+
+  // Cards sit next to the text they're about and move with it as you scroll,
+  // like a margin note. Below the text when there's room, else above; never
+  // taller than the space there (the answer scrolls inside, the question box
+  // stays at the bottom), inside the window sideways, and clear of the dock.
+  private cardAnchor: { range: Range; side: 'below' | 'above' } | null = null;
+  private cardObserver: ResizeObserver | null = null;
+
+  private anchorCard(el: HTMLElement, range: Range): void {
+    const r = range.getBoundingClientRect();
+    const roomBelow = window.innerHeight - r.bottom - CARD_GAP - CARD_EDGE;
+    const roomAbove = r.top - CARD_GAP - CARD_EDGE;
+    // Below unless there's clearly more room above.
+    const side = roomBelow >= CARD_COMFORT || roomBelow >= roomAbove ? 'below' : 'above';
+    this.cardAnchor = { range, side };
+    el.dataset.side = side;
+    this.placeCard();
+    // What happens in the card stays in the card: the page's own key and click
+    // handlers never see it. Esc closes it from anywhere inside.
+    for (const type of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'wheel', 'touchstart', 'contextmenu']) {
+      el.addEventListener(type, (e) => {
+        if (type === 'keydown' && (e as KeyboardEvent).key === 'Escape') { e.preventDefault(); this.closeCard(); }
+        e.stopPropagation();
+      }, type === 'wheel' || type === 'touchstart' ? { passive: true } : undefined);
+    }
+    // An answer streaming in changes the card's height; keep it placed.
+    this.cardObserver?.disconnect();
+    this.cardObserver = new ResizeObserver(() => this.placeCard());
+    this.cardObserver.observe(el);
+  }
+
+  private placeCard(): void {
+    const el = this.card;
+    const a = this.cardAnchor;
+    if (!el || !a) return;
+    const r = a.range.getBoundingClientRect();
+    if (!r.width && !r.height) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(CARD_WIDTH, vw - CARD_EDGE * 2);
     el.style.width = `${width}px`;
-    el.style.left = `${Math.max(12, Math.min(window.innerWidth - width - 12, r.left))}px`;
-    const below = r.bottom + gap;
-    if (below + 220 < window.innerHeight) el.style.top = `${below}px`;
-    else el.style.bottom = `${Math.max(12, window.innerHeight - r.top + gap)}px`;
+    let left = Math.max(CARD_EDGE, Math.min(vw - width - CARD_EDGE, r.left));
+    // Room for the card: the space on its side of the text, but always enough to be usable.
+    // If the text is taller than the window, the card overlaps it rather than leave the screen.
+    let room = a.side === 'below' ? vh - r.bottom - CARD_GAP - CARD_EDGE : r.top - CARD_GAP - CARD_EDGE;
+    const visible = r.bottom > 0 && r.top < vh;
+    el.style.maxHeight = `${Math.max(CARD_MIN, Math.min(room, vh * CARD_MAX_VH))}px`;
+    if (a.side === 'below') {
+      let top = r.bottom + CARD_GAP;
+      if (visible && room < CARD_MIN) top = Math.max(CARD_EDGE, vh - CARD_MIN - CARD_EDGE);
+      el.style.top = `${top}px`;
+      el.style.bottom = '';
+    } else {
+      let bottom = vh - r.top + CARD_GAP;
+      if (visible && room < CARD_MIN) bottom = Math.max(CARD_EDGE, vh - CARD_MIN - CARD_EDGE);
+      el.style.bottom = `${bottom}px`;
+      el.style.top = '';
+    }
+    // Keep clear of the dock on the page (reading view has no dock).
+    const dock = document.getElementById('lucid-dock-host')?.shadowRoot?.querySelector<HTMLElement>('.dock');
+    const d = dock?.getBoundingClientRect();
+    if (d && d.width) {
+      const c = el.getBoundingClientRect();
+      const overlaps = c.left < d.right + 8 && c.right > d.left - 8 && c.top < d.bottom + 8 && c.bottom > d.top - 8;
+      if (overlaps) {
+        // Move beside the dock; in a narrow window, also narrow the card to fit there.
+        const dockLeft = d.left + d.width / 2 < vw / 2;
+        const space = dockLeft ? vw - d.right - 12 - CARD_EDGE : d.left - 12 - CARD_EDGE;
+        const w = Math.min(width, space);
+        if (w >= CARD_MIN_WIDTH) {
+          el.style.width = `${w}px`;
+          left = dockLeft ? Math.min(vw - w - CARD_EDGE, Math.max(left, d.right + 12)) : Math.max(CARD_EDGE, Math.min(left, d.left - w - 12));
+        }
+      }
+    }
+    el.style.left = `${left}px`;
   }
 }
 
-// The block holding the selection, plus its neighbours, as plain text.
+const CARD_WIDTH = 400;
+const CARD_MAX_VH = 0.7;  // never taller than 70% of the window
+const BAR_GAP = 8;
+const BAR_EDGE = 8;
+const BAR_SCROLL_SLACK = 24; // px the page can move before the toolbar goes away
+const CARD_GAP = 8;      // between the text and the card
+const CARD_EDGE = 12;    // between the card and the window's edge
+const CARD_MIN = 200;    // the card is never squeezed smaller than this
+const CARD_MIN_WIDTH = 260;
+const CARD_COMFORT = 320; // room below that's plenty, even if there's more above
+
+// The first and last line boxes of a range (a multi-line selection's union box
+// is much wider and taller than either), plus the whole box.
+function lineRects(r: Range): { first: DOMRect; last: DOMRect; all: DOMRect | null } {
+  const all = r.getBoundingClientRect();
+  const lines = [...r.getClientRects()].filter((x) => x.width > 1 && x.height > 1);
+  if (!lines.length) return { first: all, last: all, all: all.width || all.height ? all : null };
+  let first = lines[0], last = lines[0];
+  for (const x of lines) {
+    if (x.top < first.top - 1 || (Math.abs(x.top - first.top) <= 1 && x.left < first.left)) first = x;
+    if (x.bottom > last.bottom + 1 || (Math.abs(x.bottom - last.bottom) <= 1 && x.right > last.right)) last = x;
+  }
+  return { first, last, all };
+}
+
+// Very long selections still get the toolbar; AI actions get the first part.
+function clip(text: string): string {
+  return text.length > MAX_SELECTION ? text.slice(0, MAX_SELECTION) + '…' : text;
+}
+
+// The blocks the selection covers, plus one before and one after, as plain
+// text: enough to say how the selection fits the paragraph and the argument.
 function contextFor(range: Range, body: HTMLElement): string {
-  const start = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
-  const block = start?.closest(BLOCK);
-  if (!block || !body.contains(block)) return (range.commonAncestorContainer.textContent ?? '').slice(0, MAX_CONTEXT);
+  const blockOf = (n: Node) => (n instanceof Element ? n : n.parentElement)?.closest(BLOCK) ?? null;
+  const first = blockOf(range.startContainer);
+  const last = blockOf(range.endContainer) ?? first;
+  if (!first || !body.contains(first)) return (range.commonAncestorContainer.textContent ?? '').slice(0, MAX_CONTEXT);
   const all = [...body.querySelectorAll(BLOCK)];
-  const i = all.indexOf(block);
-  const parts = [all[i - 1], block, all[i + 1]].filter(Boolean).map((el) => (el!.textContent ?? '').trim());
-  return parts.join('\n\n').slice(0, MAX_CONTEXT);
+  const i = all.indexOf(first);
+  const j = last && body.contains(last) ? Math.max(i, all.indexOf(last)) : i;
+  const parts = all.slice(Math.max(0, i - 1), j + 2).map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  let out = parts.join('\n\n');
+  // A very long stretch: keep the start, where the selection is.
+  if (out.length > MAX_CONTEXT) out = out.slice(0, MAX_CONTEXT) + '…';
+  return out;
+}
+
+// The heading the selection sits under, if any.
+function sectionFor(range: Range, body: HTMLElement): string | undefined {
+  const heads = [...body.querySelectorAll<HTMLElement>('h1, h2, h3, h4')];
+  let found: HTMLElement | undefined;
+  for (const hd of heads) {
+    if (range.comparePoint(hd, 0) < 0) found = hd; else break;
+  }
+  return found?.textContent?.replace(/\s+/g, ' ').trim().slice(0, 200) || undefined;
+}
+
+// The selection a card is about, kept marked while the card is open (focusing
+// the question box would otherwise clear the browser's own selection).
+function setActive(r: Range | null): void {
+  const g = globalThis as unknown as { CSS?: { highlights?: HighlightRegistry }; Highlight?: new (...r: Range[]) => unknown };
+  const reg = g.CSS?.highlights;
+  if (!reg || !g.Highlight) return;
+  if (!r) { reg.delete('lucid-active'); return; }
+  reg.set('lucid-active', new g.Highlight(r.cloneRange()));
+}
+
+// The sentence being read aloud (Voice highlighting → Sentence).
+function setSentence(r: Range | null): void {
+  const g = globalThis as unknown as { CSS?: { highlights?: HighlightRegistry }; Highlight?: new (...r: Range[]) => unknown };
+  const reg = g.CSS?.highlights;
+  if (!reg || !g.Highlight) return;
+  if (!r) { reg.delete('lucid-sentence'); return; }
+  const hl = new g.Highlight(r) as { priority?: number };
+  hl.priority = 9;
+  reg.set('lucid-sentence', hl);
+}
+
+// The word being read aloud, painted with the CSS Custom Highlight API.
+type HighlightRegistry = { set(name: string, h: unknown): void; delete(name: string): void };
+function setWord(r: Range | null): void {
+  const g = globalThis as unknown as { CSS?: { highlights?: HighlightRegistry }; Highlight?: new (...r: Range[]) => unknown };
+  const reg = g.CSS?.highlights;
+  if (!reg || !g.Highlight) return;
+  if (!r) { reg.delete('lucid-word'); return; }
+  const hl = new g.Highlight(r) as { priority?: number };
+  hl.priority = 10; // above saved highlights
+  reg.set('lucid-word', hl);
 }

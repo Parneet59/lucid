@@ -1,7 +1,9 @@
 import {
-  RATES, TTS_INFO, TTS_ORIGINS, OPENAI_VOICES, bestGroup, bestVoice, getBrowserVoices, loadTtsKeys, loadVoiceSettings,
+  HIGHLIGHTS, RATES, TTS_INFO, TTS_ORIGINS, OPENAI_VOICES, bestGroup, bestVoice, getBrowserVoices, loadTtsKeys, loadVoiceSettings,
   parseVoice, rankVoices, saveTtsKey, saveVoiceSettings, voiceTier, TIER_LABEL, type TtsProvider,
 } from '../shared/voices';
+import { requestOrigins } from './permissions';
+import { setStatus } from './status';
 
 // Options: the voice picker (browser + premium voices), speed, preview, and premium keys.
 
@@ -13,8 +15,7 @@ const ttsStatus = $<HTMLDivElement>('tts-status');
 const lang = navigator.language;
 
 function status(el: HTMLElement, text: string, ok = true): void {
-  el.textContent = text;
-  el.className = ok ? 'ok' : 'err';
+  setStatus(el, text, ok);
 }
 
 function group(label: string, options: [string, string][]): HTMLOptGroupElement {
@@ -96,6 +97,15 @@ export async function initVoices(): Promise<void> {
   rateSel.replaceChildren(...RATES.map((r) => new Option(`${r}×`, String(r))));
   rateSel.value = String(RATES.includes(settings.rate) ? settings.rate : 1);
   rateSel.addEventListener('change', () => void saveVoiceSettings({ rate: Number(rateSel.value) }));
+  // The same choice as reading view's Reading settings → Voice highlighting.
+  const hl = $<HTMLSelectElement>('v-highlight');
+  hl.replaceChildren(...HIGHLIGHTS.map(([id, name, hint]) => { const o = new Option(name, id); o.title = hint; return o; }));
+  hl.value = settings.highlight;
+  hl.addEventListener('change', () => void saveVoiceSettings({ highlight: hl.value as typeof settings.highlight }));
+  chrome.storage.onChanged.addListener((c, area) => {
+    if (area !== 'local' || !c.voice) return;
+    void loadVoiceSettings().then((v) => { hl.value = v.highlight; rateSel.value = String(v.rate); if (voiceSel.value !== v.voice && [...voiceSel.options].some((o) => o.value === v.voice)) voiceSel.value = v.voice; });
+  });
   voiceSel.addEventListener('change', async () => {
     await saveVoiceSettings({ voice: voiceSel.value });
     status(voiceStatus, 'Voice saved.');
@@ -104,6 +114,7 @@ export async function initVoices(): Promise<void> {
   speechSynthesis.addEventListener('voiceschanged', () => { voicesP = null; void fillVoices(); });
 
   const keys = await loadTtsKeys();
+  if (keys.openai || keys.elevenlabs) (document.getElementById('premium') as HTMLDetailsElement | null)?.setAttribute('open', '');
   for (const box of document.querySelectorAll<HTMLElement>('.tts-key')) {
     const provider = box.dataset.provider as TtsProvider;
     const input = box.querySelector('input')!;
@@ -112,8 +123,11 @@ export async function initVoices(): Promise<void> {
       const key = input.value.trim();
       if (!key) return status(ttsStatus, 'Enter a key first.', false);
       // Needs a click, so ask for the provider's host permission right here.
-      if (!(await chrome.permissions.request({ origins: [TTS_ORIGINS[provider]] }))) {
-        return status(ttsStatus, `Permission declined, so Lucid can't reach ${TTS_INFO[provider].label}.`, false);
+      const granted = await requestOrigins([TTS_ORIGINS[provider]]);
+      if (granted !== true) {
+        return status(ttsStatus, granted === 'unsupported'
+          ? `Chrome needs you to allow access to ${TTS_INFO[provider].label} from the full settings page (the open-in-tab button above).`
+          : `Permission declined, so Lucid can't reach ${TTS_INFO[provider].label}.`, false);
       }
       await saveTtsKey(provider, key);
       status(ttsStatus, `${TTS_INFO[provider].label} key saved. Its voices are in the list above.`);

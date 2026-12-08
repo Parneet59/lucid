@@ -1,8 +1,10 @@
+import { loadAiLanguage, loadInstructions } from '../shared/aiprefs';
 import { sendToTab } from '../shared/inject';
 import { syncAutoOpenScripts } from '../shared/autoopen';
 import { onSettingsChanged } from '../shared/settings';
-import { loadExplainConfig, loadTranslateTo, type ExplainEvent, type ExplainRequest } from '../shared/explain';
+import { loadTranslateTo, type ExplainEvent, type ExplainRequest } from '../shared/explain';
 import { getProvider } from './providers';
+import { activeConfig, builtInState, handleSetupPort } from './aisetup';
 import { elevenLabsVoices, handleOffscreenEvent, handleTtsPort, synth } from './tts';
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
@@ -37,6 +39,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     elevenLabsVoices().then((voices) => sendResponse({ ok: true, voices }), (err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
+  // Settings: what the built-in AI can do where answers actually run (here).
+  if (msg?.type === 'lucid:builtInState' && fromExtensionPage(sender)) {
+    builtInState().then((state) => sendResponse({ state }), () => sendResponse({ state: 'error' }));
+    return true;
+  }
+  // Settings opened from the dock: the content script gets a one-time token for
+  // the framed settings page, so a website can't frame it on its own.
+  if (msg?.type === 'lucid:settingsToken' && sender.tab) {
+    const token = crypto.randomUUID();
+    chrome.storage.session.get('settingsTokens').then(({ settingsTokens }) => {
+      const list = [...((settingsTokens as string[] | undefined) ?? []), token].slice(-10);
+      return chrome.storage.session.set({ settingsTokens: list });
+    }).then(() => sendResponse({ token }), () => sendResponse({}));
+    return true;
+  }
+  if (msg?.type === 'lucid:checkSettingsToken' && fromExtensionPage(sender)) {
+    chrome.storage.session.get('settingsTokens').then(({ settingsTokens }) => {
+      sendResponse({ ok: ((settingsTokens as string[] | undefined) ?? []).includes(msg.token) });
+    });
+    return true;
+  }
+  // The page started the built-in model itself (Chrome wanted the click there).
   if (msg?.type === 'lucid:openOptions') {
     chrome.runtime.openOptionsPage();
     sendResponse({ ok: true });
@@ -55,6 +79,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 // One port per explanation; the content script disconnects to cancel.
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name === 'lucid-tts') { handleTtsPort(port); return; }
+  if (port.name === 'lucid-ai-setup') { handleSetupPort(port); return; }
   if (port.name !== 'lucid-explain') return;
   const abort = new AbortController();
   let closed = false;
@@ -62,12 +87,15 @@ chrome.runtime.onConnect.addListener((port) => {
   const send = (e: ExplainEvent) => { if (!closed) port.postMessage(e); };
 
   port.onMessage.addListener(async (req: ExplainRequest) => {
-    const cfg = await loadExplainConfig();
+    const cfg = await activeConfig();
     if (!cfg) {
-      send({ type: 'error', error: 'Add your API key in Lucid options to use Explain, Simplify, Ask, Translate and Summarize.', needsKey: true });
+      send({ type: 'error', error: 'Choose an AI in Lucid Settings to use Explain, Simplify, Ask, Translate and Summary.', needsKey: true });
       return;
     }
-    if (req.action === 'translate') req.language = await loadTranslateTo();
+    // Settings → AI instructions and answer language. Never taken from the page.
+    const [instr, aiLang] = await Promise.all([loadInstructions(), loadAiLanguage()]);
+    req.prefs = { instruction: instr[req.action], language: aiLang || undefined };
+    if (req.action === 'translate') req.language = typeof req.language === 'string' && req.language.trim() ? req.language.trim().slice(0, 60) : await loadTranslateTo();
     const provider = getProvider(cfg.provider);
     try {
       await provider.explain(cfg, req, (text) => send({ type: 'text', text }), abort.signal);
