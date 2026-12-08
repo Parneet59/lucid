@@ -14,7 +14,8 @@ export function ensureFonts(): void {
     `@font-face{font-family:'${family}';font-weight:400;font-style:italic;font-display:swap;src:url(${url(`${file}-latin-400-italic`)}) format('woff2')}`,
   ]).concat(['400', '500', '600'].map((w) =>
     // Lucid's UI font (Soft Pop theme) for its panels.
-    `@font-face{font-family:'Lucid DM Sans';font-weight:${w};font-style:normal;font-display:swap;src:url(${url(`dm-sans-latin-${w}-normal`)}) format('woff2')}`)).join('\n');
+    `@font-face{font-family:'Lucid DM Sans';font-weight:${w};font-style:normal;font-display:swap;src:url(${url(`dm-sans-latin-${w}-normal`)}) format('woff2')}` +
+    `@font-face{font-family:'Lucid Inter';font-weight:${w};font-style:normal;font-display:swap;src:url(${url(`inter-latin-${w}-normal`)}) format('woff2')}`)).join('\n');
   const style = document.createElement('style');
   style.id = 'lucid-fonts';
   style.textContent = css;

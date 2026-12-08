@@ -539,4 +539,79 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-anchor { font-weight: inherit; }
 .lucid-anchors-on .lucid-anchor { font-weight: 700; }
 
+
+/* ---------- Theme trial 2 (user's tweakcn CSS: orange primary, Inter), shadcn component looks ----------
+   Applied to the Appearance panel and its flyouts only (class .lucid-t2). Light values only. */
+.lucid-t2 {
+  --t2-bg: oklch(0.9383 0.0042 236.4993); --t2-fg: oklch(0.3211 0 0); --t2-popover: oklch(1 0 0);
+  --t2-primary: oklch(0.6397 0.1720 36.4421); --t2-primary-fg: oklch(1 0 0);
+  --t2-secondary: oklch(0.9670 0.0029 264.5419); --t2-secondary-fg: oklch(0.4461 0.0263 256.8018);
+  --t2-muted: oklch(0.9846 0.0017 247.8389); --t2-muted-fg: oklch(0.5510 0.0234 264.3637);
+  --t2-accent: oklch(0.9119 0.0222 243.8174); --t2-accent-fg: oklch(0.3791 0.1378 265.5222);
+  --t2-border: oklch(0.9022 0.0052 247.8822); --t2-input: oklch(0.9700 0.0029 264.5420); --t2-ring: oklch(0.6397 0.1720 36.4421);
+  --t2-radius: .75rem; --t2-radius-md: calc(var(--t2-radius) - 2px); --t2-radius-sm: calc(var(--t2-radius) - 4px);
+  --t2-shadow-xs: 0 1px 3px 0 hsl(0 0% 0% / .05);
+  --t2-shadow-md: 0 1px 3px 0 hsl(0 0% 0% / .10), 0 2px 4px -1px hsl(0 0% 0% / .10);
+  --t2-focus: 0 0 0 3px color-mix(in oklch, var(--t2-ring) 50%, transparent);
+  /* Lucid's own UI tokens, mapped onto the theme */
+  --ui-surface: var(--t2-popover); --ui-fg: var(--t2-fg); --ui-muted: var(--t2-muted-fg); --ui-border: var(--t2-border);
+  --ui-hover: var(--t2-accent); --ui-soft: var(--t2-muted); --accent: var(--t2-primary); --accent-soft: color-mix(in oklch, var(--t2-primary) 14%, transparent);
+  --ui-shadow: var(--t2-shadow-md); --fg: var(--t2-fg); --muted: var(--t2-muted-fg);
+  --ui-font: 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
+  color-scheme: light;
+}
+/* Popover: bg-popover, border, rounded-md, shadow-md */
+.lucid-panel.lucid-t2, .lucid-ap-fly.lucid-t2 { border: 1px solid var(--t2-border); border-radius: var(--t2-radius-md); box-shadow: var(--t2-shadow-md); font-family: var(--ui-font); letter-spacing: 0; }
+.lucid-t2 .lucid-ap-head strong { font-size: 16px !important; font-weight: 600 !important; letter-spacing: -0.01em; }
+.lucid-t2 .lucid-ap-section h3, .lucid-t2 .lucid-ap-cust h3 { font-weight: 600; font-size: 14px; }
+.lucid-t2 .lucid-ap-sub { color: var(--t2-muted-fg); font-size: 13px; }
+/* Ghost icon buttons (close, back): size-8 rounded-md, hover bg-accent */
+.lucid-panel.lucid-t2 button.lucid-x, .lucid-panel.lucid-t2 button.lucid-ap-back { width: 32px; height: 32px; border-radius: var(--t2-radius-md); color: var(--t2-fg); }
+.lucid-panel.lucid-t2 button.lucid-x:hover, .lucid-panel.lucid-t2 button.lucid-ap-back:hover { background: var(--t2-accent); color: var(--t2-accent-fg); }
+.lucid-t2 button:focus-visible, .lucid-t2 input:focus-visible { outline: none !important; box-shadow: var(--t2-focus) !important; }
+/* Theme choices: the chosen one gets a primary ring and check */
+.lucid-t2 .lucid-sw-dot { border-color: var(--t2-border); }
+.lucid-t2 .lucid-theme-sw:hover .lucid-sw-dot { box-shadow: 0 0 0 3px var(--t2-accent); }
+.lucid-t2 .lucid-theme-sw.on .lucid-sw-dot { box-shadow: 0 0 0 2px var(--t2-popover), 0 0 0 4px var(--t2-primary); }
+.lucid-panel.lucid-t2 button.lucid-theme-sw { border-radius: var(--t2-radius-md); }
+.lucid-panel.lucid-t2 button.lucid-theme-sw:focus-visible { box-shadow: none !important; }
+.lucid-panel.lucid-t2 button.lucid-theme-sw:focus-visible .lucid-sw-dot { box-shadow: 0 0 0 2px var(--t2-popover), 0 0 0 5px color-mix(in oklch, var(--t2-ring) 50%, transparent); }
+.lucid-t2 .lucid-sw-name { color: var(--t2-muted-fg); font-size: 12px; }
+/* Menu rows (Font, Line height…): like menu items, hover bg-accent text-accent-foreground */
+.lucid-panel.lucid-t2 .lucid-ap-row { border-radius: var(--t2-radius-sm); padding-left: 8px; padding-right: 8px; margin: 0 -8px; width: calc(100% + 16px); transition: background .15s, color .15s; }
+.lucid-panel.lucid-t2 .lucid-ap-row + .lucid-ap-row { border-top: 0; }
+.lucid-panel.lucid-t2 button.lucid-ap-row:hover, .lucid-panel.lucid-t2 .lucid-ap-row.open { background: var(--t2-accent); }
+.lucid-panel.lucid-t2 button.lucid-ap-row:hover .lucid-ap-label, .lucid-panel.lucid-t2 button.lucid-ap-row:hover .lucid-ap-chev, .lucid-panel.lucid-t2 .lucid-ap-row.open .lucid-ap-label { color: var(--t2-accent-fg); }
+.lucid-panel.lucid-t2 .lucid-ap-row.open { margin: 0 -8px; padding-left: 8px; padding-right: 8px; width: calc(100% + 16px); }
+.lucid-panel.lucid-t2 button.lucid-ap-row:focus-visible { border-radius: var(--t2-radius-sm); }
+.lucid-t2 .lucid-ap-value { color: var(--t2-muted-fg); }
+/* Text size: outline icon buttons (size-9 rounded-md border bg-background shadow-xs) and an outline Reset */
+.lucid-panel.lucid-t2 .lucid-stepper { gap: 6px; }
+.lucid-panel.lucid-t2 button.lucid-step, .lucid-panel.lucid-t2 button.lucid-reset { height: 36px; border: 1px solid var(--t2-border); border-radius: var(--t2-radius-md); background: var(--t2-bg); color: var(--t2-fg); box-shadow: var(--t2-shadow-xs); transition: background .15s, color .15s, box-shadow .15s; }
+.lucid-panel.lucid-t2 button.lucid-step { width: 36px; font-size: 18px; }
+.lucid-panel.lucid-t2 button.lucid-reset { padding: 0 16px; font: 500 14px/1 var(--ui-font); }
+.lucid-panel.lucid-t2 button.lucid-step:hover:not(:disabled), .lucid-panel.lucid-t2 button.lucid-reset:hover:not(:disabled) { background: var(--t2-accent); color: var(--t2-accent-fg); }
+.lucid-panel.lucid-t2 button.lucid-step:disabled, .lucid-panel.lucid-t2 button.lucid-reset:disabled { opacity: .5; background: var(--t2-bg); }
+/* Flyout lists: dropdown menu items, rounded-sm, hover/focus bg-accent */
+.lucid-ap-fly.lucid-t2:not(.wide) { padding: 4px; }
+.lucid-ap-fly.lucid-t2 button.lucid-ap-choice { min-height: 36px; padding: 6px 8px; border-radius: var(--t2-radius-sm); font-size: 14px; }
+.lucid-ap-fly.lucid-t2 button.lucid-ap-choice:hover, .lucid-ap-fly.lucid-t2 button.lucid-ap-choice:focus-visible { background: var(--t2-accent); color: var(--t2-accent-fg); box-shadow: none !important; }
+.lucid-ap-fly.lucid-t2 button.lucid-ap-choice:focus-visible { outline: 2px solid color-mix(in oklch, var(--t2-ring) 50%, transparent) !important; outline-offset: -2px; }
+/* Customize colours: swatches, Pick (outline button), Input, Save (default button), link buttons */
+.lucid-t2 .lucid-ap-cfield { border-bottom-color: var(--t2-border); }
+.lucid-t2 .lucid-cs { border-radius: var(--t2-radius-sm); border-color: var(--t2-border); }
+.lucid-t2 .lucid-cs.on { outline: 2px solid var(--t2-primary); outline-offset: 2px; }
+.lucid-t2 button.lucid-cs-pick, .lucid-panel.lucid-t2 .lucid-ap-cust button.lucid-cs-pick { border: 1px solid var(--t2-border) !important; border-radius: var(--t2-radius-sm); background: var(--t2-bg); color: var(--t2-fg); box-shadow: var(--t2-shadow-xs); font: 500 12.5px/1 var(--ui-font); }
+.lucid-t2 button.lucid-cs-pick:hover { background: var(--t2-accent); color: var(--t2-accent-fg); transform: none; }
+.lucid-t2 .lucid-ap-color input[type=color] { height: 36px; border: 1px solid var(--t2-border); border-radius: var(--t2-radius-md); box-shadow: var(--t2-shadow-xs); background: transparent; }
+.lucid-t2 input[type=text], .lucid-t2 .lucid-input { height: 36px; padding: 4px 12px; border: 1px solid var(--t2-border); border-radius: var(--t2-radius-md); background: transparent; box-shadow: var(--t2-shadow-xs); font-size: 14px; color: var(--t2-fg); }
+.lucid-t2 input[type=text]::placeholder { color: var(--t2-muted-fg); }
+.lucid-t2 input[type=text]:focus, .lucid-t2 .lucid-input:focus { border-color: var(--t2-ring); box-shadow: var(--t2-focus); }
+.lucid-t2 .lucid-ap-cust .lucid-ap-color input.lucid-hex, .lucid-panel.lucid-t2 .lucid-ap-color input.lucid-hex { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; padding: 4px 10px; }
+.lucid-t2 .lucid-ap-save .lucid-save, .lucid-t2 .lucid-save { height: 36px; padding: 0 16px; border-radius: var(--t2-radius-md); background: var(--t2-primary); color: var(--t2-primary-fg); font: 500 14px/1 var(--ui-font); box-shadow: var(--t2-shadow-xs); border: 0; }
+.lucid-t2 .lucid-save:hover { background: color-mix(in oklch, var(--t2-primary) 90%, transparent); }
+.lucid-t2 .lucid-link, .lucid-panel.lucid-t2 .lucid-ap-cust button.lucid-link { color: var(--t2-primary); text-decoration: none; font-weight: 500; }
+.lucid-t2 .lucid-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.lucid-t2 .lucid-ap-cust.inline { border-radius: var(--t2-radius-md); background: var(--t2-muted); border: 1px solid var(--t2-border); }
+.lucid-t2 .lucid-msg { border-radius: var(--t2-radius-md); }
 `;

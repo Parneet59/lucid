@@ -15,6 +15,7 @@ const FONTS = {
   opendyslexic: ['latin-400-normal', 'latin-700-normal', 'latin-400-italic'],
   // Lucid's own UI font (Soft Pop theme), used by the panels.
   'dm-sans': ['latin-400-normal', 'latin-500-normal', 'latin-600-normal'],
+  inter: ['latin-400-normal', 'latin-500-normal', 'latin-600-normal'],
 };
 mkdirSync('dist/fonts', { recursive: true });
 for (const [pkg, variants] of Object.entries(FONTS)) {
