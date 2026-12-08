@@ -31,7 +31,7 @@ import { LINE_HEIGHTS, LETTER_SPACINGS } from '../shared/settings';
 export { LINE_HEIGHTS, LETTER_SPACINGS };
 
 type View = 'main' | 'colors';
-type Fly = 'font' | 'lineHeight' | 'letterSpacing';
+type Fly = 'font' | 'lineHeight' | 'letterSpacing' | 'colors';
 
 // The Appearance panel, opened from the sun in reading view's header.
 // Two parts that don't touch each other: Color theme (colours only) and
@@ -42,11 +42,12 @@ export function buildControls(
   look: AppearanceHooks,
 ): { panel: HTMLElement; flyout: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void; back: () => boolean; persist: (now?: boolean) => void } {
   const panel = h('div', { class: 'lucid-panel lucid-appearance', hidden: true, role: 'dialog', 'aria-label': 'Appearance' });
-  // Font, Line height and Letter spacing open as a list beside the panel.
+  // Font, Line height, Letter spacing and Customize colours open beside the panel.
   const flyout = h('div', { class: 'lucid-ap-fly', hidden: true });
   let view: View = 'main';
   let fly: Fly | null = null;
   let onHide: (() => void) | undefined;
+  let colorsInline = false; // no room beside the panel: Customize colours opens inside it
   let draftFrom = 'default'; // the theme a customisation started from (Discard goes back to it)
 
   const close = () => { panel.hidden = true; view = 'main'; closeFly(false); onHide?.(); };
@@ -57,12 +58,15 @@ export function buildControls(
   const outside = (e: Event) => {
     const el = e.composedPath()[0] as Element;
     if (!fly || flyout.contains(el) || el.closest?.(`[data-k="${fly}"]`)) return;
+    if (fly === 'colors' && panel.contains(el)) return;
     closeFly(false);
   };
   // From the keyboard, focus moves into the list; with the mouse it stays put.
   const openFly = (f: Fly, keyboard: boolean) => {
     if (!fly) panel.getRootNode().addEventListener('pointerdown', outside, true);
     fly = f;
+    // Customize colours needs ~300px beside the panel; without it, it opens inline.
+    colorsInline = f === 'colors' && panel.getBoundingClientRect().left < 314;
     refresh();
     if (keyboard) flyout.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
   };
@@ -73,6 +77,8 @@ export function buildControls(
     panel.getRootNode().removeEventListener('pointerdown', outside, true);
     flyout.hidden = true;
     flyout.replaceChildren();
+    flyout.classList.remove('wide');
+    if (was === 'colors' && colorsInline) { colorsInline = false; refresh(); }
     panel.querySelectorAll('.lucid-ap-row.open').forEach((r) => { r.classList.remove('open'); r.setAttribute('aria-expanded', 'false'); });
     if (focusRow) panel.querySelector<HTMLElement>(`[data-k="${was}"]`)?.focus({ preventScroll: true });
   };
@@ -104,9 +110,12 @@ export function buildControls(
   const refresh = (focusFirst = false) => {
     const root = panel.getRootNode() as ShadowRoot | Document;
     const was = (root.activeElement as HTMLElement | null)?.dataset?.k;
-    panel.replaceChildren(...(view === 'main' ? mainView() : colorsView()));
-    if (fly && view === 'main' && !panel.hidden) {
+    panel.replaceChildren(...mainView());
+    if (fly && fly === 'colors' && colorsInline && !panel.hidden) {
+      flyout.hidden = true;
+    } else if (fly && view === 'main' && !panel.hidden) {
       flyout.replaceChildren(...flyView(fly));
+      flyout.classList.toggle('wide', fly === 'colors');
       flyout.hidden = false;
       placeFly();
     } else if (fly) closeFly(false);
@@ -165,15 +174,11 @@ export function buildControls(
     );
   }
 
-  function swatch(id: string, name: string, colors: ThemeColors | null, active: boolean): HTMLElement {
+  function swatch(id: string, name: string, colors: ThemeColors, active: boolean): HTMLElement {
     const dot = h('span', { class: 'lucid-sw-dot', 'aria-hidden': 'true' });
-    if (colors) {
-      dot.style.background = colors.bg;
-      dot.style.color = colors.fg;
-      dot.append(h('span', { class: 'lucid-sw-a' }, 'A')); // the theme's own text on its own background
-    } else {
-      dot.classList.add('lucid-sw-system'); // Default: half light, half dark
-    }
+    dot.style.background = colors.bg;
+    dot.style.color = colors.fg;
+    dot.append(h('span', { class: 'lucid-sw-a' }, 'A')); // the theme's own text on its own background
     if (active) dot.insertAdjacentHTML('beforeend', `<span class="lucid-sw-check">${ICONS.check}</span>`);
     return h('button', {
       type: 'button', role: 'radio', class: `lucid-theme-sw${active ? ' on' : ''}`, 'aria-checked': String(active),
@@ -199,7 +204,7 @@ export function buildControls(
   function mainView(): Node[] {
     const a = appearance();
     const t = state.typography;
-    const builtIn = THEME_ORDER.map(({ id, name }) => swatch(id, name, id === 'default' ? null : BUILT_IN_THEMES.find((x) => x.id === id)!, a.theme === id));
+    const builtIn = THEME_ORDER.map(({ id, name }) => swatch(id, name, BUILT_IN_THEMES.find((x) => x.id === id)!, a.theme === id));
     const mine = a.custom.map((c) => swatch(c.id, c.name, c, a.theme === c.id));
     const draft = a.theme === 'draft' && a.draft ? [swatch('draft', 'Custom', a.draft, true)] : [];
     const minus = h('button', { type: 'button', class: 'lucid-step', 'data-k': 'size-', 'data-step': 'size-', 'aria-label': 'Smaller text', disabled: t.fontSize <= LIMITS.fontSize.min, onclick: () => setTypo({ fontSize: sizeTo(pct() - SIZE_STEP) }) }, '−');
@@ -212,7 +217,8 @@ export function buildControls(
         h('h3', { id: 'lucid-ap-colors' }, 'Color theme'),
         h('p', { class: 'lucid-ap-sub' }, 'Choose a reading environment.'),
         h('div', { class: 'lucid-themes-grid', role: 'radiogroup', 'aria-label': 'Color theme' }, ...builtIn, ...mine, ...draft),
-        row('colors', ICONS.palette, 'Customize colours', '', () => go('colors')),
+        row('colors', ICONS.palette, 'Customize colours', '', (e) => toggleFly('colors', e), true),
+        ...(fly === 'colors' && colorsInline ? [h('div', { class: 'lucid-ap-cust inline' }, ...colorsBody())] : []),
       ),
       h('section', { class: 'lucid-ap-section lucid-ap-type', 'aria-label': 'Typography' },
         h('div', { class: 'lucid-ap-row lucid-ap-size' },
@@ -229,6 +235,7 @@ export function buildControls(
 
   // Font, Line height, Letter spacing: names (fonts in their own face) and icons, a tick on the one in use.
   function flyView(f: Fly): Node[] {
+    if (f === 'colors') return [h('div', { class: 'lucid-ap-cust', role: 'group', 'aria-label': 'Customize colours' }, h('h3', {}, 'Customize colours'), ...colorsBody())];
     const t = state.typography;
     const item = (k: string, label: string, on: boolean, pick: () => void, icon?: string, style?: string) => {
       const tick = h('span', { class: 'lucid-ap-tick', 'aria-hidden': 'true' });
@@ -256,7 +263,7 @@ export function buildControls(
 
   // Background, text and accent. A built-in theme is never changed: editing one
   // starts an unsaved custom theme you can save under a name.
-  function colorsView(): Node[] {
+  function colorsBody(): Node[] {
     const a = appearance();
     const current = resolveTheme(a);
     const mine: ColorTheme | undefined = a.custom.find((c) => c.id === a.theme);
@@ -343,7 +350,6 @@ export function buildControls(
     }
 
     return [
-      head('Customize colours', null, true),
       h('div', { class: 'lucid-ap-colors' }, field('bg', 'Background'), field('fg', 'Text'), field('accent', 'Accent')),
       h('p', { class: 'lucid-ap-sub' }, 'Secondary text, links and borders follow from these.'),
       verdictBox,

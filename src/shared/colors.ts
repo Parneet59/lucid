@@ -8,9 +8,9 @@ export interface ColorTheme extends ThemeColors { id: string; name: string }
 
 export type BuiltInThemeId = 'default' | 'light' | 'dark' | 'yellow' | 'blue' | 'contrast' | 'lowlight' | 'lowdark' | 'sepia';
 
-// 'default' follows the system: Light or Dark.
 export const BUILT_IN_THEMES: ColorTheme[] = [
-  { id: 'light', name: 'Light', bg: '#fbfaf7', fg: '#1d1d1f', accent: '#4f46e5' },
+  { id: 'default', name: 'Default', bg: '#f8fcf1', fg: '#191d15', accent: '#4f46e5' },
+  { id: 'light', name: 'Light', bg: '#ffffff', fg: '#1f1f1f', accent: '#4f46e5' },
   { id: 'dark', name: 'Dark', bg: '#1f2125', fg: '#e1e3e5', accent: '#a5b4fc' },
   { id: 'yellow', name: 'Yellow', bg: '#ffefc4', fg: '#211e1f', accent: '#8a5300' },
   { id: 'blue', name: 'Blue', bg: '#d2e3fb', fg: '#1e2121', accent: '#1d4ed8' },
@@ -21,7 +21,7 @@ export const BUILT_IN_THEMES: ColorTheme[] = [
 ];
 
 export const THEME_ORDER: { id: BuiltInThemeId; name: string }[] = [
-  { id: 'default', name: 'Default' }, ...BUILT_IN_THEMES.map((t) => ({ id: t.id as BuiltInThemeId, name: t.name })),
+  ...BUILT_IN_THEMES.map((t) => ({ id: t.id as BuiltInThemeId, name: t.name })),
 ];
 
 export interface Appearance {
@@ -47,7 +47,7 @@ export function normalizeAppearance(a: Partial<Appearance>): Appearance {
     .map((t) => ({ id: t.id, name: String(t.name || 'My theme').slice(0, 40), bg: t.bg, fg: t.fg, accent: t.accent }));
   const draft = a.draft && isHex(a.draft.bg) && isHex(a.draft.fg) && isHex(a.draft.accent) ? a.draft : undefined;
   let theme = typeof a.theme === 'string' ? a.theme : 'default';
-  const known = theme === 'default' || BUILT_IN_THEMES.some((t) => t.id === theme) || custom.some((t) => t.id === theme) || (theme === 'draft' && !!draft);
+  const known = BUILT_IN_THEMES.some((t) => t.id === theme) || custom.some((t) => t.id === theme) || (theme === 'draft' && !!draft);
   if (!known) theme = 'default';
   return { theme, custom, ...(draft ? { draft } : {}) };
 }
@@ -64,17 +64,12 @@ export function onAppearanceChanged(fn: (a: Appearance) => void): () => void {
   return () => chrome.storage.onChanged.removeListener(l);
 }
 
-export function systemDark(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
-}
-
 // The colours in effect for a choice.
-export function resolveTheme(a: Appearance, dark = systemDark()): ColorTheme {
+export function resolveTheme(a: Appearance): ColorTheme {
   if (a.theme === 'draft' && a.draft) return { id: 'draft', name: 'Custom', ...a.draft };
   const custom = a.custom.find((t) => t.id === a.theme);
   if (custom) return custom;
-  const id = a.theme === 'default' ? (dark ? 'dark' : 'light') : a.theme;
-  return BUILT_IN_THEMES.find((t) => t.id === id) ?? BUILT_IN_THEMES[0];
+  return BUILT_IN_THEMES.find((t) => t.id === a.theme) ?? BUILT_IN_THEMES[0];
 }
 
 // ---------- colour maths ----------

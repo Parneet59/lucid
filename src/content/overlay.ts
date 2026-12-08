@@ -51,8 +51,6 @@ let offUi: (() => void) | null = null;
 let appearance: Appearance = { theme: 'default', custom: [] };
 let offLook: (() => void) | null = null;
 let saveLookTimer = 0;
-const systemScheme = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
-const onScheme = () => { if (appearance.theme === 'default') applyColors(); };
 
 export function isOpen(): boolean {
   return host !== null && host.isConnected;
@@ -139,7 +137,6 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     applyColors();
     refreshControls?.();
   });
-  systemScheme?.addEventListener?.('change', onScheme);
 
   tools = SelectionTools.forReader(root, scroller, body, article.title);
   // Click an image or diagram to see it full size.
@@ -386,7 +383,6 @@ export function closeOverlay(): void {
   offUi = null;
   offLook?.();
   offLook = null;
-  systemScheme?.removeEventListener?.('change', onScheme);
   window.clearTimeout(saveLookTimer);
   void saveAppearance(appearance);
   window.removeEventListener('pagehide', onPageHide);

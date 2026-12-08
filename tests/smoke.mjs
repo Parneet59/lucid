@@ -118,10 +118,10 @@ try {
   // Presets change text settings only; colours are their own choice now.
   const a1 = await send({ type: 'lucid:applyPreset', presetId: 'night' });
   let v = await readerVars();
-  check(a1.ok && a1.open && a1.presetId === 'night' && v?.style.includes('--lucid-size: 19px') && v.theme === 'light', `a preset sets text only; the colour theme stays (${v?.theme})`);
+  check(a1.ok && a1.open && a1.presetId === 'night' && v?.style.includes('--lucid-size: 19px') && v.theme === 'default', `a preset sets text only; the colour theme stays (${v?.theme})`);
   await send({ type: 'lucid:applyPreset', presetId: 'large' });
   v = await readerVars();
-  check(v?.style.includes('--lucid-size: 26px') && v.theme === 'light', 'switching preset restyles the text live');
+  check(v?.style.includes('--lucid-size: 26px') && v.theme === 'default', 'switching preset restyles the text live');
 
   // The Appearance panel: Color theme and Typography, nothing else.
   const ap = (fn, arg) => shadow(fn, arg);
@@ -221,7 +221,15 @@ try {
   await page.waitForTimeout(100);
   // Customize colours: live, checked for contrast; built-in themes never change.
   await apClick('[data-k="colors"]');
-  const setHex = (key, val) => ap(([key, val]) => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-appearance [data-k="hex-${key}"]`); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true })); }, [key, val]);
+  const custFly = await ap(() => {
+    const root = document.getElementById('lucid-reader-host').shadowRoot;
+    const f = root.querySelector('.lucid-ap-fly'), p = root.querySelector('.lucid-appearance');
+    const fr = f.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    return { open: !f.hidden, beside: fr.right <= pr.left, title: f.querySelector('h3')?.textContent, themesStay: p.querySelectorAll('[data-theme-choice]').length, panelTitle: p.querySelector('.lucid-ap-head strong')?.textContent };
+  });
+  check(custFly.open && custFly.beside && custFly.title === 'Customize colours' && custFly.themesStay >= 9 && custFly.panelTitle === 'Appearance',
+    `Customize colours opens beside the panel; the themes stay in view (${JSON.stringify(custFly)})`);
+  const setHex = (key, val) => ap(([key, val]) => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-ap-fly [data-k="hex-${key}"]`); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true })); }, [key, val]);
   const verdict = () => ap(() => { const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-verdict .lucid-msg'); return { tone: m?.dataset.tone, text: m?.textContent ?? '' }; });
   await setHex('fg', '#e8e8e8');
   await setHex('bg', '#203040');
@@ -234,23 +242,23 @@ try {
   await page.screenshot({ path: 'test-results/appearance-colors.png' });
   check(c1.bg === 'rgb(32, 48, 64)' && c1.theme === 'draft' && v1.tone !== 'err' && /\(11\.0:1\)/.test(v1.text) && v2.tone === 'err' && /hard to read/.test(v2.text),
     `colour changes show at once, and too little contrast is called out (${JSON.stringify({ bg: c1.bg, v1, v2 })})`);
-  await ap(() => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-k="theme-name"]'); i.value = 'Night blue'; });
+  await ap(() => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly [data-k="theme-name"]'); i.value = 'Night blue'; });
   await apClick('[data-k="save-theme"]');
   await page.waitForTimeout(400);
   let look = await sw.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance);
   const mine = look.custom[0];
   check(look.custom.length === 1 && mine.name === 'Night blue' && mine.bg === '#203040' && look.theme === mine.id && !look.draft, `Save theme keeps it under its name (${JSON.stringify(look)})`);
   // Rename, then delete.
-  await ap(() => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-k="theme-name"]'); i.value = 'Deep blue'; i.dispatchEvent(new Event('change')); });
+  await ap(() => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly [data-k="theme-name"]'); i.value = 'Deep blue'; i.dispatchEvent(new Event('change')); });
   await page.waitForTimeout(400);
   look = await sw.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance);
   const renamed = look.custom[0]?.name;
-  await apClick('[data-k="back"]');
+  await apClick('[data-k="colors"]');
   const s5 = await apState();
   await apClick('[data-theme-choice="light"]');
   await page.waitForTimeout(150);
   const lightNow = await apState();
-  check(renamed === 'Deep blue' && s5.themes.at(-1) === 'Deep blue' && s5.active === mine.id && lightNow.bg === 'rgb(251, 250, 247)',
+  check(renamed === 'Deep blue' && s5.themes.at(-1) === 'Deep blue' && s5.active === mine.id && lightNow.bg === 'rgb(255, 255, 255)',
     `a saved theme can be renamed and shows after the built-ins; Light is untouched (${JSON.stringify({ renamed, last: s5.themes.at(-1), light: lightNow.bg })})`);
   await apClick(`[data-theme-choice="${mine.id}"]`);
   await apClick('[data-k="colors"]');
@@ -258,7 +266,7 @@ try {
   await page.waitForTimeout(400);
   look = await sw.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance);
   check(look.custom.length === 0 && look.theme === 'default', `Delete removes it and goes back to Default (${JSON.stringify(look)})`);
-  await apClick('[data-k="back"]');
+  await apClick('[data-k="colors"]');
   await apClick('[data-theme-choice="sepia"]');
   await page.waitForTimeout(400);
   // Kept across visits.

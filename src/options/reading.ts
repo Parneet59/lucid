@@ -35,7 +35,7 @@ export async function initReading(): Promise<void> {
   let s = await loadSettings();
   let ap = await loadAppearance();
   const renderTheme = (a: Appearance) => {
-    const list: [string, string][] = [...THEME_ORDER.map((t): [string, string] => [t.id, t.id === 'default' ? 'Default (follows your system)' : t.name]), ...a.custom.map((c): [string, string] => [c.id, c.name])];
+    const list: [string, string][] = [...THEME_ORDER.map((t): [string, string] => [t.id, t.name]), ...a.custom.map((c): [string, string] => [c.id, c.name])];
     if (a.theme === 'draft') list.push(['draft', 'Custom (not saved)']);
     opts(theme, list);
     theme.value = a.theme;
