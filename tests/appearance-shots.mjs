@@ -33,6 +33,8 @@ const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(url);
+// UI_DARK=1: sample Lucid's panels in their dark colours (not wired to anything in the product yet).
+if (process.env.UI_DARK) await page.evaluate(() => { document.documentElement.dataset.lucidUiDark = ''; });
 const send = (msg) => sw.evaluate(async ([pageUrl, msg]) => {
   const tab = (await chrome.tabs.query({})).find((t) => t.url === pageUrl);
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
@@ -62,6 +64,7 @@ const note = (s) => { log.push(s); console.log(s); };
 const ap = (sel) => page.evaluate((sel) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-appearance ${sel}, .lucid-ap-fly ${sel}`).click(), sel);
 const openAp = async () => { await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click()); await wait(300); };
 const apFocus = () => page.evaluate(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const a = r.activeElement; return a ? `${a.tagName.toLowerCase()} ${a.dataset.k ?? ''} "${(a.getAttribute('aria-label') ?? a.textContent ?? '').trim().slice(0, 24)}"` : 'none'; });
+if (process.env.THEME) await sw.evaluate(async (theme) => { const { appearance } = await chrome.storage.local.get('appearance'); await chrome.storage.local.set({ appearance: { ...(appearance ?? {}), theme } }); }, process.env.THEME);
 await send({ type: 'lucid:open' });
 await wait(400);
 await openAp();

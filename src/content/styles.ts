@@ -614,4 +614,35 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-t2 .lucid-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .lucid-t2 .lucid-ap-cust.inline { border-radius: var(--t2-radius-md); background: var(--t2-muted); border: 1px solid var(--t2-border); }
 .lucid-t2 .lucid-msg { border-radius: var(--t2-radius-md); }
+
+/* ---------- Theme trial 3 (warm greys, indigo, Plus Jakarta Sans) on top of the trial-2 component styles ----------
+   Tweaks agreed with the user: 14px panel corners, 8px controls, lighter shadows, grey hover instead of pale pink.
+   Dark values only for samples (html[data-lucid-ui-dark]); panel dark mode is undecided. */
+.lucid-t2.lucid-t3 {
+  --t2-bg: oklch(0.9232 0.0026 48.7171); --t2-fg: oklch(0.2795 0.0368 260.0310); --t2-popover: oklch(0.9699 0.0013 106.4238);
+  --t2-primary: oklch(0.5854 0.2041 277.1173); --t2-primary-fg: oklch(1 0 0);
+  --t2-secondary: oklch(0.8687 0.0043 56.3660); --t2-secondary-fg: oklch(0.4461 0.0263 256.8018);
+  --t2-muted: oklch(0.9232 0.0026 48.7171); --t2-muted-fg: oklch(0.5510 0.0234 264.3637);
+  --t2-accent: oklch(0.9232 0.0026 48.7171); --t2-accent-fg: oklch(0.2795 0.0368 260.0310);
+  --t2-border: oklch(0.8687 0.0043 56.3660); --t2-input: oklch(0.8687 0.0043 56.3660); --t2-ring: oklch(0.5854 0.2041 277.1173);
+  --t2-radius-md: 8px; --t2-radius-sm: 6px;
+  --t2-shadow-xs: 0 1px 2px hsl(240 4% 60% / .15);
+  --t2-shadow-md: 0 8px 24px hsl(240 4% 60% / .20), 0 1px 3px hsl(240 4% 60% / .15);
+  --ui-font: 'Lucid Plus Jakarta', ui-sans-serif, system-ui, sans-serif;
+}
+.lucid-panel.lucid-t2.lucid-t3, .lucid-ap-fly.lucid-t2.lucid-t3 { border-radius: 14px; }
+.lucid-t3 .lucid-ap-head { background: var(--t2-popover); }
+.lucid-t3 .lucid-ap-cust.inline { background: var(--t2-popover); }
+.lucid-t3 .lucid-cs { border-color: color-mix(in oklch, var(--t2-fg) 18%, transparent); }
+:host-context(html[data-lucid-ui-dark]) .lucid-t2.lucid-t3 {
+  --t2-bg: oklch(0.2244 0.0074 67.4370); --t2-fg: oklch(0.9288 0.0126 255.5078); --t2-popover: oklch(0.2801 0.0080 59.3379);
+  --t2-primary: oklch(0.6801 0.1583 276.9349); --t2-primary-fg: oklch(0.2244 0.0074 67.4370);
+  --t2-secondary: oklch(0.3359 0.0077 59.4197); --t2-secondary-fg: oklch(0.8717 0.0093 258.3382);
+  --t2-muted: oklch(0.2287 0.0074 67.4469); --t2-muted-fg: oklch(0.7137 0.0192 261.3246);
+  --t2-accent: oklch(0.3896 0.0074 59.4734); --t2-accent-fg: oklch(0.8717 0.0093 258.3382);
+  --t2-border: oklch(0.3359 0.0077 59.4197); --t2-input: oklch(0.3359 0.0077 59.4197); --t2-ring: oklch(0.6801 0.1583 276.9349);
+  --t2-shadow-md: 0 8px 24px hsl(0 0% 0% / .35), 0 1px 3px hsl(0 0% 0% / .3);
+  color-scheme: dark;
+}
+:host-context(html[data-lucid-ui-dark]) .lucid-t3 .lucid-ap-icon, :host-context(html[data-lucid-ui-dark]) .lucid-t3 .lucid-ap-fly-icon { color: var(--t2-fg); }
 `;

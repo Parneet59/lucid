@@ -215,3 +215,38 @@ export const SOFT_POP_CSS = `
 .menu.sp .z-slider .z-thumb:focus-visible { outline: none; box-shadow: 0 0 0 4px color-mix(in oklch, var(--sp-ring) 50%, transparent); }
 .menu.sp .z-slider-wrap output { color: var(--sp-muted-fg); font-size: 13px; font-weight: 500; min-width: 44px; }
 `;
+
+// Theme trial 3 (user's tweakcn CSS: warm greys, indigo, Plus Jakarta Sans), with
+// the agreed tweaks: 14px panel corners, 8px controls, lighter shadows, grey
+// hover/selected instead of the theme's pale pink accent. Re-maps the Soft Pop
+// tokens above, so the shadcn component styles stay the same.
+// Dark values are wired only to html[data-lucid-ui-dark] for samples (panel dark mode is undecided).
+export const THEME3_GUIDE_CSS = `
+.menu.sp.t3 {
+  --sp-bg: oklch(0.9232 0.0026 48.7171); --sp-fg: oklch(0.2795 0.0368 260.0310); --sp-popover: oklch(0.9699 0.0013 106.4238);
+  --sp-primary: oklch(0.5854 0.2041 277.1173); --sp-primary-fg: oklch(1 0 0);
+  --sp-muted: oklch(0.9232 0.0026 48.7171); --sp-muted-fg: oklch(0.5510 0.0234 264.3637);
+  --sp-accent: oklch(0.8687 0.0043 56.3660); --sp-accent-fg: oklch(0.2795 0.0368 260.0310);
+  --sp-border: oklch(0.8687 0.0043 56.3660); --sp-input: oklch(0.8687 0.0043 56.3660); --sp-ring: oklch(0.5854 0.2041 277.1173);
+  --sp-radius-md: 8px; --sp-radius-sm: 6px;
+  --sp-shadow-xs: 0 1px 2px hsl(240 4% 60% / .15);
+  --sp-shadow-sm: 0 1px 3px hsl(240 4% 60% / .25);
+  --sp-shadow-md: 0 8px 24px hsl(240 4% 60% / .20), 0 1px 3px hsl(240 4% 60% / .15);
+  border-radius: 14px; font-family: 'Lucid Plus Jakarta', ui-sans-serif, system-ui, sans-serif;
+}
+.menu.sp.t3.mini { background: var(--sp-popover); color: var(--sp-fg); }
+.menu.sp.t3 .seg label:hover { background: var(--sp-bg); color: var(--sp-fg); }
+.menu.sp.t3 .swatches .sw { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 18%, transparent); }
+.menu.sp.t3 .swatches .sw.on { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 18%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
+.menu.sp.t3 .z-switch .z-thumb { background: oklch(1 0 0); box-shadow: 0 1px 2px hsl(240 4% 30% / .25); }
+:host-context(html[data-lucid-ui-dark]) .menu.sp.t3 {
+  --sp-bg: oklch(0.2244 0.0074 67.4370); --sp-fg: oklch(0.9288 0.0126 255.5078); --sp-popover: oklch(0.2801 0.0080 59.3379);
+  --sp-primary: oklch(0.6801 0.1583 276.9349); --sp-primary-fg: oklch(0.2244 0.0074 67.4370);
+  --sp-muted: oklch(0.3359 0.0077 59.4197); --sp-muted-fg: oklch(0.7137 0.0192 261.3246);
+  --sp-accent: oklch(0.3896 0.0074 59.4734); --sp-accent-fg: oklch(0.8717 0.0093 258.3382);
+  --sp-border: oklch(0.3359 0.0077 59.4197); --sp-input: oklch(0.3896 0.0074 59.4734); --sp-ring: oklch(0.6801 0.1583 276.9349);
+  --sp-shadow-md: 0 8px 24px hsl(0 0% 0% / .35), 0 1px 3px hsl(0 0% 0% / .3);
+  color-scheme: dark;
+}
+:host-context(html[data-lucid-ui-dark]) .menu.sp.t3 .z-slider .z-thumb { background: var(--sp-fg); }
+`;
