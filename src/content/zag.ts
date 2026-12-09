@@ -291,3 +291,44 @@ export const THEME4_GUIDE_CSS = `
 :host-context(html[data-lucid-ui-dark]) .menu.sp.t4 .z-track { background: oklch(0.32 0.014 267); }
 :host-context(html[data-lucid-ui-dark]) .menu.sp.t4 .z-slider .z-thumb { background: var(--sp-fg); }
 `;
+
+// Theme trial 5 (user's tweakcn CSS: white, neutral greys, blue, Inter, 0.625rem radius), with
+// WCAG AA fixes: input and off-switch outlines >= 3:1, dark muted text and blue text lightened
+// to >= 4.5:1, selected Line/Focus filled blue, solid 2px focus ring. 10px corners in dark too
+// (the theme's dark block sets 0).
+export const THEME5_GUIDE_CSS = `
+.menu.sp.t5 {
+  --sp-bg: oklch(1 0 0); --sp-fg: oklch(0.3211 0 0); --sp-popover: oklch(1 0 0);
+  --sp-primary: oklch(0.5296 0.1506 255.1121); --sp-primary-fg: oklch(1 0 0);
+  --sp-muted: oklch(0.9612 0 0); --sp-muted-fg: oklch(0.5486 0 0);
+  --sp-accent: oklch(0.9197 0.0197 260.1694); --sp-accent-fg: oklch(0.3211 0 0);
+  --sp-border: oklch(0.9097 0 0); --sp-input: oklch(0.64 0 0); --sp-ring: oklch(0.5296 0.1506 255.1121);
+  --sp-radius-md: 8px; --sp-radius-sm: 6px;
+  --sp-shadow-xs: 0 1px 3px 0 hsl(0 0% 0% / .05);
+  --sp-shadow-sm: 0 1px 3px 0 hsl(0 0% 0% / .10), 0 1px 2px -1px hsl(0 0% 0% / .10);
+  --sp-shadow-md: 0 1px 3px 0 hsl(0 0% 0% / .10), 0 4px 12px -2px hsl(0 0% 0% / .10);
+  --sp-focus: 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring);
+  border-radius: 10px; font-family: 'Lucid Inter', ui-sans-serif, system-ui, sans-serif;
+}
+.menu.sp.t5.mini { background: var(--sp-popover); color: var(--sp-fg); }
+.menu.sp.t5 .seg label:hover { background: var(--sp-accent); color: var(--sp-accent-fg); }
+.menu.sp.t5 .seg label.on, .menu.sp.t5 .seg label.on:hover { background: var(--sp-primary); color: var(--sp-primary-fg); border-color: var(--sp-primary); }
+.menu.sp.t5 .swatches .sw { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent); }
+.menu.sp.t5 .swatches .sw.on { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
+.menu.sp.t5 .swatches label.sw[data-focus-visible] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring); }
+.menu.sp.t5 .z-switch .z-thumb { background: oklch(1 0 0); box-shadow: 0 1px 2px hsl(0 0% 0% / .2); }
+.menu.sp.t5 .z-track { background: oklch(0.91 0 0); }
+.menu.sp.t5 .z-slider .z-thumb:hover, .menu.sp.t5 .z-slider .z-thumb[data-dragging] { box-shadow: 0 0 0 4px color-mix(in oklch, var(--sp-ring) 25%, transparent); }
+.menu.sp.t5 .z-slider .z-thumb:focus-visible { box-shadow: var(--sp-focus); }
+:host-context(html[data-lucid-ui-dark]) .menu.sp.t5 {
+  --sp-bg: oklch(0.2221 0 0); --sp-fg: oklch(0.8514 0 0); --sp-popover: oklch(0.2393 0 0);
+  --sp-primary: oklch(0.5296 0.1506 255.1121); --sp-primary-fg: oklch(1 0 0);
+  --sp-muted: oklch(0.2686 0 0); --sp-muted-fg: oklch(0.68 0 0);
+  --sp-accent: oklch(0.2704 0.0094 248.1761); --sp-accent-fg: oklch(1 0 0);
+  --sp-border: oklch(0.3407 0 0); --sp-input: oklch(0.56 0 0); --sp-ring: oklch(0.72 0.12 255);
+  --sp-shadow-md: 0 1px 3px 0 hsl(0 0% 0% / .3), 0 6px 16px -2px hsl(0 0% 0% / .35);
+  color-scheme: dark;
+}
+:host-context(html[data-lucid-ui-dark]) .menu.sp.t5 .z-track { background: oklch(0.34 0 0); }
+:host-context(html[data-lucid-ui-dark]) .menu.sp.t5 .z-slider .z-thumb { background: var(--sp-fg); }
+`;

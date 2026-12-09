@@ -41,9 +41,9 @@ export function buildControls(
   apply: (t: Typography) => void,
   look: AppearanceHooks,
 ): { panel: HTMLElement; flyout: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void; back: () => boolean; persist: (now?: boolean) => void } {
-  const panel = h('div', { class: 'lucid-panel lucid-appearance lucid-t2 lucid-t4', hidden: true, role: 'dialog', 'aria-label': 'Appearance' });
+  const panel = h('div', { class: 'lucid-panel lucid-appearance lucid-t2 lucid-t5', hidden: true, role: 'dialog', 'aria-label': 'Appearance' });
   // Font, Line height, Letter spacing and Customize colours open beside the panel.
-  const flyout = h('div', { class: 'lucid-ap-fly lucid-t2 lucid-t4', hidden: true }); // .lucid-t2 component styles, .lucid-t4 theme trial 4 tokens (t3 kept for comparison)
+  const flyout = h('div', { class: 'lucid-ap-fly lucid-t2 lucid-t5', hidden: true }); // .lucid-t2 component styles, .lucid-t5 theme trial 5 tokens (t3, t4 kept for comparison)
   let view: View = 'main';
   let fly: Fly | null = null;
   let onHide: (() => void) | undefined;

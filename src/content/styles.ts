@@ -683,4 +683,41 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
   color-scheme: dark;
 }
 :host-context(html[data-lucid-ui-dark]) .lucid-t4 .lucid-ap-icon, :host-context(html[data-lucid-ui-dark]) .lucid-t4 .lucid-ap-fly-icon { color: var(--t2-fg); }
+
+/* ---------- Theme trial 5 (white, neutral greys, blue, Inter, 10px) on the trial-2 component styles ----------
+   WCAG AA fixes: input outlines >= 3:1, dark muted text and blue text >= 4.5:1, solid 2px focus ring.
+   10px corners in dark too. Dark only behind html[data-lucid-ui-dark]. */
+.lucid-t2.lucid-t5 {
+  --t2-bg: oklch(1 0 0); --t2-fg: oklch(0.3211 0 0); --t2-popover: oklch(1 0 0);
+  --t2-primary: oklch(0.5296 0.1506 255.1121); --t2-primary-fg: oklch(1 0 0);
+  --t2-secondary: oklch(0.9612 0 0); --t2-secondary-fg: oklch(0.3211 0 0);
+  --t2-muted: oklch(0.9612 0 0); --t2-muted-fg: oklch(0.5486 0 0);
+  --t2-accent: oklch(0.9197 0.0197 260.1694); --t2-accent-fg: oklch(0.3211 0 0);
+  --t2-border: oklch(0.9097 0 0); --t2-input: oklch(0.64 0 0); --t2-ring: oklch(0.5296 0.1506 255.1121);
+  --t2-text-primary: oklch(0.5296 0.1506 255.1121);
+  --t2-radius-md: 8px; --t2-radius-sm: 6px;
+  --t2-shadow-xs: 0 1px 3px 0 hsl(0 0% 0% / .05);
+  --t2-shadow-md: 0 1px 3px 0 hsl(0 0% 0% / .10), 0 4px 12px -2px hsl(0 0% 0% / .10);
+  --t2-focus: 0 0 0 2px var(--t2-popover), 0 0 0 4px var(--t2-ring);
+  --ui-font: 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
+}
+.lucid-panel.lucid-t2.lucid-t5, .lucid-ap-fly.lucid-t2.lucid-t5 { border-radius: 10px; }
+.lucid-t5 .lucid-ap-head { background: var(--t2-popover); }
+.lucid-t5 .lucid-cs { border-color: color-mix(in oklch, var(--t2-fg) 20%, transparent); }
+.lucid-t5 input[type=text], .lucid-t5 .lucid-input, .lucid-t5 .lucid-ap-color input[type=color] { border-color: var(--t2-input); }
+.lucid-t5 .lucid-link, .lucid-panel.lucid-t5 .lucid-ap-cust button.lucid-link { color: var(--t2-text-primary); }
+.lucid-panel.lucid-t2.lucid-t5 button.lucid-theme-sw:focus-visible .lucid-sw-dot { box-shadow: 0 0 0 2px var(--t2-popover), 0 0 0 4px var(--t2-ring); }
+.lucid-ap-fly.lucid-t2.lucid-t5 button.lucid-ap-choice:focus-visible { outline: 2px solid var(--t2-ring) !important; outline-offset: -2px; }
+:host-context(html[data-lucid-ui-dark]) .lucid-t2.lucid-t5 {
+  --t2-bg: oklch(0.2221 0 0); --t2-fg: oklch(0.8514 0 0); --t2-popover: oklch(0.2393 0 0);
+  --t2-primary: oklch(0.5296 0.1506 255.1121); --t2-primary-fg: oklch(1 0 0);
+  --t2-secondary: oklch(0.3012 0 0); --t2-secondary-fg: oklch(0.8514 0 0);
+  --t2-muted: oklch(0.2686 0 0); --t2-muted-fg: oklch(0.68 0 0);
+  --t2-accent: oklch(0.2704 0.0094 248.1761); --t2-accent-fg: oklch(1 0 0);
+  --t2-border: oklch(0.3407 0 0); --t2-input: oklch(0.56 0 0); --t2-ring: oklch(0.72 0.12 255);
+  --t2-text-primary: oklch(0.72 0.12 255);
+  --t2-shadow-md: 0 1px 3px 0 hsl(0 0% 0% / .3), 0 6px 16px -2px hsl(0 0% 0% / .35);
+  color-scheme: dark;
+}
+:host-context(html[data-lucid-ui-dark]) .lucid-t5 .lucid-ap-icon, :host-context(html[data-lucid-ui-dark]) .lucid-t5 .lucid-ap-fly-icon { color: var(--t2-fg); }
 `;
