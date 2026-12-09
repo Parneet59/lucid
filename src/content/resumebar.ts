@@ -9,14 +9,14 @@ import { h } from './dom';
 export const RESUME_BAR_CSS = `
 .lucid-resume {
   display: flex; align-items: center; gap: 10px; box-sizing: border-box; max-width: 100%;
-  margin: 0 0 20px; padding: 6px 6px 6px 12px; border-radius: 10px;
+  margin: 0 0 20px; padding: 6px 6px 6px 12px; border-radius: 8px;
   border: 1px solid var(--line); border-left: 3px solid var(--accent);
   font: 13px/1.4 var(--ui-font); color: var(--fg); background: transparent;
 }
 .lucid-resume-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lucid-resume-q { color: var(--muted); margin-left: 6px; }
 .lucid-resume button {
-  flex: none; font: inherit; cursor: pointer; border: 0; background: transparent; border-radius: 7px;
+  flex: none; font: inherit; cursor: pointer; border: 0; background: transparent; border-radius: 6px;
 }
 .lucid-resume .lucid-resume-go { color: var(--accent); font-weight: 600; padding: 4px 8px; }
 .lucid-resume .lucid-resume-go:hover { background: var(--accent-soft); }

@@ -23,32 +23,33 @@ const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
 .panel {
-  --ui-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --ui-surface: #ffffff; --ui-fg: #1f2328; --ui-muted: #6b7280; --ui-border: rgba(15,23,42,.09);
-  --ui-hover: rgba(15,23,42,.05); --ui-soft: #f4f4f6; --accent: #4f46e5; --accent-soft: rgba(79,70,229,.12);
+  --ui-font: 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
+  --ui-surface: #ffffff; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
+  --ui-hover: #eef2ff; --ui-soft: #f3f4f6; --accent: #4f46e5; --accent-soft: #e0e7ff;
   position: fixed; top: 12px; left: 12px; bottom: 12px; width: ${WIDTH}px; max-width: calc(100vw - 24px); pointer-events: auto;
-  display: flex; flex-direction: column; overflow: hidden; border-radius: 18px;
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 8px;
   background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border);
-  box-shadow: 0 12px 40px rgba(15,23,42,.16); font: 13px/1.4 var(--ui-font);
+  box-shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10); font: 13px/1.4 var(--ui-font);
   animation: in .2s cubic-bezier(.2,.8,.2,1);
 }
 @keyframes in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
 @media (prefers-color-scheme: dark) {
-  .panel { --ui-surface: #222327; --ui-fg: #ececf1; --ui-muted: #9ca3af; --ui-border: rgba(255,255,255,.1);
-    --ui-hover: rgba(255,255,255,.07); --ui-soft: #2a2b30; --accent: #a5b4fc; --accent-soft: rgba(165,180,252,.16); }
+  .panel { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #4b5563; --ui-outline: #77818f;
+    --ui-hover: #334155; --ui-soft: #0f172a; --accent: #818cf8; --accent-soft: #334155; --accent-strong: #e2e8f0; --accent-fg: #0f172a; }
 }
 .head { display: flex; align-items: center; gap: 4px; padding: 12px 8px 10px 12px; }
-.tabs { display: flex; gap: 2px; flex: 1; padding: 3px; border-radius: 10px; background: var(--ui-soft); }
-.tabs button { all: unset; flex: 1; text-align: center; cursor: pointer; padding: 6px 8px; border-radius: 8px; color: var(--ui-muted); font-weight: 500; }
-.tabs button.on { background: var(--ui-surface); color: var(--ui-fg); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
-.icon { all: unset; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
+.tabs { display: flex; gap: 2px; flex: 1; padding: 3px; border-radius: 8px; background: var(--ui-soft); }
+.tabs button { all: unset; flex: 1; text-align: center; cursor: pointer; padding: 6px 8px; border-radius: 6px; color: var(--ui-muted); font-weight: 500; }
+.tabs button.on { background: var(--ui-surface); color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--ui-outline); }
+.icon { all: unset; width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
 .icon:hover { background: var(--ui-hover); color: var(--ui-fg); }
 .icon svg { width: 16px; height: 16px; }
 .content { flex: 1; overflow-y: auto; padding: 4px 10px 14px; }
 .outline { list-style: none; margin: 0; padding: 0; }
-.outline button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.outline button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
 .outline button:hover { background: var(--ui-hover); }
-.outline li.on > button { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.outline li.on > button { background: var(--accent-soft); color: var(--accent-strong, var(--accent)); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.tabs button:focus-visible, .icon:focus-visible, .outline button:focus-visible, .foot button:focus-visible, .panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .outline .l3 button { padding-left: 22px; }
 .outline .l4 button { padding-left: 34px; font-size: 12px; }
 .lucid-note, .empty { color: var(--ui-muted); padding: 8px 4px; margin: 0; }

@@ -28,8 +28,8 @@ const SAMPLE = 'This is how Lucid will read your articles aloud.';
 export function buildReadingSettings(hooks: ReadingHooks): {
   panel: HTMLElement; flyout: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void; back: () => boolean;
 } {
-  const panel = h('div', { class: 'lucid-panel lucid-appearance lucid-reading-settings', hidden: true, role: 'dialog', 'aria-label': 'Reading settings' });
-  const flyout = h('div', { class: 'lucid-ap-fly lucid-rs-fly', hidden: true });
+  const panel = h('div', { class: 'lucid-panel lucid-appearance lucid-reading-settings lucid-t2 lucid-slate', hidden: true, role: 'dialog', 'aria-label': 'Reading settings' });
+  const flyout = h('div', { class: 'lucid-ap-fly lucid-rs-fly lucid-t2 lucid-slate', hidden: true });
   let onHide: (() => void) | undefined;
   let fly: Fly | null = null;
   let content: ReadingContent = { images: true, videos: true, links: true };

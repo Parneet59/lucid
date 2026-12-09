@@ -44,7 +44,7 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
 // Styles shared by the reading view and the page panel (both use these classes).
 export const HL_LIST_CSS = `
 .lucid-hl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.lucid-hl-list > li { border-radius: 10px; background: var(--ui-soft); border-left: 4px solid rgba(var(--hl), .9); overflow: hidden; }
+.lucid-hl-list > li { border-radius: 6px; background: var(--ui-soft); border-left: 4px solid rgba(var(--hl), .9); overflow: hidden; }
 .lucid-hl-jump { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 9px 10px 6px; cursor: pointer; line-height: 1.45; }
 .lucid-hl-jump:hover, .lucid-hl-jump:focus-visible { background: var(--ui-hover); }
 .lucid-hl-quote { display: block; }
@@ -54,8 +54,9 @@ export const HL_LIST_CSS = `
 .lucid-hl-act { all: unset; cursor: pointer; padding: 3px 7px; border-radius: 6px; font-size: 12px; color: var(--ui-muted); }
 .lucid-hl-act:hover { background: var(--ui-hover); color: var(--ui-fg); }
 .lucid-hl-act[data-act="remove"]:hover { color: #dc2626; }
-.lucid-hl-act.primary { background: var(--accent); color: #fff; }
+.lucid-hl-act.primary { background: var(--accent); color: var(--accent-fg, #fff); }
+.lucid-hl-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lucid-hl-edit { padding: 0 8px; }
-.lucid-hl-edit .lucid-note-input { width: 100%; box-sizing: border-box; font: 13px/1.4 var(--ui-font); padding: 8px; border-radius: 8px; border: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-fg); resize: vertical; }
+.lucid-hl-edit .lucid-note-input { width: 100%; box-sizing: border-box; font: 13px/1.4 var(--ui-font); padding: 8px; border-radius: 6px; border: 1px solid var(--ui-outline, var(--ui-border)); background: var(--ui-surface); color: var(--ui-fg); resize: vertical; }
 .lucid-hl-empty { padding: 8px 4px; }
 `;

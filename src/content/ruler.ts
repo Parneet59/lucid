@@ -109,17 +109,17 @@ const OFF_CSS = `
 :host { all: initial; }
 button {
   all: unset; box-sizing: border-box; position: fixed; top: 8px; left: 12px; height: 36px; padding: 0 14px 0 10px;
-  display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; cursor: pointer;
-  background: #ffffff; color: #1f2328; border: 1px solid rgba(15,23,42,.12);
-  box-shadow: 0 4px 14px rgba(15,23,42,.12); font: 500 13px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; cursor: pointer;
+  background: #ffffff; color: #1e293b; border: 1px solid #d1d5db;
+  box-shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10); font: 500 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
 }
-button:hover { background: #f4f4f6; }
+button:hover { background: #eef2ff; }
 button:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
 svg { width: 16px; height: 16px; flex: none; }
 svg.g { display: none; }
 /* Narrow windows: just the guide's icon, shown as on (beside the header's own × it must not read as Close). */
 @media (max-width: 640px) {
-  button { width: 36px; padding: 0; justify-content: center; background: #eef0ff; color: #4f46e5; border-color: rgba(79,70,229,.35); }
+  button { width: 36px; padding: 0; justify-content: center; background: #e0e7ff; color: #4338ca; border-color: #a5b4fc; }
   .t, svg.x { display: none; } svg.g { display: block; width: 18px; height: 18px; }
 }
 `;

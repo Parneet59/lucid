@@ -121,7 +121,7 @@ export function slider(
 // Styles for the controls above, matching the look the panel had with native inputs.
 export const ZAG_CSS = `
 .mini .z-row { cursor: pointer; }
-.mini .z-switch { position: relative; flex: none; width: 32px; height: 19px; border-radius: 999px; background: rgba(15,23,42,.15); transition: background .18s ease; }
+.mini .z-switch { position: relative; flex: none; width: 32px; height: 19px; border-radius: 999px; background: #7f8793; transition: background .18s ease; }
 .mini .z-switch[data-state=checked] { background: #4f46e5; }
 .mini .z-switch .z-thumb { position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
 .mini .z-switch[data-state=checked] .z-thumb { transform: translateX(13px); }
@@ -130,7 +130,7 @@ export const ZAG_CSS = `
 .mini .z-slider .z-thumb:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
 .mini .seg label { display: inline-flex; align-items: center; justify-content: center; padding: 5px 7px; border-radius: 7px; font-size: 12px; cursor: pointer; color: inherit; }
 .mini .seg label:hover { background: rgba(15,23,42,.06); }
-.mini .seg label.on { background: #fff; color: #4f46e5; box-shadow: 0 1px 3px rgba(15,23,42,.15); }
+.mini .seg label.on { background: #4f46e5; color: #fff; box-shadow: none; }
 .mini .seg label[data-focus-visible] { outline: 2px solid #4f46e5; outline-offset: 1px; }
 .guide .seg label { font-size: 12.5px; padding: 6px 9px; }
 .guide .g-kind .seg label { flex: 1; }
@@ -146,7 +146,7 @@ export const ZAG_CSS = `
 .mini .z-slider .z-thumb:hover, .mini .z-slider .z-thumb[data-dragging] { background: #4338ca; }
 .mini .z-slider-wrap output { min-width: 42px; text-align: right; color: #6b7280; font-variant-numeric: tabular-nums; }
 @media (prefers-color-scheme: dark) {
-  .mini .seg label.on { background: #2f3037; color: #a5b4fc; }
+  .mini .seg label.on { background: #818cf8; color: #0f172a; }
 }
 `;
 
@@ -168,7 +168,7 @@ export const SOFT_POP_CSS = `
   /* shadcn Popover: bg-popover, border, rounded-md, shadow-md, p-4 */
   background: var(--sp-popover); color: var(--sp-fg); border: 1px solid var(--sp-border); border-radius: var(--sp-radius-md);
   box-shadow: var(--sp-shadow-md); -webkit-backdrop-filter: none; backdrop-filter: none;
-  font: 500 14px/1.25 'Lucid DM Sans', ui-sans-serif, system-ui, sans-serif; letter-spacing: normal;
+  font: 500 14px/1.25 'Lucid Inter', ui-sans-serif, system-ui, sans-serif; letter-spacing: normal;
   padding: 0 16px 12px; color-scheme: light;
 }
 .menu.sp.mini:not(.guide) { width: 300px; }
@@ -216,119 +216,45 @@ export const SOFT_POP_CSS = `
 .menu.sp .z-slider-wrap output { color: var(--sp-muted-fg); font-size: 13px; font-weight: 500; min-width: 44px; }
 `;
 
-// Theme trial 3 (user's tweakcn CSS: warm greys, indigo, Plus Jakarta Sans), with
-// the agreed tweaks: 14px panel corners, 8px controls, lighter shadows, grey
-// hover/selected instead of the theme's pale pink accent. Re-maps the Soft Pop
-// tokens above, so the shadcn component styles stay the same.
-// Dark values are wired only to html[data-lucid-ui-dark] for samples (panel dark mode is undecided).
-export const THEME3_GUIDE_CSS = `
-.menu.sp.t3 {
-  --sp-bg: oklch(0.9232 0.0026 48.7171); --sp-fg: oklch(0.2795 0.0368 260.0310); --sp-popover: oklch(0.9699 0.0013 106.4238);
-  --sp-primary: oklch(0.5854 0.2041 277.1173); --sp-primary-fg: oklch(1 0 0);
-  --sp-muted: oklch(0.9232 0.0026 48.7171); --sp-muted-fg: oklch(0.5510 0.0234 264.3637);
-  --sp-accent: oklch(0.8687 0.0043 56.3660); --sp-accent-fg: oklch(0.2795 0.0368 260.0310);
-  --sp-border: oklch(0.8687 0.0043 56.3660); --sp-input: oklch(0.8687 0.0043 56.3660); --sp-ring: oklch(0.5854 0.2041 277.1173);
-  --sp-radius-md: 8px; --sp-radius-sm: 6px;
-  --sp-shadow-xs: 0 1px 2px hsl(240 4% 60% / .15);
-  --sp-shadow-sm: 0 1px 3px hsl(240 4% 60% / .25);
-  --sp-shadow-md: 0 8px 24px hsl(240 4% 60% / .20), 0 1px 3px hsl(240 4% 60% / .15);
-  border-radius: 14px; font-family: 'Lucid Plus Jakarta', ui-sans-serif, system-ui, sans-serif;
-}
-.menu.sp.t3.mini { background: var(--sp-popover); color: var(--sp-fg); }
-.menu.sp.t3 .seg label:hover { background: var(--sp-bg); color: var(--sp-fg); }
-.menu.sp.t3 .swatches .sw { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 18%, transparent); }
-.menu.sp.t3 .swatches .sw.on { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 18%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
-.menu.sp.t3 .z-switch .z-thumb { background: oklch(1 0 0); box-shadow: 0 1px 2px hsl(240 4% 30% / .25); }
-:host-context(html[data-lucid-ui-dark]) .menu.sp.t3 {
-  --sp-bg: oklch(0.2244 0.0074 67.4370); --sp-fg: oklch(0.9288 0.0126 255.5078); --sp-popover: oklch(0.2801 0.0080 59.3379);
-  --sp-primary: oklch(0.6801 0.1583 276.9349); --sp-primary-fg: oklch(0.2244 0.0074 67.4370);
-  --sp-muted: oklch(0.3359 0.0077 59.4197); --sp-muted-fg: oklch(0.7137 0.0192 261.3246);
-  --sp-accent: oklch(0.3896 0.0074 59.4734); --sp-accent-fg: oklch(0.8717 0.0093 258.3382);
-  --sp-border: oklch(0.3359 0.0077 59.4197); --sp-input: oklch(0.3896 0.0074 59.4734); --sp-ring: oklch(0.6801 0.1583 276.9349);
-  --sp-shadow-md: 0 8px 24px hsl(0 0% 0% / .35), 0 1px 3px hsl(0 0% 0% / .3);
-  color-scheme: dark;
-}
-:host-context(html[data-lucid-ui-dark]) .menu.sp.t3 .z-slider .z-thumb { background: var(--sp-fg); }
-`;
-
-// Theme trial 4 (user's tweakcn CSS: white / near-black, indigo, Inter, 0.5rem radius),
-// with contrast fixes: input and off-switch outlines at least 3:1, indigo text on the
-// pale indigo hover at least 4.5:1, a lighter indigo for text in dark, the selected
-// Line/Focus option filled indigo, and a solid 2px focus ring.
-export const THEME4_GUIDE_CSS = `
-.menu.sp.t4 {
-  --sp-bg: oklch(0.9851 0 0); --sp-fg: oklch(0.1408 0.0044 285.8229); --sp-popover: oklch(1 0 0);
-  --sp-primary: oklch(0.5651 0.1720 273.8740); --sp-primary-fg: oklch(1 0 0);
-  --sp-muted: oklch(0.9674 0.0013 286.3752); --sp-muted-fg: oklch(0.5517 0.0138 285.9385);
-  --sp-accent: oklch(0.9574 0.0175 279.0597); --sp-accent-fg: oklch(0.52 0.18 274);
-  --sp-border: oklch(0.9197 0.0040 286.3202); --sp-input: oklch(0.64 0.0138 285.9); --sp-ring: oklch(0.5651 0.1720 273.8740);
+// Clean Slate (user's tweakcn theme: slate greys, indigo, Inter, 0.5rem radius), re-mapping the
+// Soft Pop tokens above so the shadcn-style component styles stay the same. WCAG AA fixes:
+// indigo #4f46e5 for fills and text (theme's #6366f1 is 4.47:1 with white), input and off-switch
+// outlines >= 3:1, selected Line/Focus filled, solid 2px focus ring.
+// Dark values only behind html[data-lucid-ui-dark] (samples; panel dark mode is undecided).
+export const SLATE_GUIDE_CSS = `
+.menu.sp.slate {
+  --sp-bg: oklch(0.9842 0.0034 247.8575); --sp-fg: oklch(0.2795 0.0368 260.0310); --sp-popover: oklch(1 0 0);
+  --sp-primary: oklch(0.5106 0.2301 276.9656); --sp-primary-fg: oklch(1 0 0);
+  --sp-muted: oklch(0.9670 0.0029 264.5419); --sp-muted-fg: oklch(0.5510 0.0234 264.3637);
+  --sp-accent: oklch(0.9299 0.0334 272.7879); --sp-accent-fg: oklch(0.3729 0.0306 259.7328);
+  --sp-border: oklch(0.8717 0.0093 258.3382); --sp-input: oklch(0.62 0.02 260); --sp-ring: oklch(0.5106 0.2301 276.9656);
   --sp-radius-md: 6px; --sp-radius-sm: 4px;
   --sp-shadow-xs: 0 1px 2px hsl(0 0% 0% / .05);
   --sp-shadow-sm: 0 1px 3px hsl(0 0% 0% / .12);
-  --sp-shadow-md: 0 4px 16px -3px hsl(0 0% 0% / .10), 0 1px 3px hsl(0 0% 0% / .06);
+  --sp-shadow-md: 0 4px 8px -1px hsl(0 0% 0% / .10), 0 2px 4px -2px hsl(0 0% 0% / .10);
   --sp-focus: 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring);
-  border-radius: 8px; font-family: 'Lucid Inter', ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.01em;
+  border-radius: 8px; font-family: 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
 }
-.menu.sp.t4.mini { background: var(--sp-popover); color: var(--sp-fg); }
-.menu.sp.t4 .seg label:hover { background: var(--sp-accent); color: var(--sp-accent-fg); }
-.menu.sp.t4 .seg label.on, .menu.sp.t4 .seg label.on:hover { background: var(--sp-primary); color: var(--sp-primary-fg); border-color: var(--sp-primary); }
-.menu.sp.t4 .swatches .sw { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent); }
-.menu.sp.t4 .swatches .sw.on { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
-.menu.sp.t4 .swatches label.sw[data-focus-visible] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring); }
-.menu.sp.t4 .z-switch .z-thumb { background: oklch(1 0 0); box-shadow: 0 1px 2px hsl(0 0% 0% / .2); }
-.menu.sp.t4 .z-track { background: oklch(0.90 0.004 286); }
-.menu.sp.t4 .z-slider .z-thumb:hover, .menu.sp.t4 .z-slider .z-thumb[data-dragging] { box-shadow: 0 0 0 4px color-mix(in oklch, var(--sp-ring) 25%, transparent); }
-.menu.sp.t4 .z-slider .z-thumb:focus-visible { box-shadow: var(--sp-focus); }
-:host-context(html[data-lucid-ui-dark]) .menu.sp.t4 {
-  --sp-bg: oklch(0.1645 0.0086 274.3354); --sp-fg: oklch(0.9851 0 0); --sp-popover: oklch(0.1919 0.0126 270.6840);
-  --sp-primary: oklch(0.5651 0.1720 273.8740); --sp-primary-fg: oklch(1 0 0);
-  --sp-muted: oklch(0.2393 0.0142 266.9746); --sp-muted-fg: oklch(0.7118 0.0129 286.0665);
-  --sp-accent: oklch(0.2744 0.0717 275.1525); --sp-accent-fg: oklch(0.9851 0 0);
-  --sp-border: oklch(0.2393 0.0142 266.9746); --sp-input: oklch(0.52 0.0138 285.9); --sp-ring: oklch(0.72 0.13 274);
-  --sp-shadow-md: 0 6px 12px -4px hsl(0 0% 0% / .4), 0 2px 4px -5px hsl(0 0% 0% / .4);
+.menu.sp.slate.mini { background: var(--sp-popover); color: var(--sp-fg); }
+.menu.sp.slate .seg label:hover { background: var(--sp-accent); color: var(--sp-accent-fg); }
+.menu.sp.slate .seg label.on, .menu.sp.slate .seg label.on:hover { background: var(--sp-primary); color: var(--sp-primary-fg); border-color: var(--sp-primary); }
+.menu.sp.slate .swatches .sw { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent); }
+.menu.sp.slate .swatches .sw.on { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
+.menu.sp.slate .swatches label.sw[data-focus-visible] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring); }
+.menu.sp.slate .z-switch .z-thumb { background: oklch(1 0 0); box-shadow: 0 1px 2px hsl(0 0% 0% / .2); }
+.menu.sp.slate .z-track { background: var(--sp-border); }
+.menu.sp.slate .z-slider .z-thumb { border-color: var(--sp-primary); }
+.menu.sp.slate .z-slider .z-thumb:hover, .menu.sp.slate .z-slider .z-thumb[data-dragging] { box-shadow: 0 0 0 4px color-mix(in oklch, var(--sp-ring) 25%, transparent); }
+.menu.sp.slate .z-slider .z-thumb:focus-visible { box-shadow: var(--sp-focus); }
+.menu.sp.slate .z-slider-wrap output { color: var(--sp-muted-fg); }
+:host-context(html[data-lucid-ui-dark]) .menu.sp.slate {
+  --sp-bg: oklch(0.2077 0.0398 265.7549); --sp-fg: oklch(0.9288 0.0126 255.5078); --sp-popover: oklch(0.2795 0.0368 260.0310);
+  --sp-primary: oklch(0.6801 0.1583 276.9349); --sp-primary-fg: oklch(0.2077 0.0398 265.7549);
+  --sp-muted: oklch(0.2427 0.0381 259.9437); --sp-muted-fg: oklch(0.7137 0.0192 261.3246);
+  --sp-accent: oklch(0.3729 0.0306 259.7328); --sp-accent-fg: oklch(0.9288 0.0126 255.5078);
+  --sp-border: oklch(0.4461 0.0263 256.8018); --sp-input: oklch(0.60 0.025 257); --sp-ring: oklch(0.6801 0.1583 276.9349);
+  --sp-shadow-md: 0 4px 8px -1px hsl(0 0% 0% / .35), 0 2px 4px -2px hsl(0 0% 0% / .35);
   color-scheme: dark;
 }
-:host-context(html[data-lucid-ui-dark]) .menu.sp.t4 .z-track { background: oklch(0.32 0.014 267); }
-:host-context(html[data-lucid-ui-dark]) .menu.sp.t4 .z-slider .z-thumb { background: var(--sp-fg); }
-`;
-
-// Theme trial 5 (user's tweakcn CSS: white, neutral greys, blue, Inter, 0.625rem radius), with
-// WCAG AA fixes: input and off-switch outlines >= 3:1, dark muted text and blue text lightened
-// to >= 4.5:1, selected Line/Focus filled blue, solid 2px focus ring. 10px corners in dark too
-// (the theme's dark block sets 0).
-export const THEME5_GUIDE_CSS = `
-.menu.sp.t5 {
-  --sp-bg: oklch(1 0 0); --sp-fg: oklch(0.3211 0 0); --sp-popover: oklch(1 0 0);
-  --sp-primary: oklch(0.5296 0.1506 255.1121); --sp-primary-fg: oklch(1 0 0);
-  --sp-muted: oklch(0.9612 0 0); --sp-muted-fg: oklch(0.5486 0 0);
-  --sp-accent: oklch(0.9197 0.0197 260.1694); --sp-accent-fg: oklch(0.3211 0 0);
-  --sp-border: oklch(0.9097 0 0); --sp-input: oklch(0.64 0 0); --sp-ring: oklch(0.5296 0.1506 255.1121);
-  --sp-radius-md: 8px; --sp-radius-sm: 6px;
-  --sp-shadow-xs: 0 1px 3px 0 hsl(0 0% 0% / .05);
-  --sp-shadow-sm: 0 1px 3px 0 hsl(0 0% 0% / .10), 0 1px 2px -1px hsl(0 0% 0% / .10);
-  --sp-shadow-md: 0 1px 3px 0 hsl(0 0% 0% / .10), 0 4px 12px -2px hsl(0 0% 0% / .10);
-  --sp-focus: 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring);
-  border-radius: 10px; font-family: 'Lucid Inter', ui-sans-serif, system-ui, sans-serif;
-}
-.menu.sp.t5.mini { background: var(--sp-popover); color: var(--sp-fg); }
-.menu.sp.t5 .seg label:hover { background: var(--sp-accent); color: var(--sp-accent-fg); }
-.menu.sp.t5 .seg label.on, .menu.sp.t5 .seg label.on:hover { background: var(--sp-primary); color: var(--sp-primary-fg); border-color: var(--sp-primary); }
-.menu.sp.t5 .swatches .sw { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent); }
-.menu.sp.t5 .swatches .sw.on { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
-.menu.sp.t5 .swatches label.sw[data-focus-visible] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring); }
-.menu.sp.t5 .z-switch .z-thumb { background: oklch(1 0 0); box-shadow: 0 1px 2px hsl(0 0% 0% / .2); }
-.menu.sp.t5 .z-track { background: oklch(0.91 0 0); }
-.menu.sp.t5 .z-slider .z-thumb:hover, .menu.sp.t5 .z-slider .z-thumb[data-dragging] { box-shadow: 0 0 0 4px color-mix(in oklch, var(--sp-ring) 25%, transparent); }
-.menu.sp.t5 .z-slider .z-thumb:focus-visible { box-shadow: var(--sp-focus); }
-:host-context(html[data-lucid-ui-dark]) .menu.sp.t5 {
-  --sp-bg: oklch(0.2221 0 0); --sp-fg: oklch(0.8514 0 0); --sp-popover: oklch(0.2393 0 0);
-  --sp-primary: oklch(0.5296 0.1506 255.1121); --sp-primary-fg: oklch(1 0 0);
-  --sp-muted: oklch(0.2686 0 0); --sp-muted-fg: oklch(0.68 0 0);
-  --sp-accent: oklch(0.2704 0.0094 248.1761); --sp-accent-fg: oklch(1 0 0);
-  --sp-border: oklch(0.3407 0 0); --sp-input: oklch(0.56 0 0); --sp-ring: oklch(0.72 0.12 255);
-  --sp-shadow-md: 0 1px 3px 0 hsl(0 0% 0% / .3), 0 6px 16px -2px hsl(0 0% 0% / .35);
-  color-scheme: dark;
-}
-:host-context(html[data-lucid-ui-dark]) .menu.sp.t5 .z-track { background: oklch(0.34 0 0); }
-:host-context(html[data-lucid-ui-dark]) .menu.sp.t5 .z-slider .z-thumb { background: var(--sp-fg); }
+:host-context(html[data-lucid-ui-dark]) .menu.sp.slate .z-slider .z-thumb { background: var(--sp-fg); }
 `;

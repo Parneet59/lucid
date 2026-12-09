@@ -112,8 +112,8 @@ function showPrompt(pos: Position, el: HTMLElement | null): void {
   const cs = getComputedStyle(anchor);
   root.innerHTML = `
     <style>
-      :host { --fg: ${cs.color || '#1f2328'}; --muted: #6b7280; --line: rgba(127,127,127,.28); --accent: #4f46e5; --accent-soft: rgba(79,70,229,.12);
-        --ui-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      :host { --fg: ${cs.color || '#1e293b'}; --muted: #6b7280; --line: rgba(127,127,127,.28); --accent: #4f46e5; --accent-soft: rgba(79,70,229,.12);
+        --ui-font: 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; }
       @media (prefers-color-scheme: dark) { :host { --muted: #a1a1aa; --accent: #818cf8; --accent-soft: rgba(129,140,248,.16); } }
       .lucid-resume { margin: 0 0 16px; }
       ${RESUME_BAR_CSS}

@@ -4,8 +4,10 @@
 import { looksReadable } from './extract';
 import { install, open } from './index';
 import { loadSettings } from '../shared/settings';
+import { ensureFonts } from './fonts';
 
 if (install()) {
+  ensureFonts(); // Inter for Lucid's own UI (Clean Slate), declared once on the page
   void loadSettings().then((s) => {
     if (s.siteRules[location.hostname]?.autoOpen && looksReadable() && document.readyState !== 'loading') {
       open().catch((err) => console.warn('[Lucid] auto-open failed', err));

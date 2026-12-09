@@ -2657,7 +2657,7 @@ try {
       return { size: getComputedStyle(root.querySelector('.lucid-body p')).fontSize, theme: root.querySelector('.lucid-scroller').dataset.theme, header: getComputedStyle(dr.querySelector('.dock')).backgroundColor,
         gear: getComputedStyle(dr.querySelector('[data-dock="settings"]')).backgroundColor, gearFg: getComputedStyle(dr.querySelector('[data-dock="settings"]')).color };
     });
-    check(parseFloat(after.size) > parseFloat(size0) && after.theme === 'dark' && after.header === 'rgb(31, 33, 37)' && after.gear === 'rgb(255, 255, 255)' && after.gearFg === 'rgb(31, 35, 40)', `size and theme change live; the header bar matches the page but its tools keep their own colours (${size0} -> ${JSON.stringify(after)})`);
+    check(parseFloat(after.size) > parseFloat(size0) && after.theme === 'dark' && after.header === 'rgb(31, 33, 37)' && after.gear === 'rgb(255, 255, 255)' && after.gearFg === 'rgb(30, 41, 59)', `size and theme change live; the header bar matches the page but its tools keep their own colours (${size0} -> ${JSON.stringify(after)})`);
     await pc.screenshot({ path: 'test-results/reader-header-night.png' });
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-theme-choice="default"]').click());
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-k="size-reset"]').click());

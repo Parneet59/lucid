@@ -4,43 +4,48 @@
   <meta charset="utf-8" />
   <title>Lucid</title>
   <style>
+    /* Clean Slate theme (tweakcn) with WCAG AA fixes: indigo #4f46e5, slate text, Inter, 8px corners. */
+    @font-face { font-family: 'Lucid Inter'; font-weight: 400; font-style: normal; font-display: swap; src: url(fonts/inter-latin-400-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Lucid Inter'; font-weight: 500; font-style: normal; font-display: swap; src: url(fonts/inter-latin-500-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Lucid Inter'; font-weight: 600; font-style: normal; font-display: swap; src: url(fonts/inter-latin-600-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Lucid Inter'; font-weight: 700; font-style: normal; font-display: swap; src: url(fonts/inter-latin-700-normal.woff2) format('woff2'); }
     :root {
-      --bg: #fff; --fg: #111827; --muted: #4b5563; --faint: #6b7280; --border: #e5e7eb; --card: #fff;
-      --accent: #3346e0; --accent-hover: #2a3bc4; --accent-fg: #fff; --accent-soft: #eef0ff; --chip: #eceefe; --chip-fg: #3346e0;
-      --ill: #e6e9fb; --ill-line: #8b97ee; --ill-page: #fff; --ill-grey: #e5e7eb; --ill-dark: #9ca3af;
+      --bg: #fff; --fg: #1e293b; --muted: #4b5563; --faint: #6b7280; --border: #d1d5db; --card: #fff;
+      --accent: #4f46e5; --accent-hover: #4338ca; --accent-fg: #fff; --accent-soft: #eef2ff; --chip: #e0e7ff; --chip-fg: #4338ca;
+      --ill: #e0e7ff; --ill-line: #818cf8; --ill-page: #fff; --ill-grey: #e5e7eb; --ill-dark: #9ca3af;
       color-scheme: light;
     }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #17181c; --fg: #f3f4f6; --muted: #c4c8d0; --faint: #9ca3af; --border: #2e3038; --card: #1f2026;
-        --accent: #8b9bff; --accent-hover: #a3b0ff; --accent-fg: #0f1020; --accent-soft: rgba(139,155,255,.12); --chip: rgba(139,155,255,.16); --chip-fg: #b4bfff;
-        --ill: rgba(139,155,255,.18); --ill-line: #8b9bff; --ill-page: #2a2c34; --ill-grey: #3a3d47; --ill-dark: #6b7280; color-scheme: dark; }
+      :root { --bg: #0f172a; --fg: #e2e8f0; --muted: #cbd5e1; --faint: #9ca3af; --border: #4b5563; --card: #1e293b;
+        --accent: #818cf8; --accent-hover: #a5b4fc; --accent-fg: #0f172a; --accent-soft: #272f4f; --chip: #312e81; --chip-fg: #c7d2fe;
+        --ill: rgba(129,140,248,.18); --ill-line: #818cf8; --ill-page: #334155; --ill-grey: #475569; --ill-dark: #64748b; color-scheme: dark; }
     }
     * { box-sizing: border-box; }
-    body { font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; width: 360px; margin: 0; padding: 18px 18px 20px;
+    body { font: 14px/1.45 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; width: 360px; margin: 0; padding: 18px 18px 20px;
       background: var(--bg); color: var(--fg); }
     [hidden] { display: none !important; }
     header { display: flex; align-items: center; gap: 10px; }
-    .logo { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 18px; background: #3346e0; }
-    header strong { font-size: 18px; font-weight: 700; flex: 1; letter-spacing: -.01em; }
-    .icon { all: unset; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); cursor: pointer; }
+    .logo { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 18px; background: #4f46e5; }
+    header strong { font-size: 18px; font-weight: 600; flex: 1; letter-spacing: -.01em; }
+    .icon { all: unset; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); cursor: pointer; }
     .icon:hover { background: var(--accent-soft); color: var(--fg); }
-    .icon:focus-visible { outline: 2px solid var(--accent); }
+    .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     .icon svg { width: 20px; height: 20px; }
-    .chip { display: inline-block; margin: 16px 0 0; padding: 4px 11px; border-radius: 999px; background: var(--chip); color: var(--chip-fg); font-size: 12px; font-weight: 600; }
-    h1 { font-size: 21px; line-height: 1.2; margin: 18px 0 14px; letter-spacing: -.015em; }
+    .chip { display: inline-block; margin: 16px 0 0; padding: 4px 10px; border-radius: 6px; background: var(--chip); color: var(--chip-fg); font-size: 12px; font-weight: 600; }
+    h1 { font-size: 20px; font-weight: 600; line-height: 1.25; margin: 18px 0 14px; letter-spacing: -.015em; }
     .lede { color: var(--muted); margin: 0 0 14px; font-size: 13px; }
     .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .card { all: unset; box-sizing: border-box; position: relative; display: block; padding: 12px 12px 14px; border-radius: 14px; border: 1.5px solid var(--border);
+    .card { all: unset; box-sizing: border-box; position: relative; display: block; padding: 12px 12px 14px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,.05);
       background: var(--card); cursor: pointer; }
     .card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
     .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .card[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+    .card[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
     .card[aria-disabled="true"] { cursor: default; opacity: .55; border-color: var(--border); background: var(--card); }
     .radio { position: absolute; top: 10px; right: 10px; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--faint); }
     .card[aria-checked="true"] .radio { border-color: var(--accent); }
     .card[aria-checked="true"] .radio::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--accent); }
     .card svg.ill { width: 72px; height: 58px; display: block; margin: 4px 0 10px; }
-    .card b { display: block; font-size: 15px; margin-bottom: 3px; }
+    .card b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 3px; }
     .card span.desc { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
     .now { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 600; color: var(--accent); }
     hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0 12px; }
@@ -51,18 +56,19 @@
     .always.off { opacity: .5; cursor: default; }
     .always.off input { cursor: default; }
     .go { all: unset; box-sizing: border-box; display: flex; width: 100%; justify-content: center; align-items: center; gap: 8px; margin-top: 16px;
-      padding: 12px 16px; border-radius: 12px; background: var(--accent); color: var(--accent-fg); font-weight: 650; font-size: 15px; cursor: pointer; }
+      padding: 11px 16px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.05); font-size: 15px; cursor: pointer; }
     .go:hover { background: var(--accent-hover); }
     .go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .go[aria-disabled="true"] { opacity: .5; cursor: default; }
     .go svg { width: 18px; height: 18px; }
-    #status { color: #dc2626; font-size: 12.5px; margin-top: 10px; }
+    #status { color: #b91c1c; font-size: 12.5px; margin-top: 10px; }
+    @media (prefers-color-scheme: dark) { #status { color: #fca5a5; } }
     #status:empty { display: none; }
-    .info { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); font-size: 12.5px; color: var(--muted); }
+    .info { margin: 14px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); font-size: 12.5px; color: var(--muted); }
     .info p { margin: 0 0 8px; }
     .info p:last-child { margin: 0; }
     .info b { color: var(--fg); }
-    kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; padding: 0 4px; background: var(--card); color: var(--fg); }
+    kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--card); color: var(--fg); }
     @media (prefers-reduced-motion: no-preference) { .card, .go { transition: border-color .15s ease, background .15s ease; } }
   </style>
 </head>
