@@ -682,4 +682,43 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
   color-scheme: dark;
 }
 :host-context(html[data-lucid-ui-dark]) .lucid-slate .lucid-ap-icon, :host-context(html[data-lucid-ui-dark]) .lucid-slate .lucid-ap-fly-icon { color: var(--t2-fg); }
+
+/* ---------- Customize colours: one row per colour, suggestions + picker in a popover ---------- */
+.lucid-ap-cust .lucid-ap-colors { display: grid; gap: 8px; padding: 0; }
+.lucid-crow { display: grid; grid-template-columns: 32px 1fr 104px 36px; align-items: center; gap: 8px; }
+.lucid-crow > label { font: 500 14px/1.3 var(--ui-font); color: var(--ui-fg); }
+.lucid-cchip { width: 32px; height: 32px; box-sizing: border-box; border-radius: 6px; cursor: pointer;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent), 0 1px 2px rgba(0,0,0,.05); }
+.lucid-panel .lucid-ap-cust .lucid-crow input.lucid-hex, .lucid-ap-cust .lucid-crow input.lucid-hex {
+  width: 104px; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 6px; border: 1px solid var(--ui-outline, #7f8793);
+  background: var(--ui-surface); color: var(--ui-fg); font: 500 13px/1 ui-monospace, Menlo, Consolas, monospace; text-transform: lowercase; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.lucid-ap-cust .lucid-crow input.lucid-hex.bad { border-color: var(--err); }
+.lucid-panel .lucid-ap-cust button.lucid-ctrig, .lucid-ap-cust button.lucid-ctrig {
+  all: unset; box-sizing: border-box; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; border-radius: 6px;
+  border: 1px solid var(--ui-outline, #7f8793); background: var(--ui-surface); color: var(--ui-fg); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.lucid-ap-cust button.lucid-ctrig svg { width: 18px; height: 18px; }
+.lucid-panel .lucid-ap-cust button.lucid-ctrig:hover, .lucid-ap-cust .lucid-crow.open button.lucid-ctrig { background: var(--ui-hover); }
+.lucid-ap-cust .lucid-crow.open button.lucid-ctrig { border-color: var(--accent); color: var(--accent); }
+.lucid-ap-cust button.lucid-ctrig:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; box-shadow: none !important; }
+.lucid-cpop { margin: 0 0 4px; padding: 12px; border-radius: 8px; border: 1px solid var(--ui-border); background: var(--ui-surface); box-shadow: var(--ui-shadow);
+  display: grid; gap: 10px; animation: lucid-pop .12s ease; }
+.lucid-cpop-title { font: 500 12.5px/1 var(--ui-font); color: var(--ui-muted); }
+.lucid-cpop .lucid-cs-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.lucid-panel .lucid-ap-cust .lucid-cpop button.lucid-cs, .lucid-ap-cust .lucid-cpop button.lucid-cs { width: 100%; height: auto; aspect-ratio: 1; padding: 0; border-radius: 6px;
+  border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent); outline: none; }
+.lucid-ap-cust .lucid-cpop button.lucid-cs:hover { transform: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent), 0 0 0 2px var(--ui-surface), 0 0 0 4px var(--ui-border); }
+.lucid-ap-cust .lucid-cpop button.lucid-cs.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent), 0 0 0 2px var(--ui-surface), 0 0 0 4px var(--accent) !important; }
+.lucid-ap-cust .lucid-cpop button.lucid-cs { display: grid; place-items: center; }
+.lucid-ap-cust .lucid-cpop button.lucid-cs svg { width: 16px; height: 16px; }
+.lucid-ap-cust .lucid-cpop button.lucid-cs:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 3px; }
+.lucid-cpop-pick { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--ui-border);
+  font: 500 13px/1 var(--ui-font); color: var(--ui-fg); cursor: pointer; }
+.lucid-cpop-pick input[type=color] { width: 100%; height: 32px; box-sizing: border-box; padding: 2px; border: 1px solid var(--ui-outline, #7f8793); border-radius: 6px; background: var(--ui-surface); cursor: pointer; }
+.lucid-cpop-pick input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.lucid-cpop-pick input[type=color]::-webkit-color-swatch { border: 0; border-radius: 4px; }
+.lucid-cpop-pick input[type=color]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lucid-ap-cust .lucid-ap-verdict { margin-top: 2px; }
+.lucid-ap-cust > .lucid-ap-sub { margin: 10px 0; }
+.lucid-ap-cust .lucid-ap-save { margin-top: 12px; }
+:host-context(html[data-lucid-ui-dark]) .lucid-slate .lucid-ap-cust { --ui-outline: #77818f; }
 `;

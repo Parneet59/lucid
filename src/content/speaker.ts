@@ -26,11 +26,15 @@ export async function createSpeaker(lang: string, override?: Partial<VoiceSettin
   return browserSpeaker(settings, lang);
 }
 
+// Rough speaking pace at speed 1 (about 165 words a minute), for voices that don't report words.
+const CHARS_PER_SEC = 14.5;
+
 async function browserSpeaker(settings: VoiceSettings, lang: string): Promise<Speaker> {
   const voices = await getBrowserVoices();
   const wanted = parseVoice(settings.voice);
   const voice = (wanted.kind === 'browser' && voices.find((x) => x.voiceURI === wanted.id)) || bestVoice(voices, lang);
   let stopped = false;
+  let boundaries = false; // this voice reports words itself
   const sp: Speaker = {
     label: voice ? shortName(voice.name) : 'Browser voice',
     rate: settings.rate,
@@ -44,15 +48,29 @@ async function browserSpeaker(settings: VoiceSettings, lang: string): Promise<Sp
         await new Promise<void>((resolve, reject) => {
           const u = new SpeechSynthesisUtterance(piece);
           // The voice says which word it's on (most voices do; some never fire this).
+          // Many voices (Chrome's online Google voices among them) never fire word
+          // boundaries. Until one does, follow the words with a clock estimated from
+          // the text's length and the speed; a real boundary takes over for good.
+          let timer = 0;
+          const stopClock = () => { if (timer) clearInterval(timer); timer = 0; };
+          u.onstart = () => {
+            if (!onWord || boundaries) return;
+            const clock = wordClock(piece, (start, len) => onWord(base + start, len));
+            const t0 = performance.now();
+            const ms = (piece.length / (CHARS_PER_SEC * sp.rate)) * 1000;
+            clock(0);
+            timer = window.setInterval(() => { if (boundaries || stopped) return stopClock(); clock((performance.now() - t0) / ms); }, 60);
+          };
           u.onboundary = (ev) => {
             if (ev.name !== 'word' || !onWord) return;
+            boundaries = true; stopClock();
             const len = ev.charLength || (piece.slice(ev.charIndex).match(/^\S+/)?.[0].length ?? 0);
             if (len) onWord(base + ev.charIndex, len);
           };
           if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = lang;
           u.rate = sp.rate;
-          u.onend = () => resolve();
-          u.onerror = (ev) => (ev.error === 'canceled' || ev.error === 'interrupted' ? resolve() : reject(new SpeakError(`Couldn't read aloud (${ev.error}).`)));
+          u.onend = () => { stopClock(); resolve(); };
+          u.onerror = (ev) => (stopClock(), ev.error === 'canceled' || ev.error === 'interrupted' ? resolve() : reject(new SpeakError(`Couldn't read aloud (${ev.error}).`)));
           speechSynthesis.speak(u);
         });
       }

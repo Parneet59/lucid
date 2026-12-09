@@ -229,15 +229,23 @@ try {
   });
   check(custFly.open && custFly.beside && custFly.title === 'Customize colours' && custFly.themesStay >= 9 && custFly.panelTitle === 'Appearance',
     `Customize colours opens beside the panel; the themes stay in view (${JSON.stringify(custFly)})`);
-  // Ready colours first: one click applies; Pick shows the exact colour fields.
-  const sw0 = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); return { fg: f.querySelectorAll('[data-k^="sw-fg-"]').length, bg: f.querySelectorAll('[data-k^="sw-bg-"]').length, picks: [...f.querySelectorAll('.lucid-cs-pick')].map((p) => p.getAttribute('aria-checked')).join() }; });
+  // One row per colour (swatch, name, code, button). The button opens suggested colours with a picker below.
+  const rows0 = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); return { rows: [...f.querySelectorAll('.lucid-crow label')].map((l) => l.textContent), hex: f.querySelectorAll('.lucid-crow input.lucid-hex').length, pops: f.querySelectorAll('.lucid-cpop').length, sw: f.querySelectorAll('.lucid-cs').length }; });
+  await apClick('[data-k="cpop-bg"]');
+  await page.waitForTimeout(150);
+  const pop = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); const t = f.querySelector('[data-k="cpop-bg"]'); return { expanded: t.getAttribute('aria-expanded'), sw: f.querySelectorAll('.lucid-cpop [data-k^="sw-bg-"]').length, picker: !!f.querySelector('.lucid-cpop input[type=color]'), pickerLast: f.querySelector('.lucid-cpop').lastElementChild.querySelector('input[type=color]') !== null }; });
   await apClick('[data-k="sw-bg-#dbeafe"]');
   await page.waitForTimeout(200);
-  const sw1 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const f = r.querySelector('.lucid-ap-fly'); return { bg: getComputedStyle(r.querySelector('.lucid-scroller')).backgroundColor, on: f.querySelector('[data-k="sw-bg-#dbeafe"]').getAttribute('aria-checked'), exactBg: !!f.querySelector('[data-k="hex-bg"]'), verdict: f.querySelector('.lucid-ap-verdict')?.textContent }; });
-  await apClick('[data-k="pick-open-bg"]');
-  const sw2 = await ap(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly [data-k="hex-bg"]'));
-  check(sw0.fg === 8 && sw0.bg === 8 && sw1.bg === 'rgb(219, 234, 254)' && sw1.on === 'true' && !sw1.exactBg && /Good contrast/.test(sw1.verdict) && sw2,
-    `Text and Background offer 8 ready colours each; one click applies, Pick opens the exact fields (${JSON.stringify({ sw0, sw1, sw2 })})`);
+  const sw1 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const f = r.querySelector('.lucid-ap-fly'); return { bg: getComputedStyle(r.querySelector('.lucid-scroller')).backgroundColor, hex: f.querySelector('[data-k="hex-bg"]').value, closed: !f.querySelector('.lucid-cpop'), focus: r.activeElement?.dataset.k, verdict: f.querySelector('.lucid-ap-verdict')?.textContent }; });
+  await apClick('[data-k="cpop-bg"]');
+  await page.waitForTimeout(100);
+  const sw2 = await ap(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly [data-k="sw-bg-#dbeafe"]')?.getAttribute('aria-checked'));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  const sw3 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; return { pop: !!r.querySelector('.lucid-cpop'), fly: !r.querySelector('.lucid-ap-fly').hidden }; });
+  check(rows0.rows.join() === 'Background,Text,Accent' && rows0.hex === 3 && rows0.pops === 0 && rows0.sw === 0 && pop.expanded === 'true' && pop.sw === 8 && pop.picker && pop.pickerLast
+    && sw1.bg === 'rgb(219, 234, 254)' && sw1.hex === '#dbeafe' && sw1.closed && sw1.focus === 'cpop-bg' && /Good contrast/.test(sw1.verdict) && sw2 === 'true' && !sw3.pop && sw3.fly,
+    `Customize colours: a row per colour; its button opens 8 suggestions with a picker below; a pick applies and closes; Esc closes only the suggestions (${JSON.stringify({ rows0, pop, sw1, sw2, sw3 })})`);
   const setHex = (key, val) => ap(([key, val]) => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-ap-fly [data-k="hex-${key}"]`); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true })); }, [key, val]);
   const verdict = () => ap(() => { const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-verdict .lucid-msg'); return { tone: m?.dataset.tone, text: m?.textContent ?? '' }; });
   await setHex('fg', '#e8e8e8');

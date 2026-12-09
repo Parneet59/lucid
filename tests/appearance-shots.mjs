@@ -72,7 +72,21 @@ await shot('appearance');
 await ap('[data-k="font"]'); await wait(250); await shot('appearance-font');
 await ap('[data-k="font"]'); await wait(200);
 await ap('[data-k="colors"]'); await wait(300); await shot('appearance-customize');
-await ap('[data-k="pick-open-bg"]'); await wait(200); await shot('appearance-customize-pick');
+await ap('[data-k="cpop-bg"]'); await wait(250); await shot('appearance-customize-pop');
+await ap('[data-k="sw-bg-#fef3c7"]'); await wait(250); await shot('appearance-customize-picked');
+note(`after picking a suggestion: popover open=${await page.evaluate(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-cpop'))}, focus=${await apFocus()}`);
+// Keyboard: open Accent's suggestions with Enter, move with arrows, Esc closes just the popover
+await page.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-k="cpop-accent"]').focus());
+await page.keyboard.press('Enter'); await wait(200); note(`Enter on accent button: focus=${await apFocus()}`);
+await page.keyboard.press('ArrowRight'); await wait(80); note(`ArrowRight: focus=${await apFocus()}`);
+await shot('appearance-customize-keyboard');
+await page.keyboard.press('Escape'); await wait(200);
+note(`Esc: popover open=${await page.evaluate(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-cpop'))}, customize still open=${await page.evaluate(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly').hidden || !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-cust'))}, focus=${await apFocus()}`);
+await page.evaluate(() => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-k="hex-fg"]'); i.focus(); i.select(); });
+await page.keyboard.type('#12'); await wait(100); await shot('appearance-customize-bad-hex');
+await page.keyboard.type('3456'); await wait(200);
+note(`typed #123456: fg=${await page.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-k="hex-fg"]').value)}`);
+await shot('appearance-customize-draft');
 // Keyboard: focus walk
 await page.keyboard.press('Escape'); await wait(200);
 for (let i = 0; i < 8; i++) { await page.keyboard.press('Tab'); await wait(50); note(`Tab ${i + 1}: ${await apFocus()}`); }
@@ -93,6 +107,7 @@ if (await page.evaluate(() => !document.getElementById('lucid-dock-host').shadow
 }
 await shot('appearance-narrow');
 await ap('[data-k="colors"]'); await wait(300); await shot('appearance-narrow-customize');
+await ap('[data-k="cpop-fg"]'); await wait(300); await page.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-cpop').scrollIntoView({ block: 'center' })); await wait(150); await shot('appearance-narrow-customize-pop');
 note(`console errors: ${errors.length ? errors.join(' | ') : 'none'}`);
 writeFileSync(path.join(out, 'walk.txt'), log.join('\n') + '\n');
 await ctx.close();

@@ -47,7 +47,7 @@ export function buildControls(
   let view: View = 'main';
   let fly: Fly | null = null;
   let onHide: (() => void) | undefined;
-  const pickOpen: Record<string, boolean> = {}; // Customize colours: exact picker shown for bg/fg
+  let colorPop: 'bg' | 'fg' | 'accent' | null = null; // Customize colours: the colour whose suggestions are open
   let colorsInline = false; // no room beside the panel: Customize colours opens inside it
   let draftFrom = 'default'; // the theme a customisation started from (Discard goes back to it)
 
@@ -292,42 +292,67 @@ export function buildControls(
       if (rebuild) pending = window.setTimeout(() => refresh(), 0);
     };
 
-    const field = (key: keyof ThemeColors, label: string) => {
+    // One compact row per colour: swatch, name, colour code, and a button that opens
+    // suggested colours with an exact colour picker underneath.
+    const SUGGESTED: Record<keyof ThemeColors, [string, string][]> = {
+      bg: [['#ffffff', 'White'], ['#f5f5f4', 'Off-white'], ['#fef3c7', 'Soft yellow'], ['#fee2e2', 'Soft pink'], ['#dcfce7', 'Soft green'], ['#dbeafe', 'Soft blue'], ['#ede9fe', 'Soft lavender'], ['#111827', 'Night']],
+      fg: [['#111111', 'Black'], ['#1f2937', 'Charcoal'], ['#374151', 'Dark grey'], ['#1e3a8a', 'Navy'], ['#14532d', 'Dark green'], ['#7c2d12', 'Brown'], ['#4c1d95', 'Purple'], ['#e5e7eb', 'Light grey']],
+      accent: [['#4f46e5', 'Indigo'], ['#2563eb', 'Blue'], ['#0f766e', 'Teal'], ['#15803d', 'Green'], ['#c2410c', 'Orange'], ['#b91c1c', 'Red'], ['#be185d', 'Pink'], ['#7c3aed', 'Violet']],
+    };
+    const closePop = (focusKey?: keyof ThemeColors) => {
+      colorPop = null;
+      refresh();
+      if (focusKey) (panel.querySelector<HTMLElement>(`[data-k="cpop-${focusKey}"]`) ?? flyout.querySelector<HTMLElement>(`[data-k="cpop-${focusKey}"]`))?.focus({ preventScroll: true });
+    };
+    const colorRow = (key: keyof ThemeColors, label: string): Node[] => {
       const id = `lucid-c-${key}`;
-      const picker = h('input', { type: 'color', id, value: colors[key], 'data-k': `pick-${key}`, 'aria-label': `${label} colour` }) as HTMLInputElement;
-      const hex = h('input', { type: 'text', class: 'lucid-hex', value: colors[key], 'data-k': `hex-${key}`, 'aria-label': `${label} colour code`, maxlength: 7, spellcheck: false }) as HTMLInputElement;
-      picker.addEventListener('input', () => { hex.value = picker.value; change(key, picker.value, false); });
-      picker.addEventListener('change', () => change(key, picker.value, true));
+      const open = colorPop === key;
+      const chip = h('span', { class: 'lucid-cchip', 'aria-hidden': 'true', onclick: () => { colorPop = open ? null : key; refresh(); } });
+      chip.style.background = colors[key];
+      const hex = h('input', { type: 'text', id, class: 'lucid-hex', value: colors[key], 'data-k': `hex-${key}`, maxlength: 7, spellcheck: false, autocomplete: 'off' }) as HTMLInputElement;
       hex.addEventListener('input', () => {
         const v = hex.value.trim().replace(/^([^#])/, '#$1');
         hex.classList.toggle('bad', !isHex(v));
-        if (isHex(v)) { picker.value = v.toLowerCase(); change(key, v, false); }
+        hex.setAttribute('aria-invalid', String(!isHex(v)));
+        if (isHex(v)) { chip.style.background = v; change(key, v, false); }
       });
-      hex.addEventListener('blur', () => { hex.value = colors[key]; hex.classList.remove('bad'); });
-      return h('div', { class: 'lucid-ap-color' }, h('label', { for: id }, label), picker, hex);
-    };
-
-    // Text and Background: a row of ready colours, then Pick for an exact one.
-    const SWATCHES: Record<'bg' | 'fg', [string, string][]> = {
-      fg: [['#111111', 'Black'], ['#1f2937', 'Charcoal'], ['#7f1d1d', 'Dark red'], ['#14532d', 'Dark green'], ['#4c1d95', 'Purple'], ['#7c2d12', 'Brown'], ['#1e3a8a', 'Navy'], ['#e5e7eb', 'Light grey']],
-      bg: [['#ffffff', 'White'], ['#f5f5f4', 'Off-white'], ['#fee2e2', 'Soft pink'], ['#dcfce7', 'Soft green'], ['#ede9fe', 'Soft lavender'], ['#ffedd5', 'Soft peach'], ['#dbeafe', 'Soft blue'], ['#111827', 'Night']],
-    };
-    const swatchField = (key: 'bg' | 'fg', label: string) => {
-      const listed = SWATCHES[key].some(([c]) => c === colors[key]);
-      const picking = pickOpen[key] || !listed;
-      const sw = SWATCHES[key].map(([c, name]) => {
-        const on = !picking && c === colors[key];
-        const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), class: `lucid-cs${on ? ' on' : ''}`, 'data-k': `sw-${key}-${c}`, title: name, 'aria-label': name,
-          onclick: () => { pickOpen[key] = false; change(key, c, true); } });
+      hex.addEventListener('blur', () => { hex.value = colors[key]; hex.classList.remove('bad'); hex.removeAttribute('aria-invalid'); });
+      const trigger = h('button', { type: 'button', class: 'lucid-ctrig', 'data-k': `cpop-${key}`, 'aria-expanded': String(open), 'aria-controls': `lucid-cpop-${key}`,
+        'aria-label': `${label}: suggested colours and picker`, title: 'Suggested colours and picker', onclick: () => { colorPop = open ? null : key; refresh(); if (!open) (panel.querySelector<HTMLElement>(`#lucid-cpop-${key} [aria-checked="true"], #lucid-cpop-${key} button`) ?? flyout.querySelector<HTMLElement>(`#lucid-cpop-${key} [aria-checked="true"], #lucid-cpop-${key} button`))?.focus({ preventScroll: true }); } });
+      trigger.innerHTML = ICONS.palette;
+      const row = h('div', { class: `lucid-crow${open ? ' open' : ''}` }, chip, h('label', { for: id }, label), hex, trigger);
+      if (!open) return [row];
+      const sw: HTMLElement[] = SUGGESTED[key].map(([c, name]) => {
+        const on = c === colors[key];
+        const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1', class: `lucid-cs${on ? ' on' : ''}`, 'data-k': `sw-${key}-${c}`, title: name, 'aria-label': name,
+          onclick: () => { change(key, c, false); closePop(key); } });
         b.style.background = c;
+        if (on) {
+          // A tick marks the chosen colour (dark on light colours, white on dark ones), so it differs from the focus ring.
+          const n = parseInt(c.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+          b.innerHTML = ICONS.check;
+          b.style.color = lum > 0.6 ? '#111827' : '#ffffff';
+        }
         return b;
       });
-      const pick = h('button', { type: 'button', role: 'radio', 'aria-checked': String(picking), class: `lucid-cs lucid-cs-pick${picking ? ' on' : ''}`, 'data-k': `pick-open-${key}`, 'aria-label': `Pick an exact ${label.toLowerCase()} colour`,
-        onclick: () => { if (!listed) return; pickOpen[key] = !pickOpen[key]; refresh(); } }, 'Pick');
-      return h('div', { class: 'lucid-ap-cfield' },
-        h('div', { class: 'lucid-ap-clabel', id: `lucid-cl-${key}` }, label),
-        h('div', { class: 'lucid-cs-row', role: 'radiogroup', 'aria-labelledby': `lucid-cl-${key}` }, ...sw, pick),
-        ...(picking ? [field(key, 'Exact colour')] : []));
+      if (!sw.some((b) => b.getAttribute('aria-checked') === 'true')) sw[0].setAttribute('tabindex', '0');
+      const group = h('div', { class: 'lucid-cs-row', role: 'radiogroup', 'aria-label': `Suggested ${label.toLowerCase()} colours` }, ...sw);
+      group.addEventListener('keydown', (e) => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault(); e.stopPropagation();
+        const i = sw.indexOf((group.getRootNode() as ShadowRoot).activeElement as HTMLElement);
+        sw[(i + step + sw.length) % sw.length].focus();
+      });
+      const picker = h('input', { type: 'color', id: `${id}-pick`, value: colors[key], 'data-k': `pick-${key}` }) as HTMLInputElement;
+      picker.addEventListener('input', () => { hex.value = picker.value; chip.style.background = picker.value; change(key, picker.value, false); });
+      picker.addEventListener('change', () => change(key, picker.value, true));
+      const pop = h('div', { class: 'lucid-cpop', id: `lucid-cpop-${key}`, role: 'group', 'aria-label': `${label} colour` },
+        h('div', { class: 'lucid-cpop-title' }, 'Suggested'),
+        group,
+        h('label', { class: 'lucid-cpop-pick', for: `${id}-pick` }, h('span', {}, 'Any colour'), picker));
+      pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePop(key); } });
+      return [row, pop];
     };
 
     const nameInput = h('input', { type: 'text', class: 'lucid-input lucid-theme-name', 'data-k': 'theme-name', 'aria-label': 'Theme name', maxlength: 40, value: mine?.name ?? '', placeholder: 'Name this theme' }) as HTMLInputElement;
@@ -374,8 +399,8 @@ export function buildControls(
     }
 
     return [
-      h('div', { class: 'lucid-ap-colors' }, swatchField('fg', 'Text'), swatchField('bg', 'Background'), field('accent', 'Accent')),
-      h('p', { class: 'lucid-ap-sub' }, 'Secondary text, links and borders follow from these.'),
+      h('div', { class: 'lucid-ap-colors' }, ...colorRow('bg', 'Background'), ...colorRow('fg', 'Text'), ...colorRow('accent', 'Accent')),
+      h('p', { class: 'lucid-ap-sub' }, 'Links, borders and secondary text follow from these.'),
       verdictBox,
       ...footer,
     ];
@@ -389,6 +414,7 @@ export function buildControls(
     setOnHide: (fn: () => void) => { onHide = () => { view = 'main'; fn(); }; },
     // Esc: from a list back to the main view (true), or nothing to step back from (false).
     back: () => {
+      if (colorPop && !panel.hidden) { const k = colorPop; colorPop = null; refresh(); (panel.querySelector<HTMLElement>(`[data-k="cpop-${k}"]`) ?? flyout.querySelector<HTMLElement>(`[data-k="cpop-${k}"]`))?.focus({ preventScroll: true }); return true; }
       if (fly && !panel.hidden) { closeFly(); return true; }
       if (panel.hidden || view === 'main') { view = 'main'; closeFly(false); return false; }
       go('main'); return true;
