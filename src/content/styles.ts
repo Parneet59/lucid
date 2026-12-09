@@ -645,4 +645,42 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
   color-scheme: dark;
 }
 :host-context(html[data-lucid-ui-dark]) .lucid-t3 .lucid-ap-icon, :host-context(html[data-lucid-ui-dark]) .lucid-t3 .lucid-ap-fly-icon { color: var(--t2-fg); }
+
+/* ---------- Theme trial 4 (white / near-black, indigo, Inter) on the trial-2 component styles ----------
+   Contrast fixes (WCAG AA): input outlines >= 3:1, indigo text on pale indigo >= 4.5:1,
+   lighter indigo for text and links in dark, solid 2px focus ring. Dark only behind html[data-lucid-ui-dark]. */
+.lucid-t2.lucid-t4 {
+  --t2-bg: oklch(0.9851 0 0); --t2-fg: oklch(0.1408 0.0044 285.8229); --t2-popover: oklch(1 0 0);
+  --t2-primary: oklch(0.5651 0.1720 273.8740); --t2-primary-fg: oklch(1 0 0);
+  --t2-secondary: oklch(0.9674 0.0013 286.3752); --t2-secondary-fg: oklch(0.2103 0.0059 285.8852);
+  --t2-muted: oklch(0.9674 0.0013 286.3752); --t2-muted-fg: oklch(0.5517 0.0138 285.9385);
+  --t2-accent: oklch(0.9574 0.0175 279.0597); --t2-accent-fg: oklch(0.52 0.18 274);
+  --t2-border: oklch(0.9197 0.0040 286.3202); --t2-input: oklch(0.64 0.0138 285.9); --t2-ring: oklch(0.5651 0.1720 273.8740);
+  --t2-text-primary: oklch(0.5651 0.1720 273.8740);
+  --t2-radius-md: 6px; --t2-radius-sm: 4px;
+  --t2-shadow-xs: 0 1px 2px hsl(0 0% 0% / .05);
+  --t2-shadow-md: 0 4px 16px -3px hsl(0 0% 0% / .10), 0 1px 3px hsl(0 0% 0% / .06);
+  --t2-focus: 0 0 0 2px var(--t2-popover), 0 0 0 4px var(--t2-ring);
+  --ui-font: 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+.lucid-panel.lucid-t2.lucid-t4, .lucid-ap-fly.lucid-t2.lucid-t4 { border-radius: 8px; }
+.lucid-t4 .lucid-ap-head { background: var(--t2-popover); }
+.lucid-t4 .lucid-cs { border-color: color-mix(in oklch, var(--t2-fg) 20%, transparent); }
+.lucid-t4 input[type=text], .lucid-t4 .lucid-input, .lucid-t4 .lucid-ap-color input[type=color] { border-color: var(--t2-input); }
+.lucid-t4 .lucid-link, .lucid-panel.lucid-t4 .lucid-ap-cust button.lucid-link { color: var(--t2-text-primary); }
+.lucid-panel.lucid-t2.lucid-t4 button.lucid-theme-sw:focus-visible .lucid-sw-dot { box-shadow: 0 0 0 2px var(--t2-popover), 0 0 0 4px var(--t2-ring); }
+.lucid-ap-fly.lucid-t2.lucid-t4 button.lucid-ap-choice:focus-visible { outline: 2px solid var(--t2-ring) !important; outline-offset: -2px; }
+:host-context(html[data-lucid-ui-dark]) .lucid-t2.lucid-t4 {
+  --t2-bg: oklch(0.1645 0.0086 274.3354); --t2-fg: oklch(0.9851 0 0); --t2-popover: oklch(0.1919 0.0126 270.6840);
+  --t2-primary: oklch(0.5651 0.1720 273.8740); --t2-primary-fg: oklch(1 0 0);
+  --t2-secondary: oklch(0.2393 0.0142 266.9746); --t2-secondary-fg: oklch(0.9851 0 0);
+  --t2-muted: oklch(0.2393 0.0142 266.9746); --t2-muted-fg: oklch(0.7118 0.0129 286.0665);
+  --t2-accent: oklch(0.2744 0.0717 275.1525); --t2-accent-fg: oklch(0.9851 0 0);
+  --t2-border: oklch(0.2393 0.0142 266.9746); --t2-input: oklch(0.52 0.0138 285.9); --t2-ring: oklch(0.72 0.13 274);
+  --t2-text-primary: oklch(0.72 0.13 274);
+  --t2-shadow-md: 0 6px 12px -4px hsl(0 0% 0% / .4), 0 2px 4px -5px hsl(0 0% 0% / .4);
+  color-scheme: dark;
+}
+:host-context(html[data-lucid-ui-dark]) .lucid-t4 .lucid-ap-icon, :host-context(html[data-lucid-ui-dark]) .lucid-t4 .lucid-ap-fly-icon { color: var(--t2-fg); }
 `;

@@ -11,7 +11,7 @@ import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
 import { COMFY_LINE, DEFAULT_DOCK, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
-import { radioGroup, slider, switchRow, SOFT_POP_CSS, THEME3_GUIDE_CSS, ZAG_CSS, type Control } from './zag';
+import { radioGroup, slider, switchRow, SOFT_POP_CSS, THEME3_GUIDE_CSS, THEME4_GUIDE_CSS, ZAG_CSS, type Control } from './zag';
 import { ensureFonts } from './fonts';
 
 // The floating dock: a dot you can put anywhere in the window. It stays fully
@@ -368,7 +368,7 @@ async function build(asRail: boolean): Promise<void> {
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
   root = host.attachShadow({ mode: 'open' });
   watchMotion(host);
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + SOFT_POP_CSS + THEME3_GUIDE_CSS + MOTION_CSS }));
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + SOFT_POP_CSS + THEME3_GUIDE_CSS + THEME4_GUIDE_CSS + MOTION_CSS }));
 
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
   dot.innerHTML = '<span>L</span>';
@@ -697,7 +697,7 @@ function closeMenu(): void {
   destroyGuideControls();
   guideTrigger()?.setAttribute('aria-expanded', 'false');
   menu.hidden = true;
-  menu.classList.remove('guide', 'sp', 't3');
+  menu.classList.remove('guide', 'sp', 't3', 't4');
   menu.removeAttribute('role');
   menu.removeAttribute('aria-label');
   menu.removeAttribute('aria-labelledby');
@@ -816,7 +816,7 @@ function renderRulerMini(): void {
   const icon = h('span', { class: 'g-icon', 'aria-hidden': 'true' });
   icon.innerHTML = ICONS.lineGuide;
   menu.classList.toggle('guide', rail);
-  menu.classList.add('sp', 't3'); // shadcn look: Soft Pop tokens, re-mapped to theme trial 3
+  menu.classList.add('sp', 't4'); // shadcn look: Soft Pop tokens, re-mapped to theme trial 4 (t3 kept for comparison)
   ensureFonts();
   menu.setAttribute('role', 'dialog');
   menu.removeAttribute('aria-label');

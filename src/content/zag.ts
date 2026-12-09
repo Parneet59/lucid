@@ -250,3 +250,44 @@ export const THEME3_GUIDE_CSS = `
 }
 :host-context(html[data-lucid-ui-dark]) .menu.sp.t3 .z-slider .z-thumb { background: var(--sp-fg); }
 `;
+
+// Theme trial 4 (user's tweakcn CSS: white / near-black, indigo, Inter, 0.5rem radius),
+// with contrast fixes: input and off-switch outlines at least 3:1, indigo text on the
+// pale indigo hover at least 4.5:1, a lighter indigo for text in dark, the selected
+// Line/Focus option filled indigo, and a solid 2px focus ring.
+export const THEME4_GUIDE_CSS = `
+.menu.sp.t4 {
+  --sp-bg: oklch(0.9851 0 0); --sp-fg: oklch(0.1408 0.0044 285.8229); --sp-popover: oklch(1 0 0);
+  --sp-primary: oklch(0.5651 0.1720 273.8740); --sp-primary-fg: oklch(1 0 0);
+  --sp-muted: oklch(0.9674 0.0013 286.3752); --sp-muted-fg: oklch(0.5517 0.0138 285.9385);
+  --sp-accent: oklch(0.9574 0.0175 279.0597); --sp-accent-fg: oklch(0.52 0.18 274);
+  --sp-border: oklch(0.9197 0.0040 286.3202); --sp-input: oklch(0.64 0.0138 285.9); --sp-ring: oklch(0.5651 0.1720 273.8740);
+  --sp-radius-md: 6px; --sp-radius-sm: 4px;
+  --sp-shadow-xs: 0 1px 2px hsl(0 0% 0% / .05);
+  --sp-shadow-sm: 0 1px 3px hsl(0 0% 0% / .12);
+  --sp-shadow-md: 0 4px 16px -3px hsl(0 0% 0% / .10), 0 1px 3px hsl(0 0% 0% / .06);
+  --sp-focus: 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring);
+  border-radius: 8px; font-family: 'Lucid Inter', ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.01em;
+}
+.menu.sp.t4.mini { background: var(--sp-popover); color: var(--sp-fg); }
+.menu.sp.t4 .seg label:hover { background: var(--sp-accent); color: var(--sp-accent-fg); }
+.menu.sp.t4 .seg label.on, .menu.sp.t4 .seg label.on:hover { background: var(--sp-primary); color: var(--sp-primary-fg); border-color: var(--sp-primary); }
+.menu.sp.t4 .swatches .sw { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent); }
+.menu.sp.t4 .swatches .sw.on { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
+.menu.sp.t4 .swatches label.sw[data-focus-visible] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 20%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring); }
+.menu.sp.t4 .z-switch .z-thumb { background: oklch(1 0 0); box-shadow: 0 1px 2px hsl(0 0% 0% / .2); }
+.menu.sp.t4 .z-track { background: oklch(0.90 0.004 286); }
+.menu.sp.t4 .z-slider .z-thumb:hover, .menu.sp.t4 .z-slider .z-thumb[data-dragging] { box-shadow: 0 0 0 4px color-mix(in oklch, var(--sp-ring) 25%, transparent); }
+.menu.sp.t4 .z-slider .z-thumb:focus-visible { box-shadow: var(--sp-focus); }
+:host-context(html[data-lucid-ui-dark]) .menu.sp.t4 {
+  --sp-bg: oklch(0.1645 0.0086 274.3354); --sp-fg: oklch(0.9851 0 0); --sp-popover: oklch(0.1919 0.0126 270.6840);
+  --sp-primary: oklch(0.5651 0.1720 273.8740); --sp-primary-fg: oklch(1 0 0);
+  --sp-muted: oklch(0.2393 0.0142 266.9746); --sp-muted-fg: oklch(0.7118 0.0129 286.0665);
+  --sp-accent: oklch(0.2744 0.0717 275.1525); --sp-accent-fg: oklch(0.9851 0 0);
+  --sp-border: oklch(0.2393 0.0142 266.9746); --sp-input: oklch(0.52 0.0138 285.9); --sp-ring: oklch(0.72 0.13 274);
+  --sp-shadow-md: 0 6px 12px -4px hsl(0 0% 0% / .4), 0 2px 4px -5px hsl(0 0% 0% / .4);
+  color-scheme: dark;
+}
+:host-context(html[data-lucid-ui-dark]) .menu.sp.t4 .z-track { background: oklch(0.32 0.014 267); }
+:host-context(html[data-lucid-ui-dark]) .menu.sp.t4 .z-slider .z-thumb { background: var(--sp-fg); }
+`;
