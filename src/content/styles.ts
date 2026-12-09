@@ -687,7 +687,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-ap-cust .lucid-ap-colors { display: grid; gap: 8px; padding: 0; }
 .lucid-crow { display: grid; grid-template-columns: 32px 1fr 104px 36px; align-items: center; gap: 8px; }
 .lucid-crow > label { font: 500 14px/1.3 var(--ui-font); color: var(--ui-fg); }
-.lucid-cchip { width: 32px; height: 32px; box-sizing: border-box; border-radius: 6px; cursor: pointer;
+.lucid-cchip { width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; cursor: pointer;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent), 0 1px 2px rgba(0,0,0,.05); }
 .lucid-panel .lucid-ap-cust .lucid-crow input.lucid-hex, .lucid-ap-cust .lucid-crow input.lucid-hex {
   width: 104px; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 6px; border: 1px solid var(--ui-outline, #7f8793);
@@ -704,7 +704,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
   display: grid; gap: 10px; animation: lucid-pop .12s ease; }
 .lucid-cpop-title { font: 500 12.5px/1 var(--ui-font); color: var(--ui-muted); }
 .lucid-cpop .lucid-cs-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-.lucid-panel .lucid-ap-cust .lucid-cpop button.lucid-cs, .lucid-ap-cust .lucid-cpop button.lucid-cs { width: 100%; height: auto; aspect-ratio: 1; padding: 0; border-radius: 6px;
+.lucid-panel .lucid-ap-cust .lucid-cpop button.lucid-cs, .lucid-ap-cust .lucid-cpop button.lucid-cs { width: 100%; height: auto; aspect-ratio: 1; padding: 0; border-radius: 50% !important;
   border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent); outline: none; }
 .lucid-ap-cust .lucid-cpop button.lucid-cs:hover { transform: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent), 0 0 0 2px var(--ui-surface), 0 0 0 4px var(--ui-border); }
 .lucid-ap-cust .lucid-cpop button.lucid-cs.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent), 0 0 0 2px var(--ui-surface), 0 0 0 4px var(--accent) !important; }
