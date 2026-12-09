@@ -6,7 +6,7 @@ import {
 } from '../shared/voices';
 import { createSpeaker, shortName, type Speaker } from './speaker';
 import { systemReducedMotion } from './motion';
-import { h } from './dom';
+import { h, iconNode } from './dom';
 import { ICONS } from './icons';
 
 export interface ReadingHooks {
@@ -149,7 +149,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
     const icon = h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' });
     icon.innerHTML = ICONS.settings;
     return h('div', { class: 'lucid-panel-head lucid-ap-head' }, icon, h('strong', {}, 'Reading settings'),
-      h('button', { type: 'button', class: 'lucid-panel-close lucid-x', 'data-k': 'close', 'aria-label': 'Close', title: 'Close (Esc)', onclick: close }, '×'));
+      h('button', { type: 'button', class: 'lucid-panel-close lucid-x', 'data-k': 'close', 'aria-label': 'Close', title: 'Close (Esc)', onclick: close }, iconNode(ICONS.close)));
   }
 
   function iconEl(svg: string): HTMLElement {

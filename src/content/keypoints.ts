@@ -1,9 +1,10 @@
+import { ICONS } from './icons';
 // Summary: "In brief" plus 4–6 bullets for skimming the whole article.
 // Uses the reader's own AI key (like Explain). Each bullet jumps to the
 // paragraph it comes from. Saved per article, so it costs one call.
 import type { ExplainEvent } from '../shared/explain';
 import { scrollBehavior } from './motion';
-import { h } from './dom';
+import { h, iconNode } from './dom';
 import { aiSetup, aiStatus, openSettings } from './aisetup';
 import { msg } from './msg';
 import { readingBlocks } from './aids';
@@ -52,7 +53,7 @@ export class KeyPoints {
     this.el = h('section', { class: 'lucid-keypoints', 'aria-label': 'Summary', hidden: true },
       h('div', { class: 'lucid-kp-head' },
         h('strong', {}, 'Summary'),
-        h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close summary', onclick: () => this.toggle(false) }, '×'),
+        h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close summary', onclick: () => this.toggle(false) }, iconNode(ICONS.close)),
       ),
       this.list,
     );

@@ -1,4 +1,5 @@
-import { h } from './dom';
+import { ph } from '../shared/phosphor';
+import { h, iconNode } from './dom';
 import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
 import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
@@ -242,7 +243,6 @@ const CSS = `
 .msg[hidden] { display: none; }
 .msg { display: flex; align-items: flex-start; gap: 7px; }
 .msg .ico { display: inline-flex; flex: none; margin-top: -1px; color: #fca5a5; }
-.msg .ico svg .g { stroke: #1e293b; }
 @media (prefers-color-scheme: dark) {
   .dock { --surface: #1e293b; --border: #4b5563; --fg: #e2e8f0; --muted: #9ca3af;
     --hover: rgba(255,255,255,.08); --accent: #818cf8; --accent-fg: #0f172a; --accent-soft: #334155; --shadow: 0 4px 8px -1px rgba(0,0,0,.4), 0 2px 4px -2px rgba(0,0,0,.4); }
@@ -262,6 +262,8 @@ const CSS = `
   .dock, .items, .tip, .dot { transition: none !important; }
   .dock.intro, .dock.intro .dot::after { animation: none !important; }
 }
+.menu.guide button.g-close svg { width: 18px; height: 18px; }
+.dock.rail .items button[data-dock="more"] svg { width: 20px; height: 20px; }
 `;
 
 interface Item { key: string; name: string; hint?: string; icon: string; badge?: number; on?: () => boolean; run: () => void | Promise<void> }
@@ -671,7 +673,7 @@ function render(): void {
   hide.addEventListener('mouseenter', () => showTip(hide, hideLabel));
   hide.addEventListener('mouseleave', () => hideTip());
   if (folded.length) {
-    const more = h('button', { type: 'button', 'data-dock': 'more', 'aria-label': 'More tools', 'aria-haspopup': 'menu' }, '⋯');
+    const more = h('button', { type: 'button', 'data-dock': 'more', 'aria-label': 'More tools', 'aria-haspopup': 'menu' }, iconNode(ph('dots-three', 20)));
     more.style.fontSize = '20px';
     more.addEventListener('click', () => toggleFoldMenu(more));
     more.addEventListener('mouseenter', () => showTip(more, 'More tools'));
@@ -818,7 +820,7 @@ function renderRulerMini(): void {
   // is the Focus guide (a clear band, the rest of the page dimmed): it has no
   // colour, and Opacity then sets how dark the dimming is.
   const focus = r.style === 'focus';
-  const close = h('button', { type: 'button', class: 'g-close', 'aria-label': 'Close', title: 'Close (Esc)' }, '×');
+  const close = h('button', { type: 'button', class: 'g-close', 'aria-label': 'Close', title: 'Close (Esc)' }, iconNode(ICONS.close));
   close.addEventListener('click', () => { closeMenu(); render(); guideTrigger()?.focus({ preventScroll: true }); });
   const icon = h('span', { class: 'g-icon', 'aria-hidden': 'true' });
   icon.innerHTML = ICONS.lineGuide;

@@ -1,10 +1,11 @@
+import { ICONS } from './icons';
 // "Pick up where you left off?" A slim bar in the article's flow, just above
 // the headline, in reading view and on the page itself. It covers nothing and
 // scrolls away with the page. Leaving early is normal, so it says nothing about
 // progress or time: it only offers the spot. "Jump to it" goes there; × means
 // "start from the top" and forgets the spot. Scrolling past it removes it
 // (keeping the spot) without moving the text you're reading.
-import { h } from './dom';
+import { h, iconNode } from './dom';
 
 export const RESUME_BAR_CSS = `
 .lucid-resume {
@@ -22,6 +23,8 @@ export const RESUME_BAR_CSS = `
 .lucid-resume .lucid-resume-go:hover { background: var(--accent-soft); }
 .lucid-resume .lucid-resume-x { width: 26px; height: 26px; color: var(--muted); font-size: 17px; line-height: 1; padding: 0; }
 .lucid-resume .lucid-resume-x:hover { background: var(--accent-soft); color: var(--fg); }
+.lucid-resume .lucid-resume-x { display: inline-grid; place-items: center; }
+.lucid-resume .lucid-resume-x svg { width: 16px; height: 16px; }
 `;
 
 // The first ~8 words of the saved paragraph, as a reminder of where it is.
@@ -39,7 +42,7 @@ export function resumeBar(text: string, onJump: () => void, onDismiss: () => voi
       ...(quote ? [h('span', { class: 'lucid-resume-q' }, quote)] : []),
     ),
     h('button', { type: 'button', class: 'lucid-resume-go', onclick: onJump }, 'Jump to it'),
-    h('button', { type: 'button', class: 'lucid-resume-x', 'aria-label': 'Dismiss', title: 'Dismiss', onclick: onDismiss }, '×'),
+    h('button', { type: 'button', class: 'lucid-resume-x', 'aria-label': 'Dismiss', title: 'Dismiss', onclick: onDismiss }, iconNode(ICONS.close)),
   );
   return bar;
 }

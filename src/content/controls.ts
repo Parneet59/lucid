@@ -6,7 +6,7 @@ import {
   BUILT_IN_THEMES, THEME_ORDER, contrastVerdict, isHex, resolveTheme,
   type Appearance, type ColorTheme, type ThemeColors,
 } from '../shared/colors';
-import { h } from './dom';
+import { h, iconNode } from './dom';
 import { msg } from './msg';
 import { ICONS } from './icons';
 
@@ -171,7 +171,7 @@ export function buildControls(
     return h('div', { class: 'lucid-panel-head lucid-ap-head' },
       left,
       h('strong', {}, title),
-      h('button', { type: 'button', class: 'lucid-panel-close lucid-x', 'data-k': 'close', 'aria-label': 'Close', title: 'Close (Esc)', onclick: close }, '×'),
+      h('button', { type: 'button', class: 'lucid-panel-close lucid-x', 'data-k': 'close', 'aria-label': 'Close', title: 'Close (Esc)', onclick: close }, iconNode(ICONS.close)),
     );
   }
 

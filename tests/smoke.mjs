@@ -477,7 +477,7 @@ try {
   const after = await resumeInfo();
   check(after.top < 5 && after.aboveTitle && after.fixed === 'static' && !after.toast,
     `reopening stays at the top and shows a slim bar above the headline, no overlay (${JSON.stringify(after)})`);
-  check(/^Pick up where you left off\?\s*“.+”\s*Jump to it×$/.test(after.bar) && !/%|last time|paused/i.test(after.bar),
+  check(/^Pick up where you left off\?\s*“.+”\s*Jump to it$/.test(after.bar) && !/%|last time|paused/i.test(after.bar),
     `the bar asks "Pick up where you left off?" with the first words, no percentage or "last time" (${after.bar})`);
   const savedFor = (k) => sw.evaluate(async (k) => (await chrome.storage.local.get('positions')).positions?.[k], k);
   const articleUrl = page.url().replace(/#.*$/, '');
@@ -2389,7 +2389,7 @@ try {
         aboveHeadline: host?.nextElementSibling === h1, position: host ? getComputedStyle(host).position : '',
       };
     });
-    check(/^Pick up where you left off\?\s*“.+”\s*Jump to it×$/.test(prompt.text) && prompt.aboveHeadline && prompt.position === 'static',
+    check(/^Pick up where you left off\?\s*“.+”\s*Jump to it$/.test(prompt.text) && prompt.aboveHeadline && prompt.position === 'static',
       `coming back shows "Pick up where you left off?" inline above the headline (${JSON.stringify(prompt)})`);
     await p5.screenshot({ path: 'test-results/pause-prompt.png' });
     await p5.evaluate(() => document.getElementById('lucid-pause-host').shadowRoot.querySelector('.lucid-resume-go').click());

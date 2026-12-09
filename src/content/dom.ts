@@ -15,3 +15,10 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   for (const c of children) if (c != null) el.append(c);
   return el;
 }
+
+// An inline SVG icon (from ICONS / Phosphor) as a node, for h() children.
+export function iconNode(svg: string): Element {
+  const t = document.createElement('template');
+  t.innerHTML = svg.trim();
+  return t.content.firstElementChild as Element;
+}

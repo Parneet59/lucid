@@ -516,7 +516,6 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-tone-ok { --tone: var(--ok); } .lucid-tone-info { --tone: var(--info); }
 .lucid-tone-warn { --tone: var(--warn); } .lucid-tone-err { --tone: var(--err); }
 .lucid-ico { display: inline-flex; flex: none; color: var(--tone, var(--ui-muted)); }
-.lucid-ico svg .g { stroke: var(--ui-surface); }
 .lucid-ico .spin { animation: lucid-spin 1s linear infinite; }
 .lucid-ai-status, .lucid-msg { border-color: color-mix(in srgb, var(--tone) 30%, var(--ui-border)) !important; background: color-mix(in srgb, var(--tone) 7%, var(--ui-surface)); }
 .lucid-msg { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; padding: 9px 12px; border-radius: 12px; border: 1px solid; font-size: 13.5px; line-height: 1.45; color: var(--ui-fg); }
@@ -721,4 +720,9 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-ap-cust > .lucid-ap-sub { margin: 10px 0; }
 .lucid-ap-cust .lucid-ap-save { margin-top: 12px; }
 :host-context(html[data-lucid-ui-dark]) .lucid-slate .lucid-ap-cust { --ui-outline: #77818f; }
+
+/* Phosphor icons inside close and send buttons */
+.lucid-x, .lucid-send, .lucid-resume-x { display: inline-grid !important; place-items: center; }
+.lucid-x svg { width: 18px; height: 18px; }
+.lucid-send svg, .lucid-resume-x svg { width: 16px; height: 16px; }
 `;

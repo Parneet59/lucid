@@ -1,8 +1,9 @@
+import { ph } from '../shared/phosphor';
 import type { AiAction } from '../shared/explain';
 import { loadTranslateTo } from '../shared/explain';
 import { AiChat } from './aichat';
 import { scrollBehavior } from './motion';
-import { h } from './dom';
+import { h, iconNode } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
 import { loadVoiceSettings, RATES, saveVoiceSettings, type VoiceHighlight } from '../shared/voices';
@@ -25,18 +26,17 @@ const SUMMARY_WORDS = 60;
 const singleWord = (t: string) => /^[\p{L}\p{N}][\p{L}\p{N}'’\-]*$/u.test(t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''));
 const wordCount = (t: string) => (t.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
 
-// Toolbar icons: small strokes beside each label.
-const svg = (body: string) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+// Toolbar icons: Phosphor Regular, 16px, beside each label.
 const TOOL_ICONS = {
-  explain: svg('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>'),
-  define: svg('<path d="M4 19V6a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2"/><path d="M8.5 13 11 7l2.5 6M9.3 11h3.4"/>'),
-  simplify: svg('<path d="M4 6h16M4 12h11M4 18h7"/>'),
-  summarize: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>'),
-  ask: svg('<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/><path d="M9.8 9.5a2.3 2.3 0 0 1 4.4.8c0 1.5-2.2 1.9-2.2 3.2M12 16.5h.01"/>'),
-  listen: svg('<path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
-  highlight: svg('<path d="m14.5 4.5 5 5L10 19H5v-5z"/><path d="M4 21h16"/>'),
-  translate: svg('<path d="M4 5h8M8 3v2M5.5 5c.8 3 3 5.5 6 7M10.5 5c-.8 3-3 5.5-6 7"/><path d="m13 21 4-9 4 9M14.3 18h5.4"/>'),
-  note: svg('<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>'),
+  explain: ph('lightbulb', 16),
+  define: ph('book-open-text', 16),
+  simplify: ph('text-align-left', 16),
+  summarize: ph('list-bullets', 16),
+  ask: ph('chat-circle-text', 16),
+  listen: ph('speaker-high', 16),
+  highlight: ph('highlighter', 16),
+  translate: ph('translate', 16),
+  note: ph('notepad', 16),
 };
 
 // Where the toolbar lives: reading view (a shadow root with its own
@@ -271,7 +271,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const card = h('div', { class: 'lucid-explain-card lucid-note-card', role: 'dialog', 'aria-label': 'Note' },
       h('div', { class: 'lucid-explain-head' },
         h('strong', {}, 'Note'),
-        h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close', onclick: () => this.closeCard() }, '×'),
+        h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close', onclick: () => this.closeCard() }, iconNode(ICONS.close)),
       ),
       area,
       h('div', { class: 'lucid-note-actions' }, h('button', { type: 'button', class: 'lucid-note-save', onclick: () => void save() }, 'Save note')),

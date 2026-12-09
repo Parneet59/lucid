@@ -1,10 +1,11 @@
+import { ph } from '../shared/phosphor';
 // One conversation card for every AI action on a selection (Explain, Define,
 // Simplify, Summarize, Translate, Ask). The first answer comes from the action;
 // after it, the reader can keep asking about the same selection without
 // selecting it again. Ask is the same card, starting with an empty question.
 import type { AiAction, AiTurn, ExplainEvent, ExplainRequest } from '../shared/explain';
 import { LANGUAGES, LANGUAGE_CODES, builtInAiName, loadTranslateTo, saveTranslateTo } from '../shared/explain';
-import { h } from './dom';
+import { h, iconNode } from './dom';
 import { msg } from './msg';
 import { ICONS } from './icons';
 import { createSpeaker, type Speaker } from './speaker';
@@ -74,7 +75,7 @@ export class AiChat {
     const { action, text } = seed;
     const label = AI_LABEL[action];
     const head = h('div', { class: 'lucid-explain-head' }, h('strong', {}, label));
-    const close = h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close', title: 'Close (Esc)', onclick: onClose }, '×');
+    const close = h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close', title: 'Close (Esc)', onclick: onClose }, iconNode(ICONS.close));
     // Translate shows the original and the translation together; the language is one click away.
     const quote = action === 'translate'
       ? h('div', { class: 'lucid-explain-quote lucid-original' }, h('span', { class: 'lucid-quote-label' }, 'Original'), h('div', {}, text))
@@ -100,7 +101,7 @@ export class AiChat {
       type: 'text', class: 'lucid-ask-input', 'aria-label': action === 'ask' ? 'Your question' : 'Follow-up question',
       placeholder: action === 'ask' ? 'Ask about this text…' : 'Ask a follow-up question…',
     }) as HTMLInputElement;
-    const send = h('button', { type: 'submit', class: 'lucid-send', 'aria-label': 'Send', title: 'Send (Enter)' }, '↑');
+    const send = h('button', { type: 'submit', class: 'lucid-send', 'aria-label': 'Send', title: 'Send (Enter)' }, iconNode(ph('arrow-up', 16)));
     this.form = h('form', { class: 'lucid-ask-form' }, this.input, send) as HTMLFormElement;
     this.form.addEventListener('submit', (e) => {
       e.preventDefault();
