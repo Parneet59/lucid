@@ -1,5 +1,5 @@
 // One switch for motion: the system's "reduce motion" setting, or Lucid's own
-// (Settings > Reading defaults). When on, every Lucid surface drops its
+// (Settings > Accessibility). When on, every Lucid surface drops its
 // animations and transitions, and scrolling jumps instead of gliding.
 import { loadSettings, onSettingsChanged } from '../shared/settings';
 

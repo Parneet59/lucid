@@ -2211,21 +2211,36 @@ try {
     navShown: !!document.querySelector('nav.side')?.offsetHeight,
     titles: [...document.querySelectorAll('.pane > h2')].map((h) => h.textContent),
   }));
-  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 9
-    && embedded.titles.join('|') === 'AI providers|AI instructions|Reading defaults|Voice & audio|Language|Accessibility|Site access|Privacy & data|Shortcuts & about' && !embedded.navShown,
+  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 8
+    && embedded.titles.join('|') === 'AI providers|AI instructions|Voice & audio|Language|Accessibility|Site access|Privacy & data|Shortcuts & about' && !embedded.navShown,
     `Settings opens in the dock as one panel-style page, every section, no side nav (${JSON.stringify(embedded?.titles)}, ${embedded?.visible} shown)`);
   await frame.evaluate(() => document.getElementById('pane-lang').scrollIntoView());
   await frame.selectOption('#lang', 'German');
-  await frame.evaluate(() => document.getElementById('pane-reading').scrollIntoView());
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler.style = 'ruler'; await chrome.storage.local.set({ settings }); });
-  await page.waitForTimeout(200);
-  await frame.selectOption('#rd-font', 'verdana');
-  await frame.click('#rd-guide-dim');
+  await frame.evaluate(() => document.getElementById('pane-a11y').scrollIntoView());
+  await frame.click('#a-underline');
   await page.waitForTimeout(300);
-  const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo', 'settings']); return [x.translateTo, x.settings.defaultTypography?.font]; });
-  const guideStyle = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler.style);
-  check(fromFrame[0] === 'German' && fromFrame[1] === 'verdana' && guideStyle === 'focus', `changes in dock settings are saved (${fromFrame.join(', ')}, guide ${guideStyle})`);
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); delete settings.defaultTypography; settings.ruler.style = 'ruler'; await chrome.storage.local.set({ settings, translateTo: 'English' }); });
+  const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo', 'settings']); return [x.translateTo, x.settings.underlineLinks]; });
+  check(fromFrame[0] === 'German' && fromFrame[1] === false, `changes in dock settings are saved (${fromFrame.join(', ')})`);
+  // Saved text settings are listed under Site access, and each can be removed there.
+  await sw.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    settings.underlineLinks = true;
+    settings.defaultTypography = { ...settings.presets[0].typography, font: 'verdana' };
+    settings.siteRules['example.com'] = { typography: { ...settings.presets[0].typography }, autoOpen: true };
+    settings.pageTypography = { 'https://news.example/story': { ...settings.presets[0].typography } };
+    await chrome.storage.local.set({ settings, translateTo: 'English' });
+  });
+  await page.waitForTimeout(300);
+  const textRows = () => frame.$$eval('#s-text li', (li) => li.map((l) => `${l.querySelector('.host').textContent}:${l.querySelector('.what').textContent}`).join('|'));
+  const txt0 = await textRows();
+  await frame.click('#s-text button[aria-label="Remove example.com"]');
+  await frame.click('#s-text button[aria-label="Reset Everywhere"]');
+  await page.waitForTimeout(300);
+  const txt1 = await textRows();
+  const txtAfter = await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); return { def: !!settings.defaultTypography, site: !!settings.siteRules['example.com']?.typography, auto: !!settings.siteRules['example.com']?.autoOpen }; });
+  check(txt0 === 'Everywhere:Your default|example.com:Whole site|news.example/story:One page' && txt1 === 'news.example/story:One page' && !txtAfter.def && !txtAfter.site && txtAfter.auto,
+    `Site access lists saved text settings and removes them one by one (${txt0} -> ${txt1}, ${JSON.stringify(txtAfter)})`);
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.siteRules = {}; settings.pageTypography = {}; await chrome.storage.local.set({ settings }); });
   await page.screenshot({ path: 'test-results/dock-settings.png' });
   await page.mouse.click(300, 400);
   await page.waitForTimeout(200);

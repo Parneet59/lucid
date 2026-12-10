@@ -18,6 +18,11 @@ for (const scheme of ['light', 'dark']) {
   });
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
   const ext = `chrome-extension://${new URL(sw.url()).host}`;
+  if (process.env.SEED) await sw.evaluate(async () => {
+    const { settings = {} } = await chrome.storage.local.get('settings');
+    const t = { font: 'verdana', fontSize: 22, lineHeight: 1.7, letterSpacing: 0 };
+    await chrome.storage.local.set({ settings: { ...settings, defaultTypography: t, siteRules: { 'example.com': { typography: t, autoOpen: true }, 'nytimes.com': { autoOpen: true } }, pageTypography: { 'https://news.example/2026/12/calm-reading': t } } });
+  });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(String(e)));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

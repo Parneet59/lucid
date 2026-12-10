@@ -119,6 +119,7 @@
     ul.sites li { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
     ul.sites li .host { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
     ul.sites li .what { color: var(--muted); font-size: 13px; }
+    ul.sites#s-text { max-height: 320px; overflow-y: auto; }
     ul.sites:empty::before { content: attr(data-empty); color: var(--muted); font-size: 13px; display: block; padding: 4px 0; }
     table.keys { width: 100%; border-collapse: collapse; }
     table.keys td { padding: 6px 0; vertical-align: top; }
@@ -183,7 +184,6 @@
       <button type="button" data-pane="ai">AI providers</button>
       <button type="button" data-pane="instructions">AI instructions</button>
       <div class="group">Reading</div>
-      <button type="button" data-pane="reading">Reading defaults</button>
       <button type="button" data-pane="voice">Voice &amp; audio</button>
       <button type="button" data-pane="lang">Language</button>
       <button type="button" data-pane="a11y">Accessibility</button>
@@ -235,34 +235,6 @@
       <p class="desc">Optional. Tell Lucid how you like each kind of answer.</p>
       <div class="card instr" id="instr-list"></div>
       <div id="i-status" role="status"></div>
-    </section>
-
-    <section class="pane" id="pane-reading" aria-labelledby="h-reading">
-      <h2 id="h-reading">Reading defaults</h2>
-      <p class="desc">How reading view looks when it opens. Changes you make there are saved here.</p>
-      <div class="card">
-        <div class="setting"><div class="text"><label for="rd-theme">Theme</label><span>Page colours only.</span></div><select id="rd-theme"></select></div>
-        <div class="setting"><div class="text"><label for="rd-font">Font</label></div><select id="rd-font"></select></div>
-        <div class="setting"><div class="text"><label for="rd-size">Text size</label></div><select id="rd-size"></select></div>
-        <div class="setting"><div class="text"><label for="rd-lh">Line height</label></div><select id="rd-lh"></select></div>
-        <div class="setting"><div class="text"><label for="rd-ls">Letter spacing</label></div><select id="rd-ls"></select></div>
-      </div>
-      <div class="card">
-        <h3>Show in reading view</h3>
-        <div class="setting"><div class="text"><label for="rd-outline">Outline</label><span>Headings beside the article.</span></div><input type="checkbox" class="switch" id="rd-outline" /></div>
-        <div class="setting"><div class="text"><label for="rd-images">Images</label></div><input type="checkbox" class="switch" id="rd-images" /></div>
-        <div class="setting"><div class="text"><label for="rd-videos">Videos</label></div><input type="checkbox" class="switch" id="rd-videos" /></div>
-        <div class="setting"><div class="text"><label for="rd-links">Links</label><span>Off shows them as plain text.</span></div><input type="checkbox" class="switch" id="rd-links" /></div>
-      </div>
-      <div class="card">
-        <h3>Reading guide</h3>
-        <p class="note">Colour, size and opacity are set from the guide button in reading view.</p>
-        <div class="setting"><div class="text"><label for="rd-guide-type">Type</label><span>Line follows a whole line. Focus shows a few words.</span></div><select id="rd-guide-type"><option value="line">Line</option><option value="words">Focus</option></select></div>
-        <div class="setting"><div class="text"><label for="rd-guide-dim">Dim everything else</label></div><input type="checkbox" class="switch" id="rd-guide-dim" /></div>
-        <div class="setting"><div class="text"><label for="rd-guide-follow">Follows cursor</label></div><input type="checkbox" class="switch" id="rd-guide-follow" /></div>
-      </div>
-      <div class="row links"><button type="button" class="link" id="rd-reset">Reset text to Lucid's defaults</button></div>
-      <div id="rd-status" role="status"></div>
     </section>
 
     <section class="pane" id="pane-voice" aria-labelledby="h-voice">
@@ -324,6 +296,11 @@
         <h3>Always open in reading view</h3>
         <p class="note">Add a site from the Lucid icon's menu.</p>
         <ul class="sites" id="s-auto" data-empty="No sites yet."></ul>
+      </div>
+      <div class="card">
+        <h3>Saved text settings</h3>
+        <p class="note">Text size, font and spacing you set in reading view. The most specific one applies.</p>
+        <ul class="sites" id="s-text" data-empty="Nothing saved yet."></ul>
       </div>
       <div class="card">
         <details class="more" id="s-perms-box"><summary>Website permissions<span class="sub">What Lucid can reach</span></summary><div class="body">
