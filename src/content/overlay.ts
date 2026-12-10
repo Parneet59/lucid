@@ -223,6 +223,10 @@ export function toggleListen(): void {
   else tools.listen();
 }
 
+export function listenRestart(): void {
+  tools?.restart();
+}
+
 export function listenSkip(d: number): void {
   tools?.skipParagraph(d);
 }

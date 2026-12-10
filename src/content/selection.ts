@@ -55,6 +55,7 @@ export interface ToolsSetup<S extends MarkStore = MarkStore> {
   scrollTarget: HTMLElement | Window;
   active?: () => boolean;           // false: ignore selections (e.g. reading view is over the page)
   readRoot?: () => HTMLElement;     // Listen reads the blocks in here (default: body)
+  headline?: () => HTMLElement | null; // read first by Listen (the info line under it is skipped)
 }
 
 // The toolbar that appears over selected text, in reading view and on the page.
@@ -86,6 +87,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       selRoot: root, ui: scroller, events: scroller, body, title, highlights: new Highlights(body),
       isOwnUi: (t) => t !== scroller && !(t as HTMLElement).classList?.contains('lucid-main') && !article.contains(t),
       scrollTop: () => scroller.scrollTop, scrollTarget: scroller, topInset: () => 56,
+      headline: () => scroller.querySelector<HTMLElement>('.lucid-title'),
     });
   }
 
@@ -301,13 +303,28 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   // Listen to the whole article: from the paragraph at the top of the screen
   // (or the start, if you haven't scrolled into it yet).
-  listen(): void {
-    const blocks = this.allBlocks(this.setup.readRoot?.());
+  listen(fromStart = false): void {
+    const blocks = this.articleBlocks();
     const top = 80;
     let i = blocks.findIndex((b) => b.getBoundingClientRect().bottom > top);
-    if (i < 0 || this.setup.scrollTop() < 120) i = 0;
+    if (fromStart || i < 0 || this.setup.scrollTop() < 120) i = 0;
     const queue = blocks.slice(i).map((b) => ({ text: (b.textContent ?? '').replace(/\s+/g, ' ').trim(), block: b as HTMLElement | null })).filter((q) => q.text);
     if (queue.length) this.startPlayer(queue);
+  }
+
+  // Start from the beginning: the headline, then the body. Keeps playing (or starts).
+  restart(): void { this.listen(true); }
+
+  // The headline (when it isn't already part of the article), then the article's blocks.
+  private articleBlocks(): HTMLElement[] {
+    const blocks = this.allBlocks(this.setup.readRoot?.());
+    const head = this.setup.headline?.();
+    if (head && head.textContent?.trim() && !blocks.includes(head)) {
+      // Only if it comes before the article (a page's own h1 can sit anywhere).
+      const first = blocks[0];
+      if (!first || (head.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING)) blocks.unshift(head);
+    }
+    return blocks;
   }
 
   // 'playing' | 'paused' | null, for the dock and the Listen button.
@@ -354,6 +371,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     });
     const toggle = icon(ICONS.pause, 'Pause', 'toggle', () => this.togglePause());
     const toast = h('div', { class: 'lucid-toast lucid-speaking lucid-player', role: 'region', 'aria-label': 'Read aloud' },
+      icon(ICONS.restart, 'Start from the beginning', 'restart', () => this.restart()),
       icon(ICONS.prev, 'Previous paragraph', 'prev', () => this.skip(-1)),
       toggle,
       icon(ICONS.next, 'Next paragraph', 'next', () => this.skip(1)),

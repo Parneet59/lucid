@@ -5,7 +5,7 @@ import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
-import { highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { isRulerOn, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
@@ -83,13 +83,13 @@ const CSS = `
 .dock.rail .items button[data-dock="notes"] { position: relative; }
 .dock.rail .items .badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #4f46e5; color: #fff; font: 600 10px/16px 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; text-align: center; pointer-events: none; }
 .dock.rail .items button.close { border-color: var(--border); margin-left: 2px; color: var(--fg); }
-/* Read aloud as one pill: play/pause, previous, next, speed. */
-.dock.rail .player { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
-.dock.rail .player button { width: 30px; height: 30px; border: 0; border-radius: 6px; color: var(--accent); background: transparent; }
+/* Read aloud as one pill: start over, previous, play/pause, next, speed. Same button, icon and gap throughout. */
+.dock.rail .player { display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+.dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; color: var(--accent); background: transparent; }
 .dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: rgba(79,70,229,.12); border-color: transparent; }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
-.dock.rail .player button svg { width: 19px; height: 19px; }
-.dock.rail .player button.rate { width: auto; min-width: 46px; padding: 0 6px; font: 650 12.5px/1 'Lucid Inter', Inter, 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; }
+.dock.rail .player button svg { width: 18px; height: 18px; }
+.dock.rail .player button.rate { width: 40px; padding: 0; font: 600 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 10px 24px -4px rgba(0,0,0,.18); }
 .dot {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD + 0}px; height: ${SIZE - 2 * PAD + 0}px; flex: none; border-radius: 50%;
@@ -641,7 +641,8 @@ function toggleFoldMenu(anchor: HTMLElement): void {
   hideTip();
 }
 
-// The header's read-aloud pill: play/pause, previous and next paragraph, speed.
+// The header's read-aloud pill: start over, previous, play/pause, next, speed.
+// One icon family (Phosphor Regular, 18px), 28px buttons, 4px padding on every side.
 function playerPill(): HTMLElement {
   const st = lState();
   const btn = (key: string, label: string, icon: string, fn: () => void, disabled = false) => {
@@ -665,9 +666,10 @@ function playerPill(): HTMLElement {
   rate.addEventListener('mouseenter', () => showTip(rate, 'Reading speed'));
   rate.addEventListener('mouseleave', () => hideTip());
   return h('div', { class: 'player', role: 'group', 'aria-label': 'Read aloud', 'data-dock': 'listen', 'data-state': st ?? 'stopped' },
-    btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pauseCircle : ICONS.playCircle, () => void listenNow()),
-    btn('listen-prev', 'Previous paragraph', ICONS.skipBack, () => { listenSkip(-1); }, st === null),
-    btn('listen-next', 'Next paragraph', ICONS.skipFwd, () => { listenSkip(1); }, st === null),
+    btn('listen-restart', 'Start from the beginning', ICONS.restart, () => { listenRestart(); render(); }),
+    btn('listen-prev', 'Previous paragraph', ICONS.prev, () => { listenSkip(-1); }, st === null),
+    btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pause : ICONS.play, () => void listenNow()),
+    btn('listen-next', 'Next paragraph', ICONS.next, () => { listenSkip(1); }, st === null),
     rate);
 }
 

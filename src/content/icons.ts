@@ -55,5 +55,6 @@ export const ICONS = {
   pause: ph('pause'),
   prev: ph('skip-back'),
   next: ph('skip-forward'),
+  restart: ph('arrow-counter-clockwise'),
   spark: ph('sparkle'),
 };

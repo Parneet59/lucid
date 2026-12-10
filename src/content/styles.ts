@@ -460,13 +460,15 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-kp-foot { margin: 10px 0 0; font-size: 12px; color: var(--ui-muted); }
 .lucid-kp-redo { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; }
 .lucid-keypoints .lucid-muted { color: var(--ui-muted); margin: 0; }
-.lucid-player { gap: 4px; padding: 6px 8px; }
+.lucid-player { gap: 4px; padding: 4px 8px 4px 4px; }
+/* Same controls as the reading view's header pill: one icon family at 18px, 32px buttons, 4px apart. */
 .lucid-player .lucid-pbtn {
-  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px;
   background: transparent; color: var(--bar-fg); cursor: pointer;
 }
+.lucid-player .lucid-pbtn svg { width: 18px; height: 18px; }
 .lucid-player .lucid-pbtn:hover { background: var(--bar-hover); }
-.lucid-player .lucid-pbtn[data-act="toggle"] { background: var(--accent); color: #fff; }
+.lucid-player > button:not(.lucid-pbtn), .lucid-player > select { height: 32px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; }
 .lucid-player .lucid-ptext { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
 .lucid-player .lucid-pcount { opacity: .7; }
 .lucid-reading { background: var(--accent-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--accent-soft); transition: background .2s cubic-bezier(.22,.61,.36,1); }

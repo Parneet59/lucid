@@ -1317,8 +1317,8 @@ try {
     });
     const pclick = (act) => page.evaluate((act) => document.getElementById('lucid-dock-host').shadowRoot.querySelector(`.player [data-dock="listen-${act}"]`).click(), act);
     const l0 = await player();
-    check(l0.controls === 'listen-toggle,listen-prev-off,listen-next-off,rate' && /^[\d.]+x$/.test(l0.speed) && l0.btn === 'Listen to the article',
-      `the header has a read-aloud pill: play, previous, next, speed (skips off until it plays) (${JSON.stringify(l0)})`);
+    check(l0.controls === 'listen-restart,listen-prev-off,listen-toggle,listen-next-off,rate' && /^[\d.]+x$/.test(l0.speed) && l0.btn === 'Listen to the article',
+      `the header has a read-aloud pill: start over, previous, play, next, speed (skips off until it plays) (${JSON.stringify(l0)})`);
     await shadow(() => {
       const root = document.getElementById('lucid-reader-host').shadowRoot;
       root.querySelector('.lucid-scroller').scrollTop = 0;
@@ -1326,7 +1326,7 @@ try {
     await pclick('toggle');
     await page.waitForTimeout(300);
     const l1 = await player();
-    check(l1.shown && l1.barHidden && l1.state === 'playing' && l1.btn === 'Pause reading aloud' && !l1.underHeadline && l1.controls === 'listen-toggle,listen-prev,listen-next,rate' && /^ · [12] of \d+/.test(l1.count),
+    check(l1.shown && l1.barHidden && l1.state === 'playing' && l1.btn === 'Pause reading aloud' && !l1.underHeadline && l1.controls === 'listen-restart,listen-prev,listen-toggle,listen-next,rate' && /^ · [12] of \d+/.test(l1.count),
       `Listen in the header reads the whole article from the top; the pill is the player (${JSON.stringify(l1)})`);
     await page.waitForTimeout(1200);
     const l2 = await player();
@@ -1691,7 +1691,7 @@ try {
     await page.waitForTimeout(100);
   }
   // Reading view: no dock, a header with every tool (the page's tools in the same order, then Text settings).
-  const dockTools = ['listen', 'listen-toggle', 'listen-prev', 'listen-next', 'rate', 'ruler', 'aa', 'settings', 'hide'];
+  const dockTools = ['listen', 'listen-restart', 'listen-prev', 'listen-toggle', 'listen-next', 'rate', 'ruler', 'aa', 'settings', 'hide'];
   const railInfo = () => page.evaluate(() => {
     const host = document.getElementById('lucid-dock-host');
     const d = host?.shadowRoot.querySelector('.dock');

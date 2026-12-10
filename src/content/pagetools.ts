@@ -60,6 +60,8 @@ export async function startPageTools(): Promise<void> {
     },
     active: () => !isOpen(),
     readRoot: () => articleRoot(),
+    // The page's headline is often in a <header>, which Listen otherwise skips.
+    headline: () => [...document.querySelectorAll<HTMLElement>('h1')].find((el) => el.getClientRects().length > 0 && !el.closest('nav, footer, aside, [aria-hidden="true"], [id^="lucid-"]')) ?? null,
     scrollTop: () => window.scrollY, scrollTarget: window,
   });
 

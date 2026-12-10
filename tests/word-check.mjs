@@ -18,7 +18,7 @@ await sw.evaluate(async (u) => { const tab = (await chrome.tabs.query({})).find(
 const mode = process.argv[2] || 'reader';
 if (mode === 'reader') await sw.evaluate(async (u) => { const tab = (await chrome.tabs.query({})).find((t) => t.url === u); return chrome.tabs.sendMessage(tab.id, { type: 'lucid:open' }); }, url);
 await page.waitForTimeout(600);
-if (mode === 'reader') await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.player button').click());
+if (mode === 'reader') await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.player [data-dock="listen-toggle"]').click());
 else { await sw.evaluate(async (u) => { const tab = (await chrome.tabs.query({})).find((t) => t.url === u); return chrome.tabs.sendMessage(tab.id, { type: 'lucid:dock', on: true }); }, url); await page.waitForTimeout(800); await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="listen"]').click()); }
 const seen = await page.evaluate(async () => { const out = []; const end = Date.now() + 4000; while (Date.now() < end) { const h = CSS.highlights.get('lucid-word'); const w = h && [...h][0]?.toString(); if (w && out.at(-1) !== w) out.push(w); await new Promise((r) => setTimeout(r, 30)); } return out; });
 console.log(mode, seen.slice(0, 12).join(' | '));
