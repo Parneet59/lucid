@@ -44,7 +44,7 @@ const CSS = `
 .icon { all: unset; width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
 .icon:hover { background: var(--ui-hover); color: var(--ui-fg); }
 .icon svg { width: 16px; height: 16px; }
-.content { flex: 1; overflow-y: auto; padding: 4px 10px 14px; }
+.content { flex: 1; overflow-y: auto; padding: 4px 0 14px; scrollbar-gutter: stable both-edges; scrollbar-width: thin; scrollbar-color: #c4c9d2 transparent; }
 .outline { list-style: none; margin: 0; padding: 0; }
 .outline button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
 .outline button:hover { background: var(--ui-hover); }

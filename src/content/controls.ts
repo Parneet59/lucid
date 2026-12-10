@@ -113,7 +113,8 @@ export function buildControls(
     if (fly === 'colors' && flyPlaced) top = parseFloat(flyout.style.top) || top;
     // Customize colours leaves room for its picker (about 272px) from the start, so opening
     // one never pushes the panel past the window's bottom edge.
-    else top = Math.max(8, Math.min(top, window.innerHeight - hgt - (fly === 'colors' && !colorPop ? PICKER_ROOM : 0) - 8));
+    // Never above the panel's own top (the reading view's header sits above it).
+    else top = Math.max(Math.max(8, pr.top), Math.min(top, window.innerHeight - hgt - (fly === 'colors' && !colorPop ? PICKER_ROOM : 0) - 8));
     flyout.style.left = `${Math.round(left)}px`;
     flyout.style.top = `${Math.round(top)}px`;
     flyout.style.maxHeight = fly === 'colors' ? `${Math.max(200, window.innerHeight - top - 8)}px` : '';

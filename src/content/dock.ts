@@ -281,6 +281,7 @@ const CSS = `
 .mini .row + .row { border-top: 0; }
 .mini .note { padding: 0; }
 .mini .link { padding: 8px 0 0; }
+.menu.mini.guide { scrollbar-width: none; } /* dividers run edge to edge: scrolls without a bar, so nothing shifts */
 .menu.mini.guide .g-head { min-height: 52px; box-sizing: border-box; gap: 8px; margin: 0 -16px 8px; padding: 10px 10px 10px 16px; }
 .menu.mini.guide button.g-close { width: 32px; height: 32px; }
 .guide .row { min-height: 40px; padding: 4px 0; }

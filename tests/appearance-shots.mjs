@@ -24,7 +24,7 @@ const server = http.createServer((req, res) => {
 }).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lucid-')), {
-  channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 },
+  channel: 'chromium', headless: true, viewport: { width: 1280, height: +(process.env.H ?? 800) },
   args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
 });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
@@ -72,7 +72,11 @@ await shot('appearance');
 await ap('[data-k="font"]'); await wait(250); await shot('appearance-font');
 await ap('[data-k="font"]'); await wait(200);
 await ap('[data-k="colors"]'); await wait(300); await shot('appearance-customize');
+const fieldW = () => page.evaluate(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const f = r.querySelector('.lucid-ap-fly.wide'); const c = r.querySelector('[data-cfield="fg"]'); return { field: c?.getBoundingClientRect().width, scrolls: f ? f.scrollHeight > f.clientHeight : null, gutter: f ? f.offsetWidth - f.clientWidth - 2 : null }; });
+const wBefore = await fieldW();
 await ap('[data-k="cpop-bg"]'); await wait(250); await shot('appearance-customize-pop');
+const wAfter = await fieldW();
+note(`field width before/after opening the picker: ${wBefore.field}/${wAfter.field} (scrolls ${wBefore.scrolls}/${wAfter.scrolls}, gutter ${wAfter.gutter}px)`);
 await ap('[data-k="sw-bg-#fef3c7"]'); await wait(250); await shot('appearance-customize-picked');
 note(`after picking a suggestion: popover open=${await page.evaluate(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-cpop'))}, focus=${await apFocus()}`);
 const rootQ = (sel) => page.evaluate((sel) => { const r = document.getElementById('lucid-reader-host').shadowRoot.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);

@@ -790,4 +790,18 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-chat-card > .lucid-ask-form, .lucid-explain-card .lucid-ask-form { margin-top: 12px; }
 /* Outline & highlights panel: 12px frame, 8px under the tabs. */
 .lucid-side-head { gap: 8px; padding: 12px 12px 8px; }
+/* Scrolling panels keep their width, so nothing inside them resizes when they start to scroll
+   (opening the colour picker, a long answer). Flyouts, lists and card bodies reserve a thin
+   scrollbar's gutter on both sides from the start, keeping left and right insets equal (their own
+   side padding is trimmed to match). Panels whose dividers run edge to edge (Appearance, Reading
+   settings) scroll with the wheel, keys or touch and show no scrollbar. */
+.lucid-ap-fly.wide, .lucid-side-content, .lucid-card-body, .lucid-explain-card:not(.lucid-chat-card), .lucid-original > div {
+  scrollbar-gutter: stable both-edges; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ui-fg) 25%, transparent) transparent;
+}
+.lucid-rs-fly .lucid-ap-choices { scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ui-fg) 25%, transparent) transparent; }
+.lucid-panel { scrollbar-width: none; }
+.lucid-card-body { padding-left: 6px; padding-right: 6px; }
+.lucid-explain-card:not(.lucid-chat-card) { padding-left: 6px; padding-right: 6px; }
+.lucid-side-content { padding-left: 0; padding-right: 0; }
+.lucid-ap-fly.wide { width: 332px; padding: 16px 6px; }
 `;
