@@ -89,6 +89,8 @@ const CSS = `
 .dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: rgba(79,70,229,.12); border-color: transparent; }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
 .dock.rail .player button svg { width: 18px; height: 18px; }
+/* Play/pause is the circled icon (user's pick); a touch larger, so its inner glyph matches the others. */
+.dock.rail .player button[data-dock="listen-toggle"] svg { width: 22px; height: 22px; }
 .dock.rail .player button.rate { width: 40px; padding: 0; font: 600 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 10px 24px -4px rgba(0,0,0,.18); }
 .dot {
@@ -668,7 +670,7 @@ function playerPill(): HTMLElement {
   return h('div', { class: 'player', role: 'group', 'aria-label': 'Read aloud', 'data-dock': 'listen', 'data-state': st ?? 'stopped' },
     btn('listen-restart', 'Start from the beginning', ICONS.restart, () => { listenRestart(); render(); }),
     btn('listen-prev', 'Previous paragraph', ICONS.prev, () => { listenSkip(-1); }, st === null),
-    btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pause : ICONS.play, () => void listenNow()),
+    btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pauseCircle : ICONS.playCircle, () => void listenNow()),
     btn('listen-next', 'Next paragraph', ICONS.next, () => { listenSkip(1); }, st === null),
     rate);
 }

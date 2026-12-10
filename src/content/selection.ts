@@ -369,7 +369,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       this.speaker?.setRate(rate);
       void saveVoiceSettings({ rate });
     });
-    const toggle = icon(ICONS.pause, 'Pause', 'toggle', () => this.togglePause());
+    const toggle = icon(ICONS.pauseCircle, 'Pause', 'toggle', () => this.togglePause());
     const toast = h('div', { class: 'lucid-toast lucid-speaking lucid-player', role: 'region', 'aria-label': 'Read aloud' },
       icon(ICONS.restart, 'Start from the beginning', 'restart', () => this.restart()),
       icon(ICONS.prev, 'Previous paragraph', 'prev', () => this.skip(-1)),
@@ -392,7 +392,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const ui = this.playerUi;
     if (!ui || !this.speaking) return;
     ui.count.textContent = ` · ${this.index + 1} of ${this.queue.length}`;
-    ui.toggle.innerHTML = this.playing ? ICONS.pause : ICONS.play;
+    ui.toggle.innerHTML = this.playing ? ICONS.pauseCircle : ICONS.playCircle;
     ui.toggle.setAttribute('aria-label', this.playing ? 'Pause' : 'Resume');
     ui.toggle.title = this.playing ? 'Pause' : 'Resume';
     this.speaking.dataset.state = this.playing ? 'playing' : 'paused';

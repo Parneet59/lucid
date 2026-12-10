@@ -468,6 +468,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
   background: transparent; color: var(--bar-fg); cursor: pointer;
 }
 .lucid-player .lucid-pbtn svg { width: 18px; height: 18px; }
+.lucid-player .lucid-pbtn[data-act="toggle"] svg { width: 22px; height: 22px; }
 .lucid-player .lucid-pbtn:hover { background: var(--bar-hover); }
 .lucid-player > button:not(.lucid-pbtn), .lucid-player > select { height: 32px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; }
 .lucid-player .lucid-ptext { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
