@@ -9,7 +9,7 @@ const svg = (body: string) =>
 export const ICONS = {
   read: ph('book-open'),
   presets: ph('stack'),
-  guide: ph('scan'),
+  guide: ph('guide-line'),
   text: ph('text-t'),
   outline: ph('list-bullets'),
   settings: ph('gear-six'),
@@ -20,7 +20,7 @@ export const ICONS = {
   pauseCircle: ph('pause-circle'),
   skipBack: ph('skip-back'),
   skipFwd: ph('skip-forward'),
-  lineGuide: ph('scan'),
+  lineGuide: ph('guide-line'),
   sun: ph('sun'),
   palette: ph('palette'),
   textSize: ph('text-aa'),

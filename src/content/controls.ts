@@ -307,35 +307,78 @@ export function buildControls(
     const colorRow = (key: keyof ThemeColors, label: string): Node[] => {
       const id = `lucid-c-${key}`;
       const open = colorPop === key;
-      const chip = h('span', { class: 'lucid-cchip', 'aria-hidden': 'true', onclick: () => { colorPop = open ? null : key; refresh(); } });
-      chip.style.background = colors[key];
-      const hex = h('input', { type: 'text', id, class: 'lucid-hex', value: colors[key], 'data-k': `hex-${key}`, maxlength: 7, spellcheck: false, autocomplete: 'off' }) as HTMLInputElement;
+      // Figma-style field: a square preview (opens the picker) in front of the colour code.
+      const chip = h('button', { type: 'button', class: `lucid-cchip${open ? ' open' : ''}`, 'data-k': `cpop-${key}`, 'aria-expanded': String(open), 'aria-controls': `lucid-cpop-${key}`,
+        'aria-label': `${label} colour, ${colors[key]}. Open picker`, title: 'Open colour picker', onclick: () => {
+          colorPop = open ? null : key; refresh();
+          if (!open) (panel.querySelector<HTMLElement>(`#lucid-cpop-${key} .lucid-sv`) ?? flyout.querySelector<HTMLElement>(`#lucid-cpop-${key} .lucid-sv`))?.focus({ preventScroll: true });
+        } });
+      chip.style.setProperty('--c', colors[key]);
+      const hex = h('input', { type: 'text', id, class: 'lucid-hex', value: colors[key].replace('#', ''), 'data-k': `hex-${key}`, maxlength: 7, spellcheck: false, autocomplete: 'off', 'aria-label': `${label} colour code` }) as HTMLInputElement;
+      let sync: (v: string) => void = () => {};
+      const set = (v: string) => { chip.style.setProperty('--c', v); hex.value = v.replace('#', ''); change(key, v, false); sync(v); };
       hex.addEventListener('input', () => {
-        const v = hex.value.trim().replace(/^([^#])/, '#$1');
+        if (hex.value.startsWith('#')) hex.value = hex.value.slice(1);
+        const v = `#${hex.value.trim()}`;
         hex.classList.toggle('bad', !isHex(v));
         hex.setAttribute('aria-invalid', String(!isHex(v)));
-        if (isHex(v)) { chip.style.background = v; change(key, v, false); }
+        if (isHex(v)) { chip.style.setProperty('--c', v); change(key, v, false); sync(v.toLowerCase()); }
       });
-      hex.addEventListener('blur', () => { hex.value = colors[key]; hex.classList.remove('bad'); hex.removeAttribute('aria-invalid'); });
-      const trigger = h('button', { type: 'button', class: 'lucid-ctrig', 'data-k': `cpop-${key}`, 'aria-expanded': String(open), 'aria-controls': `lucid-cpop-${key}`,
-        'aria-label': `${label}: suggested colours and picker`, title: 'Suggested colours and picker', onclick: () => { colorPop = open ? null : key; refresh(); if (!open) (panel.querySelector<HTMLElement>(`#lucid-cpop-${key} [aria-checked="true"], #lucid-cpop-${key} button`) ?? flyout.querySelector<HTMLElement>(`#lucid-cpop-${key} [aria-checked="true"], #lucid-cpop-${key} button`))?.focus({ preventScroll: true }); } });
-      trigger.innerHTML = ICONS.palette;
-      const row = h('div', { class: `lucid-crow${open ? ' open' : ''}` }, chip, h('label', { for: id }, label), hex, trigger);
+      hex.addEventListener('blur', () => { hex.value = colors[key].replace('#', ''); hex.classList.remove('bad'); hex.removeAttribute('aria-invalid'); });
+      const row = h('div', { class: `lucid-crow${open ? ' open' : ''}` }, h('label', { for: id }, label), h('div', { class: 'lucid-cfield' }, chip, h('span', { class: 'lucid-chash', 'aria-hidden': 'true' }, '#'), hex));
       if (!open) return [row];
+
+      // Picker: saturation/brightness area and a hue slider, then suggested colours.
+      let [hh, ss, vv] = hexToHsv(colors[key]);
+      const sv = h('div', { class: 'lucid-sv', tabindex: '0', role: 'slider', 'aria-label': `${label}: saturation and brightness`, 'aria-valuetext': colors[key] });
+      const svThumb = h('span', { class: 'lucid-sv-thumb' });
+      sv.append(svThumb);
+      const hue = h('input', { type: 'range', class: 'lucid-hue', min: '0', max: '359', step: '1', value: String(Math.round(hh)), 'aria-label': `${label}: hue`, 'data-k': `hue-${key}` }) as HTMLInputElement;
+      const paint = () => {
+        sv.style.setProperty('--h', String(hh));
+        svThumb.style.left = `${ss * 100}%`; svThumb.style.top = `${(1 - vv) * 100}%`;
+        hue.style.setProperty('--h', String(hh));
+      };
+      const fromPicker = () => { const v = hsvToHex(hh, ss, vv); sv.setAttribute('aria-valuetext', v); svThumb.style.background = v; chip.style.setProperty('--c', v); hex.value = v.replace('#', ''); change(key, v, false); markSuggested(v); };
+      sync = (v) => { [hh, ss, vv] = hexToHsv(v); hue.value = String(Math.round(hh)); svThumb.style.background = v; sv.setAttribute('aria-valuetext', v); paint(); markSuggested(v); };
+      const moveTo = (e: PointerEvent) => {
+        const r = sv.getBoundingClientRect();
+        ss = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+        vv = 1 - Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+        paint(); fromPicker();
+      };
+      sv.addEventListener('pointerdown', (e) => { sv.setPointerCapture(e.pointerId); moveTo(e); });
+      sv.addEventListener('pointermove', (e) => { if (sv.hasPointerCapture(e.pointerId)) moveTo(e); });
+      sv.addEventListener('keydown', (e) => {
+        const d = e.shiftKey ? 0.1 : 0.02;
+        if (e.key === 'ArrowLeft') ss = Math.max(0, ss - d); else if (e.key === 'ArrowRight') ss = Math.min(1, ss + d);
+        else if (e.key === 'ArrowUp') vv = Math.min(1, vv + d); else if (e.key === 'ArrowDown') vv = Math.max(0, vv - d);
+        else return;
+        e.preventDefault(); e.stopPropagation(); paint(); fromPicker();
+      });
+      hue.addEventListener('input', () => { hh = Number(hue.value); paint(); fromPicker(); });
+      hue.addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow')) e.stopPropagation(); });
+      svThumb.style.background = colors[key];
+      paint();
+
       const sw: HTMLElement[] = SUGGESTED[key].map(([c, name]) => {
-        const on = c === colors[key];
-        const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1', class: `lucid-cs${on ? ' on' : ''}`, 'data-k': `sw-${key}-${c}`, title: name, 'aria-label': name,
-          onclick: () => { change(key, c, false); closePop(key); } });
+        const b = h('button', { type: 'button', role: 'radio', 'aria-checked': 'false', tabindex: '-1', class: 'lucid-cs', 'data-k': `sw-${key}-${c}`, 'data-c': c, title: name, 'aria-label': name,
+          onclick: () => { set(c); closePop(key); } });
         b.style.background = c;
-        if (on) {
-          // A tick marks the chosen colour (dark on light colours, white on dark ones), so it differs from the focus ring.
-          const n = parseInt(c.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-          b.innerHTML = ICONS.check;
-          b.style.color = lum > 0.6 ? '#111827' : '#ffffff';
-        }
+        b.style.color = (() => { const n = parseInt(c.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.6 ? '#111827' : '#ffffff'; })();
         return b;
       });
-      if (!sw.some((b) => b.getAttribute('aria-checked') === 'true')) sw[0].setAttribute('tabindex', '0');
+      function markSuggested(v: string): void {
+        let any = false;
+        for (const b of sw) {
+          const on = b.dataset.c === v.toLowerCase();
+          any ||= on;
+          b.setAttribute('aria-checked', String(on)); b.classList.toggle('on', on); b.tabIndex = on ? 0 : -1;
+          b.innerHTML = on ? ICONS.check : '';
+        }
+        if (!any) sw[0].tabIndex = 0;
+      }
+      markSuggested(colors[key]);
       const group = h('div', { class: 'lucid-cs-row', role: 'radiogroup', 'aria-label': `Suggested ${label.toLowerCase()} colours` }, ...sw);
       group.addEventListener('keydown', (e) => {
         const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -344,13 +387,9 @@ export function buildControls(
         const i = sw.indexOf((group.getRootNode() as ShadowRoot).activeElement as HTMLElement);
         sw[(i + step + sw.length) % sw.length].focus();
       });
-      const picker = h('input', { type: 'color', id: `${id}-pick`, value: colors[key], 'data-k': `pick-${key}` }) as HTMLInputElement;
-      picker.addEventListener('input', () => { hex.value = picker.value; chip.style.background = picker.value; change(key, picker.value, false); });
-      picker.addEventListener('change', () => change(key, picker.value, true));
-      const pop = h('div', { class: 'lucid-cpop', id: `lucid-cpop-${key}`, role: 'group', 'aria-label': `${label} colour` },
-        h('div', { class: 'lucid-cpop-title' }, 'Suggested'),
-        group,
-        h('label', { class: 'lucid-cpop-pick', for: `${id}-pick` }, h('span', {}, 'Any colour'), picker));
+      const pop = h('div', { class: 'lucid-cpop', id: `lucid-cpop-${key}`, role: 'group', 'aria-label': `${label} colour picker` },
+        sv, hue,
+        h('div', { class: 'lucid-cpop-sugg' }, h('div', { class: 'lucid-cpop-title' }, 'Suggested'), group));
       pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePop(key); } });
       return [row, pop];
     };
@@ -433,4 +472,18 @@ export function typographyVars(t: Typography): string {
     `--lucid-ws: ${t.wordSpacing}em`,
     `--lucid-ps: ${t.paraSpacing ?? 1}em`,
   ].join('; ');
+}
+
+// Colour picker maths (hue 0-360, saturation and value 0-1).
+function hexToHsv(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, max ? d / max : 0, max];
+}
+function hsvToHex(h: number, s: number, v: number): string {
+  const f = (n: number) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return `#${[f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('')}`;
 }

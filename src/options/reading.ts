@@ -53,7 +53,7 @@ export async function initReading(): Promise<void> {
     underline.checked = s.underlineLinks;
     remember.checked = s.rememberPlace;
     const sysReduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    $('a-system').textContent = `Animations, gliding and smooth scrolling. Your system is set to ${sysReduce ? 'reduce' : 'allow'} motion.`;
+    $('a-system').textContent = `Animations and smooth scrolling. Your system is set to ${sysReduce ? 'reduce' : 'allow'} motion.`;
   };
   renderTheme(ap);
   render();

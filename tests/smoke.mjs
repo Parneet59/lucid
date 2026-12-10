@@ -230,10 +230,10 @@ try {
   check(custFly.open && custFly.beside && custFly.title === 'Customize colours' && custFly.themesStay >= 9 && custFly.panelTitle === 'Appearance',
     `Customize colours opens beside the panel; the themes stay in view (${JSON.stringify(custFly)})`);
   // One row per colour (swatch, name, code, button). The button opens suggested colours with a picker below.
-  const rows0 = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); return { rows: [...f.querySelectorAll('.lucid-crow label')].map((l) => l.textContent), hex: f.querySelectorAll('.lucid-crow input.lucid-hex').length, pops: f.querySelectorAll('.lucid-cpop').length, sw: f.querySelectorAll('.lucid-cs').length }; });
+  const rows0 = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); return { rows: [...f.querySelectorAll('.lucid-crow label')].map((l) => l.textContent), hex: f.querySelectorAll('.lucid-crow input.lucid-hex').length, trig: f.querySelectorAll('.lucid-ctrig').length, pops: f.querySelectorAll('.lucid-cpop').length, sw: f.querySelectorAll('.lucid-cs').length }; });
   await apClick('[data-k="cpop-bg"]');
   await page.waitForTimeout(150);
-  const pop = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); const t = f.querySelector('[data-k="cpop-bg"]'); return { expanded: t.getAttribute('aria-expanded'), sw: f.querySelectorAll('.lucid-cpop [data-k^="sw-bg-"]').length, picker: !!f.querySelector('.lucid-cpop input[type=color]'), pickerLast: f.querySelector('.lucid-cpop').lastElementChild.querySelector('input[type=color]') !== null }; });
+  const pop = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); const t = f.querySelector('[data-k="cpop-bg"]'); return { expanded: t.getAttribute('aria-expanded'), sw: f.querySelectorAll('.lucid-cpop [data-k^="sw-bg-"]').length, picker: !!f.querySelector('.lucid-cpop .lucid-sv') && !!f.querySelector('.lucid-cpop input.lucid-hue'), pickerLast: f.querySelector('.lucid-cpop').lastElementChild.querySelector('.lucid-cs') !== null && f.querySelector('.lucid-cpop').firstElementChild.classList.contains('lucid-sv') }; });
   await apClick('[data-k="sw-bg-#dbeafe"]');
   await page.waitForTimeout(200);
   const sw1 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const f = r.querySelector('.lucid-ap-fly'); return { bg: getComputedStyle(r.querySelector('.lucid-scroller')).backgroundColor, hex: f.querySelector('[data-k="hex-bg"]').value, closed: !f.querySelector('.lucid-cpop'), focus: r.activeElement?.dataset.k, verdict: f.querySelector('.lucid-ap-verdict')?.textContent }; });
@@ -243,9 +243,9 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
   const sw3 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; return { pop: !!r.querySelector('.lucid-cpop'), fly: !r.querySelector('.lucid-ap-fly').hidden }; });
-  check(rows0.rows.join() === 'Background,Text,Accent' && rows0.hex === 3 && rows0.pops === 0 && rows0.sw === 0 && pop.expanded === 'true' && pop.sw === 8 && pop.picker && pop.pickerLast
-    && sw1.bg === 'rgb(219, 234, 254)' && sw1.hex === '#dbeafe' && sw1.closed && sw1.focus === 'cpop-bg' && /Good contrast/.test(sw1.verdict) && sw2 === 'true' && !sw3.pop && sw3.fly,
-    `Customize colours: a row per colour; its button opens 8 suggestions with a picker below; a pick applies and closes; Esc closes only the suggestions (${JSON.stringify({ rows0, pop, sw1, sw2, sw3 })})`);
+  check(rows0.rows.join() === 'Background,Text,Accent' && rows0.hex === 3 && rows0.pops === 0 && rows0.sw === 0 && !rows0.trig && pop.expanded === 'true' && pop.sw === 8 && pop.picker && pop.pickerLast
+    && sw1.bg === 'rgb(219, 234, 254)' && sw1.hex === 'dbeafe' && sw1.closed && sw1.focus === 'cpop-bg' && /Good contrast/.test(sw1.verdict) && sw2 === 'true' && !sw3.pop && sw3.fly,
+    `Customize colours: a row per colour; its square preview opens a picker with 8 suggestions below; a pick applies and closes; Esc closes only the suggestions (${JSON.stringify({ rows0, pop, sw1, sw2, sw3 })})`);
   const setHex = (key, val) => ap(([key, val]) => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-ap-fly [data-k="hex-${key}"]`); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true })); }, [key, val]);
   const verdict = () => ap(() => { const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-verdict .lucid-msg'); return { tone: m?.dataset.tone, text: m?.textContent ?? '' }; });
   await setHex('fg', '#e8e8e8');

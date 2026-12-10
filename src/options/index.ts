@@ -32,6 +32,7 @@ function fillProvider(provider: ProviderId, cfg?: ExplainConfig | null): void {
   $('key-get').hidden = !info.keyUrl;
   keyInput.placeholder = info.keyHint;
   keyLink.href = info.keyUrl;
+  keyLink.textContent = info.keyUrl.replace(/^https?:\/\//, '');
   const listed = info.models.map((m) => new Option(m.label, m.id));
   if (info.models.length && provider !== 'chrome') listed.push(new Option('Other model…', OTHER));
   modelSel.replaceChildren(...listed);

@@ -78,7 +78,7 @@ note(`after picking a suggestion: popover open=${await page.evaluate(() => !!doc
 // Keyboard: open Accent's suggestions with Enter, move with arrows, Esc closes just the popover
 await page.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-k="cpop-accent"]').focus());
 await page.keyboard.press('Enter'); await wait(200); note(`Enter on accent button: focus=${await apFocus()}`);
-await page.keyboard.press('ArrowRight'); await wait(80); note(`ArrowRight: focus=${await apFocus()}`);
+await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowUp'); await wait(80); note(`Arrows on the picker area: focus=${await apFocus()} accent=${await page.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-k="hex-accent"]').value)}`);
 await shot('appearance-customize-keyboard');
 await page.keyboard.press('Escape'); await wait(200);
 note(`Esc: popover open=${await page.evaluate(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-cpop'))}, customize still open=${await page.evaluate(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly').hidden || !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-cust'))}, focus=${await apFocus()}`);
