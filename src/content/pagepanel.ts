@@ -30,9 +30,9 @@ const CSS = `
   display: flex; flex-direction: column; overflow: hidden; border-radius: 8px;
   background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border);
   box-shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10); font: 13px/1.4 var(--ui-font);
-  animation: in .2s cubic-bezier(.22,.61,.36,1);
+  animation: in .22s cubic-bezier(.22,.61,.36,1);
 }
-@keyframes in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@keyframes in { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
 @media (prefers-color-scheme: dark) {
   .panel { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #4b5563; --ui-outline: #77818f;
     --ui-hover: #334155; --ui-soft: #0f172a; --accent: #818cf8; --accent-soft: #334155; --accent-strong: #e2e8f0; --accent-fg: #0f172a; }
@@ -139,7 +139,7 @@ async function setMode(m: Mode): Promise<void> {
 function push(): void {
   const el = document.documentElement;
   if (!saved) saved = { margin: el.style.marginLeft, width: el.style.width, transition: el.style.transition };
-  el.style.transition = 'margin-left .2s ease';
+  el.style.transition = 'margin-left .22s cubic-bezier(.22,.61,.36,1)';
   el.style.setProperty('margin-left', `${PUSH}px`, 'important');
   el.style.setProperty('width', `calc(100% - ${PUSH}px)`, 'important');
 }

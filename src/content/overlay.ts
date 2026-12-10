@@ -494,7 +494,11 @@ function setColors(scroller: HTMLElement): void {
 function applyColors(): void {
   const scroller = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller');
   if (!scroller) return;
+  // Swap every colour at once: transitions off, apply, flush, back on after the next paint.
+  scroller.classList.add('lucid-swap');
   setColors(scroller);
+  void scroller.offsetHeight;
+  requestAnimationFrame(() => requestAnimationFrame(() => scroller.classList.remove('lucid-swap')));
   uiChanged(); // the header takes the new colours
 }
 

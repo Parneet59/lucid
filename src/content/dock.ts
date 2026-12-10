@@ -43,7 +43,7 @@ const CSS = `
   font: 500 13px/1.2 'Lucid Inter', Inter, 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; color: var(--fg);
   background: var(--surface); border: 1px solid var(--border); border-radius: 999px; box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
-  transition: opacity .4s ease; user-select: none; flex-direction: column;
+  transition: opacity .2s cubic-bezier(.22,.61,.36,1); user-select: none; flex-direction: column;
 }
 .dock.up { flex-direction: column-reverse; }
 /* Near the top or bottom edge the dock lies flat and unfolds sideways. */
@@ -100,18 +100,18 @@ const CSS = `
 }
 .dot:hover { transform: none; }
 .dot span { font-size: 17px; }
-/* Entrance: pops in, then a soft glow ring pulses twice so you notice it. */
-.dock.intro { animation: lucid-dock-in .5s cubic-bezier(.2,1.4,.4,1) both; }
+/* Entrance: fades in (no overshoot), then a soft glow ring pulses once so you notice it. */
+.dock.intro { animation: lucid-dock-in .24s cubic-bezier(.22,.61,.36,1) both; }
 .dock.intro .dot::after {
   content: ""; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none;
-  box-shadow: 0 0 0 0 rgba(79,70,229,.5); animation: lucid-dock-glow 1.1s ease-out .35s 2;
+  box-shadow: 0 0 0 0 rgba(79,70,229,.5); animation: lucid-dock-glow 1.2s cubic-bezier(.22,.61,.36,1) .3s 1;
 }
 @keyframes lucid-dock-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lucid-dock-glow { from { box-shadow: 0 0 0 0 rgba(79,70,229,.5); } to { box-shadow: 0 0 0 16px rgba(79,70,229,0); } }
 .hello {
   position: fixed; left: 0; top: 0; pointer-events: none; padding: 9px 13px; border-radius: 8px; max-width: 240px;
   background: #1e293b; color: #fff; font: 500 13px/1.35 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; box-shadow: 0 10px 28px rgba(0,0,0,.25);
-  opacity: 0; transition: opacity .25s ease;
+  opacity: 0; transition: opacity .2s cubic-bezier(.22,.61,.36,1);
 }
 .hello.show { opacity: 1; }
 .hello strong { display: block; font-weight: 600; }
@@ -165,9 +165,10 @@ const CSS = `
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
 }
 .menu[hidden] { display: none; }
-/* Menus and the settings window fade in and out (opacity only: their position is a transform). */
-.menu, .settings { transition: opacity .18s cubic-bezier(.22,.61,.36,1), display .18s allow-discrete; }
-.menu[hidden], .settings[hidden] { opacity: 0; pointer-events: none; transition-timing-function: ease-out; }
+/* Menus and the settings window fade in and out (opacity only: their position is a transform).
+   Opening takes 200ms; closing is quicker, 150ms. Transitions, so a close mid-open reverses smoothly. */
+.menu, .settings { transition: opacity .2s cubic-bezier(.22,.61,.36,1), display .2s allow-discrete; }
+.menu[hidden], .settings[hidden] { opacity: 0; pointer-events: none; transition-duration: .15s; }
 @starting-style { .menu:not([hidden]), .settings:not([hidden]) { opacity: 0; } }
 .menu .title { padding: 6px 10px 4px; color: #5d6573; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
 .menu .title.has-x { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 2px 10px; }

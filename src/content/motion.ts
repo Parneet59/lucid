@@ -1,6 +1,7 @@
 // One switch for motion: the system's "reduce motion" setting, or Lucid's own
-// (Settings > Accessibility). When on, every Lucid surface drops its
-// animations and transitions, and scrolling jumps instead of gliding.
+// (Settings > Accessibility). When on, nothing moves: no glides, slides or height
+// changes, and scrolling jumps instead of gliding. Panels still fade (opacity only,
+// 150ms), so they never pop in or vanish abruptly.
 import { loadSettings, onSettingsChanged } from '../shared/settings';
 
 let choice: 'system' | 'reduce' | 'full' = 'system';
@@ -23,7 +24,8 @@ export function scrollBehavior(): ScrollBehavior {
 // Added to every Lucid shadow root's styles.
 export const MOTION_CSS = `
 :host([data-reduce-motion]) *, :host([data-reduce-motion]) *::before, :host([data-reduce-motion]) *::after {
-  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+  animation: none !important; translate: none !important; scroll-behavior: auto !important;
+  transition-property: opacity, display !important; transition-duration: .15s !important;
 }
 `;
 

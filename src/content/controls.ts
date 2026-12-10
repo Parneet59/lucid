@@ -459,12 +459,18 @@ export function buildControls(
     return panel.querySelector<HTMLElement>(sel) ?? flyout.querySelector<HTMLElement>(sel);
   }
   function animateBox(el: HTMLElement, open: boolean, done?: () => void): void {
-    if (reducedMotion() || typeof el.animate !== 'function') { done?.(); return; }
+    if (typeof el.animate !== 'function') { done?.(); return; }
+    if (reducedMotion()) {
+      // Reduce motion: no height change, only a quick fade.
+      const fade = el.animate(open ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out', fill: open ? 'none' : 'forwards' });
+      fade.finished.then(() => done?.(), () => done?.());
+      return;
+    }
     // el wraps the picker, so only the wrapper's height moves and the picker keeps its layout.
     const full = { height: `${el.offsetHeight}px`, opacity: 1 };
     const none = { height: '0px', opacity: 0 };
     el.style.overflow = 'hidden';
-    const anim = el.animate(open ? [none, full] : [full, none], { duration: open ? 240 : 200, easing: 'cubic-bezier(.22,.61,.36,1)', fill: open ? 'none' : 'forwards' });
+    const anim = el.animate(open ? [none, full] : [full, none], { duration: open ? 240 : 160, easing: 'cubic-bezier(.22,.61,.36,1)', fill: open ? 'none' : 'forwards' });
     anim.finished.then(() => { el.style.overflow = ''; done?.(); }, () => done?.());
   }
   function closeColorPop(key: 'bg' | 'fg' | 'accent', focus: boolean): void {
