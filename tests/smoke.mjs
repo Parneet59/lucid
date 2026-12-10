@@ -2226,16 +2226,14 @@ try {
     navShown: !!document.querySelector('nav.side')?.offsetHeight,
     titles: [...document.querySelectorAll('.pane > h2')].map((h) => h.textContent),
   }));
-  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 8
-    && embedded.titles.join('|') === 'AI providers|AI instructions|Voice & audio|Language|Accessibility|Site access|Privacy & data|Shortcuts & about' && !embedded.navShown,
+  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 7
+    && embedded.titles.join('|') === 'AI providers|AI instructions|Voice & audio|Language|Site access|Privacy & data|Shortcuts & about' && !embedded.navShown,
     `Settings opens in the dock as one panel-style page, every section, no side nav (${JSON.stringify(embedded?.titles)}, ${embedded?.visible} shown)`);
   await frame.evaluate(() => document.getElementById('pane-lang').scrollIntoView());
   await frame.selectOption('#lang', 'German');
-  await frame.evaluate(() => document.getElementById('pane-a11y').scrollIntoView());
-  await frame.click('#a-underline');
   await page.waitForTimeout(300);
-  const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo', 'settings']); return [x.translateTo, x.settings.underlineLinks]; });
-  check(fromFrame[0] === 'German' && fromFrame[1] === false, `changes in dock settings are saved (${fromFrame.join(', ')})`);
+  const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo']); return [x.translateTo]; });
+  check(fromFrame[0] === 'German' && !(await frame.$('#pane-a11y')), `changes in dock settings are saved, and Accessibility is no longer in All settings (${fromFrame.join(', ')})`);
   // Saved text settings are listed under Site access, and each can be removed there.
   await sw.evaluate(async () => {
     const { settings } = await chrome.storage.local.get('settings');

@@ -1,10 +1,11 @@
+import { chevron } from '../shared/chevron';
 // A dropdown that can show a small tag (e.g. "Free") at the right end of an option, which a
 // native <select> can't. The <select> stays in the page as the source of truth: its value,
 // options and 'change' events are what the rest of Settings uses. This only draws over it.
 // Keyboard: Enter, Space or Arrow keys open; arrows, Home and End move; Enter or Space picks;
 // typing a letter jumps; Esc or Tab closes. A click outside closes too.
 
-const CARET = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>';
+const CARET = chevron('down');
 let uid = 0;
 
 function optionBody(o: HTMLOptionElement): HTMLElement[] {

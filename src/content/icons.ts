@@ -1,3 +1,4 @@
+import { chevron } from '../shared/chevron';
 // Lucid's icons: Phosphor, Regular weight, inline SVG in currentColor (see scripts/phosphor.mjs).
 // Line height and letter spacing (row icons and option previews) have no Phosphor match, so they're drawn
 // here with Phosphor Regular's stroke (1.5 on a 24 grid, round caps).
@@ -43,13 +44,13 @@ export const ICONS = {
   highlighter: ph('highlighter'),
   accessibility: ph('person-arms-spread'),
   motion: ph('wind'),
-  chevronRight: ph('caret-right'),
-  back: ph('caret-left'),
+  chevronRight: chevron('right'),
+  back: chevron('left'),
   copy: ph('copy'),
   sound: ph('speaker-high'),
   stopSq: ph('stop'),
   listen: ph('headphones'),
-  chevron: ph('caret-down'),
+  chevron: chevron('down'),
   play: ph('play'),
   pause: ph('pause'),
   prev: ph('skip-back'),

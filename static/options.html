@@ -175,12 +175,12 @@
     .embed button.primary { color: #fff; }
     .embed button.primary:hover { background: #4338ca; }
 
-    /* Dropdowns: one shadcn-style select everywhere. 12px text inset, a Phosphor caret 12px from the
+    /* Dropdowns: one shadcn-style select everywhere. 12px text inset, a Lucid chevron (shared/chevron.ts) 12px from the
        right edge, Clean Slate outline and 6px radius. Wide enough for their longest option. */
     select { appearance: none; -webkit-appearance: none; height: 36px; padding: 0 36px 0 12px; border-radius: 6px; cursor: pointer;
-      background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%235d6573'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E") no-repeat right 12px center / 16px 16px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+      background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpolyline points='1.75,4 6,8.25 10.25,4' stroke='%235d6573' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 12px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
     select:hover { border-color: var(--fg); }
-    @media (prefers-color-scheme: dark) { html:not(.embed) select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%239ca3af'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E"); } }
+    @media (prefers-color-scheme: dark) { html:not(.embed) select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpolyline points='1.75,4 6,8.25 10.25,4' stroke='%239ca3af' stroke-width='1.5'/%3E%3C/svg%3E"); } }
     .setting select { width: 360px; }
     /* Voice & audio: the sample button sits under the choices, lined up with them. */
     .card > .tts-key { padding: 4px 0 12px; }
@@ -213,9 +213,9 @@
     .lb-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
     .lb-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lb-caret { flex: none; display: grid; color: var(--muted); }
-    .lb-caret svg { width: 16px; height: 16px; transition: transform .18s cubic-bezier(.22,.61,.36,1); }
+    .lb-caret svg { width: 12px; height: 12px; transition: transform .18s cubic-bezier(.22,.61,.36,1); }
     .lb.open .lb-caret svg { transform: rotate(180deg); }
-    .lb-tag { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; line-height: 16px; font-weight: 500;
+    .lb-tag { flex: none; padding: 0 6px; border-radius: 999px; font-size: 11px; line-height: 16px; font-weight: 500;
       color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--card)); }
     .lb-tag.muted { color: var(--muted); background: var(--soft); border-color: var(--border); }
     .lb-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
@@ -246,7 +246,6 @@
       <div class="group">Reading</div>
       <button type="button" data-pane="voice">Voice &amp; audio</button>
       <button type="button" data-pane="lang">Language</button>
-      <button type="button" data-pane="a11y">Accessibility</button>
       <div class="group">General</div>
       <button type="button" data-pane="sites">Site access</button>
       <button type="button" data-pane="privacy">Privacy &amp; data</button>
@@ -328,15 +327,6 @@
       <div class="card">
         <div class="setting"><div class="text"><label for="lang">Translate into</label></div><select id="lang"></select></div>
         <div class="setting"><div class="text"><label for="ai-lang">AI answers in</label></div><select id="ai-lang"></select></div>
-      </div>
-    </section>
-
-    <section class="pane" id="pane-a11y" aria-labelledby="h-a11y">
-      <h2 id="h-a11y">Accessibility</h2>
-      <div class="card">
-        <div class="setting"><div class="text"><label for="a-motion">Motion</label><span id="a-system">Animations and smooth scrolling.</span></div>
-          <select id="a-motion"><option value="system">Follow my system</option><option value="reduce">Reduce motion</option><option value="full">Allow motion</option></select></div>
-        <div class="setting"><div class="text"><label for="a-underline">Underline links</label></div><input type="checkbox" class="switch" id="a-underline" /></div>
       </div>
     </section>
 

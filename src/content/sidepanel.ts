@@ -1,3 +1,4 @@
+import { chevron } from '../shared/chevron';
 import { h } from './dom';
 import { scrollBehavior } from './motion';
 import type { ArticleMap } from './nav';
@@ -29,10 +30,11 @@ export class SidePanel {
     this.el = h('aside', { class: 'lucid-side', hidden: true, 'aria-label': 'Outline and notes' },
       h('div', { class: 'lucid-side-head' },
         this.tabs,
-        h('button', { type: 'button', class: 'lucid-side-close lucid-x', 'aria-label': 'Collapse panel', title: 'Collapse (m)', onclick: () => this.toggle(false, true) }, '‹'),
+        h('button', { type: 'button', class: 'lucid-side-close lucid-x', 'aria-label': 'Collapse panel', title: 'Collapse (m)', onclick: () => this.toggle(false, true) }),
       ),
       this.content,
     );
+    (this.el.querySelector('.lucid-side-close') as HTMLElement).innerHTML = chevron('left');
     this.handle = h('button', { type: 'button', class: 'lucid-side-handle', 'aria-label': 'Show outline and notes', title: 'Outline & notes (m)', onclick: () => this.toggle(true, true) });
     this.handle.innerHTML = ICONS.outline;
     // A new or removed highlight also updates the header's Highlights button.

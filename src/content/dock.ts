@@ -207,7 +207,7 @@ const CSS = `
 .mini .preview { position: relative; overflow: hidden; margin: 6px 2px 4px; padding: 10px 12px; border-radius: 6px; background: #f3f4f6; cursor: default; isolation: isolate; }
 .mini .preview p { margin: 0; font: 400 13px/1.7 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; color: #1e293b; position: relative; }
 .mini .pv-guide { position: absolute; pointer-events: none; mix-blend-mode: multiply; transition: width .15s ease, height .15s ease; }
-.mini .theme-select { appearance: none; -webkit-appearance: none; height: 32px; box-sizing: border-box; font: 500 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; padding: 0 32px 0 10px; border-radius: 6px; border: 1px solid #7f8793; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%235d6573'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E") no-repeat right 10px center / 14px 14px; color: inherit; cursor: pointer; }
+.mini .theme-select { appearance: none; -webkit-appearance: none; height: 32px; box-sizing: border-box; font: 500 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; padding: 0 32px 0 10px; border-radius: 6px; border: 1px solid #7f8793; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpolyline points='1.75,4 6,8.25 10.25,4' stroke='%235d6573' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center / 12px 12px; color: inherit; cursor: pointer; }
 .mini .note { color: #5d6573; font-size: 12px; padding: 4px 2px; line-height: 1.4; }
 .mini input[type=checkbox] { appearance: none; width: 32px; height: 19px; margin: 0; flex: none; border-radius: 999px; cursor: pointer; background: #7f8793; position: relative; transition: background .18s ease; }
 .mini input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
@@ -273,6 +273,8 @@ const CSS = `
    rows at least 40px with 12px between label and control, 12px under the last row. */
 .menu.mini { --pad: 16px; width: 300px; padding: 0 var(--pad) 12px; box-sizing: border-box; }
 .menu:has(> .m-head) { padding-top: 0; }
+svg.lucid-chev-svg { width: 12px !important; height: 12px !important; }
+.tool > button.more svg.lucid-chev-svg { width: 8px !important; height: 8px !important; }
 .menu .title.m-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; box-sizing: border-box;
   margin: 0 calc(-1 * var(--pad, 4px)) 8px; padding: 10px 10px 10px var(--pad, 12px); border-bottom: 1px solid #e5e7eb;
   color: #1e293b; font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: normal; }
