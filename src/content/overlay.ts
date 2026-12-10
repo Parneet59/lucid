@@ -471,12 +471,10 @@ function articleInfo(article: Article, body: HTMLElement): HTMLElement {
     h('span', { class: 'lucid-site' }, site),
     date ? h('time', { datetime: article.published!.toISOString() }, date) : null,
   ]);
-  const stats = join([
-    h('span', { class: 'lucid-time', 'data-minutes': String(mins) }, `${mins} min read`),
-  ]);
+  // One muted line under the headline: who, where, when, then the reading time.
+  const time = h('span', { class: 'lucid-stats' }, h('span', { class: 'lucid-time', 'data-minutes': String(mins) }, `${mins} min read`));
   return h('div', { class: 'lucid-info' },
-    h('p', { class: 'lucid-meta' }, ...who),
-    h('p', { class: 'lucid-stats' }, ...stats),
+    h('p', { class: 'lucid-meta' }, ...join([...who.filter((x) => !x.classList.contains('lucid-sep')), time])),
   );
 }
 

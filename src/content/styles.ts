@@ -301,15 +301,14 @@ export const READER_CSS = `
   font-family: var(--lucid-font); font-size: var(--lucid-size, 20px); line-height: var(--lucid-lh, 1.6);
   letter-spacing: var(--lucid-ls, 0); word-spacing: var(--lucid-ws, 0);
 }
-.lucid-title { font-size: 2em; line-height: 1.2; margin: 0 0 8px; }
+.lucid-title { font-size: 2em; line-height: 1.2; margin: 0 0 12px; }
 /* Paragraph spacing (adjustable, up to twice the font size). */
 .lucid-body p, .lucid-body ul, .lucid-body ol, .lucid-body blockquote, .lucid-body pre { margin-top: var(--lucid-ps, 1em); margin-bottom: var(--lucid-ps, 1em); }
-.lucid-info { margin: 0 0 32px; font: 14px/1.5 var(--ui-font); color: var(--muted); }
+/* Article header: headline, then one muted metadata line, then Summary, then the text (12 / 24 / 32). */
+.lucid-info { margin: 0 0 32px; font: 400 14px/1.5 var(--ui-font); color: var(--muted); }
 .lucid-info p { margin: 0; }
-.lucid-meta { color: var(--fg); opacity: .8; }
-.lucid-by { font-weight: 600; }
-.lucid-stats { margin-top: 4px !important; font-size: 13px; }
-.lucid-time { color: var(--accent); font-weight: 600; }
+.lucid-by { color: var(--fg); font-weight: 500; }
+.lucid-stats, .lucid-time { white-space: nowrap; }
 .lucid-sep { margin: 0 .45em; opacity: .6; }
 .lucid-body figure { margin: 1.8em 0; text-align: center; }
 .lucid-body figure img, .lucid-body > div img, .lucid-body p > img { border-radius: 6px; }
@@ -436,7 +435,8 @@ mark.lucid-hl { --hl: 255, 226, 90; background: rgba(var(--hl), .55); color: inh
 .lucid-selbar .lucid-sw:hover { background: rgb(var(--c)); }
 .lucid-selbar .lucid-sw.on { box-shadow: 0 0 0 2px var(--bar), 0 0 0 4px #fff; }
 mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
-.lucid-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: -16px 0 28px; }
+.lucid-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 32px; }
+.lucid-body > :first-child { margin-top: 0; }
 .lucid-acts .lucid-act {
   display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px 7px 11px; border-radius: 999px; cursor: pointer;
   border: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-fg); font: 600 13px/1 var(--ui-font);
