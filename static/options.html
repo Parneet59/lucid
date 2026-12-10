@@ -174,6 +174,27 @@
     .embed details.more > summary .sub { display: none; }
     .embed button.primary { color: #fff; }
     .embed button.primary:hover { background: #4338ca; }
+
+    /* Dropdowns: one shadcn-style select everywhere. 12px text inset, a Phosphor caret 12px from the
+       right edge, Clean Slate outline and 6px radius. Wide enough for their longest option. */
+    select { appearance: none; -webkit-appearance: none; height: 36px; padding: 0 36px 0 12px; border-radius: 6px; cursor: pointer;
+      background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%235d6573'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E") no-repeat right 12px center / 16px 16px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+    select:hover { border-color: var(--fg); }
+    @media (prefers-color-scheme: dark) { html:not(.embed) select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%239ca3af'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E"); } }
+    .setting select { width: 240px; }
+    /* Voice & audio: the sample button sits under the choices, lined up with them. */
+    .setting.preview { justify-content: flex-end; }
+    .setting.preview .ctl { justify-content: flex-start; width: 240px; }
+    #voice-status:empty, #tts-status:empty, #i-status:empty { display: none; }
+    /* Lucid's window is narrow: each dropdown goes under its name and fills the width, so nothing is cut off.
+       Every row is 16px from the next. */
+    .embed .setting:has(> select), .embed .setting.preview { flex-direction: column; align-items: stretch; gap: 8px; padding: 0; min-height: 0; }
+    .embed .setting:has(> select) .text span { margin-top: 2px; }
+    .embed .setting:has(> select) > select { width: 100%; }
+    .embed .card > .setting + .setting { margin-top: 16px; }
+    .embed .card > .setting:has(> .switch) { padding: 0; min-height: 36px; }
+    .embed .card > .setting + :not(.setting) { margin-top: 16px; }
+    .embed .setting.preview .ctl { width: auto; }
   </style>
 </head>
 <body>
@@ -243,7 +264,7 @@
         <div class="setting"><div class="text"><label for="voice">Voice</label><span>Automatic picks the best voice for the page's language.</span></div><select id="voice"></select></div>
         <div class="setting"><div class="text"><label for="rate">Speed</label></div><select id="rate"></select></div>
         <div class="setting"><div class="text"><label for="v-highlight">Highlight while reading</label></div><select id="v-highlight"></select></div>
-        <div class="setting"><div class="text"><b>Preview</b></div><div class="ctl"><button id="preview" type="button">Play sample</button></div></div>
+        <div class="setting preview"><div class="ctl"><button id="preview" type="button">Play sample</button></div></div>
         <div id="voice-status" role="status"></div>
       </div>
       <div class="card">
