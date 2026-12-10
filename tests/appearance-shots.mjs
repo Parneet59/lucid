@@ -79,7 +79,7 @@ const rootQ = (sel) => page.evaluate((sel) => { const r = document.getElementByI
 { const c = await rootQ('[data-k="cpop-bg"]'); await page.mouse.click(c.x, c.y); }
 await wait(70); await shot('appearance-customize-pop-opening');
 await wait(300);
-{ const c = await rootQ('.lucid-ap-cust .lucid-ap-sub'); await page.mouse.click(c.x, c.y); }
+{ const c = await rootQ('.lucid-ap-cust .lucid-ap-verdict'); await page.mouse.click(c.x, c.y); }
 await wait(70); await shot('appearance-customize-pop-closing');
 await wait(300);
 note(`click outside the picker: popover open=${await page.evaluate(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-cpop'))}, customize still open=${await page.evaluate(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-cust'))}`);
@@ -91,6 +91,14 @@ note(`switch from Text to Background picker: open=${await page.evaluate(() => [.
 { const c = await rootQ('[data-k="cpop-bg"]'); await page.mouse.click(c.x, c.y); }
 await wait(400);
 note(`swatch again closes: open=${await page.evaluate(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-cpop'))}`);
+const flyTop = () => page.evaluate(() => Math.round(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly').getBoundingClientRect().top));
+{ const t0 = await flyTop(); const c = await rootQ('[data-k="cpop-bg"]'); await page.mouse.click(c.x, c.y);
+  for (const ms of [40, 80, 160]) { await wait(ms === 40 ? 40 : ms / 2); await shot(`appearance-pop-open-${ms}ms`); }
+  await wait(300); const t1 = await flyTop();
+  const x = await rootQ('[data-k="cpop-x-bg"]'); await page.mouse.click(x.x, x.y);
+  await wait(80); await shot('appearance-pop-close-80ms');
+  await wait(300); const t2 = await flyTop();
+  note(`close button: popover open=${await page.evaluate(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-cpop'))}; flyout top before/open/after = ${t0}/${t1}/${t2}`); }
 // Keyboard: open Accent's suggestions with Enter, move with arrows, Esc closes just the popover
 await page.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('[data-k="cpop-accent"]').focus());
 await page.keyboard.press('Enter'); await wait(200); note(`Enter on accent button: focus=${await apFocus()}`);

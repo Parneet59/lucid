@@ -239,7 +239,6 @@
 
     <section class="pane" id="pane-voice" aria-labelledby="h-voice">
       <h2 id="h-voice">Voice &amp; audio</h2>
-      <p class="desc">How Lucid reads aloud.</p>
       <div class="card">
         <div class="setting"><div class="text"><label for="voice">Voice</label><span>Automatic picks the best voice for the page's language.</span></div><select id="voice"></select></div>
         <div class="setting"><div class="text"><label for="rate">Speed</label></div><select id="rate"></select></div>
@@ -269,20 +268,18 @@
 
     <section class="pane" id="pane-lang" aria-labelledby="h-lang">
       <h2 id="h-lang">Language</h2>
-      <p class="desc">Languages for translations and answers.</p>
       <div class="card">
-        <div class="setting"><div class="text"><label for="lang">Translate into</label><span>Where Translate starts.</span></div><select id="lang"></select></div>
-        <div class="setting"><div class="text"><label for="ai-lang">AI answers in</label><span>For Explain, Ask, Summary and the rest.</span></div><select id="ai-lang"></select></div>
+        <div class="setting"><div class="text"><label for="lang">Translate into</label></div><select id="lang"></select></div>
+        <div class="setting"><div class="text"><label for="ai-lang">AI answers in</label></div><select id="ai-lang"></select></div>
       </div>
     </section>
 
     <section class="pane" id="pane-a11y" aria-labelledby="h-a11y">
       <h2 id="h-a11y">Accessibility</h2>
-      <p class="desc">Make Lucid calmer and easier to follow.</p>
       <div class="card">
         <div class="setting"><div class="text"><label for="a-motion">Motion</label><span id="a-system">Animations and smooth scrolling.</span></div>
           <select id="a-motion"><option value="system">Follow my system</option><option value="reduce">Reduce motion</option><option value="full">Allow motion</option></select></div>
-        <div class="setting"><div class="text"><label for="a-underline">Underline links</label><span>So links don't rely on colour alone.</span></div><input type="checkbox" class="switch" id="a-underline" /></div>
+        <div class="setting"><div class="text"><label for="a-underline">Underline links</label></div><input type="checkbox" class="switch" id="a-underline" /></div>
       </div>
     </section>
 
@@ -323,12 +320,12 @@
         <p class="note">Stored unencrypted in this browser and sent only to their provider.</p>
       </div>
       <div class="card">
-        <div class="setting"><div class="text"><label for="p-remember">Remember my place in articles</label><span>Offers to take you back where you left off.</span></div><input type="checkbox" class="switch" id="p-remember" /></div>
+        <div class="setting"><div class="text"><label for="p-remember">Remember my place in articles</label></div><input type="checkbox" class="switch" id="p-remember" /></div>
         <details class="more"><summary>Clear data</summary><div class="body">
           <div class="setting"><div class="text"><b>Highlights and notes</b></div><div class="ctl"><button type="button" class="danger" data-clear="highlights">Clear</button></div></div>
           <div class="setting"><div class="text"><b>Reading places</b></div><div class="ctl"><button type="button" class="danger" data-clear="positions">Clear</button></div></div>
           <div class="setting"><div class="text"><b>Text settings saved for pages and sites</b></div><div class="ctl"><button type="button" class="danger" data-clear="prefs">Clear</button></div></div>
-          <div class="setting"><div class="text"><b>API keys</b><span>AI and premium voice keys.</span></div><div class="ctl"><button type="button" class="danger" data-clear="keys">Clear</button></div></div>
+          <div class="setting"><div class="text"><b>API keys</b></div><div class="ctl"><button type="button" class="danger" data-clear="keys">Clear</button></div></div>
           <div class="setting"><div class="text"><b>Everything</b><span>Resets Lucid as if just installed.</span></div><div class="ctl"><button type="button" class="danger" data-clear="all">Clear all</button></div></div>
         </div></details>
       </div>

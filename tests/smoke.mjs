@@ -233,9 +233,9 @@ try {
   const rows0 = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); return { rows: [...f.querySelectorAll('.lucid-crow label')].map((l) => l.textContent), hex: f.querySelectorAll('.lucid-crow input.lucid-hex').length, trig: f.querySelectorAll('.lucid-ctrig').length, pops: f.querySelectorAll('.lucid-cpop').length, sw: f.querySelectorAll('.lucid-cs').length }; });
   await apClick('[data-k="cpop-bg"]');
   await page.waitForTimeout(150);
-  const pop = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); const t = f.querySelector('[data-k="cpop-bg"]'); return { expanded: t.getAttribute('aria-expanded'), sw: f.querySelectorAll('.lucid-cpop [data-k^="sw-bg-"]').length, picker: !!f.querySelector('.lucid-cpop .lucid-sv') && !!f.querySelector('.lucid-cpop input.lucid-hue'), pickerLast: f.querySelector('.lucid-cpop').lastElementChild.querySelector('.lucid-cs') !== null && f.querySelector('.lucid-cpop').firstElementChild.classList.contains('lucid-sv') }; });
+  const pop = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); const t = f.querySelector('[data-k="cpop-bg"]'); return { expanded: t.getAttribute('aria-expanded'), sw: f.querySelectorAll('.lucid-cpop [data-k^="sw-bg-"]').length, picker: !!f.querySelector('.lucid-cpop .lucid-sv') && !!f.querySelector('.lucid-cpop input.lucid-hue'), pickerLast: f.querySelector('.lucid-cpop').lastElementChild.querySelector('.lucid-cs') !== null && f.querySelector('.lucid-cpop .lucid-cpop-x') !== null && f.querySelector('.lucid-cpop > .lucid-sv') !== null }; });
   await apClick('[data-k="sw-bg-#dbeafe"]');
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(400);
   const sw1 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const f = r.querySelector('.lucid-ap-fly'); return { bg: getComputedStyle(r.querySelector('.lucid-scroller')).backgroundColor, hex: f.querySelector('[data-k="hex-bg"]').value, closed: !f.querySelector('.lucid-cpop'), focus: r.activeElement?.dataset.k, verdict: f.querySelector('.lucid-ap-verdict')?.textContent }; });
   await apClick('[data-k="cpop-bg"]');
   await page.waitForTimeout(100);

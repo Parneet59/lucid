@@ -72,7 +72,8 @@ export function buildReadingSettings(hooks: ReadingHooks): {
     stopPreview();
     panel.getRootNode().removeEventListener('pointerdown', outside, true);
     flyout.hidden = true;
-    flyout.replaceChildren();
+    // Empty it only after it has faded out, so it fades with its content.
+    window.setTimeout(() => { if (flyout.hidden) flyout.replaceChildren(); }, 220);
     panel.querySelectorAll('.lucid-ap-row.open').forEach((r) => { r.classList.remove('open'); r.setAttribute('aria-expanded', 'false'); });
     if (focusRow) panel.querySelector<HTMLElement>(`[data-k="${was}"]`)?.focus({ preventScroll: true });
   };
@@ -176,7 +177,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   }
 
   function section(id: string, title: string, sub: string, ...rows: HTMLElement[]): HTMLElement {
-    return h('section', { class: 'lucid-ap-section', 'aria-labelledby': id }, h('h3', { id }, title), h('p', { class: 'lucid-ap-sub' }, sub), ...rows);
+    return h('section', { class: 'lucid-ap-section', 'aria-labelledby': id }, h('h3', { id }, title), ...(sub ? [h('p', { class: 'lucid-ap-sub' }, sub)] : []), ...rows);
   }
 
   const setContent = (patch: Partial<ReadingContent>) => {
@@ -190,17 +191,17 @@ export function buildReadingSettings(hooks: ReadingHooks): {
     const all = h('button', { type: 'button', class: 'lucid-link lucid-rs-all', 'data-k': 'all-settings', onclick: () => { close(); hooks.openAllSettings(); } }, 'All settings');
     return [
       head(),
-      section('lucid-rs-content', 'Content', 'Choose what shows in the article.',
+      section('lucid-rs-content', 'Content', '',
         toggleRow('outline', ICONS.listTree, 'Show outline', '', hooks.outlineOn(), (on) => hooks.setOutline(on)),
         toggleRow('images', ICONS.image, 'Show images', '', content.images, (on) => setContent({ images: on })),
         toggleRow('videos', ICONS.video, 'Show videos', '', content.videos, (on) => setContent({ videos: on })),
         toggleRow('links', ICONS.link, 'Show links', '', content.links, (on) => setContent({ links: on })),
       ),
-      section('lucid-rs-listen', 'Listening', 'How articles are read aloud.',
+      section('lucid-rs-listen', 'Listening', '',
         menuRow('voice', ICONS.audioLines, 'Voice', voiceName()),
         menuRow('highlight', ICONS.highlighter, 'Voice highlighting', HIGHLIGHTS.find(([id]) => id === highlight)?.[1] ?? 'Adaptive'),
       ),
-      section('lucid-rs-a11y', 'Accessibility', 'Make reading calmer.',
+      section('lucid-rs-a11y', 'Accessibility', '',
         toggleRow('motion', ICONS.motion, 'Reduce motion', motion === 'system' ? 'Following your system setting' : 'Fewer animations, no smooth scrolling', reduced, (on) => {
           motion = on ? 'reduce' : 'full';
           void updateSettings((s) => { s.motion = motion; });

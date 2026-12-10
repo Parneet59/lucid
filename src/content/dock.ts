@@ -98,7 +98,7 @@ const CSS = `
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
   transition: transform .15s ease;
 }
-.dot:hover { transform: scale(1.06); }
+.dot:hover { transform: none; }
 .dot span { font-size: 17px; }
 /* Entrance: pops in, then a soft glow ring pulses twice so you notice it. */
 .dock.intro { animation: lucid-dock-in .5s cubic-bezier(.2,1.4,.4,1) both; }
@@ -106,7 +106,7 @@ const CSS = `
   content: ""; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none;
   box-shadow: 0 0 0 0 rgba(79,70,229,.5); animation: lucid-dock-glow 1.1s ease-out .35s 2;
 }
-@keyframes lucid-dock-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+@keyframes lucid-dock-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lucid-dock-glow { from { box-shadow: 0 0 0 0 rgba(79,70,229,.5); } to { box-shadow: 0 0 0 16px rgba(79,70,229,0); } }
 .hello {
   position: fixed; left: 0; top: 0; pointer-events: none; padding: 9px 13px; border-radius: 8px; max-width: 240px;
@@ -118,7 +118,7 @@ const CSS = `
 .hello span { color: #c7d2fe; font-size: 12px; }
 .dot:active { cursor: grabbing; }
 .dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.items { display: flex; gap: ${ITEM_GAP}px; overflow: hidden; transition: max-height .26s cubic-bezier(.2,.8,.2,1), max-width .26s cubic-bezier(.2,.8,.2,1), opacity .18s ease; }
+.items { display: flex; gap: ${ITEM_GAP}px; overflow: hidden; transition: max-height .26s cubic-bezier(.22,.61,.36,1), max-width .26s cubic-bezier(.22,.61,.36,1), opacity .18s ease; }
 .items { flex-direction: column; max-height: 0; }
 .dock.up .items { flex-direction: column-reverse; }
 .dock.h .items { flex-direction: row; max-height: none; }
@@ -152,7 +152,7 @@ const CSS = `
 .tip {
   position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; padding: 6px 10px; border-radius: 8px;
   background: #1e293b; color: #f9fafb; font: 500 12px/1.2 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
-  box-shadow: 0 6px 20px rgba(0,0,0,.22); opacity: 0; transform: translate3d(0,0,0) scale(.96);
+  box-shadow: 0 6px 20px rgba(0,0,0,.22); opacity: 0; transform: translate3d(0,0,0);
   transition: opacity .12s ease, transform .12s ease;
 }
 .tip.show { opacity: 1; }
@@ -166,8 +166,8 @@ const CSS = `
 }
 .menu[hidden] { display: none; }
 /* Menus and the settings window fade in and out (opacity only: their position is a transform). */
-.menu, .settings { transition: opacity .16s cubic-bezier(.2,.8,.2,1), display .16s allow-discrete; }
-.menu[hidden], .settings[hidden] { opacity: 0; pointer-events: none; transition-timing-function: cubic-bezier(.4,0,1,1); }
+.menu, .settings { transition: opacity .18s cubic-bezier(.22,.61,.36,1), display .18s allow-discrete; }
+.menu[hidden], .settings[hidden] { opacity: 0; pointer-events: none; transition-timing-function: ease-out; }
 @starting-style { .menu:not([hidden]), .settings:not([hidden]) { opacity: 0; } }
 .menu .title { padding: 6px 10px 4px; color: #5d6573; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
 .menu button {

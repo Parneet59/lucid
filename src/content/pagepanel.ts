@@ -30,7 +30,7 @@ const CSS = `
   display: flex; flex-direction: column; overflow: hidden; border-radius: 8px;
   background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border);
   box-shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10); font: 13px/1.4 var(--ui-font);
-  animation: in .2s cubic-bezier(.2,.8,.2,1);
+  animation: in .2s cubic-bezier(.22,.61,.36,1);
 }
 @keyframes in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
 @media (prefers-color-scheme: dark) {

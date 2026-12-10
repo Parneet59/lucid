@@ -66,6 +66,7 @@ export function buildControls(
   // From the keyboard, focus moves into the list; with the mouse it stays put.
   const openFly = (f: Fly, keyboard: boolean) => {
     if (!fly) panel.getRootNode().addEventListener('pointerdown', outside, true);
+    if (fly !== f) flyPlaced = false;
     fly = f;
     // Customize colours needs ~320px beside the panel; without it, it opens inline.
     colorsInline = f === 'colors' && panel.getBoundingClientRect().left < 334;
@@ -78,8 +79,9 @@ export function buildControls(
     fly = null;
     panel.getRootNode().removeEventListener('pointerdown', outside, true);
     flyout.hidden = true;
-    flyout.replaceChildren();
-    flyout.classList.remove('wide');
+    flyPlaced = false;
+    // Empty it only after it has faded out, so it fades with its content.
+    window.setTimeout(() => { if (flyout.hidden) { flyout.replaceChildren(); flyout.classList.remove('wide'); flyout.style.maxHeight = ''; } }, 220);
     if (was === 'colors' && colorsInline) { colorsInline = false; refresh(); }
     panel.querySelectorAll('.lucid-ap-row.open').forEach((r) => { r.classList.remove('open'); r.setAttribute('aria-expanded', 'false'); });
     if (focusRow) panel.querySelector<HTMLElement>(`[data-k="${was}"]`)?.focus({ preventScroll: true });
@@ -95,6 +97,7 @@ export function buildControls(
   });
 
   // Beside the panel, level with its row; over the panel when there's no room beside it.
+  let flyPlaced = false;
   function placeFly(): void {
     if (!fly || panel.hidden) return;
     const row = panel.querySelector<HTMLElement>(`[data-k="${fly}"]`);
@@ -103,9 +106,14 @@ export function buildControls(
     const w = flyout.offsetWidth, hgt = flyout.offsetHeight;
     let left = pr.left - w - 6, top = rr.top - 6;
     if (left < 8) { left = Math.max(8, pr.right - w - 12); top = rr.bottom + 2; }
-    top = Math.max(8, Math.min(top, window.innerHeight - hgt - 8));
+    // Customize colours keeps its place while the picker opens and closes inside it
+    // (it scrolls instead of jumping up and down).
+    if (fly === 'colors' && flyPlaced) top = parseFloat(flyout.style.top) || top;
+    else top = Math.max(8, Math.min(top, window.innerHeight - hgt - 8));
     flyout.style.left = `${Math.round(left)}px`;
     flyout.style.top = `${Math.round(top)}px`;
+    flyout.style.maxHeight = fly === 'colors' ? `${Math.max(200, window.innerHeight - top - 8)}px` : '';
+    flyPlaced = true;
   }
 
   // Rebuilds the panel, keeping keyboard focus on the same control.
@@ -217,7 +225,6 @@ export function buildControls(
       head('Appearance', ICONS.sun, false),
       h('section', { class: 'lucid-ap-section', 'aria-labelledby': 'lucid-ap-colors' },
         h('h3', { id: 'lucid-ap-colors' }, 'Color theme'),
-        h('p', { class: 'lucid-ap-sub' }, 'Choose a reading environment.'),
         h('div', { class: 'lucid-themes-grid', role: 'radiogroup', 'aria-label': 'Color theme' }, ...builtIn, ...mine, ...draft),
         row('colors', ICONS.palette, 'Customize colours', '', (e) => toggleFly('colors', e), true),
         ...(fly === 'colors' && colorsInline ? [h('div', { class: 'lucid-ap-cust inline' }, ...colorsBody())] : []),
@@ -310,7 +317,7 @@ export function buildControls(
           if (open) { closePop(key); return; }
           colorPop = key; refresh();
           const pop = findEl(`#lucid-cpop-${key}`);
-          if (pop) animateBox(pop, true);
+          if (pop?.parentElement) animateBox(pop.parentElement, true);
           pop?.querySelector<HTMLElement>('.lucid-sv')?.focus({ preventScroll: true });
         } });
       chip.style.setProperty('--c', colors[key]);
@@ -387,11 +394,13 @@ export function buildControls(
         const i = sw.indexOf((group.getRootNode() as ShadowRoot).activeElement as HTMLElement);
         sw[(i + step + sw.length) % sw.length].focus();
       });
+      const x = h('button', { type: 'button', class: 'lucid-cpop-x', 'data-k': `cpop-x-${key}`, 'aria-label': 'Close colour picker', title: 'Close', onclick: () => closePop(key) });
+      x.append(iconNode(ICONS.close));
       const pop = h('div', { class: 'lucid-cpop', id: `lucid-cpop-${key}`, role: 'group', 'aria-label': `${label} colour picker` },
-        sv, hue,
+        h('div', { class: 'lucid-cpop-head' }, x), sv, hue,
         h('div', { class: 'lucid-cpop-sugg' }, group));
       pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePop(key); } });
-      return [row, pop];
+      return [row, h('div', { class: 'lucid-cpop-wrap' }, pop)];
     };
 
     const nameInput = h('input', { type: 'text', class: 'lucid-input lucid-theme-name', 'data-k': 'theme-name', 'aria-label': 'Theme name', maxlength: 40, value: mine?.name ?? '', placeholder: 'Name this theme' }) as HTMLInputElement;
@@ -407,7 +416,6 @@ export function buildControls(
       nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); rename(); } });
       nameInput.addEventListener('change', rename);
       footer = [
-        h('p', { class: 'lucid-ap-sub' }, 'Your theme. Changes are saved as you make them.'),
         h('div', { class: 'lucid-ap-save' }, nameInput),
         h('button', { type: 'button', class: 'lucid-link lucid-danger', 'data-k': 'delete-theme', onclick: () => {
           const now = appearance();
@@ -434,12 +442,11 @@ export function buildControls(
         } }, 'Discard changes'),
       ];
     } else {
-      footer = [h('p', { class: 'lucid-ap-sub' }, `Starts from ${a.theme === 'default' ? 'Default' : current.name}. Built-in themes stay as they are; your changes become a new theme.`)];
+      footer = [];
     }
 
     return [
       h('div', { class: 'lucid-ap-colors' }, ...colorRow('bg', 'Background'), ...colorRow('fg', 'Text'), ...colorRow('accent', 'Accent')),
-      h('p', { class: 'lucid-ap-sub' }, 'Links, borders and secondary text follow from these.'),
       verdictBox,
       ...footer,
     ];
@@ -452,11 +459,11 @@ export function buildControls(
   }
   function animateBox(el: HTMLElement, open: boolean, done?: () => void): void {
     if (reducedMotion() || typeof el.animate !== 'function') { done?.(); return; }
-    const cs = getComputedStyle(el);
-    const full = { height: `${el.offsetHeight}px`, opacity: 1, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginBottom: cs.marginBottom };
-    const none = { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', marginBottom: '0px' };
+    // el wraps the picker, so only the wrapper's height moves and the picker keeps its layout.
+    const full = { height: `${el.offsetHeight}px`, opacity: 1 };
+    const none = { height: '0px', opacity: 0 };
     el.style.overflow = 'hidden';
-    const anim = el.animate(open ? [none, full] : [full, none], { duration: open ? 220 : 170, easing: open ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,1,1)', fill: open ? 'none' : 'forwards' });
+    const anim = el.animate(open ? [none, full] : [full, none], { duration: open ? 240 : 200, easing: 'cubic-bezier(.22,.61,.36,1)', fill: open ? 'none' : 'forwards' });
     anim.finished.then(() => { el.style.overflow = ''; done?.(); }, () => done?.());
   }
   function closeColorPop(key: 'bg' | 'fg' | 'accent', focus: boolean): void {
@@ -472,7 +479,7 @@ export function buildControls(
     findEl(`[data-k="cpop-${key}"]`)?.setAttribute('aria-expanded', 'false');
     findEl(`[data-cfield="${key}"]`)?.closest('.lucid-crow')?.classList.remove('open');
     if (focus) findEl(`[data-k="cpop-${key}"]`)?.focus({ preventScroll: true });
-    animateBox(pop, false, finish);
+    animateBox(pop.parentElement ?? pop, false, finish);
   }
   document.addEventListener('pointerdown', (e) => {
     if (!colorPop || panel.hidden) return;
