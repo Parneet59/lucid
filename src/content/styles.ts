@@ -307,8 +307,9 @@ export const READER_CSS = `
 /* Article header: headline, then one muted metadata line, then Summary, then the text (12 / 24 / 32). */
 .lucid-info { margin: 0 0 32px; font: 400 14px/1.5 var(--ui-font); color: var(--muted); }
 .lucid-info p { margin: 0; }
-.lucid-by { color: var(--fg); font-weight: 500; }
 .lucid-stats, .lucid-time { white-space: nowrap; }
+/* The reading time is what the reader acts on, so it's the one emphasised part. */
+.lucid-time { color: var(--fg); font-weight: 600; }
 .lucid-sep { margin: 0 .45em; opacity: .6; }
 .lucid-body figure { margin: 1.8em 0; text-align: center; }
 .lucid-body figure img, .lucid-body > div img, .lucid-body p > img { border-radius: 6px; }
