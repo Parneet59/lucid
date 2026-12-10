@@ -183,6 +183,11 @@
     @media (prefers-color-scheme: dark) { html:not(.embed) select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%239ca3af'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E"); } }
     .setting select { width: 240px; }
     /* Voice & audio: the sample button sits under the choices, lined up with them. */
+    .card > .tts-key { padding: 4px 0 12px; }
+    .card > .tts-key + #tts-status:not(:empty) { margin-bottom: 12px; }
+    .embed .card > .setting + .tts-key, .embed .card > .tts-key + .setting { margin-top: 16px; }
+    .embed .card > .tts-key { padding: 0; }
+    .embed .card > #tts-status + .setting { margin-top: 16px; }
     .setting.preview { justify-content: flex-end; }
     .setting.preview .ctl { justify-content: flex-start; width: 240px; }
     #voice-status:empty, #tts-status:empty, #i-status:empty { display: none; }
@@ -261,29 +266,26 @@
     <section class="pane" id="pane-voice" aria-labelledby="h-voice">
       <h2 id="h-voice">Voice &amp; audio</h2>
       <div class="card">
-        <div class="setting"><div class="text"><label for="voice">Voice</label><span>Automatic picks the best voice for the page's language.</span></div><select id="voice"></select></div>
+        <div class="setting"><div class="text"><label for="voice-provider">Voice provider</label></div>
+          <select id="voice-provider"><option value="browser">Browser voices (free)</option><option value="openai">OpenAI</option><option value="elevenlabs">ElevenLabs</option></select></div>
+        <div class="tts-key field" data-provider="openai" hidden>
+          <label for="key-openai">OpenAI API key</label>
+          <input id="key-openai" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-describedby="get-openai" />
+          <p class="note" id="get-openai">Get your key at <a target="_blank" rel="noopener" href="https://platform.openai.com/api-keys">platform.openai.com/api-keys</a></p>
+          <div class="row"><button type="button" class="tts-save primary">Save</button><button type="button" class="tts-remove">Remove</button></div>
+        </div>
+        <div class="tts-key field" data-provider="elevenlabs" hidden>
+          <label for="key-elevenlabs">ElevenLabs API key</label>
+          <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…" aria-describedby="get-elevenlabs" />
+          <p class="note" id="get-elevenlabs">Get your key at <a target="_blank" rel="noopener" href="https://elevenlabs.io/app/settings/api-keys">elevenlabs.io/app/settings/api-keys</a></p>
+          <div class="row"><button type="button" class="tts-save primary">Save</button><button type="button" class="tts-remove">Remove</button></div>
+        </div>
+        <div id="tts-status" role="status"></div>
+        <div class="setting" id="voice-row"><div class="text"><label for="voice">Voice</label></div><select id="voice"></select></div>
         <div class="setting"><div class="text"><label for="rate">Speed</label></div><select id="rate"></select></div>
         <div class="setting"><div class="text"><label for="v-highlight">Highlight while reading</label></div><select id="v-highlight"></select></div>
         <div class="setting preview"><div class="ctl"><button id="preview" type="button">Play sample</button></div></div>
         <div id="voice-status" role="status"></div>
-      </div>
-      <div class="card">
-        <details class="more" id="premium"><summary>Premium voices<span class="sub">ElevenLabs or OpenAI</span></summary><div class="body">
-          <p class="note">Add a key and their voices appear in the list above. The provider bills you for use.</p>
-          <div class="tts-key field" data-provider="elevenlabs" style="margin-top:16px">
-            <label for="key-elevenlabs">ElevenLabs API key</label>
-            <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…" aria-describedby="get-elevenlabs" />
-            <p class="note" id="get-elevenlabs">Get your key at <a target="_blank" rel="noopener" href="https://elevenlabs.io/app/settings/api-keys">elevenlabs.io/app/settings/api-keys</a></p>
-            <div class="row"><button type="button" class="tts-save primary">Save</button><button type="button" class="tts-remove">Remove</button></div>
-          </div>
-          <div class="tts-key field" data-provider="openai">
-            <label for="key-openai">OpenAI API key</label>
-            <input id="key-openai" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-describedby="get-openai" />
-            <p class="note" id="get-openai">Get your key at <a target="_blank" rel="noopener" href="https://platform.openai.com/api-keys">platform.openai.com/api-keys</a></p>
-            <div class="row"><button type="button" class="tts-save primary">Save</button><button type="button" class="tts-remove">Remove</button></div>
-          </div>
-          <div id="tts-status" role="status"></div>
-        </div></details>
       </div>
     </section>
 

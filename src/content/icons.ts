@@ -38,6 +38,7 @@ export const ICONS = {
   image: ph('image'),
   video: ph('video-camera'),
   link: ph('link'),
+  underline: ph('text-underline'),
   audioLines: ph('waveform'),
   highlighter: ph('highlighter'),
   accessibility: ph('person-arms-spread'),

@@ -34,16 +34,17 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   let fly: Fly | null = null;
   let content: ReadingContent = { images: true, videos: true, links: true };
   let motion: MotionChoice = 'system';
+  let underline = true;
   let voice = '';
   let highlight: VoiceHighlight = 'adaptive';
   let voices: VoiceChoice[] | null = null;
   let previewing: { value: string; speaker: Speaker } | null = null;
 
   void Promise.all([loadContent(), loadSettings(), loadVoiceSettings()]).then(([c, s, v]) => {
-    content = c; motion = s.motion; voice = v.voice; highlight = v.highlight;
+    content = c; motion = s.motion; underline = s.underlineLinks; voice = v.voice; highlight = v.highlight;
     refresh();
   });
-  onSettingsChanged((s) => { if (s.motion !== motion) { motion = s.motion; refresh(); } });
+  onSettingsChanged((s) => { if (s.motion !== motion || s.underlineLinks !== underline) { motion = s.motion; underline = s.underlineLinks; refresh(); } });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== 'local' || !c.voice) return;
     void loadVoiceSettings().then((v) => { if (v.voice !== voice || v.highlight !== highlight) { voice = v.voice; highlight = v.highlight; refresh(); } });
@@ -206,6 +207,10 @@ export function buildReadingSettings(hooks: ReadingHooks): {
           motion = on ? 'reduce' : 'full';
           void updateSettings((s) => { s.motion = motion; });
           refresh();
+        }),
+        toggleRow('underline', ICONS.underline, 'Underline links', '', underline, (on) => {
+          underline = on;
+          void updateSettings((s) => { s.underlineLinks = on; });
         }),
       ),
       h('div', { class: 'lucid-rs-foot' }, all),

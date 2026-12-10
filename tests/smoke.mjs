@@ -1227,16 +1227,31 @@ try {
   await vopts.waitForTimeout(1800); // voices load
   const firstVoice = await vopts.$eval('#voice', (s) => s.options[0].textContent);
   check(/^Automatic/.test(firstVoice) && vErrors.length === 0, `voice picker starts with Automatic (${firstVoice})`);
-  await vopts.click('#premium summary'); // premium voices are folded until asked for
+  const voiceRowHidden = () => vopts.$eval('#voice-row', (r) => r.hidden);
+  const keyShown = () => vopts.$$eval('.tts-key', (bs) => bs.filter((b) => !b.hidden).map((b) => b.dataset.provider).join(','));
+  check(await vopts.$eval('#voice-provider', (s) => s.value) === 'browser' && await keyShown() === '' && !(await voiceRowHidden()), 'Voice provider starts on Browser voices with no key field');
+  await vopts.selectOption('#voice-provider', 'openai');
+  await vopts.waitForTimeout(200);
+  const oaNoKey = { key: await keyShown(), rowHidden: await voiceRowHidden(), getKey: await vopts.textContent('#get-openai') };
+  check(oaNoKey.key === 'openai' && oaNoKey.rowHidden && /platform\.openai\.com\/api-keys/.test(oaNoKey.getKey), `OpenAI without a key: its key field and "Get your key at" show, no voice list yet (${JSON.stringify(oaNoKey)})`);
   await vopts.fill('#key-openai', 'sk-openai-test');
   await vopts.click('.tts-key[data-provider="openai"] .tts-save');
+  await vopts.waitForTimeout(400);
+  const oaList = await vopts.$$eval('#voice option', (os) => os.map((o) => o.value));
+  check(oaList.includes('openai:nova') && oaList.every((v) => v.startsWith('openai:')), `after saving the key the Voice list shows only OpenAI voices (${oaList.length})`);
+  await vopts.selectOption('#voice-provider', 'elevenlabs');
+  await vopts.waitForTimeout(200);
   await vopts.fill('#key-elevenlabs', 'sk_eleven_test');
   await vopts.click('.tts-key[data-provider="elevenlabs"] .tts-save');
   await vopts.waitForTimeout(500);
-  const groups = await vopts.$$eval('#voice optgroup', (gs) => gs.map((g) => `${g.label}: ${[...g.children].map((o) => o.value).join(' ')}`));
-  const hasOpenAI = groups.some((g) => g.startsWith('OpenAI (your key)') && g.includes('openai:nova'));
-  const hasEleven = groups.some((g) => g.startsWith('ElevenLabs (your key)') && g.includes('elevenlabs:el123|Rachel'));
-  check(hasOpenAI && hasEleven, `premium voices appear once keys are saved (${groups.filter((g) => /key/.test(g)).map((g) => g.split(':')[0]).join(', ')})`);
+  const elList = await vopts.$$eval('#voice option', (os) => os.map((o) => o.value));
+  check(elList.includes('elevenlabs:el123|Rachel') && elList.every((v) => v.startsWith('elevenlabs:')), `ElevenLabs shows its own voices (${elList.length})`);
+  await vopts.selectOption('#voice-provider', 'browser');
+  await vopts.waitForTimeout(300);
+  const back = { first: await vopts.$eval('#voice', (s) => s.options[0].textContent), saved: (await sw.evaluate(async () => (await chrome.storage.local.get('voice')).voice))?.voice, key: await keyShown() };
+  check(/^Automatic/.test(back.first) && back.saved === '' && back.key === '', `back to Browser voices: Automatic, no key field (${JSON.stringify(back)})`);
+  await vopts.selectOption('#voice-provider', 'openai');
+  await vopts.waitForTimeout(300);
   await vopts.selectOption('#voice', 'openai:nova');
   await vopts.selectOption('#rate', '1.25');
   await vopts.waitForTimeout(200);
@@ -1244,7 +1259,7 @@ try {
   check(savedVoice?.voice === 'openai:nova' && savedVoice.rate === 1.25, `picker saves the voice and speed (${JSON.stringify(savedVoice)})`);
   ttsCalls.length = 0;
   await vopts.click('#preview');
-  await vopts.waitForTimeout(500);
+  await vopts.waitForFunction(() => !/Loading/.test(document.getElementById('voice-status').textContent), null, { timeout: 4000 }).catch(() => {});
   const previewStatus = await vopts.textContent('#voice-status');
   check(ttsCalls[0]?.body.voice === 'nova' && /Playing Nova/.test(previewStatus), `Preview plays the premium voice (${previewStatus})`);
   await vopts.close();
@@ -1597,7 +1612,7 @@ try {
   const rs2 = await rsState();
   d1 = await dockState();
   check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Listening|Accessibility'
-    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Show links:on|Voice=Automatic|Voice highlighting=Adaptive|Reduce motion:off',
+    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Show links:on|Voice=Automatic|Voice highlighting=Adaptive|Reduce motion:off|Underline links:on',
     `the gear opens Reading settings under the header: Content, Listening, Accessibility (${JSON.stringify(rs0)})`);
   check(sideOpen && rs1.rows[0] === 'Show outline:on' && rs2.rows[0] === 'Show outline:off' && !d1.items.includes('panel'), `Show outline shows the outline; hiding it from the outline itself updates the switch (${rs2.rows[0]})`);
   await page.screenshot({ path: 'test-results/reading-settings.png' });

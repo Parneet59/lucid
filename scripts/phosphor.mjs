@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const NAMES = [
   'book-open', 'stack', 'scan', 'text-t', 'list-bullets', 'gear-six', 'arrow-square-out', 'x', 'check',
   'play-circle', 'pause-circle', 'skip-back', 'skip-forward', 'sun', 'palette', 'text-aa', 'text-a-underline',
-  'tree-view', 'image', 'video-camera', 'link', 'waveform',
+  'tree-view', 'image', 'video-camera', 'link', 'waveform', 'text-underline',
   'highlighter', 'person-arms-spread', 'wind', 'caret-right', 'caret-left', 'caret-down', 'copy', 'speaker-high', 'stop',
   'headphones', 'play', 'pause', 'sparkle', 'lightbulb', 'book-open-text', 'text-align-left', 'chat-circle-text',
   'translate', 'note', 'arrow-up', 'dots-three', 'check-circle', 'info', 'warning-circle', 'x-circle', 'download-simple', 'arrow-right', 'notepad',

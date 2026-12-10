@@ -5,7 +5,8 @@ import {
 import { requestOrigins } from './permissions';
 import { setStatus } from './status';
 
-// Options: the voice picker (browser + premium voices), speed, preview, and premium keys.
+// Options: voice provider (browser voices, or OpenAI / ElevenLabs with the reader's key),
+// the voice list for that provider, speed, highlighting and a sample.
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const voiceSel = $<HTMLSelectElement>('voice');
@@ -13,6 +14,11 @@ const rateSel = $<HTMLSelectElement>('rate');
 const voiceStatus = $<HTMLDivElement>('voice-status');
 const ttsStatus = $<HTMLDivElement>('tts-status');
 const lang = navigator.language;
+const providerSel = $<HTMLSelectElement>('voice-provider');
+type Provider = 'browser' | TtsProvider;
+// The provider shown: the saved voice's, until the reader picks another.
+let provider: Provider = 'browser';
+const providerOf = (voice: string): Provider => { const k = parseVoice(voice).kind; return k === 'openai' || k === 'elevenlabs' ? k : 'browser'; };
 
 function status(el: HTMLElement, text: string, ok = true): void {
   setStatus(el, text, ok);
@@ -31,22 +37,47 @@ const langName = (code: string) => {
 
 let voicesP: Promise<SpeechSynthesisVoice[]> | null = null;
 
+// The voices for one provider. Paid ones need a key first; until then the Voice row is hidden.
+async function premiumVoices(p: TtsProvider): Promise<[string, string][] | null> {
+  if (p === 'openai') return OPENAI_VOICES.map((v) => [`openai:${v}`, v[0].toUpperCase() + v.slice(1)]);
+  const res = await chrome.runtime.sendMessage({ type: 'lucid:ttsVoices' });
+  if (res?.ok) return res.voices.map((v: { id: string; name: string }) => [`elevenlabs:${v.id}|${v.name}`, v.name]);
+  status(ttsStatus, res?.error ?? "Couldn't load ElevenLabs voices.", false);
+  return null;
+}
+
 async function fillVoices(): Promise<void> {
   voicesP ??= getBrowserVoices();
   const [voices, keys, settings] = await Promise.all([voicesP, loadTtsKeys(), loadVoiceSettings()]);
+  providerSel.value = provider;
+  for (const box of document.querySelectorAll<HTMLElement>('.tts-key')) {
+    box.hidden = box.dataset.provider !== provider;
+    // Remove only once there's a saved key to remove.
+    (box.querySelector('.tts-remove') as HTMLElement).hidden = !keys[box.dataset.provider as TtsProvider];
+  }
+  const row = $('voice-row');
+
+  if (provider !== 'browser') {
+    const list = keys[provider] ? await premiumVoices(provider) : null;
+    row.hidden = !list;
+    ($('preview').closest('.setting') as HTMLElement).hidden = !list; // nothing to sample until there's a key
+    if (!list) { voiceSel.replaceChildren(); return; }
+    voiceSel.replaceChildren(...list.map(([value, text]) => new Option(text, value)));
+    if (providerOf(settings.voice) === provider && list.some(([v]) => v === settings.voice)) voiceSel.value = settings.voice;
+    else {
+      // First time on this provider: use its first voice.
+      voiceSel.selectedIndex = 0;
+      await saveVoiceSettings({ voice: voiceSel.value });
+    }
+    return;
+  }
+
+  row.hidden = false;
+  ($('preview').closest('.setting') as HTMLElement).hidden = false;
   const best = bestVoice(voices, lang);
   const groups: HTMLElement[] = [new Option(best ? `Automatic (${best.name})` : 'Automatic (best available)', '')];
-
   const top = bestGroup(voices, lang);
   if (top.length) groups.push(group('Best voices in this browser', top.map((v) => [`browser:${v.voiceURI}`, `${v.name} · ${TIER_LABEL[voiceTier(v)]}`])));
-
-  if (keys.elevenlabs) {
-    const res = await chrome.runtime.sendMessage({ type: 'lucid:ttsVoices' });
-    if (res?.ok) groups.push(group('ElevenLabs (your key)', res.voices.map((v: { id: string; name: string }) => [`elevenlabs:${v.id}|${v.name}`, v.name])));
-    else status(ttsStatus, res?.error ?? "Couldn't load ElevenLabs voices.", false);
-  }
-  if (keys.openai) groups.push(group('OpenAI (your key)', OPENAI_VOICES.map((v) => [`openai:${v}`, v[0].toUpperCase() + v.slice(1)])));
-
   // Everything else, grouped by language, the reader's language first.
   const rest = rankVoices(voices, lang).filter((v) => !top.includes(v));
   const byLang = new Map<string, SpeechSynthesisVoice[]>();
@@ -58,12 +89,11 @@ async function fillVoices(): Promise<void> {
     groups.push(group(`All voices · ${langName(code)}`, list.map((v) => [`browser:${v.voiceURI}`, v.name])));
   }
   voiceSel.replaceChildren(...groups);
-
-  // Keep a saved premium voice visible even if its list didn't load.
-  if (settings.voice && ![...voiceSel.options].some((o) => o.value === settings.voice)) {
-    voiceSel.append(new Option(`${parseVoice(settings.voice).name} (saved)`, settings.voice));
-  }
-  voiceSel.value = settings.voice;
+  if (providerOf(settings.voice) !== 'browser') {
+    // Back to browser voices: Automatic.
+    await saveVoiceSettings({ voice: '' });
+    voiceSel.value = '';
+  } else voiceSel.value = [...voiceSel.options].some((o) => o.value === settings.voice) ? settings.voice : '';
 }
 
 async function preview(): Promise<void> {
@@ -93,6 +123,8 @@ async function preview(): Promise<void> {
 }
 
 export async function initVoices(): Promise<void> {
+  // Never an empty list while the browser's voices load.
+  voiceSel.replaceChildren(new Option('Automatic (best available)', ''));
   const settings = await loadVoiceSettings();
   rateSel.replaceChildren(...RATES.map((r) => new Option(`${r}×`, String(r))));
   rateSel.value = String(RATES.includes(settings.rate) ? settings.rate : 1);
@@ -104,7 +136,12 @@ export async function initVoices(): Promise<void> {
   hl.addEventListener('change', () => void saveVoiceSettings({ highlight: hl.value as typeof settings.highlight }));
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== 'local' || !c.voice) return;
-    void loadVoiceSettings().then((v) => { hl.value = v.highlight; rateSel.value = String(v.rate); if (voiceSel.value !== v.voice && [...voiceSel.options].some((o) => o.value === v.voice)) voiceSel.value = v.voice; });
+    void loadVoiceSettings().then((v) => {
+      hl.value = v.highlight; rateSel.value = String(v.rate);
+      // A voice picked elsewhere (reading view's Reading settings) brings its provider along.
+      if (providerOf(v.voice) !== provider && (v.voice || provider !== 'browser') && voiceSel.value !== v.voice) { provider = providerOf(v.voice); void fillVoices(); return; }
+      if (voiceSel.value !== v.voice && [...voiceSel.options].some((o) => o.value === v.voice)) voiceSel.value = v.voice;
+    });
   });
   voiceSel.addEventListener('change', async () => {
     await saveVoiceSettings({ voice: voiceSel.value });
@@ -114,31 +151,38 @@ export async function initVoices(): Promise<void> {
   speechSynthesis.addEventListener('voiceschanged', () => { voicesP = null; void fillVoices(); });
 
   const keys = await loadTtsKeys();
-  if (keys.openai || keys.elevenlabs) (document.getElementById('premium') as HTMLDetailsElement | null)?.setAttribute('open', '');
+  provider = providerOf(settings.voice);
+  providerSel.addEventListener('change', async () => {
+    provider = providerSel.value as Provider;
+    ttsStatus.replaceChildren();
+    voiceStatus.replaceChildren();
+    await fillVoices();
+  });
   for (const box of document.querySelectorAll<HTMLElement>('.tts-key')) {
-    const provider = box.dataset.provider as TtsProvider;
+    const p = box.dataset.provider as TtsProvider;
     const input = box.querySelector('input')!;
-    input.value = keys[provider] ?? '';
+    input.value = keys[p] ?? '';
     box.querySelector('.tts-save')!.addEventListener('click', async () => {
       const key = input.value.trim();
       if (!key) return status(ttsStatus, 'Enter a key first.', false);
       // Needs a click, so ask for the provider's host permission right here.
-      const granted = await requestOrigins([TTS_ORIGINS[provider]]);
+      const granted = await requestOrigins([TTS_ORIGINS[p]]);
       if (granted !== true) {
         return status(ttsStatus, granted === 'unsupported'
-          ? `Chrome needs you to allow access to ${TTS_INFO[provider].label} from the full settings page (the open-in-tab button above).`
-          : `Permission declined, so Lucid can't reach ${TTS_INFO[provider].label}.`, false);
+          ? `Chrome needs you to allow access to ${TTS_INFO[p].label} from the full settings page (the open-in-tab button above).`
+          : `Permission declined, so Lucid can't reach ${TTS_INFO[p].label}.`, false);
       }
-      await saveTtsKey(provider, key);
-      status(ttsStatus, `${TTS_INFO[provider].label} key saved. Its voices are in the list above.`);
+      await saveTtsKey(p, key);
+      status(ttsStatus, `${TTS_INFO[p].label} key saved.`);
       await fillVoices();
     });
     box.querySelector('.tts-remove')!.addEventListener('click', async () => {
-      await saveTtsKey(provider, null);
+      await saveTtsKey(p, null);
       input.value = '';
       const s = await loadVoiceSettings();
-      if (parseVoice(s.voice).kind === provider) await saveVoiceSettings({ voice: '' });
-      status(ttsStatus, `${TTS_INFO[provider].label} key removed.`);
+      if (parseVoice(s.voice).kind === p) await saveVoiceSettings({ voice: '' });
+      provider = 'browser'; // no key: back to the free voices
+      status(ttsStatus, `${TTS_INFO[p].label} key removed. Using browser voices.`);
       await fillVoices();
     });
   }

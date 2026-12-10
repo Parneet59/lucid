@@ -289,6 +289,8 @@ const CSS = `
 .settings header { min-height: 52px; box-sizing: border-box; gap: 8px; padding: 10px 10px 10px 16px; }
 .settings header strong { font-size: 15px; }
 .settings header button { width: 32px; height: 32px; }
+.settings header.has-back { padding-left: 8px; gap: 4px; }
+.settings header button svg { width: 18px; height: 18px; }
 @media (prefers-color-scheme: dark) {
   .menu .title.m-head { color: #e2e8f0; border-color: #334155; }
 }
@@ -1081,7 +1083,7 @@ function onOutside(e: Event): void {
 
 // ---------- settings (an extension page in a frame, so keys never touch the page) ----------
 
-async function toggleSettings(): Promise<void> {
+async function toggleSettings(fromReading = false): Promise<void> {
   if (!settingsBox.hidden) { closeSettings(); return; }
   closeMenu();
   hideTip();
@@ -1095,7 +1097,10 @@ async function toggleSettings(): Promise<void> {
   tab.innerHTML = ICONS.external;
   tab.addEventListener('click', () => { void chrome.runtime.sendMessage({ type: 'lucid:openOptions' }); closeSettings(); render(); });
   settingsFrame = h('iframe', { title: 'Lucid settings', allow: 'language-model', src: chrome.runtime.getURL(`options.html?embed=1#${res.token}`) }) as HTMLIFrameElement;
-  settingsBox.replaceChildren(h('header', {}, h('strong', {}, 'Settings'), tab, close), settingsFrame);
+  // Opened from Reading settings' "All settings": a back arrow returns to that panel.
+  const back = fromReading ? [h('button', { type: 'button', class: 's-back', 'aria-label': 'Back to Reading settings', title: 'Back' })] : [];
+  for (const b of back) { b.innerHTML = ICONS.back; b.addEventListener('click', () => { closeSettings(); render(); toggleReadingSettings(true); }); }
+  settingsBox.replaceChildren(h('header', { class: fromReading ? 'has-back' : '' }, ...back, h('strong', {}, fromReading ? 'All settings' : 'Settings'), tab, close), settingsFrame);
   closeOthers();
   settingsBox.hidden = false;
   placeBeside(settingsBox, anchorEl());
@@ -1104,7 +1109,7 @@ async function toggleSettings(): Promise<void> {
 
 // Lucid's full Settings (AI, voices, languages), from Reading settings' link.
 export function openFullSettings(): void {
-  if (settingsBox && settingsBox.hidden) void run(() => toggleSettings());
+  if (settingsBox && settingsBox.hidden) void run(() => toggleSettings(true));
 }
 
 let settingsDirty = false;
