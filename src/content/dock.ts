@@ -268,6 +268,29 @@ const CSS = `
   .mini .seg button.on:hover { background: #a5b4fc; }
   .mini .link { color: #818cf8; }
 }
+/* ---------- Spacing system (4 / 8 / 12 / 16 / 24) ----------
+   Every dock menu: a 52px head (title left, × right, hairline under it), 16px side insets,
+   rows at least 40px with 12px between label and control, 12px under the last row. */
+.menu.mini { --pad: 16px; width: 300px; padding: 0 var(--pad) 12px; box-sizing: border-box; }
+.menu:has(> .m-head) { padding-top: 0; }
+.menu .title.m-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; box-sizing: border-box;
+  margin: 0 calc(-1 * var(--pad, 4px)) 8px; padding: 10px 10px 10px var(--pad, 12px); border-bottom: 1px solid #e5e7eb;
+  color: #1e293b; font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: normal; }
+.menu .m-head .m-close { width: 32px; height: 32px; }
+.mini .row { min-height: 40px; padding: 4px 0; gap: 12px; }
+.mini .row + .row { border-top: 0; }
+.mini .note { padding: 0; }
+.mini .link { padding: 8px 0 0; }
+.menu.mini.guide .g-head { min-height: 52px; box-sizing: border-box; gap: 8px; margin: 0 -16px 8px; padding: 10px 10px 10px 16px; }
+.menu.mini.guide button.g-close { width: 32px; height: 32px; }
+.guide .row { min-height: 40px; padding: 4px 0; }
+.guide .g-kind { padding: 4px 0 8px; }
+.settings header { min-height: 52px; box-sizing: border-box; gap: 8px; padding: 10px 10px 10px 16px; }
+.settings header strong { font-size: 15px; }
+.settings header button { width: 32px; height: 32px; }
+@media (prefers-color-scheme: dark) {
+  .menu .title.m-head { color: #e2e8f0; border-color: #334155; }
+}
 @media (prefers-reduced-motion: reduce) {
   .dock, .items, .tip, .dot { transition: none !important; }
   .dock.intro, .dock.intro .dot::after { animation: none !important; }
@@ -835,16 +858,15 @@ function renderRulerMini(): void {
   close.addEventListener('click', () => { closeMenu(); render(); guideTrigger()?.focus({ preventScroll: true }); });
   const icon = h('span', { class: 'g-icon', 'aria-hidden': 'true' });
   icon.innerHTML = ICONS.lineGuide;
-  menu.classList.toggle('guide', rail);
+  menu.classList.add('guide'); // one layout for the guide panel, from the dock or the header
   menu.classList.add('sp', 'slate'); // shadcn-style components, Clean Slate tokens
   ensureFonts();
   menu.setAttribute('role', 'dialog');
   menu.removeAttribute('aria-label');
   menu.setAttribute('aria-labelledby', 'lucid-guide-title');
-  const title = rail ? h('strong', { id: 'lucid-guide-title' }, 'Reading guide') : menuTitle('Reading guide');
-  if (!rail) title.id = 'lucid-guide-title';
+  const title = h('strong', { id: 'lucid-guide-title' }, 'Reading guide');
   menu.replaceChildren(
-    rail ? h('div', { class: 'g-head' }, icon, title, close) : title,
+    h('div', { class: 'g-head' }, icon, title, close),
     // By priority: on/off, what it covers, its size, how it looks, then how it moves.
     toggle('lg-show', rail ? 'Show guide' : 'On this page', isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); })),
     // Line: a band across the whole line. Focus: a short window of a few words, with its own Width.
@@ -1022,7 +1044,7 @@ function renderTextMini(): void {
 function menuTitle(text: string): HTMLElement {
   const x = h('button', { type: 'button', class: 'm-close', 'aria-label': `Close ${text.replace(/ · .*$/, '')}`, title: 'Close (Esc)' }, iconNode(ICONS.close));
   x.addEventListener('click', () => { const a = miniAnchor; closeMenu(); render(); a?.focus({ preventScroll: true }); });
-  return h('div', { class: 'title has-x' }, h('span', {}, text), x);
+  return h('div', { class: 'title has-x m-head' }, h('strong', {}, text), x);
 }
 
 async function renderListenMini(): Promise<void> {

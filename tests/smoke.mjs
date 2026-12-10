@@ -2564,7 +2564,7 @@ try {
     await pc.waitForTimeout(150);
     const miniRows = () => dockEval(() => {
       const m = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu');
-      return { shown: !m.hidden && m.classList.contains('mini'), title: m.querySelector('.title')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent),
+      return { shown: !m.hidden && m.classList.contains('mini'), title: m.querySelector('#lucid-guide-title, .title')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent),
         styles: [...m.querySelectorAll('.seg label')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')), more: m.querySelector('.guide-more')?.textContent };
     });
     const mini1 = await miniRows();

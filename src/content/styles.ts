@@ -752,4 +752,42 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-x, .lucid-send, .lucid-resume-x { display: inline-grid !important; place-items: center; }
 .lucid-x svg { width: 18px; height: 18px; }
 .lucid-send svg, .lucid-resume-x svg { width: 16px; height: 16px; }
+/* ---------- Spacing system: one scale (4 / 8 / 12 / 16 / 24) for every Lucid panel ----------
+   Head 52px (16px left inset, 32px ×, hairline under). Body insets 16px on both sides.
+   Sections 12px above, 8px below; section titles 4px above their rows. Rows 44px in panels,
+   36px in lists. 12px between an icon and its label. Every panel ends with at least 12px. */
+.lucid-panel .lucid-ap-head, .lucid-ap-head { min-height: 52px; box-sizing: border-box; gap: 8px; padding: 10px 10px 10px 16px; }
+.lucid-ap-section { padding: 12px 16px 8px; }
+.lucid-ap-section.lucid-ap-type { padding-top: 8px; }
+.lucid-panel.lucid-appearance, .lucid-panel.lucid-reading-settings { padding: 0 0 8px; }
+.lucid-ap-section h3 { margin: 0 0 4px; }
+.lucid-panel.lucid-appearance .lucid-ap-row { min-height: 44px; padding-top: 4px; padding-bottom: 4px; gap: 12px; }
+.lucid-rs-foot { padding: 8px 16px 0; }
+.lucid-panel.lucid-reading-settings button.lucid-rs-all { padding: 8px 0; }
+/* Short lists beside a panel (font, line height, voices): 4px frame, 36px items. */
+.lucid-ap-fly.lucid-t2:not(.wide), .lucid-ap-fly:not(.wide) { padding: 4px; }
+.lucid-ap-fly.lucid-t2 button.lucid-ap-choice { min-height: 36px; padding: 8px; gap: 12px; }
+/* Customize colours: 16px all round, labels in one column, fields filling the rest. */
+.lucid-ap-fly.wide { width: 320px; padding: 16px; }
+.lucid-ap-cust-head { min-height: 32px; margin: -4px -4px 12px 0; }
+.lucid-ap-cust .lucid-ap-colors { gap: 8px; }
+.lucid-crow { grid-template-columns: 88px minmax(0, 1fr); gap: 12px; }
+.lucid-crow > .lucid-cpop-wrap, .lucid-ap-colors > .lucid-cpop-wrap { grid-column: 1 / -1; }
+.lucid-cfield { height: 36px; padding: 0 12px 0 8px; }
+.lucid-cpop { margin: 0; padding: 12px; gap: 12px; }
+.lucid-ap-cust .lucid-ap-verdict { margin-top: 16px; }
+.lucid-ap-cust > .lucid-ap-sub { margin: 12px 0 0; }
+.lucid-ap-cust .lucid-ap-save { margin-top: 16px; gap: 8px; }
+.lucid-ap-cust .lucid-link { margin-top: 12px; }
+.lucid-ap-cust.inline { margin: 8px 0; padding: 16px; }
+.lucid-ap-cust.inline .lucid-cfield { background: var(--ui-surface); box-shadow: inset 0 0 0 1px var(--ui-border); }
+.lucid-ap-cust.inline .lucid-cfield:focus-within, .lucid-ap-cust.inline .lucid-crow.open .lucid-cfield { box-shadow: inset 0 0 0 1px var(--accent); }
+.lucid-msg { padding: 8px 12px; gap: 8px; }
+/* AI and note cards: 16px all round, 12px between blocks. */
+.lucid-explain-card { padding: 12px 16px 16px; }
+.lucid-explain-head { min-height: 32px; gap: 8px; margin-bottom: 8px; }
+.lucid-chips { gap: 8px; margin-top: 12px; }
+.lucid-chat-card > .lucid-ask-form, .lucid-explain-card .lucid-ask-form { margin-top: 12px; }
+/* Outline & highlights panel: 12px frame, 8px under the tabs. */
+.lucid-side-head { gap: 8px; padding: 12px 12px 8px; }
 `;

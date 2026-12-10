@@ -97,6 +97,7 @@ export function buildControls(
     }
   });
 
+  const PICKER_ROOM = 272;
   // Beside the panel, level with its row; over the panel when there's no room beside it.
   let flyPlaced = false;
   function placeFly(): void {
@@ -110,7 +111,9 @@ export function buildControls(
     // Customize colours keeps its place while the picker opens and closes inside it
     // (it scrolls instead of jumping up and down).
     if (fly === 'colors' && flyPlaced) top = parseFloat(flyout.style.top) || top;
-    else top = Math.max(8, Math.min(top, window.innerHeight - hgt - 8));
+    // Customize colours leaves room for its picker (about 272px) from the start, so opening
+    // one never pushes the panel past the window's bottom edge.
+    else top = Math.max(8, Math.min(top, window.innerHeight - hgt - (fly === 'colors' && !colorPop ? PICKER_ROOM : 0) - 8));
     flyout.style.left = `${Math.round(left)}px`;
     flyout.style.top = `${Math.round(top)}px`;
     flyout.style.maxHeight = fly === 'colors' ? `${Math.max(200, window.innerHeight - top - 8)}px` : '';
