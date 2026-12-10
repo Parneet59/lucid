@@ -28,6 +28,7 @@ export interface ProviderInfo {
   keyHint: string;
   keyUrl: string;
   note: string;            // one line under the picker: what this option is
+  tag?: string;            // a small tag at the right end of the option, e.g. Free
   models: { id: string; label: string }[];
   defaultModel: string;
   baseUrl?: string;        // OpenAI-compatible endpoint (custom: typed in)
@@ -36,7 +37,8 @@ export interface ProviderInfo {
 export const PROVIDERS: ProviderInfo[] = [
   {
     id: 'chrome',
-    label: `${builtInAiName()} (Free, no key needed)`,
+    label: builtInAiName(),
+    tag: 'Free',
     key: 'none',
     keyHint: '',
     keyUrl: 'https://developer.chrome.com/docs/ai/get-started',

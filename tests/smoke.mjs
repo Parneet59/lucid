@@ -1407,8 +1407,8 @@ try {
   await opts.selectOption('#model', '__other');
   const otherShown = await opts.evaluate(() => !document.getElementById('model-name').hidden);
   const current = await opts.textContent('#ai-current');
-  const provTexts = await opts.$$eval('#provider option', (o) => o.map((x) => x.textContent + (x.disabled ? ' [off]' : '')));
-  check(provs.join() === 'chrome,anthropic,openai,gemini,custom' && provTexts[0] === 'Chrome built-in AI (not available in this browser) [off]',
+  const provTexts = await opts.$$eval('#provider option', (o) => o.map((x) => x.textContent + (x.dataset.tag ? ` (${x.dataset.tag})` : '') + (x.disabled ? ' [off]' : '')));
+  check(provs.join() === 'chrome,anthropic,openai,gemini,custom' && provTexts[0] === 'Chrome built-in AI (Not available) [off]',
     `every AI is in one list; without a built-in AI it says so and can't be picked (${provTexts.join(' | ')})`);
   check(/Using Claude \(Anthropic\) · model: Claude Opus 5\.5/.test(current), `settings say which AI is in use (${current})`);
   check(fCustom.base && fCustom.key && fCustom.name && !fCustom.model && fOpenai.key && fOpenai.model && !fOpenai.name && otherShown,
@@ -1422,8 +1422,8 @@ try {
   const opts2 = await ctx.newPage();
   await opts2.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
   await opts2.waitForTimeout(300);
-  const bOpts = await opts2.evaluate(() => ({ first: document.querySelector('#provider option')?.textContent, value: document.getElementById('provider').value, key: !document.getElementById('key-row').hidden, current: document.getElementById('ai-current').textContent }));
-  check(/^Chrome built-in AI \(Free, no key needed\)$/.test(bOpts.first) && bOpts.value === 'chrome' && !bOpts.key && /Using Chrome built-in AI · Free/.test(bOpts.current),
+  const bOpts = await opts2.evaluate(() => ({ first: document.querySelector('#provider option')?.textContent, tag: document.querySelector('#provider option')?.dataset.tag, shownTag: document.querySelector('.lb:has(#provider) .lb-button .lb-tag')?.textContent, value: document.getElementById('provider').value, key: !document.getElementById('key-row').hidden, current: document.getElementById('ai-current').textContent }));
+  check(bOpts.first === 'Chrome built-in AI' && bOpts.tag === 'Free' && bOpts.shownTag === 'Free' && bOpts.value === 'chrome' && !bOpts.key && /Using Chrome built-in AI · Free/.test(bOpts.current),
     `with built-in AI, settings list it first as Free and pick it by default (${JSON.stringify(bOpts)})`);
   await opts2.screenshot({ path: 'test-results/settings-ai.png', fullPage: false, clip: undefined });
   await opts2.close();

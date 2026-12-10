@@ -3,6 +3,7 @@ import { initReading } from './reading';
 import { initInstructions } from './instructions';
 import { initSites } from './sites';
 import { initPrivacy } from './privacy';
+import { enhanceSelect } from './listbox';
 import { LANGUAGES, PROVIDERS, baseUrlOf, builtInAiName, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 import { requestOrigins } from './permissions';
 import { setStatus, setStatusParts } from './status';
@@ -10,6 +11,8 @@ import type { Tone } from '../shared/tone';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const providerSel = $<HTMLSelectElement>('provider');
+enhanceSelect(providerSel);
+enhanceSelect($<HTMLSelectElement>('voice-provider'));
 const keyInput = $<HTMLInputElement>('key');
 const modelSel = $<HTMLSelectElement>('model');
 const modelName = $<HTMLInputElement>('model-name');
@@ -152,8 +155,10 @@ async function init(): Promise<void> {
   const usable = builtInUsable(state);
   const cfg = await loadExplainConfig();
   providerSel.replaceChildren(...PROVIDERS.map((p) => {
-    if (p.id !== 'chrome' || usable) return new Option(p.label, p.id);
-    const o = new Option(`${builtInAiName()} (not available in this browser)`, p.id);
+    if (p.id !== 'chrome' || usable) { const o = new Option(p.label, p.id); if (p.tag) o.dataset.tag = p.tag; return o; }
+    const o = new Option(builtInAiName(), p.id);
+    o.dataset.tag = 'Not available';
+    o.dataset.tone = 'muted';
     o.disabled = cfg?.provider !== 'chrome';
     return o;
   }));
