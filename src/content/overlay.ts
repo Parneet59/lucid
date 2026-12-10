@@ -10,7 +10,7 @@ import { ArticleMap, articleKey, flash, ResumeTracker } from './nav';
 import { removeWhenScrolledPast, RESUME_BAR_CSS, resumeBar } from './resumebar';
 import { hidePausePrompt, readerClosed } from './pause';
 import { closePagePanel } from './pagepanel';
-import { h } from './dom';
+import { h, hasTypedText, iconNode } from './dom';
 import { raiseRuler } from './ruler';
 import { SelectionTools } from './selection';
 import type { Highlights } from './highlights';
@@ -124,6 +124,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   });
   rs.setOnHide(() => uiChanged());
   readingEl = rs.panel;
+  window.addEventListener('pointerdown', onOutsidePanels, true);
   readingRefresh = rs.refresh;
   readingBack = rs.back;
 
@@ -261,6 +262,19 @@ onPopupOpened((who) => {
   if (who !== 'reading' && readingEl && !readingEl.hidden) toggleReadingSettings(false);
 });
 
+// A click anywhere outside Appearance or Reading settings (and their side lists) closes
+// them, like Esc and their ×. Clicks on the header's own buttons are left to those buttons,
+// and a theme name being typed keeps Appearance open.
+function onOutsidePanels(e: Event): void {
+  const path = e.composedPath();
+  if (path.some((n) => n instanceof HTMLElement && (n.id === 'lucid-dock-host' || n.classList.contains('lucid-ap-fly')))) return;
+  if (panelEl && !panelEl.hidden && !path.includes(panelEl)) {
+    const fly = host?.shadowRoot?.querySelector('.lucid-ap-fly:not(.lucid-rs-fly)');
+    if (!hasTypedText(fly) && !hasTypedText(panelEl)) toggleTypography(false);
+  }
+  if (readingEl && !readingEl.hidden && !path.includes(readingEl)) toggleReadingSettings(false);
+}
+
 export function isReadingSettingsOpen(): boolean { return !!readingEl && !readingEl.hidden; }
 
 export function toggleReadingSettings(force?: boolean): void {
@@ -394,6 +408,7 @@ export function closeOverlay(): void {
   offContent?.();
   offContent = null;
   readingEl = null;
+  window.removeEventListener('pointerdown', onOutsidePanels, true);
   readingRefresh = null;
   readingBack = null;
   persistTypography = null;
@@ -503,6 +518,7 @@ function openLightbox(scroller: HTMLElement, img: HTMLImageElement): void {
   const box = h('div', { class: 'lucid-lightbox', role: 'dialog', 'aria-label': 'Image', onclick: (e: Event) => { if ((e.target as Element).tagName !== 'A') closeLightbox(); } },
     h('img', { src, alt: img.alt }),
     h('p', {}, ...(caption ? [caption, ' · '] : []), h('a', { href: src, target: '_blank', rel: 'noopener noreferrer' }, 'Open original')),
+    h('button', { type: 'button', class: 'lucid-lightbox-x', 'aria-label': 'Close image', title: 'Close (Esc)' }, iconNode(ICONS.close)),
   );
   scroller.append(box);
 }

@@ -22,3 +22,11 @@ export function iconNode(svg: string): Element {
   t.innerHTML = svg.trim();
   return t.content.firstElementChild as Element;
 }
+
+// Text the reader has typed into a popup and not yet saved or sent ([data-keep] fields).
+// A click outside doesn't close a popup that holds some; its × and Esc still do.
+export function hasTypedText(root: ParentNode | null | undefined): boolean {
+  if (!root) return false;
+  return [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-keep]')]
+    .some((el) => el.value.trim() !== '' && el.value !== (el.dataset.initial ?? ''));
+}

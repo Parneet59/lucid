@@ -98,7 +98,7 @@ export class AiChat {
     this.thread = h('div', { class: 'lucid-thread', 'aria-live': 'polite' });
     this.chips = h('div', { class: 'lucid-chips', hidden: true });
     this.input = h('input', {
-      type: 'text', class: 'lucid-ask-input', 'aria-label': action === 'ask' ? 'Your question' : 'Follow-up question',
+      type: 'text', class: 'lucid-ask-input', 'data-keep': '', 'aria-label': action === 'ask' ? 'Your question' : 'Follow-up question',
       placeholder: action === 'ask' ? 'Ask about this text…' : 'Ask a follow-up question…',
     }) as HTMLInputElement;
     const send = h('button', { type: 'submit', class: 'lucid-send', 'aria-label': 'Send', title: 'Send (Enter)' }, iconNode(ph('arrow-up', 16)));

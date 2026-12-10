@@ -170,6 +170,11 @@ const CSS = `
 .menu[hidden], .settings[hidden] { opacity: 0; pointer-events: none; transition-timing-function: ease-out; }
 @starting-style { .menu:not([hidden]), .settings:not([hidden]) { opacity: 0; } }
 .menu .title { padding: 6px 10px 4px; color: #5d6573; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.menu .title.has-x { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 2px 10px; }
+.menu .m-close { all: unset; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: #5d6573; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.menu .m-close:hover, .menu .m-close:focus-visible { background: #f1f5f9; color: #1e293b; }
+.menu .m-close:focus-visible { outline: 2px solid #4f46e5; outline-offset: 1px; }
+.menu .m-close svg { width: 16px; height: 16px; }
 .menu button {
   all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 8px 10px; border-radius: 6px; cursor: pointer;
@@ -291,6 +296,7 @@ let settingsFrame: HTMLIFrameElement | null = null;
 // Esc inside the settings window (focus is in its frame) closes it, like the other panels.
 window.addEventListener('message', (e) => {
   if (settingsFrame && e.source === settingsFrame.contentWindow && e.data === 'lucid:close-settings') { closeSettings(); render(); }
+  if (settingsFrame && e.source === settingsFrame.contentWindow && e.data?.type === 'lucid:settings-dirty') settingsDirty = !!e.data.dirty;
 });
 let pos: DockPos = defaultPos();
 let settings: Settings | null = null;
@@ -834,7 +840,8 @@ function renderRulerMini(): void {
   menu.setAttribute('role', 'dialog');
   menu.removeAttribute('aria-label');
   menu.setAttribute('aria-labelledby', 'lucid-guide-title');
-  const title = rail ? h('strong', { id: 'lucid-guide-title' }, 'Reading guide') : h('div', { class: 'title', id: 'lucid-guide-title' }, 'Reading guide');
+  const title = rail ? h('strong', { id: 'lucid-guide-title' }, 'Reading guide') : menuTitle('Reading guide');
+  if (!rail) title.id = 'lucid-guide-title';
   menu.replaceChildren(
     rail ? h('div', { class: 'g-head' }, icon, title, close) : title,
     // By priority: on/off, what it covers, its size, how it looks, then how it moves.
@@ -983,7 +990,7 @@ function renderTextMini(): void {
   if (!t) {
     const b = h('button', { type: 'button', class: 'link' }, 'Open reading view');
     b.addEventListener('click', () => void run(async () => { await openWith(); renderMini('aa'); }));
-    menu.replaceChildren(h('div', { class: 'title' }, 'Text'), h('div', { class: 'note' }, 'Text settings apply in reading view.'), b);
+    menu.replaceChildren(menuTitle('Text'), h('div', { class: 'note' }, 'Text settings apply in reading view.'), b);
     return;
   }
   const step = (name: string, value: string, dec: () => void, inc: () => void) => {
@@ -999,7 +1006,7 @@ function renderTextMini(): void {
   all.addEventListener('click', () => { closeMenu(); toggleTypography(true); render(); });
   all.title = 'Opens beside the dock';
   menu.replaceChildren(
-    h('div', { class: 'title' }, 'Text · this page'),
+    menuTitle('Text · this page'),
     row('Preset', presetSelect()),
     row('Size', step('size', `${t.fontSize}px`, () => tweak({ fontSize: clamp(t.fontSize - 1, LIMITS.fontSize) }), () => tweak({ fontSize: clamp(t.fontSize + 1, LIMITS.fontSize) }))),
     row('Line spacing', step('spacing', t.lineHeight.toFixed(1), () => tweak({ lineHeight: clamp(t.lineHeight - 0.1, LIMITS.lineHeight) }), () => tweak({ lineHeight: clamp(t.lineHeight + 0.1, LIMITS.lineHeight) }))),
@@ -1008,6 +1015,13 @@ function renderTextMini(): void {
     row('Theme', themeSelect(t.theme, (theme) => tweak({ theme }))),
     all,
   );
+}
+
+// A small menu's title with its × (like every Lucid popup: ×, Esc or a click outside closes it).
+function menuTitle(text: string): HTMLElement {
+  const x = h('button', { type: 'button', class: 'm-close', 'aria-label': `Close ${text.replace(/ · .*$/, '')}`, title: 'Close (Esc)' }, iconNode(ICONS.close));
+  x.addEventListener('click', () => { const a = miniAnchor; closeMenu(); render(); a?.focus({ preventScroll: true }); });
+  return h('div', { class: 'title has-x' }, h('span', {}, text), x);
 }
 
 async function renderListenMini(): Promise<void> {
@@ -1021,7 +1035,7 @@ async function renderListenMini(): Promise<void> {
   const change = h('button', { type: 'button', class: 'link' }, 'Change voice');
   change.addEventListener('click', () => { closeMenu(); void run(() => toggleSettings()); });
   menu.replaceChildren(
-    h('div', { class: 'title' }, 'Listen'),
+    menuTitle('Listen'),
     row('Speed', seg<number>('Speed', RATES.filter((r) => [0.9, 1, 1.25, 1.5, 2].includes(r)).map((r) => [r, `${r}×`]), v.rate, (rate) => {
       void saveVoiceSettings({ rate }).then(() => renderListenMini());
       setListenRate(rate);
@@ -1037,7 +1051,8 @@ async function renderListenMini(): Promise<void> {
 function onOutside(e: Event): void {
   if (e.composedPath().includes(host!)) return;
   if (!menu.hidden) closeMenu();
-  if (!settingsBox.hidden) { closeSettings(); render(); }
+  // Settings with a key or address typed but not saved stay open (× and Esc still close).
+  if (!settingsBox.hidden && !settingsDirty) { closeSettings(); render(); }
 }
 
 // ---------- settings (an extension page in a frame, so keys never touch the page) ----------
@@ -1068,11 +1083,14 @@ export function openFullSettings(): void {
   if (settingsBox && settingsBox.hidden) void run(() => toggleSettings());
 }
 
+let settingsDirty = false;
 function closeSettings(): void {
   if (!settingsBox || settingsBox.hidden) return;
   settingsBox.hidden = true;
-  settingsBox.replaceChildren();
+  settingsDirty = false;
   settingsFrame = null;
+  // Empty it once it has faded out.
+  window.setTimeout(() => { if (settingsBox.hidden) settingsBox.replaceChildren(); }, 220);
 }
 
 async function openWith(presetId?: string): Promise<void> {
@@ -1346,6 +1364,10 @@ function onReading(e: Event): void {
 }
 
 function onKeyReading(e: KeyboardEvent): void {
+  // Esc anywhere on the page closes an open dock menu or the settings window.
+  // (In reading view, reading view's own Esc handling does this.)
+  if (e.key === 'Escape' && !rail && menu && !menu.hidden) { const a = miniAnchor; closeMenu(); render(); a?.focus({ preventScroll: true }); return; }
+  if (e.key === 'Escape' && !rail && settingsBox && !settingsBox.hidden) { closeSettings(); render(); return; }
   if (rail && ['ArrowUp', 'PageUp', 'Home', 'k'].includes(e.key)) { unfade(); return; }
   if ([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'j', 'k'].includes(e.key)) fade();
 }

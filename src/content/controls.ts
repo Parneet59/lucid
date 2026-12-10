@@ -6,7 +6,7 @@ import {
   BUILT_IN_THEMES, THEME_ORDER, contrastVerdict, isHex, resolveTheme,
   type Appearance, type ColorTheme, type ThemeColors,
 } from '../shared/colors';
-import { h, iconNode } from './dom';
+import { h, hasTypedText, iconNode } from './dom';
 import { msg } from './msg';
 import { ICONS } from './icons';
 import { reducedMotion } from './motion';
@@ -61,6 +61,7 @@ export function buildControls(
     const el = e.composedPath()[0] as Element;
     if (!fly || flyout.contains(el) || el.closest?.(`[data-k="${fly}"]`)) return;
     if (fly === 'colors' && panel.contains(el)) return;
+    if (fly === 'colors' && hasTypedText(flyout)) return; // a theme name being typed
     closeFly(false);
   };
   // From the keyboard, focus moves into the list; with the mouse it stays put.
@@ -244,7 +245,7 @@ export function buildControls(
 
   // Font, Line height, Letter spacing: names (fonts in their own face) and icons, a tick on the one in use.
   function flyView(f: Fly): Node[] {
-    if (f === 'colors') return [h('div', { class: 'lucid-ap-cust', role: 'group', 'aria-label': 'Customize colours' }, h('h3', {}, 'Customize colours'), ...colorsBody())];
+    if (f === 'colors') return [h('div', { class: 'lucid-ap-cust', role: 'group', 'aria-label': 'Customize colours' }, h('div', { class: 'lucid-ap-cust-head' }, h('h3', {}, 'Customize colours'), h('button', { type: 'button', class: 'lucid-x', 'data-k': 'colors-close', 'aria-label': 'Close Customize colours', title: 'Close (Esc)', onclick: () => closeFly() }, iconNode(ICONS.close))), ...colorsBody())];
     const t = state.typography;
     const item = (k: string, label: string, on: boolean, pick: () => void, icon?: string, style?: string) => {
       const tick = h('span', { class: 'lucid-ap-tick', 'aria-hidden': 'true' });
@@ -403,7 +404,7 @@ export function buildControls(
       return [row, h('div', { class: 'lucid-cpop-wrap' }, pop)];
     };
 
-    const nameInput = h('input', { type: 'text', class: 'lucid-input lucid-theme-name', 'data-k': 'theme-name', 'aria-label': 'Theme name', maxlength: 40, value: mine?.name ?? '', placeholder: 'Name this theme' }) as HTMLInputElement;
+    const nameInput = h('input', { type: 'text', class: 'lucid-input lucid-theme-name', 'data-k': 'theme-name', 'aria-label': 'Theme name', maxlength: 40, value: mine?.name ?? '', placeholder: 'Name this theme', 'data-keep': '', 'data-initial': mine?.name ?? '' }) as HTMLInputElement;
     let footer: Node[];
     if (mine) {
       const rename = () => {

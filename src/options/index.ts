@@ -272,6 +272,27 @@ async function main(): Promise<void> {
   await Promise.race([Promise.allSettled([init(), initLang(), initVoices(), initReading(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);
   firstJump();
   document.getElementById('shortcut-edit')?.addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+  if (document.documentElement.classList.contains('embed')) watchTyped();
+}
+
+// In Lucid's settings window: tell the dock when a key, address or model name has been
+// typed but not saved, so a click outside the window doesn't throw it away.
+function watchTyped(): void {
+  const fields = () => [...document.querySelectorAll<HTMLInputElement>('#key, #base-url, #model-name, #key-elevenlabs, #key-openai')];
+  let saved = new Map(fields().map((f) => [f, f.value]));
+  let last = false;
+  const report = () => {
+    const dirty = fields().some((f) => f.value.trim() !== '' && f.value !== saved.get(f));
+    if (dirty !== last) { last = dirty; parent.postMessage({ type: 'lucid:settings-dirty', dirty }, '*'); }
+  };
+  document.addEventListener('input', report, true);
+  document.addEventListener('change', report, true);
+  // Saving, removing or switching provider sets a new baseline.
+  document.addEventListener('click', (e) => {
+    if (!(e.target as Element).closest?.('#save, #clear, .tts-save, .tts-remove')) return;
+    window.setTimeout(() => { saved = new Map(fields().map((f) => [f, f.value])); report(); }, 600);
+  }, true);
+  $('provider').addEventListener('change', () => window.setTimeout(() => { saved = new Map(fields().map((f) => [f, f.value])); report(); }, 0));
 }
 
 void main();

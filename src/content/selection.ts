@@ -3,7 +3,7 @@ import type { AiAction } from '../shared/explain';
 import { loadTranslateTo } from '../shared/explain';
 import { AiChat } from './aichat';
 import { scrollBehavior } from './motion';
-import { h, iconNode } from './dom';
+import { h, hasTypedText, iconNode } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
 import { loadVoiceSettings, RATES, saveVoiceSettings, type VoiceHighlight } from '../shared/voices';
@@ -154,6 +154,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       if (path.includes(this.card) || path.includes(this.bar)) return;
       // Finishing a text selection isn't a click away.
       if (this.currentRange()) return;
+      // Typed but not saved or sent: keep it (× and Esc still close).
+      if (hasTypedText(this.card)) return;
       this.closeCard();
     }, true);
     // Arrow keys move between the toolbar's buttons once one has focus.
@@ -267,6 +269,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.hideBar();
     const area = h('textarea', { class: 'lucid-note-input', rows: 3, placeholder: 'Add a note…', 'aria-label': 'Note' }) as HTMLTextAreaElement;
     area.value = this.highlights.noteFor(id);
+    area.dataset.keep = '';
+    area.dataset.initial = area.value;
     const save = async () => { await this.highlights.setNote(id, area.value); this.closeCard(); };
     const card = h('div', { class: 'lucid-explain-card lucid-note-card', role: 'dialog', 'aria-label': 'Note' },
       h('div', { class: 'lucid-explain-head' },
