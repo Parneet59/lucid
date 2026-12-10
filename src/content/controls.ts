@@ -9,6 +9,7 @@ import {
 import { h, iconNode } from './dom';
 import { msg } from './msg';
 import { ICONS } from './icons';
+import { reducedMotion } from './motion';
 
 export interface ControlsState {
   settings: Settings;
@@ -299,19 +300,18 @@ export function buildControls(
       fg: [['#111111', 'Black'], ['#1f2937', 'Charcoal'], ['#374151', 'Dark grey'], ['#1e3a8a', 'Navy'], ['#14532d', 'Dark green'], ['#7c2d12', 'Brown'], ['#4c1d95', 'Purple'], ['#e5e7eb', 'Light grey']],
       accent: [['#4f46e5', 'Indigo'], ['#2563eb', 'Blue'], ['#0f766e', 'Teal'], ['#15803d', 'Green'], ['#c2410c', 'Orange'], ['#b91c1c', 'Red'], ['#be185d', 'Pink'], ['#7c3aed', 'Violet']],
     };
-    const closePop = (focusKey?: keyof ThemeColors) => {
-      colorPop = null;
-      refresh();
-      if (focusKey) (panel.querySelector<HTMLElement>(`[data-k="cpop-${focusKey}"]`) ?? flyout.querySelector<HTMLElement>(`[data-k="cpop-${focusKey}"]`))?.focus({ preventScroll: true });
-    };
+    const closePop = (key: keyof ThemeColors, focus = true) => closeColorPop(key, focus);
     const colorRow = (key: keyof ThemeColors, label: string): Node[] => {
       const id = `lucid-c-${key}`;
       const open = colorPop === key;
       // Figma-style field: a square preview (opens the picker) in front of the colour code.
       const chip = h('button', { type: 'button', class: `lucid-cchip${open ? ' open' : ''}`, 'data-k': `cpop-${key}`, 'aria-expanded': String(open), 'aria-controls': `lucid-cpop-${key}`,
         'aria-label': `${label} colour, ${colors[key]}. Open picker`, title: 'Open colour picker', onclick: () => {
-          colorPop = open ? null : key; refresh();
-          if (!open) (panel.querySelector<HTMLElement>(`#lucid-cpop-${key} .lucid-sv`) ?? flyout.querySelector<HTMLElement>(`#lucid-cpop-${key} .lucid-sv`))?.focus({ preventScroll: true });
+          if (open) { closePop(key); return; }
+          colorPop = key; refresh();
+          const pop = findEl(`#lucid-cpop-${key}`);
+          if (pop) animateBox(pop, true);
+          pop?.querySelector<HTMLElement>('.lucid-sv')?.focus({ preventScroll: true });
         } });
       chip.style.setProperty('--c', colors[key]);
       const hex = h('input', { type: 'text', id, class: 'lucid-hex', value: colors[key].replace('#', ''), 'data-k': `hex-${key}`, maxlength: 7, spellcheck: false, autocomplete: 'off', 'aria-label': `${label} colour code` }) as HTMLInputElement;
@@ -325,7 +325,7 @@ export function buildControls(
         if (isHex(v)) { chip.style.setProperty('--c', v); change(key, v, false); sync(v.toLowerCase()); }
       });
       hex.addEventListener('blur', () => { hex.value = colors[key].replace('#', ''); hex.classList.remove('bad'); hex.removeAttribute('aria-invalid'); });
-      const row = h('div', { class: `lucid-crow${open ? ' open' : ''}` }, h('label', { for: id }, label), h('div', { class: 'lucid-cfield' }, chip, h('span', { class: 'lucid-chash', 'aria-hidden': 'true' }, '#'), hex));
+      const row = h('div', { class: `lucid-crow${open ? ' open' : ''}` }, h('label', { for: id }, label), h('div', { class: 'lucid-cfield', 'data-cfield': key }, chip, hex));
       if (!open) return [row];
 
       // Picker: saturation/brightness area and a hue slider, then suggested colours.
@@ -389,7 +389,7 @@ export function buildControls(
       });
       const pop = h('div', { class: 'lucid-cpop', id: `lucid-cpop-${key}`, role: 'group', 'aria-label': `${label} colour picker` },
         sv, hue,
-        h('div', { class: 'lucid-cpop-sugg' }, h('div', { class: 'lucid-cpop-title' }, 'Suggested'), group));
+        h('div', { class: 'lucid-cpop-sugg' }, group));
       pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePop(key); } });
       return [row, pop];
     };
@@ -445,6 +445,42 @@ export function buildControls(
     ];
   }
 
+  // Customize colours: the picker slides open and closed. It closes from its swatch,
+  // Esc, picking a suggested colour, or a click anywhere outside it.
+  function findEl(sel: string): HTMLElement | null {
+    return panel.querySelector<HTMLElement>(sel) ?? flyout.querySelector<HTMLElement>(sel);
+  }
+  function animateBox(el: HTMLElement, open: boolean, done?: () => void): void {
+    if (reducedMotion() || typeof el.animate !== 'function') { done?.(); return; }
+    const cs = getComputedStyle(el);
+    const full = { height: `${el.offsetHeight}px`, opacity: 1, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginBottom: cs.marginBottom };
+    const none = { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', marginBottom: '0px' };
+    el.style.overflow = 'hidden';
+    const anim = el.animate(open ? [none, full] : [full, none], { duration: open ? 220 : 170, easing: open ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,1,1)', fill: open ? 'none' : 'forwards' });
+    anim.finished.then(() => { el.style.overflow = ''; done?.(); }, () => done?.());
+  }
+  function closeColorPop(key: 'bg' | 'fg' | 'accent', focus: boolean): void {
+    const finish = () => {
+      if (colorPop !== key) return;
+      colorPop = null;
+      refresh();
+      if (focus) findEl(`[data-k="cpop-${key}"]`)?.focus({ preventScroll: true });
+    };
+    const pop = findEl(`#lucid-cpop-${key}`);
+    if (!pop) { finish(); return; }
+    pop.style.pointerEvents = 'none';
+    findEl(`[data-k="cpop-${key}"]`)?.setAttribute('aria-expanded', 'false');
+    findEl(`[data-cfield="${key}"]`)?.closest('.lucid-crow')?.classList.remove('open');
+    if (focus) findEl(`[data-k="cpop-${key}"]`)?.focus({ preventScroll: true });
+    animateBox(pop, false, finish);
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (!colorPop || panel.hidden) return;
+    const k = colorPop;
+    const inside = e.composedPath().some((n) => n instanceof HTMLElement && (n.classList.contains('lucid-cpop') || n.dataset.cfield === k));
+    if (!inside) closeColorPop(k, false);
+  }, true);
+
   refresh();
   return {
     panel,
@@ -453,7 +489,7 @@ export function buildControls(
     setOnHide: (fn: () => void) => { onHide = () => { view = 'main'; fn(); }; },
     // Esc: from a list back to the main view (true), or nothing to step back from (false).
     back: () => {
-      if (colorPop && !panel.hidden) { const k = colorPop; colorPop = null; refresh(); (panel.querySelector<HTMLElement>(`[data-k="cpop-${k}"]`) ?? flyout.querySelector<HTMLElement>(`[data-k="cpop-${k}"]`))?.focus({ preventScroll: true }); return true; }
+      if (colorPop && !panel.hidden) { closeColorPop(colorPop, true); return true; }
       if (fly && !panel.hidden) { closeFly(); return true; }
       if (panel.hidden || view === 'main') { view = 'main'; closeFly(false); return false; }
       go('main'); return true;

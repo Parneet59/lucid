@@ -241,7 +241,7 @@ try {
   await page.waitForTimeout(100);
   const sw2 = await ap(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly [data-k="sw-bg-#dbeafe"]')?.getAttribute('aria-checked'));
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(350);
   const sw3 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; return { pop: !!r.querySelector('.lucid-cpop'), fly: !r.querySelector('.lucid-ap-fly').hidden }; });
   check(rows0.rows.join() === 'Background,Text,Accent' && rows0.hex === 3 && rows0.pops === 0 && rows0.sw === 0 && !rows0.trig && pop.expanded === 'true' && pop.sw === 8 && pop.picker && pop.pickerLast
     && sw1.bg === 'rgb(219, 234, 254)' && sw1.hex === 'dbeafe' && sw1.closed && sw1.focus === 'cpop-bg' && /Good contrast/.test(sw1.verdict) && sw2 === 'true' && !sw3.pop && sw3.fly,

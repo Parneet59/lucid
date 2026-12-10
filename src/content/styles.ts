@@ -117,7 +117,7 @@ export const READER_CSS = `
 .lucid-ap-fly {
   position: fixed; z-index: 6; width: 220px; box-sizing: border-box; padding: 6px;
   background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border); border-radius: 14px;
-  box-shadow: var(--ui-shadow); font: 13px/1.35 var(--ui-font); animation: lucid-pop .12s ease;
+  box-shadow: var(--ui-shadow); font: 13px/1.35 var(--ui-font); animation: lucid-pop .18s cubic-bezier(.2,.8,.2,1);
 }
 .lucid-ap-fly[hidden] { display: none; }
 .lucid-ap-fly button.lucid-ap-choice { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border-radius: 9px; cursor: pointer; color: var(--ui-fg); }
@@ -218,17 +218,21 @@ export const READER_CSS = `
   border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
 }
 @keyframes lucid-pop { from { opacity: 0; transform: translateY(4px) scale(.98); } to { opacity: 1; transform: none; } }
+/* Panels, flyouts and the selection toolbar ease out too: they fade while [hidden] keeps them
+   on screen for the length of the fade (display flips at the end), and ignore the mouse meanwhile. */
+.lucid-panel, .lucid-ap-fly, .lucid-selbar { transition: opacity .16s cubic-bezier(.4,0,1,1), display .16s allow-discrete; }
+.lucid-panel[hidden], .lucid-ap-fly[hidden], .lucid-selbar[hidden] { opacity: 0; pointer-events: none; }
 
 /* ---------- text settings (Aa) ---------- */
 .lucid-panel {
   position: fixed; top: 16px; left: 16px; z-index: 3; width: 340px; max-height: calc(100vh - 32px); overflow-y: auto;
   box-sizing: border-box; padding: 14px 16px 16px; border-radius: 16px;
   background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border); box-shadow: var(--ui-shadow);
-  font: 13px/1.35 var(--ui-font); animation: lucid-pop .16s ease;
+  font: 13px/1.35 var(--ui-font); animation: lucid-pop .2s cubic-bezier(.2,.8,.2,1);
 }
 .lucid-panel[hidden] { display: none; }
 .lucid-panel { max-width: calc(100vw - 16px); }
-.lucid-panel.lucid-panel-docked { animation: lucid-pop .16s ease; max-height: calc(100vh - 16px); }
+.lucid-panel.lucid-panel-docked { animation: lucid-pop .2s cubic-bezier(.2,.8,.2,1); max-height: calc(100vh - 16px); }
 .lucid-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .lucid-panel-head strong { font-size: 14px; font-weight: 600; }
 .lucid-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
@@ -395,7 +399,7 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 .lucid-selbar {
   position: fixed; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px;
   background: var(--bar); box-shadow: 0 10px 28px rgba(0,0,0,.24); font: 500 13px/1 var(--ui-font);
-  animation: lucid-pop .14s ease;
+  animation: lucid-pop .16s cubic-bezier(.2,.8,.2,1);
 }
 .lucid-selbar[hidden] { display: none; }
 .lucid-selbar { max-width: calc(100vw - 16px); flex-wrap: wrap; box-sizing: border-box; }
@@ -686,21 +690,20 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-ap-cust .lucid-ap-colors { display: grid; gap: 8px; padding: 0; }
 .lucid-crow { display: grid; grid-template-columns: 1fr 132px; align-items: center; gap: 12px; }
 .lucid-crow > label { font: 500 14px/1.3 var(--ui-font); color: var(--ui-fg); }
-.lucid-cfield { display: flex; align-items: center; height: 36px; box-sizing: border-box; padding: 0 8px 0 6px; gap: 2px;
-  border: 1px solid var(--ui-outline, #7f8793); border-radius: 6px; background: var(--ui-surface); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-.lucid-cfield:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.lucid-crow.open .lucid-cfield { border-color: var(--accent); }
-.lucid-panel .lucid-ap-cust button.lucid-cchip, .lucid-ap-cust button.lucid-cchip { all: unset; flex: none; box-sizing: border-box; width: 22px; height: 22px; margin-right: 6px; border-radius: 4px; cursor: pointer;
-  background: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent); }
-.lucid-ap-cust button.lucid-cchip:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent), 0 0 0 2px var(--ui-surface), 0 0 0 3px var(--ui-outline, #7f8793); }
-.lucid-ap-cust button.lucid-cchip:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent) !important; }
-.lucid-chash { font: 500 13px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--ui-muted); }
+.lucid-cfield { display: flex; align-items: center; height: 32px; box-sizing: border-box; padding: 0 8px 0 7px; gap: 8px;
+  border-radius: 6px; background: color-mix(in srgb, var(--ui-fg) 6%, var(--ui-surface)); transition: box-shadow .15s ease, background .15s ease; }
+.lucid-cfield:hover { background: color-mix(in srgb, var(--ui-fg) 9%, var(--ui-surface)); }
+.lucid-cfield:focus-within, .lucid-crow.open .lucid-cfield { box-shadow: inset 0 0 0 1px var(--accent); background: var(--ui-surface); }
+.lucid-panel .lucid-ap-cust button.lucid-cchip, .lucid-ap-cust button.lucid-cchip { all: unset; flex: none; box-sizing: border-box; width: 18px; height: 18px; border-radius: 4px; cursor: pointer;
+  background: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 18%, transparent); transition: box-shadow .15s ease; }
+.lucid-ap-cust button.lucid-cchip:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 35%, transparent); }
+.lucid-ap-cust button.lucid-cchip:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
 .lucid-panel .lucid-ap-cust .lucid-cfield input.lucid-hex, .lucid-ap-cust .lucid-cfield input.lucid-hex {
-  all: unset; flex: 1; min-width: 0; height: 34px; padding: 0; font: 500 13px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--ui-fg); text-transform: lowercase; }
+  all: unset; flex: 1; min-width: 0; height: 30px; padding: 0; font: 400 13px/1 var(--ui-font); font-variant-numeric: tabular-nums; letter-spacing: .02em; color: var(--ui-fg); text-transform: uppercase; }
 .lucid-ap-cust .lucid-cfield input.lucid-hex:focus, .lucid-ap-cust .lucid-cfield input.lucid-hex:focus-visible { box-shadow: none !important; outline: none !important; border: 0 !important; }
-.lucid-ap-cust .lucid-cfield:has(input.lucid-hex.bad) { border-color: var(--err); box-shadow: 0 0 0 1px var(--err); }
+.lucid-ap-cust .lucid-cfield:has(input.lucid-hex.bad) { box-shadow: inset 0 0 0 1px var(--err); }
 .lucid-cpop { margin: 0 0 4px; padding: 12px; border-radius: 8px; border: 1px solid var(--ui-border); background: var(--ui-surface); box-shadow: var(--ui-shadow);
-  display: grid; gap: 12px; animation: lucid-pop .12s ease; }
+  display: grid; gap: 12px; transform-origin: top; }
 .lucid-sv { position: relative; height: 140px; border-radius: 6px; cursor: crosshair; touch-action: none;
   background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(var(--h, 0) 100% 50%)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
 .lucid-sv:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -712,7 +715,6 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
   background: hsl(var(--h, 0) 100% 50%); box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.3); }
 .lucid-ap-cust input.lucid-hue:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08) !important; }
 .lucid-cpop-sugg { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--ui-border); }
-.lucid-cpop-title { font: 500 12.5px/1 var(--ui-font); color: var(--ui-muted); }
 .lucid-cpop .lucid-cs-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
 .lucid-panel .lucid-ap-cust .lucid-cpop button.lucid-cs, .lucid-ap-cust .lucid-cpop button.lucid-cs { width: 100%; height: auto; aspect-ratio: 1; padding: 0; border-radius: 50% !important;
   border: 0; outline: none; display: grid; place-items: center; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 22%, transparent); }

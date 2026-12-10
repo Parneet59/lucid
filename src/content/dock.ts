@@ -165,6 +165,10 @@ const CSS = `
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
 }
 .menu[hidden] { display: none; }
+/* Menus and the settings window fade in and out (opacity only: their position is a transform). */
+.menu, .settings { transition: opacity .16s cubic-bezier(.2,.8,.2,1), display .16s allow-discrete; }
+.menu[hidden], .settings[hidden] { opacity: 0; pointer-events: none; transition-timing-function: cubic-bezier(.4,0,1,1); }
+@starting-style { .menu:not([hidden]), .settings:not([hidden]) { opacity: 0; } }
 .menu .title { padding: 6px 10px 4px; color: #5d6573; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
 .menu button {
   all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
