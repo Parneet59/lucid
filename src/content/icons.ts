@@ -1,5 +1,5 @@
 // Lucid's icons: Phosphor, Regular weight, inline SVG in currentColor (see scripts/phosphor.mjs).
-// The line height and letter spacing option previews have no Phosphor match, so they're drawn
+// Line height and letter spacing (row icons and option previews) have no Phosphor match, so they're drawn
 // here with Phosphor Regular's stroke (1.5 on a 24 grid, round caps).
 import { ph } from '../shared/phosphor';
 
@@ -25,8 +25,9 @@ export const ICONS = {
   palette: ph('palette'),
   textSize: ph('text-aa'),
   fontBox: ph('text-a-underline'),
-  lineHeight: ph('arrows-out-line-vertical'),
-  letterSpacing: ph('arrows-out-line-horizontal'),
+  // The user's own designs: an up-down arrow beside three lines, and an A over a left-right arrow.
+  lineHeight: svg('<path d="M6 4v16M3.5 6.5 6 4l2.5 2.5M3.5 17.5 6 20l2.5-2.5M11 7h9M11 12h9M11 17h9"/>'),
+  letterSpacing: svg('<path d="m8.5 13.5 3.5-9.5 3.5 9.5M9.75 10.25h4.5M4 19.5h16M6.5 17 4 19.5 6.5 22M17.5 17l2.5 2.5-2.5 2.5"/>'),
   lh1: svg('<path d="M4 8h16M4 12h16M4 16h16"/>'),
   lh2: svg('<path d="M4 6h16M4 12h16M4 18h16"/>'),
   lh3: svg('<path d="M4 3.5h16M4 12h16M4 20.5h16"/>'),

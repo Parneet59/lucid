@@ -122,6 +122,10 @@ await page.evaluate(() => document.getElementById('lucid-reader-host').shadowRoo
 await shot('23-reader-appearance-font');
 await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await wait(page);
 await rail('settings'); await wait(page, 400); await shot('24-reader-settings');
+const rsClick = (k) => page.evaluate((k) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(`[data-k="${k}"]`).click(), k);
+await rsClick('highlight'); await wait(page, 300); await shot('24b-reader-settings-highlighting');
+await rsClick('voice'); await wait(page, 900); await shot('24c-reader-settings-voice');
+await page.keyboard.press('Escape'); await wait(page);
 await page.keyboard.press('Escape'); await wait(page);
 const selectP = (i, from, to) => page.evaluate(([i, from, to]) => {
   const root = document.getElementById('lucid-reader-host').shadowRoot;

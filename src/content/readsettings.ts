@@ -221,7 +221,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   function flyView(f: Fly): Node[] {
     if (f === 'highlight') {
       return [h('div', { class: 'lucid-ap-choices', role: 'radiogroup', 'aria-label': 'Voice highlighting' },
-        ...HIGHLIGHTS.map(([id, name, note]) => choice(`hl-${id}`, highlight === id, name, note, () => {
+        ...HIGHLIGHTS.map(([id, name]) => choice(`hl-${id}`, highlight === id, name, '', () => {
           highlight = id;
           void saveVoiceSettings({ highlight: id });
           refresh();
@@ -229,7 +229,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
     }
     if (!voices) return [h('div', { class: 'lucid-rs-loading' }, 'Finding voices…')];
     return [h('div', { class: 'lucid-ap-choices', role: 'radiogroup', 'aria-label': 'Voice' }, ...voices.map((v) => {
-      const pick = choice(`voice-${v.value || 'auto'}`, voice === v.value, v.name, v.note, () => {
+      const pick = choice(`voice-${v.value || 'auto'}`, voice === v.value, v.name, '', () => {
         voice = v.value;
         void saveVoiceSettings({ voice: v.value });
         refresh();
