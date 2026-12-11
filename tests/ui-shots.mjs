@@ -73,7 +73,20 @@ await pop.screenshot({ path: path.join(out, '01-popup.png'), fullPage: true });
 await pop.keyboard.press('Tab'); await pop.keyboard.press('Tab'); await wait(pop, 100);
 await pop.screenshot({ path: path.join(out, '02-popup-keyboard.png'), fullPage: true });
 await pop.close();
-const shot = (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
+const census = () => page.evaluate(() => {
+  // Typographic census of Lucid's visible UI text (article text left out), for consistency checks.
+  const out = {};
+  const walk = (root) => { for (const el of root.querySelectorAll('*')) { if (el.shadowRoot) walk(el.shadowRoot);
+    if (el.closest('.lucid-body, .lucid-title, .lucid-info, .lucid-selbar, .lucid-explain-card')) continue;
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()); if (!own) continue;
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+    const row = el.closest('[class*="row"], .menu label, .menu .r, li, button'); const rh = row ? Math.round(row.getBoundingClientRect().height) : '-';
+    const k = `${cs.fontSize} ${cs.fontWeight} ${cs.textTransform !== 'none' ? cs.textTransform : ''} ${el.tagName.toLowerCase()}.${(el.className && typeof el.className === 'string' ? el.className.split(' ')[0] : '')} row${rh}`;
+    (out[k] ??= []).push(el.textContent.trim().slice(0, 18)); } };
+  for (const h of document.querySelectorAll('[id^="lucid-"]')) if (h.shadowRoot) walk(h.shadowRoot);
+  return Object.entries(out).map(([k, v]) => `  ${k}: ${[...new Set(v)].slice(0, 4).join(' | ')}`).join('\n');
+});
+const shot = async (name) => { await page.screenshot({ path: path.join(out, `${name}.png`) }); if (process.env.CENSUS) console.log(`## ${name}\n${await census()}`); };
 const dock = (sel) => page.evaluate((sel) => document.getElementById('lucid-dock-host').shadowRoot.querySelector(sel).click(), sel);
 await send({ type: 'lucid:dock', on: true }); await wait(page, 900);
 await dock('.dot'); await wait(page, 300);

@@ -303,6 +303,16 @@ svg.lucid-chev-svg { width: 12px !important; height: 12px !important; }
   .dock.intro, .dock.intro .dot::after { animation: none !important; }
 }
 .menu.guide button.g-close svg { width: 18px; height: 18px; }
+/* One type scale with the reader panels: head 16/600 with a 20px icon, labels 14/500, values and notes 13/400 muted,
+   rows 44px, links 13/500. */
+.menu .title.m-head, .menu.mini.guide .g-head strong, .settings header strong { font-size: 16px; font-weight: 600; }
+.menu .m-head strong { flex: 1; font-weight: inherit; }
+.menu .m-head .m-icon { display: grid; place-items: center; color: #1e293b; }
+.menu .m-head .m-icon svg { width: 20px; height: 20px; }
+.mini .row, .guide .row { min-height: 44px; font-size: 14px; font-weight: 500; }
+.mini .row output, .mini .note { font-size: 13px; font-weight: 400; color: #5d6573; }
+.mini .link { font-size: 13px; font-weight: 500; }
+@media (prefers-color-scheme: dark) { .menu .m-head .m-icon { color: #e2e8f0; } .mini .row output, .mini .note { color: #9ca3af; } }
 .dock.rail .items button[data-dock="more"] svg { width: 20px; height: 20px; }
 `;
 
@@ -1050,10 +1060,11 @@ function renderTextMini(): void {
 }
 
 // A small menu's title with its × (like every Lucid popup: ×, Esc or a click outside closes it).
-function menuTitle(text: string): HTMLElement {
+function menuTitle(text: string, icon?: string): HTMLElement {
   const x = h('button', { type: 'button', class: 'm-close', 'aria-label': `Close ${text.replace(/ · .*$/, '')}`, title: 'Close (Esc)' }, iconNode(ICONS.close));
   x.addEventListener('click', () => { const a = miniAnchor; closeMenu(); render(); a?.focus({ preventScroll: true }); });
-  return h('div', { class: 'title has-x m-head' }, h('strong', {}, text), x);
+  const ic = icon ? [h('span', { class: 'm-icon', 'aria-hidden': 'true' }, iconNode(icon))] : [];
+  return h('div', { class: 'title has-x m-head' }, ...ic, h('strong', {}, text), x);
 }
 
 async function renderListenMini(): Promise<void> {
@@ -1067,7 +1078,7 @@ async function renderListenMini(): Promise<void> {
   const change = h('button', { type: 'button', class: 'link' }, 'Change voice');
   change.addEventListener('click', () => { closeMenu(); void run(() => toggleSettings()); });
   menu.replaceChildren(
-    menuTitle('Listen'),
+    menuTitle('Listen', ICONS.listen),
     row('Speed', seg<number>('Speed', RATES.filter((r) => [0.9, 1, 1.25, 1.5, 2].includes(r)).map((r) => [r, `${r}×`]), v.rate, (rate) => {
       void saveVoiceSettings({ rate }).then(() => renderListenMini());
       setListenRate(rate);

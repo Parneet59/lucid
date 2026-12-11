@@ -181,7 +181,7 @@ export const SOFT_POP_CSS = `
 .menu.sp button.g-close:hover { background: var(--sp-accent); color: var(--sp-accent-fg); }
 .menu.sp button.g-close:focus-visible { outline: none; box-shadow: var(--sp-focus); }
 /* Rows: Label (text-sm font-medium) on the left, the control on the right; spacing instead of rules */
-.menu.sp .row { min-height: 40px; padding: 6px 0; gap: 12px; }
+.menu.sp .row { min-height: 44px; padding: 6px 0; gap: 12px; }
 .menu.sp .row + .row { border-top: 0; }
 .menu.sp .row > span:first-child { font-size: 14px; font-weight: 500; line-height: 1; }
 /* Switch: h-[1.15rem] w-8, bg-input / bg-primary, thumb size-4 bg-background */
@@ -213,7 +213,7 @@ export const SOFT_POP_CSS = `
 .menu.sp .z-slider .z-thumb { width: 16px; height: 16px; border: 1px solid var(--sp-primary); background: oklch(1 0 0); box-shadow: var(--sp-shadow-sm); transition: box-shadow .15s; }
 .menu.sp .z-slider .z-thumb:hover, .menu.sp .z-slider .z-thumb[data-dragging] { background: oklch(1 0 0); box-shadow: 0 0 0 4px color-mix(in oklch, var(--sp-ring) 50%, transparent); }
 .menu.sp .z-slider .z-thumb:focus-visible { outline: none; box-shadow: 0 0 0 4px color-mix(in oklch, var(--sp-ring) 50%, transparent); }
-.menu.sp .z-slider-wrap output { color: var(--sp-muted-fg); font-size: 13px; font-weight: 500; min-width: 44px; }
+.menu.sp .z-slider-wrap output { color: var(--sp-muted-fg); font-size: 13px; font-weight: 400; min-width: 44px; }
 `;
 
 // Clean Slate (user's tweakcn theme: slate greys, indigo, Inter, 0.5rem radius), re-mapping the

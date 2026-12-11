@@ -543,22 +543,21 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   }
 
   // Reading settings → Voice highlighting.
-  private hl: VoiceHighlight = 'adaptive';
+  private hl: VoiceHighlight = 'word';
   private voice = '';
 
   private repaintHighlight(): void {
     setWord(null);
     setSentence(null);
-    this.reading?.classList.toggle('lucid-reading', this.hl === 'adaptive');
   }
 
   private markReading(block: HTMLElement | null): void {
     setWord(null);
     setSentence(null);
-    this.reading?.classList.remove('lucid-reading');
+    this.reading?.removeAttribute('data-lucid-reading'); // a marker only (tests, scrolling); nothing is tinted
     this.reading = block;
     if (!block) return;
-    if (this.hl === 'adaptive') block.classList.add('lucid-reading');
+    block.setAttribute('data-lucid-reading', '');
     const r = block.getBoundingClientRect();
     if (r.top < 60 || r.bottom > window.innerHeight - 60) block.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
   }

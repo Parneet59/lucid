@@ -5,19 +5,18 @@ export type TtsProvider = 'openai' | 'elevenlabs';
 
 // voice: '' = automatic (best browser voice for the page language),
 // 'browser:<voiceURI>', 'openai:<voice>', 'elevenlabs:<voiceId>|<name>'.
-// highlight: how the text follows the voice. adaptive = the paragraph is tinted and
-// the word marked when the voice reports words; word, sentence, or off.
-export type VoiceHighlight = 'adaptive' | 'word' | 'sentence' | 'off';
+// highlight: how the text follows the voice: the word being read (default), its sentence, or off.
+// (User, 2026-12-11: only the word, no tint on the paragraph or sentence around it. 'adaptive' is gone.)
+export type VoiceHighlight = 'word' | 'sentence' | 'off';
 export const HIGHLIGHTS: [VoiceHighlight, string, string][] = [
-  ['adaptive', 'Adaptive', 'The paragraph, and each word as it\'s read'],
-  ['word', 'Word', 'Each word as it\'s read'],
-  ['sentence', 'Sentence', 'The sentence being read'],
-  ['off', 'Off', 'No highlighting'],
+  ['word', 'Word', ''],
+  ['sentence', 'Sentence', ''],
+  ['off', 'Off', ''],
 ];
 export interface VoiceSettings { voice: string; rate: number; highlight: VoiceHighlight }
 export interface TtsKeys { openai?: string; elevenlabs?: string }
 
-export const DEFAULT_VOICE: VoiceSettings = { voice: '', rate: 1, highlight: 'adaptive' };
+export const DEFAULT_VOICE: VoiceSettings = { voice: '', rate: 1, highlight: 'word' };
 export const RATES = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 
 export const TTS_ORIGINS: Record<TtsProvider, string> = {
@@ -41,7 +40,7 @@ const KEYS_KEY = 'ttsKeys';
 export async function loadVoiceSettings(): Promise<VoiceSettings> {
   const v = (await chrome.storage.local.get(VOICE_KEY))[VOICE_KEY] as Partial<VoiceSettings> | undefined;
   const out = { ...DEFAULT_VOICE, ...v };
-  if (!HIGHLIGHTS.some(([id]) => id === out.highlight)) out.highlight = 'adaptive';
+  if (!HIGHLIGHTS.some(([id]) => id === out.highlight)) out.highlight = 'word'; // incl. the old 'adaptive'
   return out;
 }
 

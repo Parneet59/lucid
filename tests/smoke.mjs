@@ -1187,7 +1187,7 @@ try {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const p = root.querySelectorAll('.lucid-body p')[3];
     const t = root.querySelector('.lucid-speaking');
-    return { queue: Number(t?.dataset.queue), marked: p.classList.contains('lucid-reading') };
+    return { queue: Number(t?.dataset.queue), marked: p.hasAttribute('data-lucid-reading') };
   });
   check(reading.marked && reading.queue > 1, `read aloud starts at the selection's paragraph and continues through the article (${JSON.stringify(reading)})`);
   await page.keyboard.press('Escape');
@@ -1286,7 +1286,7 @@ try {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const t = root.querySelector('.lucid-speaking');
     const blocks = [...root.querySelectorAll('.lucid-body p')];
-    return { voice: t?.dataset.voice, label: t?.textContent, speed: t?.querySelector('.lucid-speed')?.value, reading: blocks.findIndex((b) => b.classList.contains('lucid-reading')) };
+    return { voice: t?.dataset.voice, label: t?.textContent, speed: t?.querySelector('.lucid-speed')?.value, reading: blocks.findIndex((b) => b.hasAttribute('data-lucid-reading')) };
   });
   check(ttsCalls[0]?.auth === 'Bearer sk-openai-test' && ttsCalls[0].body.model === 'gpt-4o-mini-tts' && ttsCalls[0].body.voice === 'nova' && /^Paragraph 6/.test(ttsCalls[0].body.input),
     `premium voice reads the selection's paragraph with the user's key (${ttsCalls[0]?.body.input.slice(0, 20)})`);
@@ -1306,7 +1306,7 @@ try {
       const blocks = [...root.querySelectorAll('.lucid-body p, .lucid-body h2, .lucid-body li, .lucid-body pre')];
       return {
         shown: !!t, state: t?.dataset.state, count: t?.querySelector('.lucid-pcount')?.textContent ?? '',
-        reading: root.querySelector('.lucid-reading')?.textContent.slice(0, 12) ?? null,
+        reading: root.querySelector('[data-lucid-reading]')?.textContent.slice(0, 12) ?? null,
         btn: document.getElementById('lucid-dock-host')?.shadowRoot.querySelector('[data-dock="listen-toggle"]')?.getAttribute('aria-label'),
         underHeadline: !!root.querySelector('.lucid-act[data-act="listen"]'),
         // In reading view the header's pill is the player (the bottom bar stays hidden).
@@ -1612,7 +1612,7 @@ try {
   const rs2 = await rsState();
   d1 = await dockState();
   check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Listening|Accessibility'
-    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Show links:on|Voice=Automatic|Voice highlighting=Adaptive|Reduce motion:off|Underline links:on',
+    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Show links:on|Voice=Automatic|Voice highlighting=Word|Reduce motion:off|Underline links:on',
     `the gear opens Reading settings under the header: Content, Listening, Accessibility (${JSON.stringify(rs0)})`);
   check(sideOpen && rs1.rows[0] === 'Show outline:on' && rs2.rows[0] === 'Show outline:off' && !d1.items.includes('panel'), `Show outline shows the outline; hiding it from the outline itself updates the switch (${rs2.rows[0]})`);
   await page.screenshot({ path: 'test-results/reading-settings.png' });
@@ -1641,13 +1641,13 @@ try {
   await rsRow('highlight');
   await page.waitForTimeout(100);
   const hlList = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-rs-fly .lucid-ap-choice-label')].map((x) => x.textContent));
-  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-rs-fly [data-k="hl-word"]').click());
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-rs-fly [data-k="hl-sentence"]').click());
   await page.waitForTimeout(150);
   const hlKept = await sw.evaluate(async () => (await chrome.storage.local.get('voice')).voice?.highlight);
   const rs3 = await rsState();
-  check(hlList.join('|') === 'Adaptive|Word|Sentence|Off' && hlKept === 'word' && rs3.rows.includes('Voice highlighting=Word'), `Voice highlighting: Adaptive, Word, Sentence, Off; the choice is kept (${hlList.join(', ')})`);
+  check(hlList.join('|') === 'Word|Sentence|Off' && hlKept === 'sentence' && rs3.rows.includes('Voice highlighting=Sentence'), `Voice highlighting: Word (default), Sentence, Off; the choice is kept (${hlList.join(', ')})`);
   // Voice: Automatic first, each voice with a preview button.
-  await sw.evaluate(async () => { const { voice } = await chrome.storage.local.get('voice'); await chrome.storage.local.set({ voice: { ...voice, highlight: 'adaptive' } }); });
+  await sw.evaluate(async () => { const { voice } = await chrome.storage.local.get('voice'); await chrome.storage.local.set({ voice: { ...voice, highlight: 'word' } }); });
   await rsRow('voice');
   await page.waitForTimeout(2000);
   const vList = await shadow(() => {
@@ -2662,7 +2662,7 @@ try {
     const pageListen = await pc.evaluate(() => ({
       reader: !!document.getElementById('lucid-reader-host'),
       toast: !!document.getElementById('lucid-page-tools-host')?.shadowRoot.querySelector('.lucid-speaking'),
-      reading: document.querySelector('.lucid-reading')?.textContent.slice(0, 20) ?? null,
+      reading: document.querySelector('[data-lucid-reading]')?.textContent.slice(0, 20) ?? null,
       btn: document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="listen"]').getAttribute('aria-label'),
     }));
     check(!pageListen.reader && pageListen.toast && pageListen.reading && /reading aloud/i.test(pageListen.btn), `Listen reads the article aloud on the page itself (${JSON.stringify(pageListen)})`);

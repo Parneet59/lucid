@@ -36,7 +36,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   let motion: MotionChoice = 'system';
   let underline = true;
   let voice = '';
-  let highlight: VoiceHighlight = 'adaptive';
+  let highlight: VoiceHighlight = 'word';
   let voices: VoiceChoice[] | null = null;
   let previewing: { value: string; speaker: Speaker } | null = null;
 
@@ -193,17 +193,17 @@ export function buildReadingSettings(hooks: ReadingHooks): {
     return [
       head(),
       section('lucid-rs-content', 'Content', '',
-        toggleRow('outline', ICONS.listTree, 'Show outline', '', hooks.outlineOn(), (on) => hooks.setOutline(on)),
+        toggleRow('outline', ICONS.outline, 'Show outline', '', hooks.outlineOn(), (on) => hooks.setOutline(on)),
         toggleRow('images', ICONS.image, 'Show images', '', content.images, (on) => setContent({ images: on })),
         toggleRow('videos', ICONS.video, 'Show videos', '', content.videos, (on) => setContent({ videos: on })),
         toggleRow('links', ICONS.link, 'Show links', '', content.links, (on) => setContent({ links: on })),
       ),
       section('lucid-rs-listen', 'Listening', '',
         menuRow('voice', ICONS.audioLines, 'Voice', voiceName()),
-        menuRow('highlight', ICONS.highlighter, 'Voice highlighting', HIGHLIGHTS.find(([id]) => id === highlight)?.[1] ?? 'Adaptive'),
+        menuRow('highlight', ICONS.highlighter, 'Voice highlighting', HIGHLIGHTS.find(([id]) => id === highlight)?.[1] ?? 'Word'),
       ),
       section('lucid-rs-a11y', 'Accessibility', '',
-        toggleRow('motion', ICONS.motion, 'Reduce motion', motion === 'system' ? 'Following your system setting' : 'Fewer animations, no smooth scrolling', reduced, (on) => {
+        toggleRow('motion', ICONS.motion, 'Reduce motion', '', reduced, (on) => {
           motion = on ? 'reduce' : 'full';
           void updateSettings((s) => { s.motion = motion; });
           refresh();

@@ -140,7 +140,6 @@ export class PageHighlights implements MarkStore {
         '::highlight(lucid-sentence) { background-color: rgba(79,70,229,.16); }',
         '::highlight(lucid-word) { background-color: rgba(79,70,229,.28); color: inherit; }',
         // The paragraph being read aloud on the page.
-        '.lucid-reading { background-color: rgba(79,70,229,.08) !important; box-shadow: 0 0 0 6px rgba(79,70,229,.08) !important; border-radius: 4px; }',
       ].join('\n'));
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     }
