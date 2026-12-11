@@ -476,7 +476,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-reading { background: var(--accent-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--accent-soft); transition: background .2s cubic-bezier(.22,.61,.36,1); }
 /* The word being read aloud. */
 ::highlight(lucid-sentence) { background-color: color-mix(in srgb, var(--accent) 18%, transparent); }
-::highlight(lucid-word) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); text-decoration: underline 2px var(--accent); text-underline-offset: 3px; }
+::highlight(lucid-word) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 
 /* ---------- AI cards ---------- */
 .lucid-explain-card {
