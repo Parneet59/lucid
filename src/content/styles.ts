@@ -562,7 +562,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-ask-input { flex: 1; min-width: 0; }
 .lucid-ask-form button[type=submit], .lucid-note-save { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; }
 .lucid-ask-q { font-weight: 600; margin: 8px 0 6px; }
-.lucid-answer-tools { display: flex; justify-content: flex-end; gap: 4px; margin: 4px -6px 4px 0; }
+.lucid-answer-tools { display: flex; justify-content: flex-start; gap: 4px; margin: 4px 0 4px -6px; }
 .lucid-atool { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--ui-muted); cursor: pointer; transition: background .12s ease, color .12s ease; }
 .lucid-atool svg { width: 16px; height: 16px; }
 .lucid-atool:hover, .lucid-atool:focus-visible { background: var(--ui-hover); color: var(--ui-fg); outline: none; }
@@ -845,5 +845,5 @@ svg.lucid-chev-svg { width: 12px !important; height: 12px !important; }
 .lucid-explain-card .lucid-ask-input { height: 36px; box-sizing: border-box; font-size: 14px; }
 .lucid-explain-card .lucid-send { width: 36px; height: 36px; flex: none; border-radius: 6px; }
 .lucid-explain-card .lucid-send[data-state="stop"] { background: var(--ui-fg) !important; }
-.lucid-answer-tools { margin: 4px -6px 0 0; }
+.lucid-answer-tools { margin: 4px 0 0 -6px; } /* left, icons' glyphs line up with the text (user) */
 `;
