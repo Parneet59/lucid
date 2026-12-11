@@ -1,4 +1,4 @@
-// Every popup closes three ways: its ×, Esc, and a click outside. A popup holding typed text
+// Every popup closes three ways: its ×, Esc, and a click outside (AI answer cards: only × and Esc). A popup holding typed text
 // (note, Ask, theme name, settings key) stays open on a click outside. Usage: node tests/close-rules.mjs
 
 
@@ -164,16 +164,21 @@ const card = () => R((r) => !!r.querySelector('.lucid-explain-card'));
 const clearSel = () => R((r) => r.getSelection().removeAllRanges());
 await selectP(2, 0, 60); await page.keyboard.press('e'); await wait(page, 900);
 const ex = await R((r) => !!r.querySelector('.lucid-explain-card .lucid-x'));
-await clearSel(); await outside(); const eByOut = !(await card());
+await clearSel(); await outside(); const eKept = await card();
+// Scrolling the reader far away and back while the card is open: it stays (user, 2026-12-11).
+await R((r) => { r.querySelector('.lucid-scroller').scrollTop += 3000; }); await wait(page, 300); const eKeptScroll = await card();
+await R((r) => { r.querySelector('.lucid-scroller').scrollTop = 0; }); await wait(page, 300);
+await esc(); const eByOut = eKept && eKeptScroll && !(await card());
 await selectP(2, 0, 60); await page.keyboard.press('e'); await wait(page, 900); await esc(); const eByEsc = !(await card());
 await selectP(2, 0, 60); await page.keyboard.press('e'); await wait(page, 900);
 await R((r) => r.querySelector('.lucid-explain-card .lucid-x').click()); await wait(page, 300); const eByX = !(await card());
-check(ex && eByX && eByOut && eByEsc, `Explain card: × ${ex && eByX}, outside ${eByOut}, Esc ${eByEsc}`);
+check(ex && eByX && eByOut && eByEsc, `Explain card: × ${ex && eByX}, stays on outside click ${eKept} and scrolling ${eKeptScroll}, Esc ${eByEsc}`);
 await selectP(2, 0, 60); await page.keyboard.press('a'); await wait(page, 500);
 await R((r) => { const i = r.querySelector('.lucid-ask-input'); i.value = 'What does this mean for me?'; i.dispatchEvent(new Event('input', { bubbles: true })); });
 await clearSel(); await outside(); const askKept = await card();
-await R((r) => { r.querySelector('.lucid-ask-input').value = ''; }); await outside(); const askClosed = !(await card());
-check(askKept && askClosed, `Ask card: a typed question keeps it open on outside click ${askKept}; empty closes ${askClosed}`);
+await R((r) => { r.querySelector('.lucid-ask-input').value = ''; }); await outside(); const askEmptyKept = await card();
+await esc(); const askClosed = !(await card());
+check(askKept && askEmptyKept && askClosed, `Ask card: stays on outside click, typed ${askKept} or empty ${askEmptyKept}; Esc closes ${askClosed}`);
 await selectP(3, 0, 40);
 await R((r) => r.querySelector('.lucid-selbar [data-action="highlight"]').click()); await wait(page, 300);
 await R((r) => r.querySelector('.lucid-selbar [data-action="note"]')?.click()); await wait(page, 400);

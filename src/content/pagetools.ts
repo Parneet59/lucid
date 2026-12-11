@@ -71,7 +71,7 @@ export async function startPageTools(): Promise<void> {
     const target = e.composedPath()[0] as Element | undefined;
     if (editable(target) || (target && target.getRootNode() === root)) return;
     if (e.key === 'Escape') {
-      if (tools.hasCard()) tools.closeCard();
+      if (tools.hasCard()) tools.closeCard(); // Esc is a deliberate close, like the card's ×
       else if (tools.dismissBar()) { /* toolbar put away */ }
       else if (tools.isSpeaking()) tools.stopReading();
       else return;

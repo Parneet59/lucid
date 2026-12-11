@@ -1969,11 +1969,18 @@ try {
   const afterIn = await page.evaluate(() => ({ sy: scrollY, bodyTop: document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-card-body').scrollTop }));
   check(g2b && Math.abs(g2b.top - g2.top) < 1 && afterIn.sy === inScroll.sy && afterIn.bodyTop > 0 && g2b.formBottom <= g2b.vh - 10,
     `scrolling inside the card scrolls the answer only; the card, the page and the question box stay put (${JSON.stringify({ before: g2.top, after: g2b?.top, ...afterIn, sy0: inScroll.sy })})`);
-  // The page scrolls the selected text out of the window: the card closes.
+  // The page scrolls the selected text out of the window: the card stays, waiting at the window's edge.
   await page.evaluate(() => window.scrollBy(0, innerHeight * 2));
   await page.waitForTimeout(300);
-  check(!(await cardGeo()), 'the card closes once the selected text scrolls out of the window');
+  const gUp = await cardGeo();
+  await page.evaluate(() => window.scrollBy(0, -innerHeight * 4));
+  await page.waitForTimeout(300);
+  const gDown = await cardGeo();
+  check(gUp && Math.abs(gUp.top - 12) < 2 && gDown && Math.abs(gDown.vh - gDown.bottom - 12) < 2,
+    `scrolling the text away keeps the card, pinned to the top or bottom edge (${JSON.stringify({ up: gUp?.top, down: gDown && gDown.vh - gDown.bottom })})`);
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  check(!(await cardGeo()), 'Esc closes the card');
   // Text near the bottom of the window: the card opens above it instead.
   await page.evaluate(() => {
     window.__lucidGeoP = 'Paragraph 4.';
@@ -2019,10 +2026,13 @@ try {
   await page.waitForTimeout(300);
   const g5 = await cardGeo();
   check(g5 && g5.left >= 10 && g5.right <= g5.vw - 10 && g5.top > g5.pTop && g5.bottom <= g5.vh - 10, `on resize the card stays next to its text and inside the window (${JSON.stringify(g5)})`);
-  // A click away from the card closes it.
+  // A click away from the card leaves it open (only × or Esc close it).
   await page.mouse.click(g5.right + 40 < 900 ? g5.right + 40 : 20, Math.max(20, g5.pTop - 40));
   await page.waitForTimeout(200);
-  check(!(await cardGeo()), 'a click outside the card closes it');
+  check(!!(await cardGeo()), 'a click outside the card leaves it open');
+  await page.evaluate(() => document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-explain-card .lucid-x').click());
+  await page.waitForTimeout(200);
+  check(!(await cardGeo()), 'its × closes it');
   await page.setViewportSize(vp);
   await page.evaluate(() => { delete window.__lucidGeoP; });
   // The toolbar: above the selection's first line, centred on it, inside the window.

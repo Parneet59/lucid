@@ -539,7 +539,7 @@ function onKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.stopPropagation();
     if (closeLightbox()) return;
-    // Esc closes the innermost thing first.
+    // Esc closes the innermost thing first (a deliberate close, like the card's ×).
     if (tools?.hasCard()) tools.closeCard();
     else if (tools?.dismissBar()) return;
     else if (tools?.isSpeaking()) tools.stopReading();

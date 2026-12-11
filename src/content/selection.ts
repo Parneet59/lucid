@@ -9,7 +9,7 @@ import { createSpeaker, SpeakError, type Speaker } from './speaker';
 import { loadVoiceSettings, RATES, saveVoiceSettings, type VoiceHighlight } from '../shared/voices';
 import { ICONS } from './icons';
 import { TINTS } from '../shared/settings';
-import { onPopupOpened, popupOpened, uiChanged } from './events';
+import { popupOpened, uiChanged } from './events';
 
 const MAX_SELECTION = 6000;
 const MAX_CONTEXT = 3000;
@@ -149,17 +149,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     on(document, 'scroll', onMove, { passive: true, capture: true });
     on(window, 'resize', onMove);
     this.cleanup.push(() => cancelAnimationFrame(frame));
-    // A click outside the card closes it (a click in the card, or on the toolbar that opens one, doesn't).
-    on(window, 'click', (e) => {
-      if (!this.card) return;
-      const path = e.composedPath();
-      if (path.includes(this.card) || path.includes(this.bar)) return;
-      // Finishing a text selection isn't a click away.
-      if (this.currentRange()) return;
-      // Typed but not saved or sent: keep it (× and Esc still close).
-      if (hasTypedText(this.card)) return;
-      this.closeCard();
-    }, true);
+    // The answer card stays until its × or Esc (user, 2026-12-11): clicks elsewhere, scrolling,
+    // a new selection and other popups leave it alone, so an answer is never lost while it's thinking.
     // Arrow keys move between the toolbar's buttons once one has focus.
     on(this.bar, 'keydown', (e) => {
       const k = (e as KeyboardEvent).key;
@@ -186,8 +177,6 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     };
     chrome.storage.onChanged.addListener(onStore);
     this.cleanup.push(() => chrome.storage.onChanged.removeListener(onStore));
-    // Another popup opened (a dock menu, the text panel): this card closes.
-    this.cleanup.push(onPopupOpened((who) => { if (who !== 'card' && this.card) this.closeCard(); }));
   }
 
   hasCard(): boolean { return this.card !== null; }
@@ -779,10 +768,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       else this.placeBar(this.barRange);
     }
     if (this.card && this.cardAnchor) {
-      const r = this.cardAnchor.range.getBoundingClientRect();
-      // The text it's about has left the window: the card goes too.
-      if (!resized && (r.bottom <= 0 || r.top >= window.innerHeight || (!r.width && !r.height))) { this.closeCard(); return; }
-      this.placeCard();
+      this.placeCard(); // follows its text; pinned to the window's edge once the text scrolls away
     }
   }
 
@@ -861,6 +847,14 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       }
     }
     el.style.left = `${left}px`;
+    // The text has scrolled out of the window: the card waits at the nearest edge instead of leaving.
+    const c = el.getBoundingClientRect();
+    const away = r.bottom <= 0 || r.top >= vh;
+    el.dataset.pinned = away ? (r.bottom <= 0 ? 'top' : 'bottom') : '';
+    const topMin = Math.max(CARD_EDGE, (this.setup.topInset?.() ?? 0) + 8); // under reading view's header
+    if (away) el.style.maxHeight = `${Math.round(Math.min(vh * CARD_MAX_VH, vh - topMin - CARD_EDGE))}px`;
+    if (c.top < topMin || (away && r.bottom <= 0)) { el.style.top = `${topMin}px`; el.style.bottom = ''; }
+    else if (c.bottom > vh - CARD_EDGE || away) { el.style.top = ''; el.style.bottom = `${CARD_EDGE}px`; }
   }
 }
 
