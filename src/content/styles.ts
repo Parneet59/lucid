@@ -506,14 +506,17 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-chips[hidden] { display: none; }
 .lucid-explain-card .lucid-chip { padding: 5px 10px; border-radius: 999px; font-size: 12.5px; background: var(--ui-soft); border: 1px solid var(--ui-border); }
 .lucid-loading { display: inline-flex; align-items: center; gap: 8px; color: var(--ui-muted); }
-/* Thinking shimmer (after beUI's): muted text with a soft light band passing over it, 1.8s a pass. */
+/* Thinking shimmer (after beUI's): pale text with a darker band sweeping across it, 1.6s a pass.
+   (User: the first version, muted to text colour, was barely noticeable.) */
 .lucid-shimmer {
+  --sh-base: color-mix(in srgb, var(--ui-muted) 45%, var(--ui-surface));
   font-weight: 500; color: transparent; -webkit-background-clip: text; background-clip: text;
-  background-image: linear-gradient(90deg, var(--ui-muted) 0%, var(--ui-muted) 40%, var(--ui-fg) 50%, var(--ui-muted) 60%, var(--ui-muted) 100%);
-  background-size: 200% 100%; animation: lucid-shimmer 1.8s linear infinite;
+  background-image: linear-gradient(90deg, var(--sh-base) 0%, var(--sh-base) 35%, var(--ui-fg) 50%, var(--sh-base) 65%, var(--sh-base) 100%);
+  background-size: 250% 100%; animation: lucid-shimmer 1.6s linear infinite;
 }
-@keyframes lucid-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes lucid-shimmer { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 @media (prefers-reduced-motion: reduce) { .lucid-shimmer { animation: none; color: var(--ui-muted); background: none; } }
+:host([data-reduce-motion]) .lucid-shimmer { color: var(--ui-muted); background: none; }
 .lucid-stopped { color: var(--ui-muted); font-size: 13px; }
 .lucid-explain-card .lucid-retry { margin-left: 4px; }
 .lucid-explain-card .lucid-ask-form { margin: 12px 0 0; position: sticky; bottom: -16px; padding-bottom: 2px; background: var(--ui-surface); }

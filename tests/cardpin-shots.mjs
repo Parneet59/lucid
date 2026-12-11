@@ -8,7 +8,7 @@ const dist = mkdtempSync(path.join(tmpdir(), 'lx-')); cpSync('dist', dist, { rec
 const m = JSON.parse(readFileSync(path.join(dist, 'manifest.json'))); m.host_permissions = ['<all_urls>']; m.permissions.push('tabs'); writeFileSync(path.join(dist, 'manifest.json'), JSON.stringify(m));
 const server = http.createServer((q, r) => { try { r.end(readFileSync('tests/fixtures/' + (q.url === '/' ? 'article.html' : q.url.slice(1)))); } catch { r.writeHead(404); r.end(); } }).listen(0);
 const url = `http://localhost:${server.address().port}/`;
-const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
+const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: process.env.SCHEME === 'dark' ? 'dark' : 'light', args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
 // Never answers: the card stays "thinking".
 await ctx.route('https://api.anthropic.com/**', () => {});
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
@@ -20,6 +20,8 @@ await page.evaluate(() => { const root = document.getElementById('lucid-reader-h
   const range = document.createRange(); range.setStart(p.firstChild, 0); range.setEnd(p.firstChild, 60); const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(range); p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); });
 await page.waitForTimeout(300); await page.keyboard.press('e'); await page.waitForTimeout(800);
 await page.screenshot({ path: '/tmp/card-1-thinking.png' });
+{ const b = await page.evaluate(() => { const r = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-shimmer').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+  for (let i = 0; i < 4; i++) { await page.screenshot({ path: `/tmp/shim-${process.env.SCHEME || 'light'}-${i}.png`, clip: { x: b[0] - 6, y: b[1] - 4, width: b[2] + 12, height: b[3] + 8 } }); await page.waitForTimeout(350); } }
 await page.evaluate(() => { document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').scrollTop += 2500; }); await page.waitForTimeout(400);
 await page.mouse.click(200, 600); await page.waitForTimeout(300);
 await page.screenshot({ path: '/tmp/card-2-scrolled-clicked.png' });
