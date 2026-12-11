@@ -11,6 +11,11 @@ import { ICONS } from './icons';
 import { createSpeaker, type Speaker } from './speaker';
 import { aiSetup, aiStatus, confirmAiOnce, openSettings, type AiStatus } from './aisetup';
 
+// The same icons as the selection toolbar's buttons.
+const CARD_ICON: Partial<Record<AiAction, string>> = {
+  explain: 'lightbulb', define: 'book-open-text', simplify: 'text-align-left', summarize: 'list-bullets', ask: 'chat-circle-text', translate: 'translate',
+};
+
 export const AI_LABEL: Record<AiAction, string> = {
   explain: 'Explain', define: 'Define', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Summary',
 };
@@ -70,11 +75,28 @@ export class AiChat {
   private port: chrome.runtime.Port | null = null;
   private language: string | undefined;
   private busy = false;
+  private sendBtn!: HTMLButtonElement;
+  private cancel: (() => void) | null = null;
+  private regen: HTMLElement | null = null; // Regenerate sits on the latest answer only
+
+  // Send turns into Stop while an answer streams in.
+  private setBusy(on: boolean): void {
+    this.busy = on;
+    this.el?.classList.toggle('lucid-busy', on);
+    const b = this.sendBtn;
+    b.dataset.state = on ? 'stop' : 'send';
+    b.replaceChildren(iconNode(on ? ph('stop-fill', 16) : ph('arrow-up', 16)));
+    b.setAttribute('aria-label', on ? 'Stop generating' : 'Send');
+    b.title = on ? 'Stop generating' : 'Send (Enter)';
+  }
+
+  stopGenerating(): void { this.cancel?.(); }
 
   constructor(private seed: ChatSeed, onClose: () => void, private hooks: ChatHooks = {}) {
     const { action, text } = seed;
     const label = AI_LABEL[action];
-    const head = h('div', { class: 'lucid-explain-head' }, h('strong', {}, label));
+    const icon = h('span', { class: 'lucid-card-icon', 'aria-hidden': 'true' }, iconNode(ph(CARD_ICON[action] ?? 'sparkle', 18)));
+    const head = h('div', { class: 'lucid-explain-head' }, icon, h('strong', {}, label));
     const close = h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Close', title: 'Close (Esc)', onclick: onClose }, iconNode(ICONS.close));
     // Translate shows the original and the translation together; the language is one click away.
     const quote = action === 'translate'
@@ -101,10 +123,14 @@ export class AiChat {
       type: 'text', class: 'lucid-ask-input', 'data-keep': '', 'aria-label': action === 'ask' ? 'Your question' : 'Follow-up question',
       placeholder: action === 'ask' ? 'Ask about this text…' : 'Ask a follow-up question…',
     }) as HTMLInputElement;
-    const send = h('button', { type: 'submit', class: 'lucid-send', 'aria-label': 'Send', title: 'Send (Enter)' }, iconNode(ph('arrow-up', 16)));
+    // Send, or Stop while an answer is coming in (like any chat app).
+    const send = h('button', { type: 'submit', class: 'lucid-send', 'aria-label': 'Send', title: 'Send (Enter)' }, iconNode(ph('arrow-up', 16))) as HTMLButtonElement;
+    this.sendBtn = send;
     this.form = h('form', { class: 'lucid-ask-form' }, this.input, send) as HTMLFormElement;
     this.form.addEventListener('submit', (e) => {
       e.preventDefault();
+      // While busy the button is Stop; Enter in the box doesn't stop anything.
+      if (this.busy) { if ((e as SubmitEvent).submitter === this.sendBtn) this.stopGenerating(); return; }
       const q = this.input.value.trim();
       if (!q || this.busy) return;
       this.input.value = '';
@@ -157,6 +183,8 @@ export class AiChat {
   stop(): void {
     this.port?.disconnect();
     this.port = null;
+    this.cancel = null;
+    if (this.busy) this.setBusy(false);
     this.stopListening();
   }
 
@@ -196,17 +224,37 @@ export class AiChat {
   }
 
   private stream(req: ExplainRequest, answer: HTMLElement): void {
-    this.busy = true;
-    this.el.classList.add('lucid-busy');
-    answer.replaceChildren(h('span', { class: 'lucid-loading', role: 'status' }, h('span', { class: 'lucid-dots', 'aria-hidden': 'true' }), 'Thinking…'));
+    this.setBusy(true);
+    this.regen?.remove(); // only the newest answer can be regenerated
+    this.regen = null;
+    // A quiet shimmer over the word while it works (beUI's Thinking Shimmer, in plain CSS).
+    answer.replaceChildren(h('span', { class: 'lucid-loading lucid-shimmer', role: 'status' }, 'Thinking…'));
     const port = chrome.runtime.connect({ name: 'lucid-explain' });
     this.port = port;
     let raw = '';
     const finish = () => {
-      this.busy = false;
-      this.el.classList.remove('lucid-busy');
+      this.setBusy(false);
+      this.cancel = null;
       port.disconnect();
       if (this.port === port) this.port = null;
+    };
+    const done = () => {
+      this.turns.push({ role: 'assistant', content: raw });
+      answer.after(this.answerTools(raw, req, answer));
+      if (this.turns.length === 1 && this.ai) void confirmAiOnce(this.body, this.ai.aiKey, this.ai.using, this.ai.onDevice);
+      // Suggestions only after the first answer, so the card stays calm.
+      const chips = CHIPS[this.seed.action];
+      if (chips && this.turns.length === 1) {
+        this.chips.replaceChildren(...chips.map((c) => h('button', { type: 'button', class: 'lucid-chip', onclick: () => this.followUp(c) }, c)));
+        this.chips.hidden = false;
+      }
+    };
+    // Stop: keep what came so far (it can be regenerated); nothing yet leaves a quiet note.
+    this.cancel = () => {
+      if (this.port !== port) return;
+      finish();
+      if (!raw.trim()) { answer.replaceChildren(h('span', { class: 'lucid-stopped' }, 'Stopped')); raw = '(Stopped before answering.)'; }
+      done();
     };
     port.onMessage.addListener((e: ExplainEvent) => {
       if (this.port !== port) return;
@@ -217,15 +265,7 @@ export class AiChat {
       } else if (e.type === 'done') {
         finish();
         if (!raw.trim()) { this.fail(answer, req, 'No answer came back.'); return; }
-        this.turns.push({ role: 'assistant', content: raw });
-        answer.after(this.answerTools(raw));
-        if (this.turns.length === 1 && this.ai) void confirmAiOnce(this.body, this.ai.aiKey, this.ai.using, this.ai.onDevice);
-        // Suggestions only after the first answer, so the card stays calm.
-        const chips = CHIPS[this.seed.action];
-        if (chips && this.turns.length === 1) {
-          this.chips.replaceChildren(...chips.map((c) => h('button', { type: 'button', class: 'lucid-chip', onclick: () => this.followUp(c) }, c)));
-          this.chips.hidden = false;
-        }
+        done();
       } else if (e.type === 'error') {
         finish();
         this.fail(answer, req, e.error, e.needsKey);
@@ -260,8 +300,8 @@ export class AiChat {
     }
   }
 
-  // Copy and Listen under each finished answer: two quiet icons.
-  private answerTools(raw: string): HTMLElement {
+  // Copy, Listen and (on the newest answer) Regenerate under each finished answer, on the right.
+  private answerTools(raw: string, req: ExplainRequest, answer: HTMLElement): HTMLElement {
     const text = plain(raw);
     const iconBtn = (icon: string, label: string, act: string, fn: (b: HTMLButtonElement) => void) => {
       const b = h('button', { type: 'button', class: 'lucid-atool', 'data-act': act, 'aria-label': label, title: label }) as HTMLButtonElement;
@@ -282,7 +322,17 @@ export class AiChat {
       if (this.listening?.button === b) { this.stopListening(); return; }
       void this.listen(text, b);
     });
-    return h('div', { class: 'lucid-answer-tools' }, copy, listen);
+    const regen = iconBtn(ICONS.restart, 'Regenerate', 'regenerate', () => {
+      if (this.busy) return;
+      this.stopListening();
+      tools.remove();
+      if (this.turns.at(-1)?.role === 'assistant') this.turns.pop();
+      this.chips.hidden = true;
+      this.stream({ ...req, turns: this.turns.length ? [...this.turns] : undefined }, answer);
+    });
+    this.regen = regen;
+    const tools = h('div', { class: 'lucid-answer-tools' }, copy, listen, regen);
+    return tools;
   }
 
   private listening: { button: HTMLButtonElement; speaker: Speaker | null; token: number } | null = null;

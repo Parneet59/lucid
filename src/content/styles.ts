@@ -486,8 +486,9 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-explain-head { display: flex; justify-content: space-between; align-items: center; }
 .lucid-explain-head strong { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--accent); }
 .lucid-explain-quote {
-  margin: 6px 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--ui-soft); color: var(--ui-muted);
-  font-size: 13px; border-left: 3px solid var(--accent);
+  /* The passage being answered: a plain bar and muted text, no box. */
+  margin: 0 0 12px; padding: 0 0 0 12px; border-radius: 0; background: none; color: var(--ui-muted);
+  font-size: 13px; line-height: 1.5; border-left: 2px solid var(--ui-border);
 }
 .lucid-explain-text { overflow-wrap: anywhere; }
 .lucid-explain-text p { margin: 0 0 8px; white-space: pre-wrap; }
@@ -505,8 +506,15 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-chips[hidden] { display: none; }
 .lucid-explain-card .lucid-chip { padding: 5px 10px; border-radius: 999px; font-size: 12.5px; background: var(--ui-soft); border: 1px solid var(--ui-border); }
 .lucid-loading { display: inline-flex; align-items: center; gap: 8px; color: var(--ui-muted); }
-.lucid-dots { width: 18px; height: 6px; background: radial-gradient(circle, var(--accent) 2.5px, transparent 3px) 0 0 / 6px 6px repeat-x; animation: lucid-dots 1s steps(3) infinite; }
-@keyframes lucid-dots { from { width: 6px; } to { width: 24px; } }
+/* Thinking shimmer (after beUI's): muted text with a soft light band passing over it, 1.8s a pass. */
+.lucid-shimmer {
+  font-weight: 500; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(90deg, var(--ui-muted) 0%, var(--ui-muted) 40%, var(--ui-fg) 50%, var(--ui-muted) 60%, var(--ui-muted) 100%);
+  background-size: 200% 100%; animation: lucid-shimmer 1.8s linear infinite;
+}
+@keyframes lucid-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .lucid-shimmer { animation: none; color: var(--ui-muted); background: none; } }
+.lucid-stopped { color: var(--ui-muted); font-size: 13px; }
 .lucid-explain-card .lucid-retry { margin-left: 4px; }
 .lucid-explain-card .lucid-ask-form { margin: 12px 0 0; position: sticky; bottom: -16px; padding-bottom: 2px; background: var(--ui-surface); }
 /* Conversation cards: header and question box stay put; only the answer scrolls. */
@@ -551,7 +559,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-ask-input { flex: 1; min-width: 0; }
 .lucid-ask-form button[type=submit], .lucid-note-save { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; }
 .lucid-ask-q { font-weight: 600; margin: 8px 0 6px; }
-.lucid-answer-tools { display: flex; gap: 2px; margin: 2px 0 4px -6px; }
+.lucid-answer-tools { display: flex; justify-content: flex-end; gap: 4px; margin: 4px -6px 4px 0; }
 .lucid-atool { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--ui-muted); cursor: pointer; transition: background .12s ease, color .12s ease; }
 .lucid-atool svg { width: 16px; height: 16px; }
 .lucid-atool:hover, .lucid-atool:focus-visible { background: var(--ui-hover); color: var(--ui-fg); outline: none; }
@@ -814,4 +822,25 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-toast select { appearance: none; -webkit-appearance: none; padding-right: 28px; background: var(--bar-hover) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpolyline points='1.75,4 6,8.25 10.25,4' stroke='%23e5e7eb' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center / 12px 12px; }
 /* One chevron everywhere (shared/chevron.ts): drawn at 12px so its 1.5px stroke matches Settings' fold arrow. */
 svg.lucid-chev-svg { width: 12px !important; height: 12px !important; }
+/* ---------- AI answer card polish (2026-12-11, user: "less like AI slop") ----------
+   Clean Slate on the shared panel scale: a 48px head with the action's icon and a 14/600 title over a
+   hairline, body 14/1.6, the passage as a plain bar, quiet outline chips, 36px composer. */
+.lucid-explain-card { border-radius: 8px; font: 400 14px/1.6 var(--ui-font); }
+.lucid-chat-card { padding: 0 16px 16px; }
+.lucid-explain-head .lucid-card-icon { display: grid; place-items: center; flex: none; color: var(--ui-muted); }
+.lucid-explain-head .lucid-card-icon svg { width: 18px; height: 18px; }
+.lucid-explain-head strong { flex: 1; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ui-fg); }
+.lucid-chat-card > .lucid-explain-head { min-height: 48px; box-sizing: border-box; margin: 0 -16px 12px; padding: 8px 8px 8px 16px; gap: 8px; border-bottom: 1px solid var(--line); }
+.lucid-explain-text { color: var(--ui-fg); }
+.lucid-thread > * + * { margin-top: 8px; }
+.lucid-ask-q { margin: 16px 0 4px; font-weight: 600; color: var(--ui-fg); }
+.lucid-thread > .lucid-ask-q:first-child { margin-top: 0; }
+.lucid-chips { gap: 8px; margin-top: 12px; }
+.lucid-explain-card .lucid-chip { height: 28px; padding: 0 10px; border-radius: 6px; font: 500 13px/1 var(--ui-font); color: var(--ui-fg); background: transparent; border: 1px solid var(--ui-border); }
+.lucid-explain-card .lucid-chip:hover { background: var(--ui-hover); }
+.lucid-chat-card > .lucid-ask-form { margin-top: 12px; gap: 8px; }
+.lucid-explain-card .lucid-ask-input { height: 36px; box-sizing: border-box; font-size: 14px; }
+.lucid-explain-card .lucid-send { width: 36px; height: 36px; flex: none; border-radius: 6px; }
+.lucid-explain-card .lucid-send[data-state="stop"] { background: var(--ui-fg) !important; }
+.lucid-answer-tools { margin: 4px -6px 0 0; }
 `;

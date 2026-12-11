@@ -981,10 +981,18 @@ try {
     b.click(); const on = read();
     b.click(); return [['', on[0]], ['', read()[0]]];
   });
+  // Regenerate (newest answer only): asks again with the same conversation and replaces that answer.
+  const beforeRegen = apiRequest.body.messages.length;
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-answer-tools [data-act="regenerate"]').click());
+  await page.waitForTimeout(800);
+  const rg = await shadow(() => { const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
+    return { answers: c.querySelectorAll('.lucid-explain-text').length, tools: c.querySelectorAll('.lucid-answer-tools').length, regen: c.querySelectorAll('[data-act="regenerate"]').length, send: c.querySelector('.lucid-send').dataset.state }; });
+  check(rg.answers === 2 && rg.tools === 2 && rg.regen === 1 && rg.send === 'send' && apiRequest.body.messages.length === beforeRegen,
+    `Regenerate asks again with the same conversation and replaces the newest answer; the button is Send again after (${JSON.stringify(rg)})`);
   await page.screenshot({ path: 'test-results/reader-explain-chat.png' });
-  check(t0.length === 2 && t0.every((r) => r === 'copy:Copy:,listen:Listen:') && /^copy:(Copied|Couldn't copy)/.test(t1[0]) && /Copied/.test(t1[0])
+  check(t0.length === 2 && t0[0] === 'copy:Copy:,listen:Listen:' && t0[1] === 'copy:Copy:,listen:Listen:,regenerate:Regenerate:' && /^copy:(Copied|Couldn't copy)/.test(t1[0]) && /Copied/.test(t1[0])
     && /listen:Stop:true/.test(t2[1]) && /listen:Listen:false/.test(t3[1]),
-    `every answer, follow-ups too, has Copy and Listen; Copy confirms, Listen turns into Stop and back (${JSON.stringify({ t0, t1, t2, t3 })})`);
+    `every answer, follow-ups too, has Copy and Listen (the newest also Regenerate); Copy confirms, Listen turns into Stop and back (${JSON.stringify({ t0, t1, t2, t3 })})`);
   await page.keyboard.press('Escape');
   // Errors say what went wrong and offer Retry.
   // (The client retries once by itself, so fail twice.)
@@ -1029,7 +1037,7 @@ try {
   check(/^Original/.test(trCard.original) && trCard.lang === 'French' && trCard.text.length > 0 && /into German/.test(apiRequest.body.messages[0].content) && savedLang === 'German',
     `Translate shows the original with the translation; changing the language re-translates and is remembered (${JSON.stringify({ ...trCard, savedLang })})`);
   const trTools = await tools();
-  check(trTools.length === 1 && trTools[0] === 'copy:Copy:,listen:Listen:', `a translation has Copy and Listen too, once, after changing the language (${JSON.stringify(trTools)})`);
+  check(trTools.length === 1 && trTools[0] === 'copy:Copy:,listen:Listen:,regenerate:Regenerate:', `a translation has Copy and Listen too, once, after changing the language (${JSON.stringify(trTools)})`);
   await page.screenshot({ path: 'test-results/reader-translate.png' });
   await page.keyboard.press('Escape');
   await sw.evaluate(() => chrome.storage.local.set({ translateTo: 'French' }));
