@@ -21,5 +21,12 @@ for (const t of ['default', 'light', 'dark', 'yellow', 'blue', 'contrast', 'lowl
   res.push(`${t}: ${info.cls || '-'}`);
   await page.screenshot({ path: `${out}/${t}.png`, clip: { x: 1280 - 400, y: 0, width: 400, height: 56 } });
 }
+// Custom colours (Customize colours): a lavender page and a white page are measured the same way.
+for (const [name, bg] of [['custom-lavender', '#dde4fc'], ['custom-white', '#fdfdfd'], ['custom-mint', '#d9f2e6']]) {
+  await sw.evaluate(async (bg) => chrome.storage.local.set({ appearance: { theme: 'draft', custom: [], draft: { bg, fg: '#1e1e1e', accent: '#4f46e5' } } }), bg); await page.waitForTimeout(500);
+  const cls = await page.evaluate(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock').classList].filter((c) => c.startsWith('blend')).join(' '));
+  res.push(`${name} ${bg}: ${cls || '-'}`);
+  await page.screenshot({ path: `${out}/${name}.png`, clip: { x: 1280 - 400, y: 0, width: 400, height: 56 } });
+}
 console.log(res.join('\n'));
 await ctx.close(); server.close();
