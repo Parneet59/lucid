@@ -1,5 +1,6 @@
 import { ph } from '../shared/phosphor';
 import { h, iconNode } from './dom';
+import { markSvg } from '../shared/mark';
 import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
 import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
@@ -98,12 +99,13 @@ const CSS = `
 .dot {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD + 0}px; height: ${SIZE - 2 * PAD + 0}px; flex: none; border-radius: 50%;
   display: grid; place-items: center; cursor: grab; touch-action: none; position: relative;
-  background: linear-gradient(135deg, #4f46e5, #4338ca); color: #fff; font: 700 14px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+  background: #fff; color: #4f46e5; font: 700 14px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
+  box-shadow: inset 0 0 0 1px #d1d5db; /* white disc carrying the two-tone mark */
   transition: transform .15s ease;
 }
 .dot:hover { transform: none; }
 .dot span { font-size: 17px; }
+.dot svg.mark { width: 22px; height: 22px; display: block; }
 /* Entrance: fades in (no overshoot), then a soft glow ring pulses once so you notice it. */
 .dock.intro { animation: lucid-dock-in .24s cubic-bezier(.22,.61,.36,1) both; }
 .dock.intro .dot::after {
@@ -433,7 +435,7 @@ async function build(asRail: boolean): Promise<void> {
   root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + SOFT_POP_CSS + SLATE_GUIDE_CSS + MOTION_CSS }));
 
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
-  dot.innerHTML = '<span>L</span>';
+  dot.innerHTML = markSvg(22, 'mark'); // Lucid's mark
   items = h('div', { class: 'items', role: 'toolbar', 'aria-label': 'Lucid' });
   dock = h('div', { class: asRail ? 'dock rail' : 'dock' }, dot, h('span', { class: 'brand' }, 'Lucid'), items);
   tip = h('div', { class: 'tip', role: 'tooltip' });
