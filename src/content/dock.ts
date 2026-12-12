@@ -85,6 +85,8 @@ const CSS = `
 .dock.rail .items button.close { border-color: var(--border); margin-left: 2px; color: var(--fg); }
 /* Read aloud as one pill: start over, previous, play/pause, next, speed. Same button, icon and gap throughout. */
 .dock.rail .player { display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+.dock.rail.blend-pill .player { background: #fff; box-shadow: inset 0 0 0 1px var(--border), 0 1px 2px rgba(15,23,42,.08); }
+.dock.rail.blend-btn .items > button:not(.on), .dock.rail.blend-btn .items > .tool > button:not(.on):not(.more) { box-shadow: 0 1px 2px rgba(15,23,42,.08); }
 .dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; color: var(--accent); background: transparent; }
 .dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: rgba(79,70,229,.12); border-color: transparent; }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
@@ -1284,9 +1286,22 @@ function placeRail(W: number, _H: number): void {
   watchReaderScroll();
   const c = readerPalette();
   if (c) dock.style.setProperty('--bar-bg', c.bg); // the bar matches the page; the tools keep their own look
+  // When the page is close to the tools' own colours (Blue vs the lavender pill, white pages vs the
+  // white buttons), they take a border and a soft shadow so they stay distinct (user, 2026-12-12).
+  const bg = c ? rgbOf(c.bg) : null;
+  dock.classList.toggle('blend-pill', !!bg && colorDistance(bg, [0xe0, 0xe7, 0xff]) < 30);
+  dock.classList.toggle('blend-btn', !!bg && colorDistance(bg, [0xff, 0xff, 0xff]) < 24);
   if (!msg.hidden) placeBeside(msg, anchorEl());
   if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, anchorEl());
 }
+
+function rgbOf(c: string): [number, number, number] | null {
+  const hex = c.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) { const x = hex[1].length === 3 ? hex[1].split('').map((d) => d + d).join('') : hex[1]; return [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16)) as [number, number, number]; }
+  const m = c.match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/);
+  return m ? [+m[1], +m[2], +m[3]] : null;
+}
+const colorDistance = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 // Popovers sit beside the dot on the dock, and under Settings in the header (no dot there).
 function anchorEl(): HTMLElement {
