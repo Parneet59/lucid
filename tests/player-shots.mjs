@@ -32,4 +32,7 @@ await dock('[data-dock="listen"]'); await page.waitForTimeout(700);
 const pb = await page.evaluate(() => { const r = document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-player').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
 await page.screenshot({ path: `${out}/4-page-player.png`, clip: { x: pb[0] - 12, y: pb[1] - 12, width: pb[2] + 24, height: pb[3] + 24 } });
 await page.screenshot({ path: `${out}/5-page-reading-headline.png` });
+await page.evaluate(() => document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-player [data-act="toggle"]').click()); await page.waitForTimeout(400);
+await page.screenshot({ path: `${out}/6-page-player-paused.png`, clip: { x: pb[0] - 12, y: pb[1] - 12, width: pb[2] + 24, height: pb[3] + 24 } });
+console.log(await page.evaluate(() => { const p = document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-player'); const v = p.querySelector('.lucid-pvoice'); return JSON.stringify({ text: p.textContent.replace(/\s+/g, ' '), voice: v.options[v.selectedIndex]?.text, n: v.options.length, voiceBtn: !!p.querySelector('button.lucid-pvoice') }); }));
 await ctx.close(); server.close();

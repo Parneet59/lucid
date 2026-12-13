@@ -446,6 +446,18 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-acts .lucid-act svg { width: 16px; height: 16px; }
 .lucid-acts .lucid-act:hover { background: var(--ui-hover); }
 .lucid-acts .lucid-act.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.lucid-acts[hidden], .lucid-aihint[hidden] { display: none !important; }
+.lucid-aihint {
+  display: flex; align-items: center; gap: 8px; margin: -8px 0 32px; padding: 8px 8px 8px 12px; border-radius: 8px;
+  background: var(--accent-soft); color: var(--ui-fg); font: 500 13px/1.4 var(--ui-font);
+  animation: lucid-hint-in .24s cubic-bezier(.22,.61,.36,1) both;
+}
+.lucid-acts:not([hidden]) + .lucid-aihint { margin-top: -20px; }
+.lucid-aihint > svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+.lucid-aihint > span { flex: 1; }
+.lucid-aihint .lucid-x { width: 24px; height: 24px; flex: none; }
+.lucid-aihint .lucid-x svg { width: 14px; height: 14px; }
+@keyframes lucid-hint-in { from { opacity: 0; transform: translateY(3px); } }
 .lucid-keypoints {
   margin: 0 0 32px; padding: 16px 18px 12px; border-radius: 14px; background: var(--ui-surface); color: var(--ui-fg);
   border: 1px solid var(--ui-border); box-shadow: 0 6px 24px rgba(15,23,42,.06); font: 15px/1.55 var(--ui-font);
@@ -472,7 +484,8 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-player .lucid-pbtn:hover { background: var(--bar-hover); }
 .lucid-player > button:not(.lucid-pbtn), .lucid-player > select { height: 32px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; }
 .lucid-player .lucid-ptext { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
-.lucid-player .lucid-pcount { opacity: .7; }
+.lucid-player .lucid-ptext[hidden] { display: none; }
+.lucid-player .lucid-pvoice { max-width: 220px; margin-left: 4px; text-overflow: ellipsis; }
 /* The word being read aloud. */
 ::highlight(lucid-sentence) { background-color: color-mix(in srgb, var(--accent) 18%, transparent); }
 ::highlight(lucid-word) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); }

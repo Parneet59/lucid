@@ -20,6 +20,7 @@ import { SidePanel } from './sidepanel';
 import { HL_LIST_CSS } from './hllist';
 import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
+import { aiHintSeen, aiOn, markAiHintSeen, onAiChange, onAiHintSeen } from './aiswitch';
 import { ICONS } from './icons';
 import { besideRect, closeHeaderPopup, dockAnchor, openFullSettings, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
@@ -152,12 +153,26 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   const kp = keyPoints;
   const kpBtn = h('button', { type: 'button', class: 'lucid-act', 'data-act': 'keypoints', onclick: () => { kp.toggle(); syncActs(); } });
   kpBtn.innerHTML = `${ICONS.spark}<span>Summary</span>`;
+  const acts = h('div', { class: 'lucid-acts' }, kpBtn);
+  // One-time hint: AI tools are there when you select text.
+  const hint = h('div', { class: 'lucid-aihint', role: 'note', hidden: true },
+    iconNode(ICONS.spark), h('span', {}, 'Select any text to explain, simplify or translate'),
+    h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Dismiss', title: 'Dismiss', onclick: () => markAiHintSeen() }, iconNode(ICONS.close)));
+  let hintWanted = false;
   const syncActs = () => {
     kpBtn.classList.toggle('on', kp.isOpen());
+    // AI tools off: no Summary chip or panel, no hint.
+    acts.hidden = !aiOn();
+    if (!aiOn() && kp.isOpen()) kp.toggle(false);
+    hint.hidden = !(hintWanted && aiOn());
   };
+  void aiHintSeen().then((seen) => { hintWanted = !seen; syncActs(); });
+  const offHint = onAiHintSeen(() => { hintWanted = false; syncActs(); });
+  const offAi = onAiChange(syncActs);
   syncActs();
-  offUi = onUiChange(syncActs);
-  body.before(h('div', { class: 'lucid-acts' }, kpBtn), kp.el);
+  const offActs = onUiChange(syncActs);
+  offUi = () => { offActs(); offHint(); offAi(); };
+  body.before(acts, hint, kp.el);
   side = new SidePanel(scroller, map, tools.highlights, () => { readingRefresh?.(); uiChanged(); });
   scroller.append(side.el, side.handle);
   void side.restore();
@@ -367,7 +382,7 @@ export function toggleHighlights(): void {
 // without changing the Show outline preference.
 export function openReaderPanel(tab: 'summary' | 'contents' | 'highlights'): void {
   if (tab === 'summary') {
-    if (!keyPoints) return;
+    if (!keyPoints || !aiOn()) return;
     keyPoints.toggle(true);
     uiChanged();
     const sc = readerScroller();

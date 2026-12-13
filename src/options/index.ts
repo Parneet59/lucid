@@ -3,6 +3,7 @@ import { initReading } from './reading';
 import { initInstructions } from './instructions';
 import { initSites } from './sites';
 import { initPrivacy } from './privacy';
+import { initAiTools } from './aitools';
 import { enhanceSelect } from './listbox';
 import { LANGUAGES, PROVIDERS, baseUrlOf, builtInAiName, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 import { requestOrigins } from './permissions';
@@ -274,7 +275,7 @@ async function main(): Promise<void> {
   initPrivacy();
   // Fill every section first, so a jump to one (?pane=) lands where it ends up.
   // (Voices can be slow to load: don't hold the page for more than a moment.)
-  await Promise.race([Promise.allSettled([init(), initLang(), initVoices(), initReading(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);
+  await Promise.race([Promise.allSettled([init(), initAiTools(), initLang(), initVoices(), initReading(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);
   firstJump();
   document.getElementById('shortcut-edit')?.addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
   if (document.documentElement.classList.contains('embed')) watchTyped();

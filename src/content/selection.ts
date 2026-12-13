@@ -6,9 +6,11 @@ import { scrollBehavior } from './motion';
 import { h, hasTypedText, iconNode } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
+import { voiceChoices } from './voicelist';
 import { loadVoiceSettings, RATES, saveVoiceSettings, type VoiceHighlight } from '../shared/voices';
 import { ICONS } from './icons';
 import { TINTS } from '../shared/settings';
+import { aiOn, onAiChange, markAiHintSeen } from './aiswitch';
 import { popupOpened, uiChanged } from './events';
 
 const MAX_SELECTION = 6000;
@@ -98,6 +100,11 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.title = setup.title;
     this.highlights = setup.highlights;
     this.bar = h('div', { class: 'lucid-selbar', role: 'toolbar', 'aria-label': 'Selection tools', hidden: true });
+    // AI tools switched off: close any AI answer and redraw the toolbar without the AI actions.
+    this.cleanup.push(onAiChange((on) => {
+      if (!on && this.card && !this.card.classList.contains('lucid-note-card')) this.closeCard();
+      if (!this.bar.hidden && this.bar.dataset.mode === 'selection') this.showSelectionBar();
+    }));
     // Keep the selection when pressing toolbar buttons.
     this.bar.addEventListener('mousedown', (e) => e.preventDefault());
     this.ui.append(this.bar);
@@ -201,6 +208,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       l: () => this.readAloud(), r: () => this.readAloud(), h: () => void this.highlight(), t: () => this.ask('translate'),
     };
     if (wordCount(this.pending.text) >= SUMMARY_WORDS) map.u = () => this.ask('summarize');
+    if (!aiOn()) for (const k of ['e', 'd', 's', 'a', 't', 'u']) delete map[k];
     if (this.bar.dataset.mode === 'mark' && this.bar.dataset.hl) {
       const id = this.bar.dataset.hl;
       map.h = () => {}; // already highlighted
@@ -336,7 +344,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   private index = 0;
   private playing = false;
   private runToken = 0;
-  private playerUi: { label: HTMLElement; count: HTMLElement; toggle: HTMLButtonElement; speed: HTMLSelectElement } | null = null;
+  private playerUi: { label: HTMLElement; toggle: HTMLButtonElement; speed: HTMLSelectElement; voice: HTMLSelectElement } | null = null;
 
   private startPlayer(queue: QueueItem[]): void {
     this.stopReading();
@@ -349,8 +357,16 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       b.innerHTML = svg;
       return b;
     };
-    const label = h('span', { class: 'lucid-plabel' }, 'Reading aloud…');
-    const count = h('span', { class: 'lucid-pcount' });
+    // Only for errors (no voices, a bad key): the bar says nothing while it reads.
+    const label = h('span', { class: 'lucid-ptext', hidden: true });
+    // One dropdown with every voice; it always shows the chosen one.
+    const voice = h('select', { class: 'lucid-pvoice', 'aria-label': 'Voice', title: 'Voice' }) as HTMLSelectElement;
+    voice.append(h('option', { value: '' }, 'Automatic'));
+    voice.addEventListener('change', async () => {
+      await saveVoiceSettings({ voice: voice.value });
+      // Playing: say the current paragraph again in the new voice.
+      if (this.playing && this.speaking === toast) { this.runToken++; this.speaker?.stop(); this.speaker = null; this.runPlayer(); }
+    });
     const speed = h('select', { class: 'lucid-speed', 'aria-label': 'Speed', title: 'Speed' }) as HTMLSelectElement;
     for (const r of RATES) speed.append(h('option', { value: String(r) }, `${r}×`));
     speed.addEventListener('change', () => {
@@ -364,23 +380,28 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       icon(ICONS.prev, 'Previous paragraph', 'prev', () => this.skip(-1)),
       toggle,
       icon(ICONS.next, 'Next paragraph', 'next', () => this.skip(1)),
-      h('span', { class: 'lucid-ptext' }, label, count),
+      label,
+      voice,
       speed,
-      h('button', { type: 'button', class: 'lucid-pvoice', title: 'Choose a voice', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Voice'),
       h('button', { type: 'button', class: 'lucid-pstop', 'data-act': 'stop', 'aria-label': 'Stop', title: 'Stop', onclick: () => this.stopReading() }, 'Stop'),
     );
     toast.dataset.queue = String(queue.length);
     this.speaking = toast;
-    this.playerUi = { label, count, toggle, speed };
+    this.playerUi = { label, toggle, speed, voice };
     this.ui.append(toast);
-    void loadVoiceSettings().then((v) => { speed.value = String(RATES.includes(v.rate) ? v.rate : 1); });
+    void loadVoiceSettings().then(async (v) => {
+      speed.value = String(RATES.includes(v.rate) ? v.rate : 1);
+      const list = await voiceChoices(document.documentElement.lang || navigator.language, v.voice);
+      voice.replaceChildren(...list.map((c) => h('option', { value: c.value }, c.name)));
+      voice.value = v.voice;
+    });
     this.runPlayer();
   }
 
   private updatePlayer(): void {
     const ui = this.playerUi;
     if (!ui || !this.speaking) return;
-    ui.count.textContent = ` · ${this.index + 1} of ${this.queue.length}`;
+    this.speaking.dataset.pos = `${this.index + 1} of ${this.queue.length}`;
     ui.toggle.innerHTML = this.playing ? ICONS.pauseCircle : ICONS.playCircle;
     ui.toggle.setAttribute('aria-label', this.playing ? 'Pause' : 'Resume');
     ui.toggle.title = this.playing ? 'Pause' : 'Resume';
@@ -393,7 +414,6 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.playing = false;
     this.speaker?.stop();
     this.speaker = null;
-    if (this.playerUi) this.playerUi.label.textContent = 'Paused';
     this.updatePlayer();
   }
 
@@ -426,10 +446,9 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const lang = document.documentElement.lang || navigator.language;
     void (async () => {
       let speaker: Speaker;
-      try { speaker = await createSpeaker(lang); } catch (err) { label.textContent = (err as Error).message; return; }
+      try { speaker = await createSpeaker(lang); } catch (err) { label.textContent = (err as Error).message; label.hidden = false; toast.dataset.error = '1'; return; }
       if (this.runToken !== token || this.speaking !== toast) { speaker.stop(); return; }
       this.speaker = speaker;
-      label.textContent = `Reading aloud · ${speaker.label}`;
       toast.dataset.voice = speaker.label;
       for (let i = this.index; i < this.queue.length; i++) {
         if (this.runToken !== token) return;
@@ -442,6 +461,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
           if (this.runToken !== token) return;
           // Say why instead of silently vanishing (no voices, bad key, ...).
           label.textContent = (err as Error).message;
+          label.hidden = false;
           toast.dataset.error = '1'; // shown even where the header's pill is the player
           if (err instanceof SpeakError && err.needsKey) {
             label.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open Settings'));
@@ -675,7 +695,12 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const long = wordCount(text) >= SUMMARY_WORDS;
     this.bar.dataset.mode = 'selection';
     delete this.bar.dataset.hl;
-    this.bar.replaceChildren(
+    markAiHintSeen();
+    const listen = this.button('Listen', 'l', 'Read aloud from here', () => this.readAloud(), 'listen', TOOL_ICONS.listen);
+    const mark = this.button('Highlight', 'h', 'Highlight; add a note if you like', () => void this.highlight(), 'highlight', TOOL_ICONS.highlight);
+    // AI tools off: only the two actions that don't need AI.
+    if (!aiOn()) this.bar.replaceChildren(listen, mark);
+    else this.bar.replaceChildren(
       word
         ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
         : this.button('Explain', 'e', 'Explain in context, with follow-up questions', () => this.explain(), 'explain', TOOL_ICONS.explain),
@@ -684,8 +709,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
         ? this.button('Summarize', 'u', 'The main idea of this passage', () => this.ask('summarize'), 'summarize', TOOL_ICONS.summarize)
         : this.button('Simplify', 's', 'Rewrite in shorter, clearer sentences', () => this.ask('simplify'), 'simplify', TOOL_ICONS.simplify),
       this.button('Ask', 'a', 'Ask your own question about this text', () => this.openAsk(), 'ask', TOOL_ICONS.ask),
-      this.button('Listen', 'l', 'Read aloud from here', () => this.readAloud(), 'listen', TOOL_ICONS.listen),
-      this.button('Highlight', 'h', 'Highlight; add a note if you like', () => void this.highlight(), 'highlight', TOOL_ICONS.highlight),
+      listen,
+      mark,
       this.button('Translate', 't', this.translateTo ? `Translate to ${this.translateTo}` : 'Translate', () => this.ask('translate'), 'translate', TOOL_ICONS.translate),
     );
     this.bar.hidden = false;
@@ -713,7 +738,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.bar.replaceChildren(
       colors,
       this.button(hasNote ? 'Edit note' : 'Add note', 'n', 'Attach a note to this highlight', () => this.editNote(id), 'note', TOOL_ICONS.note),
-      ...(selected && this.pending ? [word
+      ...(selected && this.pending && aiOn() ? [word
         ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
         : this.button('Explain', 'e', 'Explain in context', () => this.explain(), 'explain', TOOL_ICONS.explain)] : []),
       this.button('Listen', '', 'Read aloud from here', () => this.readAloud(range), 'listen', TOOL_ICONS.listen),

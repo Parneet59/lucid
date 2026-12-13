@@ -12,6 +12,7 @@ import { articleRoot, pageHighlights, type PageHighlights } from './pagehl';
 import { ICONS } from './icons';
 import { uiChanged } from './events';
 import { KeyPoints } from './keypoints';
+import { aiOn, onAiChange } from './aiswitch';
 import { READER_CSS } from './styles';
 
 const HOST_ID = 'lucid-page-panel-host';
@@ -77,6 +78,7 @@ let store: PageHighlights | null = null;
 let offStore: (() => void) | null = null;
 let raf = 0;
 let summary: KeyPoints | null = null;
+let offAi: (() => void) | null = null;
 
 // Summary of the page's article, made once per panel (and saved per article, like reading view's).
 function summaryEl(): HTMLElement {
@@ -124,6 +126,7 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
   headings = findHeadings();
   store = await pageHighlights();
   offStore = store.subscribe(() => render());
+  offAi = onAiChange(() => render());
   applyMode();
   render();
   window.addEventListener('scroll', onScroll, { passive: true });
@@ -139,6 +142,8 @@ export function closePagePanel(): void {
   unpush();
   offStore?.();
   offStore = null;
+  offAi?.();
+  offAi = null;
   window.removeEventListener('scroll', onScroll);
   uiChanged();
 }
@@ -225,7 +230,9 @@ function render(): void {
     type: 'button', role: 'tab', 'data-tab': id, class: tab === id ? 'on' : '', 'aria-selected': String(tab === id),
     onclick: () => { tab = id; render(); },
   }, label);
-  tabsEl.replaceChildren(tabBtn('summary', 'Summary'), tabBtn('contents', 'Outline'), tabBtn('highlights', n ? `Highlights (${n})` : 'Highlights'));
+  // AI tools off: no Summary tab (an open one falls back to Outline).
+  if (!aiOn() && tab === 'summary') { tab = 'contents'; summary?.destroy(); summary = null; }
+  tabsEl.replaceChildren(...(aiOn() ? [tabBtn('summary', 'Summary')] : []), tabBtn('contents', 'Outline'), tabBtn('highlights', n ? `Highlights (${n})` : 'Highlights'));
   content.replaceChildren(tab === 'summary' ? summaryEl() : tab === 'contents'
     ? outline()
     : highlightList(store, jumpTo, 'No highlights yet. Select text on the page (or in reading view) and press Highlight.'));

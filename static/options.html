@@ -47,6 +47,11 @@
     .pane { scroll-margin-top: 24px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 24px; }
     .pane > h2 { font-size: 18px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; }
     .pane > .desc { color: var(--muted); margin-top: 4px; }
+    .pane-head { display: flex; align-items: center; gap: 24px; }
+    .pane-head > div { flex: 1; }
+    .pane-head .desc { color: var(--muted); margin-top: 4px; }
+    #ai-body { margin-top: 20px; }
+    .embed #ai-body { margin-top: 16px; }
     .pane > .desc + *, .pane > h2 + :not(.desc) { margin-top: 20px; }
     .card + .card { margin-top: 24px; }
     .card > h3 { font-size: 14px; line-height: 20px; font-weight: 600; margin-bottom: 4px; }
@@ -143,7 +148,7 @@
     @media (prefers-reduced-motion: reduce) { .msg .ico .spin { animation: none; } }
     .current { padding: 10px 12px; }
     .current:empty { display: none; }
-    .pane > .current + .card { margin-top: 16px; }
+    .pane > .current + .card, #ai-body > .current + .card { margin-top: 16px; }
 
     /* Narrow tabs: no side nav, controls under their label when tight. */
     @media (max-width: 760px) {
@@ -246,7 +251,7 @@
   <div class="layout">
     <nav class="side" aria-label="Settings sections">
       <div class="group" id="g-ai">AI</div>
-      <button type="button" data-pane="ai">AI providers</button>
+      <button type="button" data-pane="ai">AI tools</button>
       <button type="button" data-pane="instructions">AI instructions</button>
       <div class="group">Reading</div>
       <button type="button" data-pane="voice">Voice &amp; audio</button>
@@ -259,8 +264,11 @@
     <main class="panes">
 
     <section class="pane" id="pane-ai" aria-labelledby="h-ai">
-      <h2 id="h-ai">AI providers</h2>
-      <p class="desc">Powers Explain, Simplify, Ask, Translate and Summary.</p>
+      <div class="pane-head">
+        <div><h2 id="h-ai">AI tools</h2><p class="desc" id="ai-desc">Explain, Simplify, Ask, Translate and Summary</p></div>
+        <input type="checkbox" role="switch" class="switch" id="ai-on" aria-labelledby="h-ai" aria-describedby="ai-desc" />
+      </div>
+      <div id="ai-body">
       <div id="ai-current" class="current" role="status"></div>
       <div class="card">
         <div class="fields">
@@ -291,6 +299,7 @@
           <button id="clear" type="button">Remove</button>
         </div>
         <div id="status" role="status"></div>
+      </div>
       </div>
     </section>
 

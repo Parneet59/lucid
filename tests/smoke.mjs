@@ -1315,7 +1315,7 @@ try {
       const t = root.querySelector('.lucid-player');
       const blocks = [...root.querySelectorAll('.lucid-body p, .lucid-body h2, .lucid-body li, .lucid-body pre')];
       return {
-        shown: !!t, state: t?.dataset.state, count: t?.querySelector('.lucid-pcount')?.textContent ?? '',
+        shown: !!t, state: t?.dataset.state, count: t?.dataset.pos ? ` · ${t.dataset.pos}` : '',
         reading: root.querySelector('[data-lucid-reading]')?.textContent.slice(0, 12) ?? null,
         btn: document.getElementById('lucid-dock-host')?.shadowRoot.querySelector('[data-dock="listen-toggle"]')?.getAttribute('aria-label'),
         underHeadline: !!root.querySelector('.lucid-act[data-act="listen"]'),
@@ -2247,10 +2247,10 @@ try {
     navLines: [...document.querySelectorAll('nav.side button')].every((b) => b.getBoundingClientRect().height < 40),
     hasKey: !!document.getElementById('key'), hasVoice: !!document.getElementById('voice'),
     navShown: !!document.querySelector('nav.side')?.offsetHeight,
-    titles: [...document.querySelectorAll('.pane > h2')].map((h) => h.textContent),
+    titles: [...document.querySelectorAll('.pane h2')].map((h) => h.textContent),
   }));
   check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 7
-    && embedded.titles.join('|') === 'AI providers|AI instructions|Voice & audio|Language|Site access|Privacy & data|Shortcuts & about' && !embedded.navShown,
+    && embedded.titles.join('|') === 'AI tools|AI instructions|Voice & audio|Language|Site access|Privacy & data|Shortcuts & about' && !embedded.navShown,
     `Settings opens in the dock as one panel-style page, every section, no side nav (${JSON.stringify(embedded?.titles)}, ${embedded?.visible} shown)`);
   await frame.evaluate(() => document.getElementById('pane-lang').scrollIntoView());
   await frame.selectOption('#lang', 'German');

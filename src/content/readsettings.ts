@@ -1,10 +1,10 @@
 import { loadSettings, onSettingsChanged, updateSettings, type MotionChoice } from '../shared/settings';
 import { loadContent, saveContent, type ReadingContent } from '../shared/reading';
 import {
-  HIGHLIGHTS, OPENAI_VOICES, bestGroup, bestVoice, getBrowserVoices, loadTtsKeys, loadVoiceSettings, parseVoice,
-  saveVoiceSettings, TIER_LABEL, voiceTier, type VoiceHighlight,
+  HIGHLIGHTS, loadVoiceSettings, parseVoice, saveVoiceSettings, type VoiceHighlight,
 } from '../shared/voices';
 import { createSpeaker, shortName, type Speaker } from './speaker';
+import { voiceChoices, type VoiceChoice } from './voicelist';
 import { systemReducedMotion } from './motion';
 import { h, iconNode } from './dom';
 import { ICONS } from './icons';
@@ -18,7 +18,6 @@ export interface ReadingHooks {
 }
 
 type Fly = 'voice' | 'highlight';
-interface VoiceChoice { value: string; name: string; note: string }
 
 const SAMPLE = 'This is how Lucid will read your articles aloud.';
 
@@ -106,19 +105,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   // ---------- voices ----------
 
   async function loadVoices(): Promise<void> {
-    const lang = hooks.lang();
-    const [list, keys] = await Promise.all([getBrowserVoices(), loadTtsKeys()]);
-    const best = bestVoice(list, lang);
-    const out: VoiceChoice[] = [{ value: '', name: 'Automatic', note: best ? `Best for this page · ${shortName(best.name)}` : 'Best voice for this page' }];
-    for (const v of bestGroup(list, lang)) out.push({ value: `browser:${v.voiceURI}`, name: shortName(v.name), note: TIER_LABEL[voiceTier(v)] });
-    if (keys.openai) for (const v of OPENAI_VOICES) out.push({ value: `openai:${v}`, name: v[0].toUpperCase() + v.slice(1), note: 'OpenAI' });
-    if (keys.elevenlabs) {
-      const res = await chrome.runtime.sendMessage({ type: 'lucid:ttsVoices' }).catch(() => null);
-      if (res?.ok) for (const v of res.voices as { id: string; name: string }[]) out.push({ value: `elevenlabs:${v.id}|${v.name}`, name: v.name, note: 'ElevenLabs' });
-    }
-    // A saved voice that isn't in the lists (another language, a key removed) stays visible.
-    if (voice && !out.some((v) => v.value === voice)) out.push({ value: voice, name: parseVoice(voice).name, note: 'Saved' });
-    voices = out;
+    voices = await voiceChoices(hooks.lang(), voice);
   }
 
   function voiceName(): string {

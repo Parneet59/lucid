@@ -7,7 +7,8 @@ import { ph } from '../shared/phosphor';
 // What you see when you click the Lucid icon. A Reader View switch (it applies
 // at once; "Always on this site" appears once it's on), then the other tools,
 // which act on the page (or in Reader View), and "Toolbar on page", which puts
-// the same tools in Lucid's dock on the page.
+// the same tools in Lucid's dock on the page. "AI tools" turns Explain, Simplify,
+// Ask, Translate and Summary on or off everywhere (also in Settings).
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const card = $<HTMLElement>('reader-card');
@@ -18,6 +19,8 @@ const always = $<HTMLInputElement>('always');
 const listen = $<HTMLButtonElement>('t-listen');
 const guide = $<HTMLInputElement>('guide');
 const toolbar = $<HTMLInputElement>('toolbar');
+const ai = $<HTMLInputElement>('ai');
+const summaryRow = $<HTMLButtonElement>('t-summary');
 const panels = [...document.querySelectorAll<HTMLButtonElement>('.tool[data-tab]')];
 const statusEl = $<HTMLDivElement>('status');
 const inTest = new URLSearchParams(location.search).has('tab');
@@ -82,6 +85,9 @@ function render(): void {
   setOff(guide.closest('.tool')!, !canRun);
   for (const b of panels) setOff(b, !canRun || (b.dataset.tab !== 'highlights' && !article));
   toolbar.checked = settings.pageToolbar;
+  // AI tools off: Summary is AI, so its row goes too.
+  ai.checked = settings.aiTools;
+  summaryRow.hidden = !settings.aiTools;
 }
 
 async function send(req: LucidRequest): Promise<boolean> {
@@ -139,6 +145,13 @@ toolbar.addEventListener('change', async () => {
   const on = toolbar.checked;
   settings = await updateSettings((s) => { s.pageToolbar = on; });
   await send({ type: 'lucid:dock', on });
+  render();
+});
+
+// The same switch as in Settings; open pages follow through the settings change.
+ai.addEventListener('change', async () => {
+  const on = ai.checked;
+  settings = await updateSettings((s) => { s.aiTools = on; });
   render();
 });
 
