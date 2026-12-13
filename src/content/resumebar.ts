@@ -10,9 +10,9 @@ import { h, iconNode } from './dom';
 export const RESUME_BAR_CSS = `
 .lucid-resume {
   display: flex; align-items: center; gap: 10px; box-sizing: border-box; max-width: 100%;
-  margin: 0 0 20px; padding: 6px 6px 6px 12px; border-radius: 8px;
-  border: 1px solid var(--line); border-left: 3px solid var(--accent);
-  font: 13px/1.4 var(--ui-font); color: var(--fg); background: transparent;
+  margin: 0 0 20px; padding: 6px 6px 6px 14px; border-radius: 8px; border: 0;
+  /* A light tint of the accent (user, 2026-12-13), mixed with transparency so it sits on any theme's background. */
+  font: 13px/1.4 var(--ui-font); color: var(--fg); background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .lucid-resume-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lucid-resume-q { color: var(--muted); margin-left: 6px; }
@@ -20,9 +20,9 @@ export const RESUME_BAR_CSS = `
   flex: none; font: inherit; cursor: pointer; border: 0; background: transparent; border-radius: 6px;
 }
 .lucid-resume .lucid-resume-go { color: var(--accent); font-weight: 600; padding: 4px 8px; }
-.lucid-resume .lucid-resume-go:hover { background: var(--accent-soft); }
+.lucid-resume .lucid-resume-go:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .lucid-resume .lucid-resume-x { width: 26px; height: 26px; color: var(--muted); font-size: 17px; line-height: 1; padding: 0; }
-.lucid-resume .lucid-resume-x:hover { background: var(--accent-soft); color: var(--fg); }
+.lucid-resume .lucid-resume-x:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--fg); }
 .lucid-resume .lucid-resume-x { display: inline-grid; place-items: center; }
 .lucid-resume .lucid-resume-x svg { width: 16px; height: 16px; }
 `;
