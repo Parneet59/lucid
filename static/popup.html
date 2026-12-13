@@ -53,7 +53,7 @@
     .tool { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 4px 6px 6px; margin: 0 -2px; border-radius: 6px; cursor: pointer; }
     .tool .txt { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
     .tool .lb { font-weight: 500; line-height: 1.35; }
-    .tool .sd { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+    .tool .sd { color: var(--muted); font-size: 12.5px; line-height: 1.35; text-wrap: balance; }
     .tool:hover:not(.off) { background: var(--hover); }
     .tool:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .tool > svg:first-child { width: 20px; height: 20px; color: var(--muted); flex: none; align-self: flex-start; margin-top: 1px; }
@@ -100,13 +100,13 @@
   <div class="tools">
     <button type="button" class="tool" id="t-listen"><svg data-ph="headphones"></svg><span class="txt"><span class="lb">Read aloud</span><span class="sd">Listen to the article out loud</span></span><span class="play" id="listen-ico"></span></button>
     <label class="tool" for="guide"><svg data-ph="guide-line"></svg><span class="txt"><span class="lb">Reading guide</span><span class="sd" id="sd-guide">Keeps your place as you read</span></span><input type="checkbox" role="switch" class="switch" id="guide" aria-describedby="sd-guide" /></label>
-    <button type="button" class="tool" id="t-summary" data-tab="summary"><svg data-ph="sparkle"></svg><span class="txt"><span class="lb">Summary</span><span class="sd">The key points in a few lines</span></span><svg class="go" data-ph="caret-right"></svg></button>
+    <label class="tool" for="ai"><svg data-ph="sparkle"></svg><span class="txt"><span class="lb">AI tools</span><span class="sd" id="sd-ai">Select text to explain, simplify or translate</span></span><input type="checkbox" role="switch" class="switch" id="ai" aria-describedby="sd-ai" /></label>
+    <button type="button" class="tool" id="t-summary" data-tab="summary"><svg data-ph="text-align-left"></svg><span class="txt"><span class="lb">Summary</span><span class="sd">The key points in a few lines</span></span><svg class="go" data-ph="caret-right"></svg></button>
     <button type="button" class="tool" id="t-contents" data-tab="contents"><svg data-ph="list-bullets"></svg><span class="txt"><span class="lb">Outline</span><span class="sd">Jump to any section</span></span><svg class="go" data-ph="caret-right"></svg></button>
     <button type="button" class="tool" id="t-highlights" data-tab="highlights"><svg data-ph="highlighter"></svg><span class="txt"><span class="lb">Highlights and notes</span><span class="sd">What you've marked on this page</span></span><svg class="go" data-ph="caret-right"></svg></button>
   </div>
   <hr />
   <div class="tools">
-    <label class="tool" for="ai"><svg data-ph="sparkle"></svg><span class="txt"><span class="lb">AI tools</span><span class="sd" id="sd-ai">Explain, simplify, translate and summarize as you read</span></span><input type="checkbox" role="switch" class="switch" id="ai" aria-describedby="sd-ai" /></label>
     <label class="tool" for="toolbar"><svg data-ph="sidebar-simple"></svg><span class="txt"><span class="lb">Toolbar on page</span><span class="sd" id="sd-toolbar">Keep these tools on the page</span></span><input type="checkbox" role="switch" class="switch" id="toolbar" aria-describedby="sd-toolbar" /></label>
   </div>
   <div id="status" role="status"></div>
