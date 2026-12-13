@@ -121,9 +121,9 @@ export function slider(
 // Styles for the controls above, matching the look the panel had with native inputs.
 export const ZAG_CSS = `
 .mini .z-row { cursor: pointer; }
-.mini .z-switch { position: relative; flex: none; width: 32px; height: 19px; border-radius: 999px; background: #7f8793; transition: background .18s ease; }
+.mini .z-switch { position: relative; flex: none; width: 32px; height: 19px; border-radius: 999px; background: #7f8793; transition: background-color .22s cubic-bezier(.22,.61,.36,1); }
 .mini .z-switch[data-state=checked] { background: #4f46e5; }
-.mini .z-switch .z-thumb { position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
+.mini .z-switch .z-thumb { position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.22,.61,.36,1); }
 .mini .z-switch[data-state=checked] .z-thumb { transform: translateX(13px); }
 .mini .z-switch[data-focus-visible] { outline: 2px solid #4f46e5; outline-offset: 2px; }
 .mini .z-slider .z-thumb:focus { outline: none; }
@@ -185,9 +185,9 @@ export const SOFT_POP_CSS = `
 .menu.sp .row + .row { border-top: 0; }
 .menu.sp .row > span:first-child { font-size: 14px; font-weight: 500; line-height: 1; }
 /* Switch: h-[1.15rem] w-8, bg-input / bg-primary, thumb size-4 bg-background */
-.menu.sp .z-switch { width: 32px; height: 18.4px; border: 1px solid transparent; background: var(--sp-input); box-shadow: var(--sp-shadow-xs); transition: background .15s, box-shadow .15s, border-color .15s; }
+.menu.sp .z-switch { width: 32px; height: 18.4px; border: 1px solid transparent; background: var(--sp-input); box-shadow: var(--sp-shadow-xs); transition: background-color .22s cubic-bezier(.22,.61,.36,1), box-shadow .15s, border-color .15s; }
 .menu.sp .z-switch[data-state=checked] { background: var(--sp-primary); }
-.menu.sp .z-switch .z-thumb { top: 0; left: 0; width: 16px; height: 16px; background: var(--sp-bg); box-shadow: none; transition: transform .15s; }
+.menu.sp .z-switch .z-thumb { top: 0; left: 0; width: 16px; height: 16px; background: var(--sp-bg); box-shadow: none; transition: transform .22s cubic-bezier(.22,.61,.36,1); }
 .menu.sp .z-switch[data-state=checked] .z-thumb { transform: translateX(calc(100% - 2px)); }
 .menu.sp .z-switch[data-focus-visible] { outline: none; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
 /* Toggle group, outline variant: joined items, border-input, on = bg-accent */

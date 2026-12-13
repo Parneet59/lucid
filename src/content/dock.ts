@@ -215,8 +215,8 @@ const CSS = `
 .mini .pv-guide { position: absolute; pointer-events: none; mix-blend-mode: multiply; transition: width .15s ease, height .15s ease; }
 .mini .theme-select { appearance: none; -webkit-appearance: none; height: 32px; box-sizing: border-box; font: 500 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; padding: 0 32px 0 10px; border-radius: 6px; border: 1px solid #7f8793; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpolyline points='1.75,4 6,8.25 10.25,4' stroke='%235d6573' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center / 12px 12px; color: inherit; cursor: pointer; }
 .mini .note { color: #5d6573; font-size: 12px; padding: 4px 2px; line-height: 1.4; }
-.mini input[type=checkbox] { appearance: none; width: 32px; height: 19px; margin: 0; flex: none; border-radius: 999px; cursor: pointer; background: #7f8793; position: relative; transition: background .18s ease; }
-.mini input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
+.mini input[type=checkbox] { appearance: none; width: 32px; height: 19px; margin: 0; flex: none; border-radius: 999px; cursor: pointer; background: #7f8793; position: relative; transition: background-color .22s cubic-bezier(.22,.61,.36,1); }
+.mini input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.22,.61,.36,1); }
 .mini input[type=checkbox]:checked { background: #4f46e5; }
 .mini input[type=checkbox]:checked::after { transform: translateX(13px); }
 .menu.mini.guide { width: 340px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 0 16px 12px; border-radius: 8px; background: #fff;
@@ -528,7 +528,9 @@ function removeHost(): void {
 
 // The reading view and reading guide are appended later; keep the dock on top.
 export function raiseDock(): void {
-  if (host && host.isConnected) document.documentElement.appendChild(host);
+  // Only when something sits above it: moving the host restarts its styles (a switch mid-glide would snap).
+  const after = (id: string) => { const el = document.getElementById(id); return !!el && !!host && !!(host.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING); };
+  if (host && host.isConnected && (after('lucid-ruler-host') || after('lucid-reader-host'))) document.documentElement.appendChild(host);
   // The guide's "Turn off" button stays reachable above the header bar.
   const off = document.getElementById('lucid-guide-off-host');
   if (off) document.documentElement.appendChild(off);
@@ -857,7 +859,19 @@ export function closeHeaderPopup(): boolean {
   return false;
 }
 
+// A redraw replaces the switches: one that lands mid-glide would snap. So a redraw right
+// after a switch flips waits until its thumb has arrived (user, 2026-12-13: toggles snapped).
+const SWITCH_MS = 240;
+let switchAt = 0;
+let rulerRedraw = 0;
 function renderRulerMini(): void {
+  const left = switchAt + SWITCH_MS - performance.now();
+  if (left > 0) {
+    window.clearTimeout(rulerRedraw);
+    rulerRedraw = window.setTimeout(() => { if (menu && !menu.hidden && miniFor === 'ruler') renderRulerMini(); }, left);
+    return;
+  }
+  window.clearTimeout(rulerRedraw);
   const r = settings!.ruler;
   // Redrawing replaces the controls: keep keyboard focus on the same one.
   const had = (root.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-ctl]')?.dataset.ctl;
@@ -872,7 +886,7 @@ function renderRulerMini(): void {
   const use = (c: Control) => { guideControls.push(c); return c.el; };
   const range = (id: string, name: string, lim: { min: number; max: number; step: number }, value: number, unit: string, apply: (v: number) => void) =>
     row(name === 'Dimming opacity' ? 'Opacity' : name, use(slider(id, name, lim, value, unit, rootNode, apply)));
-  const toggle = (id: string, label: string, on: boolean, change: (on: boolean) => void) => use(switchRow(id, label, on, rootNode, change));
+  const toggle = (id: string, label: string, on: boolean, change: (on: boolean) => void) => use(switchRow(id, label, on, rootNode, (v) => { switchAt = performance.now(); change(v); }));
   // Everything upfront: the guide itself is the preview. "Dim everything else"
   // is the Focus guide (a clear band, the rest of the page dimmed): it has no
   // colour, and Opacity then sets how dark the dimming is.

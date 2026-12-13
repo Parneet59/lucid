@@ -99,9 +99,15 @@ export async function setRuler(on: boolean): Promise<void> {
 // The reading view is appended after the ruler; keep the ruler on top.
 // In reading view the header stays above the guide, so its tools aren't dimmed.
 export function raiseRuler(): void {
-  if (host) document.documentElement.appendChild(host);
   const dockHost = document.getElementById('lucid-dock-host');
-  if (host && dockHost && document.getElementById('lucid-reader-host')) document.documentElement.appendChild(dockHost);
+  const reader = document.getElementById('lucid-reader-host');
+  // Slot the guide in under the header rather than moving the header: a moved host
+  // restarts its styles, and a switch mid-glide in its panel would snap.
+  if (host && dockHost && reader && reader.compareDocumentPosition(dockHost) & Node.DOCUMENT_POSITION_FOLLOWING) dockHost.before(host);
+  else if (host) {
+    document.documentElement.appendChild(host);
+    if (dockHost && reader) document.documentElement.appendChild(dockHost);
+  }
   if (offHost) document.documentElement.appendChild(offHost);
 }
 

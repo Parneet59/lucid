@@ -1616,7 +1616,7 @@ try {
   const sideOpen = await sideIsOpen();
   const rs1 = await rsState();
   await sideBtn('.lucid-side-close');
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(300); // the panel redraws once the switch's glide has finished
   const rs2 = await rsState();
   d1 = await dockState();
   check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Listening|Accessibility'

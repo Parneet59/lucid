@@ -84,13 +84,13 @@
     .setting select, .setting .ctl { width: 200px; flex: none; }
     .setting .ctl { display: flex; gap: 6px; justify-content: flex-end; }
     .switch { appearance: none; -webkit-appearance: none; width: 36px !important; height: 20px; padding: 0 !important; flex: none; border-radius: 999px; cursor: pointer;
-      background: var(--outline) !important; position: relative; border: 0 !important; transition: background .18s ease; }
+      background: var(--outline) !important; position: relative; border: 0 !important; transition: background-color .22s cubic-bezier(.22,.61,.36,1); }
     .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s ease; }
+      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.22,.61,.36,1); }
     .switch:checked { background: var(--accent) !important; }
     .switch:checked::after { transform: translateX(16px); }
     .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
-    @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+    /* Switches glide even with reduced motion: the thumb's short move is the answer to the click. */
     input[type=range] { padding: 0; accent-color: var(--accent); border: 0; box-shadow: none !important; }
     output { color: var(--muted); font-weight: 400; margin-left: 6px; }
 

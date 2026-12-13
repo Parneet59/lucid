@@ -39,12 +39,14 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   let highlight: VoiceHighlight = 'word';
   let voices: VoiceChoice[] | null = null;
   let previewing: { value: string; speaker: Speaker } | null = null;
+  let switchAt = 0;
+  let later = 0;
 
   void Promise.all([loadContent(), loadSettings(), loadVoiceSettings()]).then(([c, s, v]) => {
     content = c; motion = s.motion; underline = s.underlineLinks; voice = v.voice; highlight = v.highlight;
     refresh();
   });
-  onSettingsChanged((s) => { if (s.motion !== motion || s.underlineLinks !== underline) { motion = s.motion; underline = s.underlineLinks; refresh(); } });
+  onSettingsChanged((s) => { if (s.motion !== motion || s.underlineLinks !== underline) { motion = s.motion; underline = s.underlineLinks; soon(); } });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== 'local' || !c.voice) return;
     void loadVoiceSettings().then((v) => { if (v.voice !== voice || v.highlight !== highlight) { voice = v.voice; highlight = v.highlight; refresh(); } });
@@ -163,7 +165,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   // A row with a switch. The whole row is the label, so clicking anywhere on it toggles.
   function toggleRow(k: string, icon: string, label: string, note: string, on: boolean, change: (on: boolean) => void): HTMLElement {
     const box = h('input', { type: 'checkbox', checked: on, 'data-k': k, 'data-setting': k }) as HTMLInputElement;
-    box.addEventListener('change', () => change(box.checked));
+    box.addEventListener('change', () => { switchAt = performance.now(); change(box.checked); });
     return h('label', { class: 'lucid-ap-row lucid-rs-toggle' }, iconEl(icon),
       h('span', { class: 'lucid-rs-text' }, h('span', { class: 'lucid-ap-label' }, label), ...(note ? [h('span', { class: 'lucid-rs-note' }, note)] : [])),
       box);
@@ -206,7 +208,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
         toggleRow('motion', ICONS.motion, 'Reduce motion', '', reduced, (on) => {
           motion = on ? 'reduce' : 'full';
           void updateSettings((s) => { s.motion = motion; });
-          refresh();
+          soon();
         }),
         toggleRow('underline', ICONS.underline, 'Underline links', '', underline, (on) => {
           underline = on;
@@ -248,7 +250,18 @@ export function buildReadingSettings(hooks: ReadingHooks): {
     }))];
   }
 
+  // A rebuild replaces the switches: one rebuilt mid-glide would snap. Right after a
+  // switch flips, the rebuild waits until its thumb has arrived (user, 2026-12-13).
+  // Redraws that follow a switch (its own save, or news from elsewhere) use soon().
+  function soon(): void {
+    const left = switchAt + 240 - performance.now();
+    window.clearTimeout(later);
+    if (left > 0) later = window.setTimeout(refresh, left);
+    else refresh();
+  }
+
   function refresh(): void {
+    window.clearTimeout(later);
     const root = panel.getRootNode() as ShadowRoot | Document;
     const was = (root.activeElement as HTMLElement | null)?.dataset?.k;
     panel.replaceChildren(...mainView());
@@ -269,7 +282,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   return {
     panel,
     flyout,
-    refresh: () => { if (!panel.hidden) refresh(); else closeFly(false); },
+    refresh: () => { if (!panel.hidden) soon(); else closeFly(false); },
     setOnHide: (fn) => { onHide = () => { closeFly(false); stopPreview(); fn(); }; },
     back: () => {
       if (fly && !panel.hidden) { closeFly(); return true; }

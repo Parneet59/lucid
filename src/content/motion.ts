@@ -27,6 +27,12 @@ export const MOTION_CSS = `
   animation: none !important; translate: none !important; scroll-behavior: auto !important;
   transition-property: opacity, display !important; transition-duration: .15s !important;
 }
+/* Switches still glide: the thumb's short move answers the click (user, 2026-12-13). */
+:host([data-reduce-motion]) .lucid-panel input[type=checkbox], :host([data-reduce-motion]) .lucid-panel input[type=checkbox]::after,
+:host([data-reduce-motion]) .mini input[type=checkbox], :host([data-reduce-motion]) .mini input[type=checkbox]::after,
+:host([data-reduce-motion]) .z-switch, :host([data-reduce-motion]) .z-switch .z-thumb {
+  transition-property: transform, background-color !important; transition-duration: .22s !important; transition-timing-function: cubic-bezier(.22,.61,.36,1) !important;
+}
 `;
 
 function sync(host: HTMLElement): void {
