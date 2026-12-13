@@ -26,6 +26,7 @@ const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(
   args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
 });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...(settings ?? {}), pageToolbar: true } }); }); // the toolbar is off by default
 const ext = `chrome-extension://${new URL(sw.url()).host}`;
 const results = [];
 const check = (ok, what) => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${what}`); };

@@ -1,137 +1,147 @@
 import { sendToTab } from '../shared/inject';
-import type { LucidResponse } from '../shared/messages';
+import type { LucidRequest, LucidResponse, PanelTab } from '../shared/messages';
 import { loadSettings, updateSettings, type Settings } from '../shared/settings';
 import { originPattern } from '../shared/autoopen';
+import { ph } from '../shared/phosphor';
 
-// The entry point: what you see when you click the Lucid icon. One question,
-// two choices (Reader View or the original page with Lucid's tools), and a
-// button that does it. It starts on what's on now, else the choice you made
-// last, so switching is one click away. Kept deliberately minimal.
-
-type Choice = 'reader' | 'original';
-const CHOICE_KEY = 'entryChoice';
+// What you see when you click the Lucid icon. A Reader View switch (it applies
+// at once; "Always on this site" appears once it's on), then the other tools,
+// which act on the page (or in Reader View), and "Toolbar on page", which puts
+// the same tools in Lucid's dock on the page.
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const cards = { reader: $<HTMLButtonElement>('card-reader'), original: $<HTMLButtonElement>('card-original') };
+const card = $<HTMLElement>('reader-card');
+const reader = $<HTMLInputElement>('reader');
+const desc = $<HTMLParagraphElement>('reader-desc');
+const alwaysRow = $<HTMLDivElement>('always-row');
 const always = $<HTMLInputElement>('always');
-const go = $<HTMLButtonElement>('go');
+const listen = $<HTMLButtonElement>('t-listen');
+const guide = $<HTMLInputElement>('guide');
+const toolbar = $<HTMLInputElement>('toolbar');
+const panels = [...document.querySelectorAll<HTMLButtonElement>('.tool[data-tab]')];
 const statusEl = $<HTMLDivElement>('status');
 const inTest = new URLSearchParams(location.search).has('tab');
+const DESC = 'Just the article, in your own font, size and colours.';
+
+for (const el of document.querySelectorAll<SVGElement>('svg[data-ph]')) {
+  el.outerHTML = ph(el.dataset.ph!, 20, el.getAttribute('class') ?? '');
+}
 
 let settings: Settings;
 let tabId: number | undefined;
 let page: Extract<LucidResponse, { ok: true }> | null = null;
 let host = '';
-let choice: Choice = 'reader';
 let canRun = true;
+let cantRunWhy = '';
 
 const hasArticle = () => !!page?.article || !!page?.open;
+const ruleOn = () => !!settings.siteRules[host]?.autoOpen;
+const close = () => { if (!inTest) window.close(); };
 
 async function init(): Promise<void> {
   settings = await loadSettings();
-  const saved = (await chrome.storage.local.get(CHOICE_KEY))[CHOICE_KEY] as Choice | undefined;
   // ?tab=<id> lets tests point the popup at a tab.
   const forced = Number(new URLSearchParams(location.search).get('tab'));
   tabId = forced || (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
   if (tabId !== undefined) {
     const res = await sendToTab(tabId, { type: 'lucid:status' });
     if (res.ok) { page = res; host = res.host ?? ''; }
-    else { canRun = false; statusEl.textContent = res.error; }
+    else { canRun = false; cantRunWhy = res.error; }
   } else canRun = false;
-  // Start on what's on now, else what you chose last, else Reader View.
-  choice = page?.open ? 'reader' : page?.dock ? 'original' : saved ?? 'reader';
-  if (choice === 'reader' && !hasArticle()) choice = 'original';
-  always.checked = !!settings.siteRules[host]?.autoOpen;
   render();
-  go.focus({ focusVisible: false } as FocusOptions); // Enter continues, without a ring until you use the keyboard
+  reader.focus({ focusVisible: false } as FocusOptions);
+}
+
+function setOff(el: HTMLElement, off: boolean): void {
+  el.classList.toggle('off', off);
+  if (el instanceof HTMLButtonElement) el.disabled = off;
+  else el.setAttribute('aria-disabled', String(off));
 }
 
 function render(): void {
-  const readerOk = canRun && hasArticle();
-  cards.reader.setAttribute('aria-disabled', String(!readerOk));
-  cards.original.setAttribute('aria-disabled', String(!canRun));
-  $('reader-desc').textContent = readerOk || !canRun ? 'A focused, clutter-free reading space.'
-    : "Not available here: Lucid didn't find an article on this page.";
-  for (const c of ['reader', 'original'] as Choice[]) cards[c].setAttribute('aria-checked', String(choice === c));
+  const article = canRun && hasArticle();
+  const open = !!page?.open;
+  reader.checked = open;
+  reader.disabled = !article;
+  card.classList.toggle('on', open);
+  card.classList.toggle('off', !article);
+  desc.textContent = !canRun ? cantRunWhy : article ? DESC : 'No article on this page';
 
-  const alwaysOk = readerOk && choice === 'reader' && !!host;
-  always.disabled = !alwaysOk;
-  $('always-row').classList.toggle('off', !alwaysOk);
+  // "Always on this site" shows while Reader View is on, or while the rule is set.
+  const showAlways = canRun && !!host && (open || ruleOn());
+  if (showAlways && alwaysRow.hidden) alwaysRow.classList.add('show');
+  alwaysRow.hidden = !showAlways;
+  always.checked = ruleOn();
 
-  const label = choice === 'reader'
-    ? (page?.open ? 'Keep Reader View' : 'Continue with Reader View')
-    : (page?.open ? 'Back to Original Webpage' : 'Continue with Original Webpage');
-  $('go-label').textContent = label;
-  go.setAttribute('aria-disabled', String(!canRun));
+  const playing = page?.listen === 'playing';
+  $('listen-ico').innerHTML = ph(playing ? 'pause-circle-fill' : 'play-circle-fill', 28);
+  listen.setAttribute('aria-label', playing ? 'Pause reading aloud' : page?.listen === 'paused' ? 'Resume reading aloud' : 'Read aloud');
+  setOff(listen, !article);
+  guide.checked = !!page?.ruler;
+  guide.disabled = !canRun;
+  setOff(guide.closest('.tool')!, !canRun);
+  for (const b of panels) setOff(b, !canRun || (b.dataset.tab !== 'highlights' && !article));
+  toolbar.checked = settings.pageToolbar;
 }
 
-function pick(c: Choice): void {
-  if (cards[c].getAttribute('aria-disabled') === 'true') return;
-  choice = c;
-  render();
-}
-
-for (const c of ['reader', 'original'] as Choice[]) {
-  cards[c].addEventListener('click', () => pick(c));
-  // Arrow keys move between the two choices, like radio buttons.
-  cards[c].addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    e.preventDefault();
-    const other: Choice = c === 'reader' ? 'original' : 'reader';
-    pick(other);
-    cards[choice].focus();
-  });
-}
-
-async function send(req: Parameters<typeof sendToTab>[1]): Promise<boolean> {
-  if (tabId === undefined) return false;
+async function send(req: LucidRequest): Promise<boolean> {
+  if (tabId === undefined || !canRun) return false;
   const res = await sendToTab(tabId, req);
   if (!res.ok) { statusEl.textContent = res.error; return false; }
   page = { ...res, article: res.article ?? page?.article ?? null };
+  statusEl.textContent = '';
   return true;
 }
 
-// "Always use Reader View on this website": needs permission to run there by itself.
-async function saveAlways(): Promise<boolean> {
-  const want = always.checked && !always.disabled;
-  const had = !!settings.siteRules[host]?.autoOpen;
-  if (want === had || !host) return true;
+reader.addEventListener('change', async () => {
+  await send({ type: reader.checked ? 'lucid:open' : 'lucid:close' });
+  render();
+});
+
+// "Always on this site": needs permission to run there by itself.
+always.addEventListener('change', async () => {
+  const want = always.checked;
+  if (!host || want === ruleOn()) return;
   if (want && !(await chrome.permissions.request({ origins: [originPattern(host)] }))) {
     always.checked = false;
     statusEl.textContent = 'Chrome permission was declined, so Lucid will ask again next time.';
-    return false;
+    return;
   }
   settings = await updateSettings((s) => {
     const rule = (s.siteRules[host] ??= {});
     if (want) rule.autoOpen = true; else delete rule.autoOpen;
-    if (!rule.presetId && !rule.autoOpen) delete s.siteRules[host];
+    if (!rule.presetId && !rule.typography && !rule.autoOpen) delete s.siteRules[host];
   });
   // (The background re-registers the auto-open script when settings change.)
-  return true;
+  render();
+});
+
+listen.addEventListener('click', async () => {
+  if (listen.disabled) return;
+  if (await send({ type: 'lucid:listen' })) close();
+  render();
+});
+
+guide.addEventListener('change', async () => {
+  await send({ type: 'lucid:ruler', on: guide.checked });
+  render();
+});
+
+for (const b of panels) {
+  b.addEventListener('click', async () => {
+    if (b.disabled) return;
+    if (await send({ type: 'lucid:panel', tab: b.dataset.tab as PanelTab })) close();
+  });
 }
 
-go.addEventListener('click', async () => {
-  if (go.getAttribute('aria-disabled') === 'true') return;
-  statusEl.textContent = '';
-  if (choice === 'reader' && !(await saveAlways())) return;
-  if (choice === 'original' && always.checked && settings.siteRules[host]?.autoOpen) { always.checked = false; always.disabled = false; await saveAlways(); }
-  await chrome.storage.local.set({ [CHOICE_KEY]: choice });
-  let ok: boolean;
-  if (choice === 'reader') ok = page?.open ? true : await send({ type: 'lucid:open' });
-  else {
-    ok = page?.open ? await send({ type: 'lucid:close' }) : true;
-    if (ok) ok = await send({ type: 'lucid:dock', on: true });
-  }
+// One setting for every page; the page you're on follows straight away.
+toolbar.addEventListener('change', async () => {
+  const on = toolbar.checked;
+  settings = await updateSettings((s) => { s.pageToolbar = on; });
+  await send({ type: 'lucid:dock', on });
   render();
-  if (ok && !inTest) window.close();
 });
 
-$('info-btn').addEventListener('click', () => {
-  const info = $('info');
-  info.hidden = !info.hidden;
-  $('info-btn').setAttribute('aria-expanded', String(!info.hidden));
-});
-
-$('options').addEventListener('click', () => { chrome.runtime.openOptionsPage(); if (!inTest) window.close(); });
+$('options').addEventListener('click', () => { chrome.runtime.openOptionsPage(); close(); });
 
 void init();

@@ -8,6 +8,7 @@ const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 
 const url = `http://localhost:${server.address().port}/`;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lu-')), { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...(settings ?? {}), pageToolbar: true } }); }); // the toolbar is off by default
 const page = await ctx.newPage(); await page.goto(url);
 const send = (msg) => sw.evaluate(async ([u, msg]) => { const t = (await chrome.tabs.query({})).find((x) => x.url === u); await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content.js'] }); return chrome.tabs.sendMessage(t.id, msg); }, [url, msg]);
 await send({ type: 'lucid:open' }); await page.waitForTimeout(800);

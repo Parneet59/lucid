@@ -11,13 +11,15 @@ import { highlightList, HL_LIST_CSS } from './hllist';
 import { articleRoot, pageHighlights, type PageHighlights } from './pagehl';
 import { ICONS } from './icons';
 import { uiChanged } from './events';
+import { KeyPoints } from './keypoints';
+import { READER_CSS } from './styles';
 
 const HOST_ID = 'lucid-page-panel-host';
 const WIDTH = 300;
 const PUSH = WIDTH + 12;
 const MODE_KEY = 'pagePanelMode'; // { [hostname]: 'push' | 'overlay' }
 type Mode = 'push' | 'overlay';
-type Tab = 'contents' | 'highlights';
+type Tab = 'summary' | 'contents' | 'highlights';
 
 const CSS = `
 :host { all: initial; }
@@ -56,6 +58,11 @@ const CSS = `
 .foot { padding: 8px 14px 12px; color: var(--ui-muted); font-size: 12px; border-top: 1px solid var(--ui-border); }
 .foot button { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; }
 ${HL_LIST_CSS}
+/* Summary: the reader's Summary block, inside the panel (no card of its own). */
+.sum.lucid-scroller { position: static; inset: auto; overflow: visible; background: none; color: var(--ui-fg); padding: 0 6px; }
+.sum .lucid-keypoints { margin: 0; padding: 4px 8px 0; border: 0; box-shadow: none; background: none; font: 14px/1.5 var(--ui-font); }
+.sum .lucid-kp-head { display: none; }
+@media (prefers-color-scheme: dark) { .sum.lucid-scroller { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #4b5563; --accent: #818cf8; } }
 `;
 
 let host: HTMLElement | null = null;
@@ -69,9 +76,26 @@ let headings: HTMLElement[] = [];
 let store: PageHighlights | null = null;
 let offStore: (() => void) | null = null;
 let raf = 0;
+let summary: KeyPoints | null = null;
+
+// Summary of the page's article, made once per panel (and saved per article, like reading view's).
+function summaryEl(): HTMLElement {
+  if (!summary) {
+    summary = new KeyPoints(document.documentElement, articleRoot(), document.title, (el) => go(el.getBoundingClientRect()));
+    summary.toggle(true);
+  }
+  return h('div', { class: 'sum lucid-scroller' }, summary.el);
+}
 
 export function isPagePanelOpen(): boolean {
   return !!host?.isConnected;
+}
+
+// The popup's Summary / Outline / Highlights: open the panel on that tab.
+export async function openPagePanel(t: Tab): Promise<void> {
+  tab = t;
+  if (isPagePanelOpen()) { render(); return; }
+  await togglePagePanel(true);
 }
 
 export async function togglePagePanel(force?: boolean): Promise<void> {
@@ -86,14 +110,14 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483646; pointer-events: none;';
   const root = host.attachShadow({ mode: 'open' });
   watchMotion(host);
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS + MOTION_CSS }));
+  root.append(Object.assign(document.createElement('style'), { textContent: READER_CSS + CSS + MOTION_CSS }));
   tabsEl = h('div', { class: 'tabs', role: 'tablist' });
   content = h('div', { class: 'content' });
   footEl = h('div', { class: 'foot' });
   const close = h('button', { type: 'button', class: 'icon', 'aria-label': 'Close', title: 'Close' });
   close.innerHTML = ICONS.close;
   close.addEventListener('click', () => closePagePanel());
-  root.append(h('aside', { class: 'panel', 'aria-label': 'Outline and notes' }, h('div', { class: 'head' }, tabsEl, close), content, footEl));
+  root.append(h('aside', { class: 'panel', 'aria-label': 'Summary, outline and highlights' }, h('div', { class: 'head' }, tabsEl, close), content, footEl));
   for (const type of ['keydown', 'keyup', 'mousedown', 'mouseup', 'click']) host.addEventListener(type, (e) => e.stopPropagation());
   document.documentElement.appendChild(host);
 
@@ -108,6 +132,8 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
 
 export function closePagePanel(): void {
   if (!host) return;
+  summary?.destroy();
+  summary = null;
   host.remove();
   host = null;
   unpush();
@@ -199,8 +225,8 @@ function render(): void {
     type: 'button', role: 'tab', 'data-tab': id, class: tab === id ? 'on' : '', 'aria-selected': String(tab === id),
     onclick: () => { tab = id; render(); },
   }, label);
-  tabsEl.replaceChildren(tabBtn('contents', 'Outline'), tabBtn('highlights', n ? `Highlights (${n})` : 'Highlights'));
-  content.replaceChildren(tab === 'contents'
+  tabsEl.replaceChildren(tabBtn('summary', 'Summary'), tabBtn('contents', 'Outline'), tabBtn('highlights', n ? `Highlights (${n})` : 'Highlights'));
+  content.replaceChildren(tab === 'summary' ? summaryEl() : tab === 'contents'
     ? outline()
     : highlightList(store, jumpTo, 'No highlights yet. Select text on the page (or in reading view) and press Highlight.'));
   if (tab === 'contents') onScroll();

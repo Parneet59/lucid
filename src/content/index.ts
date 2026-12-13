@@ -1,10 +1,12 @@
 import type { LucidRequest, LucidResponse } from '../shared/messages';
 import { extractArticle, looksReadable } from './extract';
-import { applyPreset, closeOverlay, currentPresetId, isOpen, openOverlay, readingMinutes } from './overlay';
+import { applyPreset, closeOverlay, currentPresetId, isOpen, listenState, openOverlay, openReaderPanel, readingMinutes, toggleListen } from './overlay';
 import { isRulerOn, setRuler } from './ruler';
 import { hideDock, isDockShown, showDock } from './dock';
+import { openPagePanel } from './pagepanel';
+import { loadSettings, onSettingsChanged, updateSettings } from '../shared/settings';
 import { startPageResume } from './pause';
-import { startPageTools } from './pagetools';
+import { pageListenState, startPageTools, toggleListenOnPage } from './pagetools';
 import { startMotion } from './motion';
 
 declare global {
@@ -16,7 +18,14 @@ declare global {
 export function install(): boolean {
   if (window.__lucidLoaded) return false;
   window.__lucidLoaded = true;
-  void showDock();
+  // The toolbar (dock) shows only when "Toolbar on page" is on, and follows that
+  // switch on every page where Lucid runs.
+  void loadSettings().then((s) => { toolbar = s.pageToolbar; if (toolbar) void showDock(); });
+  onSettingsChanged((s) => {
+    if (s.pageToolbar === toolbar) return;
+    toolbar = s.pageToolbar;
+    if (toolbar) void showDock(); else hideDock();
+  });
   startPageResume();
   void startPageTools();
   startMotion();
@@ -26,6 +35,8 @@ export function install(): boolean {
   });
   return true;
 }
+
+let toolbar = false;
 
 // Is this page an article, and how long is it? Worked out once per page, for the popup.
 let articleInfo: { url: string; info: { minutes: number; title: string } | null } | null = null;
@@ -44,13 +55,10 @@ function pageArticle(): { minutes: number; title: string } | null {
 
 const status = (): LucidResponse => ({
   ok: true, open: isOpen(), presetId: currentPresetId(), host: location.hostname, ruler: isRulerOn(),
-  dock: isDockShown(), article: pageArticle(),
+  dock: isDockShown(), toolbar, listen: isOpen() ? listenState() : pageListenState(), article: pageArticle(),
 });
 
 async function handle(req: LucidRequest): Promise<LucidResponse> {
-  // Using Lucid here (a shortcut, a choice in the popup) brings the dock back
-  // and has it say hello. Just opening the popup (status) doesn't: you choose there.
-  if (req.type !== 'lucid:dock' && req.type !== 'lucid:status') void showDock(true);
   try {
     switch (req.type) {
       case 'lucid:status':
@@ -70,7 +78,15 @@ async function handle(req: LucidRequest): Promise<LucidResponse> {
         await setRuler(req.on ?? !isRulerOn());
         return status();
       case 'lucid:dock':
+        toolbar = req.on;
         if (req.on) await showDock(true); else hideDock();
+        await updateSettings((s) => { s.pageToolbar = req.on; });
+        return status();
+      case 'lucid:listen':
+        if (isOpen()) toggleListen(); else await toggleListenOnPage();
+        return status();
+      case 'lucid:panel':
+        if (isOpen()) openReaderPanel(req.tab); else await openPagePanel(req.tab);
         return status();
       case 'lucid:applyPreset':
         if (isOpen()) applyPreset(req.presetId);

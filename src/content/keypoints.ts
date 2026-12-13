@@ -47,7 +47,8 @@ export class KeyPoints {
   private port: chrome.runtime.Port | null = null;
   private blocks: HTMLElement[];
 
-  constructor(private scroller: HTMLElement, body: HTMLElement, private title: string) {
+  // jumpTo: how a bullet takes you to its paragraph (the page itself scrolls the window).
+  constructor(private scroller: HTMLElement, body: HTMLElement, private title: string, private jumpTo?: (el: HTMLElement) => void) {
     this.blocks = readingBlocks(body);
     this.list = h('div', { class: 'lucid-kp-body' });
     this.el = h('section', { class: 'lucid-keypoints', 'aria-label': 'Summary', hidden: true },
@@ -143,6 +144,7 @@ export class KeyPoints {
   }
 
   private jump(el: HTMLElement): void {
+    if (this.jumpTo) { this.jumpTo(el); window.setTimeout(() => flash(el), 350); return; }
     const top = el.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop - 80;
     this.scroller.scrollTo({ top, behavior: scrollBehavior() });
     window.setTimeout(() => flash(el), 350);

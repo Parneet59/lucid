@@ -41,6 +41,7 @@ await ctx.route('https://api.anthropic.com/**', async (route) => {
   await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body });
 });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...(settings ?? {}), pageToolbar: true } }); }); // the toolbar is off by default
 const ext = `chrome-extension://${new URL(sw.url()).host}`;
 await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'anthropic', apiKey: 'sk-ant-test', model: 'claude-opus-5-5' }, aiConfirmed: 'anthropic|claude-opus-5-5|' }));
 const errors = [];

@@ -402,7 +402,7 @@ export function railFollow(): void {
 // Reading view closed: the header goes, and the dock comes back if it was up.
 export function readerGone(): void {
   if (!isUp() || !rail) return;
-  if (dockAfterReader) setRail(false); else removeHost();
+  if (dockAfterReader || settings?.pageToolbar) setRail(false); else removeHost();
   dockAfterReader = false;
 }
 
@@ -614,7 +614,7 @@ function allItems(): Item[] {
       icon: st === 'playing' ? ICONS.pause : ICONS.listen, on: () => lState() !== null, run: () => listenNow() },
     { key: 'ruler', name: isRulerOn() && !rail ? 'Turn reading guide off' : 'Reading guide', hint: 'Alt+Shift+L', icon: ICONS.guide, on: () => isRulerOn(),
       run: () => (rail ? openGuidePanel() : setRuler(!isRulerOn())) },
-    { key: 'panel', name: 'Outline & notes', hint: 'M', icon: ICONS.outline, on: () => (isOpen() && isSideOpen()) || isPagePanelOpen(),
+    { key: 'panel', name: 'Summary, outline & highlights', hint: 'M', icon: ICONS.outline, on: () => (isOpen() && isSideOpen()) || isPagePanelOpen(),
       // In reading view it's the docked side panel; on the page itself, a panel that moves the page over.
       run: async () => { if (isOpen()) toggleSide(); else await togglePagePanel(); } },
     { key: 'aa', name: 'Text settings & presets', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
@@ -725,10 +725,15 @@ function render(): void {
     more.addEventListener('mouseleave', () => hideTip());
     return h('div', { class: 'tool' }, b, more);
   });
-  const hideLabel = rail ? 'Close reading view' : 'Hide on this page';
+  const hideLabel = rail ? 'Close reading view' : 'Hide toolbar';
   const hide = h('button', { type: 'button', 'data-dock': 'hide', 'aria-label': hideLabel, class: 'close' });
   hide.innerHTML = ICONS.close;
-  hide.addEventListener('click', () => { if (rail) closeOverlay(); else hideDock(); });
+  hide.addEventListener('click', () => {
+    if (rail) { closeOverlay(); return; }
+    // Same as the popup's "Toolbar on page" switch: off on every page.
+    hideDock();
+    void updateSettings((s) => { s.pageToolbar = false; });
+  });
   hide.addEventListener('mouseenter', () => showTip(hide, hideLabel));
   hide.addEventListener('mouseleave', () => hideTip());
   if (folded.length) {

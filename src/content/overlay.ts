@@ -1,5 +1,5 @@
 import type { Article } from './extract';
-import { MOTION_CSS, watchMotion } from './motion';
+import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
 import { READER_CSS } from './styles';
 import { buildControls, typographyVars, type ControlsState } from './controls';
 import { buildReadingSettings } from './readsettings';
@@ -360,6 +360,21 @@ export function toggleHighlights(): void {
   if (!side) return;
   if (isHighlightsOpen()) side.toggle(false, false);
   else side.show('highlights', false);
+}
+
+// The popup's Summary / Outline / Highlights in reading view: Summary opens under
+// the headline (and scrolls to it); the other two open the side panel on that tab,
+// without changing the Show outline preference.
+export function openReaderPanel(tab: 'summary' | 'contents' | 'highlights'): void {
+  if (tab === 'summary') {
+    if (!keyPoints) return;
+    keyPoints.toggle(true);
+    uiChanged();
+    const sc = readerScroller();
+    if (sc) sc.scrollTo({ top: Math.max(0, keyPoints.el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 120), behavior: scrollBehavior() });
+    return;
+  }
+  side?.show(tab, false);
 }
 
 export function toggleSide(force?: boolean): void {

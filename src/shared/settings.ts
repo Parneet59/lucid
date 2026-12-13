@@ -108,6 +108,7 @@ export interface Settings {
   motion: MotionChoice;   // 'system' follows the system's reduce-motion setting; 'reduce' or 'full' is the reader's own choice
   underlineLinks: boolean; // links in reading view are underlined, not shown by colour alone
   rememberPlace: boolean; // remember the paragraph you were reading in each article (this device only)
+  pageToolbar: boolean;   // the popup's "Toolbar on page": Lucid's dock on pages where Lucid runs (off by default)
   defaultTypography?: Typography;            // "Save these preferences" → Everywhere
   pageTypography: Record<string, Typography>; // "Save these preferences" → This page (by article URL)
 }
@@ -209,6 +210,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motion: 'system',
   underlineLinks: true,
   rememberPlace: true,
+  pageToolbar: false,
   pageTypography: {},
 };
 
@@ -274,6 +276,7 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
     motion: (['system', 'reduce', 'full'] as const).find((m) => m === stored?.motion) ?? ((stored as { reduceMotion?: boolean } | undefined)?.reduceMotion ? 'reduce' : 'system'),
     underlineLinks: stored?.underlineLinks !== false,
     rememberPlace: stored?.rememberPlace !== false,
+    pageToolbar: stored?.pageToolbar === true,
     ...(keep(stored?.defaultTypography) ? { defaultTypography: cleanTypography(stored!.defaultTypography!) } : {}),
     pageTypography: Object.fromEntries(Object.entries(stored?.pageTypography ?? {}).filter(([, t]) => keep(t)).map(([k, t]) => [k, cleanTypography(t)])),
   };

@@ -29,6 +29,7 @@ const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(
   args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
 });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...(settings ?? {}), pageToolbar: true } }); }); // the toolbar is off by default
 const page = await ctx.newPage();
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

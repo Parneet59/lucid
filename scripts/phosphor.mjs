@@ -8,7 +8,7 @@ const NAMES = [
   'tree-view', 'image', 'video-camera', 'link', 'waveform', 'text-underline',
   'highlighter', 'person-arms-spread', 'wind', 'caret-right', 'caret-left', 'caret-down', 'copy', 'speaker-high', 'stop',
   'headphones', 'play', 'pause', 'sparkle', 'lightbulb', 'book-open-text', 'text-align-left', 'chat-circle-text',
-  'translate', 'note', 'arrow-up', 'dots-three', 'check-circle', 'info', 'warning-circle', 'x-circle', 'download-simple', 'arrow-right', 'notepad', 'arrow-counter-clockwise',
+  'translate', 'note', 'arrow-up', 'dots-three', 'check-circle', 'info', 'warning-circle', 'x-circle', 'download-simple', 'arrow-right', 'notepad', 'arrow-counter-clockwise', 'sidebar-simple',
 ];
 const out = {};
 for (const n of NAMES) {
