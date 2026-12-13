@@ -9,6 +9,8 @@ import { aiSetup, aiStatus, openSettings } from './aisetup';
 import { msg } from './msg';
 import { readingBlocks } from './aids';
 import { articleKey, flash } from './nav';
+import { copyText } from './aichat';
+import { createSpeaker, type Speaker } from './speaker';
 
 const KEY = 'keypoints';
 const MAX_SAVED = 100;
@@ -65,7 +67,7 @@ export class KeyPoints {
   toggle(force?: boolean): void {
     const open = force ?? this.el.hidden;
     this.el.hidden = !open;
-    if (!open) { this.port?.disconnect(); this.port = null; return; }
+    if (!open) { this.port?.disconnect(); this.port = null; this.stopListening(); return; }
     void this.show();
   }
 
@@ -137,10 +139,73 @@ export class KeyPoints {
     this.list.replaceChildren(
       ...(s.brief ? [h('p', { class: 'lucid-kp-brief' }, h('strong', {}, 'In brief: '), s.brief)] : []),
       h('ul', {}, ...items),
-      ...(done ? [h('p', { class: 'lucid-kp-foot' },
-        'Made by AI from this article; may miss nuance. ',
-        h('button', { type: 'button', class: 'lucid-kp-redo', onclick: () => this.generate() }, 'Redo'))] : []),
+      ...(done ? [this.tools(s), h('p', { class: 'lucid-kp-foot' }, 'Made by AI from this article; may miss nuance.')] : []),
     );
+  }
+
+  // Copy, Listen and Regenerate, the same three icons as under an AI answer.
+  private tools(s: Saved): HTMLElement {
+    const text = [s.brief, ...s.points.map((p) => `- ${p.text}`)].filter(Boolean).join('\n');
+    const btn = (icon: string, label: string, act: string, fn: (b: HTMLButtonElement) => void) => {
+      const b = h('button', { type: 'button', class: 'lucid-atool', 'data-act': act, 'aria-label': label, title: label }) as HTMLButtonElement;
+      b.innerHTML = icon;
+      b.addEventListener('click', () => fn(b));
+      return b;
+    };
+    const copy = btn(ICONS.copy, 'Copy', 'copy', (b) => {
+      void copyText(text).then((ok) => {
+        b.innerHTML = ok ? ICONS.check : ICONS.copy;
+        b.title = ok ? 'Copied' : "Couldn't copy";
+        b.setAttribute('aria-label', b.title);
+        b.classList.toggle('done', ok);
+        window.setTimeout(() => { b.innerHTML = ICONS.copy; b.title = 'Copy'; b.setAttribute('aria-label', 'Copy'); b.classList.remove('done'); }, 1500);
+      });
+    });
+    const listen = btn(ICONS.sound, 'Listen', 'listen', (b) => {
+      if (this.speaking) { this.stopListening(); return; }
+      void this.listen([s.brief, ...s.points.map((p) => p.text)].filter(Boolean).join('. '), b);
+    });
+    const regen = btn(ICONS.restart, 'Regenerate', 'regenerate', () => { this.stopListening(); this.generate(); });
+    return h('div', { class: 'lucid-answer-tools lucid-kp-tools' }, copy, listen, regen);
+  }
+
+  private speaking: { speaker: Speaker | null; button: HTMLButtonElement; token: number } | null = null;
+  private listenToken = 0;
+
+  private setListen(b: HTMLButtonElement, on: boolean): void {
+    b.innerHTML = on ? ICONS.stopSq : ICONS.sound;
+    b.title = on ? 'Stop' : 'Listen';
+    b.setAttribute('aria-label', b.title);
+    b.setAttribute('aria-pressed', String(on));
+    b.classList.toggle('on', on);
+  }
+
+  private async listen(text: string, b: HTMLButtonElement): Promise<void> {
+    const token = ++this.listenToken;
+    this.speaking = { speaker: null, button: b, token };
+    this.setListen(b, true);
+    try {
+      const speaker = await createSpeaker(document.documentElement.lang || navigator.language);
+      if (this.listenToken !== token) { speaker.stop(); return; }
+      this.speaking.speaker = speaker;
+      await speaker.speak(text);
+    } catch (err) {
+      if (this.listenToken !== token) return;
+      const note = msg('err', (err as Error).message || "Couldn't read aloud.");
+      note.classList.add('lucid-listen-err');
+      b.parentElement?.after(note);
+      window.setTimeout(() => note.remove(), 5000);
+    }
+    if (this.listenToken === token) { this.speaking = null; this.setListen(b, false); }
+  }
+
+  stopListening(): void {
+    const cur = this.speaking;
+    if (!cur) return;
+    this.listenToken++;
+    this.speaking = null;
+    cur.speaker?.stop();
+    this.setListen(cur.button, false);
   }
 
   private jump(el: HTMLElement): void {
@@ -151,6 +216,7 @@ export class KeyPoints {
   }
 
   destroy(): void {
+    this.stopListening();
     this.port?.disconnect();
     this.port = null;
   }

@@ -398,7 +398,7 @@ function plain(raw: string): string {
     .join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* page may block the clipboard API */ }
   const ta = h('textarea', { style: 'position:fixed;opacity:0;top:0;left:0' }) as HTMLTextAreaElement;
   ta.value = text;

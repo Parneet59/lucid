@@ -973,19 +973,19 @@ try {
   const tools = () => shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-explain-card .lucid-answer-tools')]
     .map((t) => [...t.querySelectorAll('button')].map((b) => `${b.dataset.act}:${b.getAttribute('aria-label')}:${b.getAttribute('aria-pressed') ?? ''}`).join(',')));
   const t0 = await tools();
-  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-answer-tools [data-act="copy"]').click());
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card .lucid-answer-tools [data-act="copy"]').click());
   await page.waitForTimeout(150);
   const t1 = await tools();
   // (Click, read the button, click again: headless voices finish at once.)
   const [t2, t3] = await shadow(() => {
-    const b = document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-answer-tools [data-act="listen"]')[1];
+    const b = document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-explain-card .lucid-answer-tools [data-act="listen"]')[1];
     const read = () => [`listen:${b.getAttribute('aria-label')}:${b.getAttribute('aria-pressed')}`];
     b.click(); const on = read();
     b.click(); return [['', on[0]], ['', read()[0]]];
   });
   // Regenerate (newest answer only): asks again with the same conversation and replaces that answer.
   const beforeRegen = apiRequest.body.messages.length;
-  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-answer-tools [data-act="regenerate"]').click());
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card .lucid-answer-tools [data-act="regenerate"]').click());
   await page.waitForTimeout(800);
   const rg = await shadow(() => { const c = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card');
     return { answers: c.querySelectorAll('.lucid-explain-text').length, tools: c.querySelectorAll('.lucid-answer-tools').length, regen: c.querySelectorAll('[data-act="regenerate"]').length, send: c.querySelector('.lucid-send').dataset.state }; });

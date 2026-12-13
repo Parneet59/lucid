@@ -88,7 +88,17 @@ const shotAll = async (prefix) => {
   }
 };
 await shotAll('1-docked');
+await send({ type: 'lucid:panel', tab: 'summary' }); await wait(pg, 600);
+const sumTools = await P((r) => [...r.querySelectorAll('.lucid-kp-tools button')].map((b) => b.title).join());
+check(sumTools === 'Copy,Listen,Regenerate', `Summary has Copy, Listen and Regenerate (${sumTools})`);
+await P((r) => r.querySelector('[data-tab="highlights"]').click());
+await wait(pg, 90);
+const mid = await P((r) => ({ t: getComputedStyle(r.querySelector('.content')).transform, ind: getComputedStyle(r.querySelector('.ind')).transform }));
+await wait(pg, 400);
+const end = await P((r) => { const b = r.querySelector('[data-tab="highlights"]'); const i = r.querySelector('.ind'); return { t: getComputedStyle(r.querySelector('.content')).transform, indX: new DOMMatrix(getComputedStyle(i).transform).m41, bx: b.offsetLeft, iw: i.offsetWidth, bw: b.offsetWidth }; });
+check(mid.t !== 'none' && end.t === 'none' && end.indX === end.bx && end.iw === end.bw, `switching tabs pushes the content in and slides the underline (${JSON.stringify({ mid, end })})`);
 // A note on the first highlight via its icon.
+await send({ type: 'lucid:panel', tab: 'highlights' }); await wait(pg, 400);
 await P((r) => r.querySelector('[data-act="note"]').click()); await wait(pg, 200);
 await pg.keyboard.type('Key claim for the essay');
 await P((r) => r.querySelector('[data-act="save-note"]').click()); await wait(pg, 400);

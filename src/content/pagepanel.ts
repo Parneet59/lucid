@@ -6,7 +6,7 @@
 // Highlights are painted with the CSS Custom Highlight API, so the page's
 // own HTML is never changed.
 import { h } from './dom';
-import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
+import { MOTION_CSS, reducedMotion, scrollBehavior, watchMotion } from './motion';
 import { highlightList, HL_LIST_CSS } from './hllist';
 import { articleRoot, pageHighlights, type PageHighlights } from './pagehl';
 import { ICONS } from './icons';
@@ -43,13 +43,14 @@ const CSS = `
 }
 /* Simple tabs: text, with a 2px underline on the open one. */
 .head { display: flex; align-items: stretch; gap: 4px; height: 48px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--ui-border); flex: none; }
-.tabs { display: flex; gap: 20px; flex: 1; padding: 0 8px; }
+.tabs { position: relative; display: flex; flex: 1; padding: 0 8px; }
+.tab-btns { display: flex; gap: 20px; }
+.tabs .ind { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; background: var(--accent); opacity: 0; pointer-events: none; }
+.tabs .ind.glide { transition: transform .26s cubic-bezier(.22,.61,.36,1), width .26s cubic-bezier(.22,.61,.36,1); }
 .tabs button { all: unset; position: relative; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap;
   color: var(--ui-muted); font-size: 13.5px; font-weight: 500; transition: color .18s cubic-bezier(.22,.61,.36,1); }
 .tabs button:hover { color: var(--ui-fg); }
-.tabs button::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); opacity: 0; transition: opacity .18s cubic-bezier(.22,.61,.36,1); }
 .tabs button.on { color: var(--ui-fg); font-weight: 600; }
-.tabs button.on::after { opacity: 1; }
 .tabs .n { font-size: 12px; font-weight: 500; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
 .icon { all: unset; align-self: center; width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
 .icon:hover { background: var(--ui-hover); color: var(--ui-fg); }
@@ -78,13 +79,17 @@ ${HL_LIST_CSS}
 .sum .lucid-keypoints ul { padding-left: 18px; }
 .sum .lucid-keypoints li { margin: 0 0 10px; padding-left: 2px; }
 .sum .lucid-keypoints li::marker { color: var(--ui-muted); }
-.sum .lucid-kp-foot { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--ui-border); font-size: 12.5px; }
+.sum .lucid-kp-tools { margin: 12px 0 0 -6px; }
+.sum .lucid-kp-foot { margin: 4px 0 0; font-size: 12.5px; }
 @media (prefers-color-scheme: dark) { .sum.lucid-scroller { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #334155; --accent: #818cf8; } }
 `;
 
 let host: HTMLElement | null = null;
 let content: HTMLElement;
 let tabsEl: HTMLElement;
+let tabBtns: HTMLElement;
+let tabInd: HTMLElement;
+let shownTab: Tab | null = null;
 let footEl: HTMLElement;
 let tab: Tab = 'contents';
 let mode: Mode = 'push';
@@ -129,7 +134,10 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
   const root = host.attachShadow({ mode: 'open' });
   watchMotion(host);
   root.append(Object.assign(document.createElement('style'), { textContent: READER_CSS + CSS + MOTION_CSS }));
-  tabsEl = h('div', { class: 'tabs', role: 'tablist' });
+  tabBtns = h('div', { class: 'tab-btns' });
+  tabInd = h('span', { class: 'ind', 'aria-hidden': 'true' });
+  tabsEl = h('div', { class: 'tabs', role: 'tablist' }, tabBtns, tabInd);
+  shownTab = null;
   content = h('div', { class: 'content' });
   footEl = h('div', { class: 'foot' });
   const close = h('button', { type: 'button', class: 'icon', 'aria-label': 'Close', title: 'Close' });
@@ -239,6 +247,15 @@ function jumpTo(id: string): void {
 
 // ---------- render ----------
 
+function placeInd(animate: boolean): void {
+  const b = tabBtns.querySelector<HTMLElement>('button.on');
+  if (!b) { tabInd.style.opacity = '0'; return; }
+  tabInd.classList.toggle('glide', animate && !reducedMotion());
+  tabInd.style.opacity = '1';
+  tabInd.style.transform = `translateX(${b.offsetLeft}px)`;
+  tabInd.style.width = `${b.offsetWidth}px`;
+}
+
 function render(): void {
   if (!host || !store) return;
   const n = store.count();
@@ -248,7 +265,22 @@ function render(): void {
   }, label, ...(count ? [h('span', { class: 'n' }, String(count))] : []));
   // AI tools off: no Summary tab (an open one falls back to Outline).
   if (!aiOn() && tab === 'summary') { tab = 'contents'; summary?.destroy(); summary = null; }
-  tabsEl.replaceChildren(...(aiOn() ? [tabBtn('summary', 'Summary')] : []), tabBtn('contents', 'Outline'), tabBtn('highlights', 'Highlights', n));
+  const order: Tab[] = aiOn() ? ['summary', 'contents', 'highlights'] : ['contents', 'highlights'];
+  tabBtns.replaceChildren(...(aiOn() ? [tabBtn('summary', 'Summary')] : []), tabBtn('contents', 'Outline'), tabBtn('highlights', 'Highlights', n));
+  if (tab !== 'summary') summary?.stopListening();
+  // Switching tabs: the underline slides to the new tab and the content pushes in
+  // from the side the tab is on (fade only with reduced motion).
+  const from = shownTab;
+  shownTab = tab;
+  requestAnimationFrame(() => placeInd(from !== null));
+  if (from !== null && from !== tab) {
+    const dir = order.indexOf(tab) > order.indexOf(from) ? 1 : -1;
+    const moves = !reducedMotion();
+    content.animate(moves
+      ? [{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: 'none' }]
+      : [{ opacity: 0 }, { opacity: 1 }], { duration: moves ? 260 : 150, easing: 'cubic-bezier(.22,.61,.36,1)' });
+    content.scrollTop = 0;
+  }
   content.replaceChildren(tab === 'summary' ? summaryEl() : tab === 'contents'
     ? outline()
     : highlightList(store, jumpTo, 'No highlights yet. Select text on the page (or in reading view) and press Highlight.'));
