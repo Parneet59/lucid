@@ -517,6 +517,15 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 @keyframes lucid-shimmer { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 @media (prefers-reduced-motion: reduce) { .lucid-shimmer { animation: none; color: var(--ui-muted); background: none; } }
 :host([data-reduce-motion]) .lucid-shimmer { color: var(--ui-muted); background: none; }
+/* Bouncing dots before "Thinking": loading.dev Bouncing dots (Jakub Krehel, MIT), as published:
+   500ms ease-in-out alternate, staggered by a third. User's pick (2026-12-13), an exception to the no-bounce rule. */
+.lucid-dots { display: inline-flex; align-items: center; gap: 3px; color: var(--ui-muted); }
+.lucid-dots i { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: lucid-bounce 500ms ease-in-out infinite alternate; }
+.lucid-dots i:nth-child(1) { animation-delay: -500ms; }
+.lucid-dots i:nth-child(2) { animation-delay: -333ms; }
+.lucid-dots i:nth-child(3) { animation-delay: -167ms; }
+@keyframes lucid-bounce { from { transform: translateY(28%); } to { transform: translateY(-72%); } }
+@media (prefers-reduced-motion: reduce) { .lucid-dots i { animation: none; } }
 .lucid-stopped { color: var(--ui-muted); font-size: 13px; }
 .lucid-explain-card .lucid-retry { margin-left: 4px; }
 .lucid-explain-card .lucid-ask-form { margin: 12px 0 0; position: sticky; bottom: -16px; padding-bottom: 2px; background: var(--ui-surface); }
