@@ -50,7 +50,7 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
 // Styles shared by the reading view and the page panel (both use these classes).
 export const HL_LIST_CSS = `
 .lucid-hl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.lucid-hl-list > li { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: start; column-gap: 4px;
+.lucid-hl-list > li { position: relative; display: block;
   padding: 0 0 0 12px; border-left: 3px solid rgb(var(--hl)); border-radius: 0; background: none; }
 .lucid-hl-list > li + li { margin-top: 12px; }
 .lucid-hl-jump { all: unset; box-sizing: border-box; display: block; min-width: 0; padding: 2px 0; cursor: pointer; line-height: 1.5; font-size: 13.5px; color: var(--ui-fg); }
@@ -58,7 +58,7 @@ export const HL_LIST_CSS = `
 .lucid-hl-jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lucid-hl-quote { display: block; }
 .lucid-hl-note-text { display: block; margin-top: 6px; color: var(--ui-muted); font-size: 12.5px; line-height: 1.45; }
-.lucid-hl-actions { display: flex; align-items: center; gap: 0; }
+.lucid-hl-actions { display: flex; align-items: center; gap: 2px; margin: 4px 0 0 -6px; }
 .lucid-hl-act { all: unset; cursor: pointer; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--ui-muted); }
 .lucid-hl-icon { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; }
 .lucid-hl-icon svg { width: 16px; height: 16px; }
@@ -66,8 +66,8 @@ export const HL_LIST_CSS = `
 .lucid-hl-act[data-act="remove"]:hover { color: #dc2626; }
 .lucid-hl-act.primary { background: var(--accent); color: var(--accent-fg, #fff); }
 .lucid-hl-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.lucid-hl-edit { grid-column: 1 / -1; padding: 8px 0 0; }
-.lucid-hl-edit .lucid-hl-actions { justify-content: flex-end; gap: 4px; margin-top: 6px; }
+.lucid-hl-edit { padding: 8px 0 0; }
+.lucid-hl-edit .lucid-hl-actions { justify-content: flex-end; gap: 4px; margin: 6px 0 0; }
 .lucid-hl-edit .lucid-note-input { width: 100%; box-sizing: border-box; font: 13px/1.45 var(--ui-font); padding: 8px; border-radius: 6px; border: 1px solid var(--ui-outline, var(--ui-border)); background: var(--ui-surface); color: var(--ui-fg); resize: vertical; }
 .lucid-hl-empty { padding: 8px 0; }
 `;
