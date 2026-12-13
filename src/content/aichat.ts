@@ -228,7 +228,7 @@ export class AiChat {
     this.regen?.remove(); // only the newest answer can be regenerated
     this.regen = null;
     // A quiet shimmer over the word while it works (beUI's Thinking Shimmer, in plain CSS).
-    answer.replaceChildren(h('span', { class: 'lucid-loading', role: 'status' }, h('span', { class: 'lucid-dots', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {})), h('span', { class: 'lucid-shimmer' }, 'Thinking…')));
+    answer.replaceChildren(h('span', { class: 'lucid-loading', role: 'status' }, h('span', { class: 'lucid-dots', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {})), h('span', { class: 'lucid-shimmer' }, 'Thinking')));
     const port = chrome.runtime.connect({ name: 'lucid-explain' });
     this.port = port;
     let raw = '';
