@@ -37,15 +37,18 @@ const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
 .dock {
-  --surface: #ffffff; --border: #d1d5db; --fg: #1e293b; --muted: #6b7280;
-  --hover: #eef2ff; --accent: #4f46e5; --accent-fg: #fff; --accent-soft: #e0e7ff;
-  --shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10);
+  /* Style A, "Clean white" (user's pick, 2026-12-13): white, hairline border, the faintest lift; one icon colour. */
+  --surface: #ffffff; --border: #d1d5db; --fg: #334155; --muted: #6b7280;
+  --hover: #f1f5f9; --accent: #4f46e5; --accent-fg: #fff; --accent-soft: #eef2ff;
+  --shadow: 0 1px 3px rgba(15,23,42,.08);
   position: fixed; left: 0; top: 0; pointer-events: auto; display: flex; gap: ${ITEM_GAP}px; padding: ${PAD}px;
   font: 500 13px/1.2 'Lucid Inter', Inter, 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; color: var(--fg);
   background: var(--surface); border: 1px solid var(--border); border-radius: 999px; box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
-  transition: opacity .2s cubic-bezier(.22,.61,.36,1); user-select: none; flex-direction: column;
+  transition: opacity .2s cubic-bezier(.22,.61,.36,1), gap .26s cubic-bezier(.22,.61,.36,1); user-select: none; flex-direction: column;
 }
+/* Collapsed: just the dot, so the dock is a true circle (no gap left over for the folded tools). */
+.dock:not(.expanded):not(.rail) { gap: 0; }
 .dock.up { flex-direction: column-reverse; }
 /* Near the top or bottom edge the dock lies flat and unfolds sideways. */
 .dock.h { flex-direction: row; }
@@ -99,8 +102,8 @@ const CSS = `
 .dot {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD + 0}px; height: ${SIZE - 2 * PAD + 0}px; flex: none; border-radius: 50%;
   display: grid; place-items: center; cursor: grab; touch-action: none; position: relative;
-  background: #fff; color: #4f46e5; font: 700 14px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
-  box-shadow: inset 0 0 0 1px #d1d5db; /* white disc carrying the two-tone mark */
+  background: transparent; color: #4f46e5; font: 700 14px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
+  /* the dock's own circle carries the two-tone mark; no second ring */
   transition: transform .15s ease;
 }
 .dot:hover { transform: none; }
@@ -133,14 +136,15 @@ const CSS = `
 .dock.expanded .items { opacity: 1; }
 .dock:not(.expanded) .items { opacity: 0; pointer-events: none; }
 .tool { position: relative; flex: none; width: ${SIZE - 2 * PAD}px; height: ${SIZE - 2 * PAD}px; }
+/* The arrow to a tool's settings sits inside the tool's square, so the dock's edge never cuts it. */
 .tool > button.more {
-  position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%;
-  background: var(--surface); color: var(--muted); box-shadow: 0 1px 4px rgba(15,23,42,.25); transition: background .15s ease, color .15s ease;
+  position: absolute; right: 0; bottom: 1px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--surface); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border); transition: background .15s ease, color .15s ease;
 }
-.tool > button.more svg { width: 10px; height: 10px; }
+.tool > button.more svg { width: 8px; height: 8px; }
 .tool > button.more.open { background: var(--accent); color: #fff; }
 .tool > button.more:hover { background: var(--accent); color: #fff; }
-.items button svg { width: 21px; height: 21px; }
+.items button svg { width: 20px; height: 20px; }
 .items button {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD}px; height: ${SIZE - 2 * PAD}px; flex: none; border-radius: 50%;
   display: grid; place-items: center; cursor: pointer; color: var(--fg); transition: background .15s ease, color .15s ease;
@@ -148,10 +152,7 @@ const CSS = `
 .items button:hover, .items button:focus-visible { background: var(--hover); }
 .items button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .items button.on { background: var(--accent-soft); color: var(--accent); }
-.items button.close { color: var(--muted); }
-/* Reading view is the way in: the one filled button on the dock. */
-.dock:not(.rail) .items button[data-dock="read"] { background: var(--accent); color: var(--accent-fg, #fff); }
-.dock:not(.rail) .items button[data-dock="read"]:hover { background: var(--accent); filter: brightness(1.08); }
+.items button.close { color: var(--fg); }
 .sep { flex: none; background: var(--border); }
 .sep { height: 1px; margin: 2px 6px; }
 
