@@ -468,7 +468,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-kp-brief { margin: 0 0 8px; }
 .lucid-keypoints ul { margin: 0; padding-left: 1.1em; }
 .lucid-keypoints li { margin: 4px 0; }
-.lucid-kp-point { all: unset; cursor: pointer; border-radius: 4px; }
+.lucid-kp-point { all: unset; display: block; text-align: left; cursor: pointer; border-radius: 4px; }
 .lucid-kp-point:hover, .lucid-kp-point:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .lucid-kp-foot { margin: 10px 0 0; font-size: 12px; color: var(--ui-muted); }
 .lucid-kp-redo { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; }

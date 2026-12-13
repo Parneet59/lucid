@@ -1125,9 +1125,9 @@ try {
   const sideEdit = await sw.evaluate(async () => { const h = Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat()[0]; return { note: h?.note }; });
   const sideButtons = await shadow(() => ({
     swatches: document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-hl-list [data-color]').length,
-    acts: [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-hl-list .lucid-hl-act')].map((b) => b.textContent),
+    acts: [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-hl-list .lucid-hl-act')].map((b) => b.title),
   }));
-  check(sideEdit.note === 'Key claim, edited' && sideButtons.swatches === 0 && sideButtons.acts.join() === 'Edit note,Remove', `side panel edits a highlight's note; just Edit note and Remove, no color dots (${JSON.stringify({ ...sideEdit, ...sideButtons })})`);
+  check(sideEdit.note === 'Key claim, edited' && sideButtons.swatches === 0 && sideButtons.acts.join() === 'Edit note,Delete highlight', `side panel edits a highlight's note; just Edit note and Delete icons, no color dots (${JSON.stringify({ ...sideEdit, ...sideButtons })})`);
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [data-tab="outline"], .lucid-side [data-tab="map"]')?.click());
   // Selecting already-highlighted text offers Remove/note/color, not a second highlight.
   await shadow(() => {
@@ -1899,7 +1899,7 @@ try {
       painted: typeof CSS !== 'undefined' && CSS.highlights ? [...CSS.highlights.keys()] : 'n/a',
     };
   });
-  check(pp && pp.margin === '312px' && pp.left < 20 && pp.outline.includes('The problem') && pp.tabs.includes('Highlights (1)'),
+  check(pp && pp.margin === '300px' && pp.left < 20 && pp.outline.includes('The problem') && pp.tabs.includes('Highlights1'),
     `dock opens outline and highlights on the page itself, pushing it over (${JSON.stringify(pp)})`);
   await page.evaluate(() => document.getElementById('lucid-page-panel-host').shadowRoot.querySelector('[data-tab="highlights"]').click());
   await page.waitForTimeout(150);
@@ -2130,7 +2130,7 @@ try {
   const inReader = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('mark.lucid-hl')].map((m) => m.textContent).join(''));
   await send({ type: 'lucid:close' });
   await page.waitForTimeout(200);
-  check(ppTabs.includes('Highlights (1)') && inReader.trim() === 'Reading on the web is full', `page highlights show in the side panel and in reading view (${ppTabs}, "${inReader}")`);
+  check(ppTabs.includes('Highlights1') && inReader.trim() === 'Reading on the web is full', `page highlights show in the side panel and in reading view (${ppTabs}, "${inReader}")`);
   await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: x, clientY: y })), spot);
   await page.waitForTimeout(150);
   await page.evaluate(() => document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-selbar [data-action="remove-highlight"]').click());

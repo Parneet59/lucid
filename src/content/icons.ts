@@ -57,4 +57,6 @@ export const ICONS = {
   next: ph('skip-forward'),
   restart: ph('arrow-counter-clockwise'),
   spark: ph('sparkle'),
+  trash: ph('trash'),
+  notePencil: ph('note-pencil'),
 };

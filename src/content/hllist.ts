@@ -1,6 +1,7 @@
 import { h } from './dom';
 import type { HighlightStore } from './highlights';
 import { tintRgb } from '../shared/settings';
+import { ICONS } from './icons';
 
 // The highlights list in "Outline & notes": each quote jumps to its place,
 // with its note, and buttons to add or edit the note, or remove it.
@@ -17,9 +18,14 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
       h('span', { class: 'lucid-hl-quote' }, quote.length > 160 ? quote.slice(0, 160) + '…' : quote),
       item.note ? h('span', { class: 'lucid-hl-note-text' }, item.note) : null,
     );
+    const iconBtn = (act: string, label: string, svg: string, fn: () => void) => {
+      const b = h('button', { type: 'button', class: 'lucid-hl-act lucid-hl-icon', 'data-act': act, 'aria-label': label, title: label, onclick: fn });
+      b.innerHTML = svg;
+      return b;
+    };
     const actions = h('div', { class: 'lucid-hl-actions' },
-      h('button', { type: 'button', class: 'lucid-hl-act', 'data-act': 'note', onclick: () => editNote() }, item.note ? 'Edit note' : 'Add note'),
-      h('button', { type: 'button', class: 'lucid-hl-act', 'data-act': 'remove', onclick: () => void store.remove(item.id) }, 'Remove'),
+      iconBtn('note', item.note ? 'Edit note' : 'Add note', ICONS.notePencil, () => editNote()),
+      iconBtn('remove', 'Delete highlight', ICONS.trash, () => void store.remove(item.id)),
     );
     const editNote = () => {
       const area = h('textarea', { class: 'lucid-note-input', rows: 3, placeholder: 'Add a note…', 'aria-label': 'Note' }) as HTMLTextAreaElement;
@@ -43,20 +49,25 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
 
 // Styles shared by the reading view and the page panel (both use these classes).
 export const HL_LIST_CSS = `
-.lucid-hl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.lucid-hl-list > li { border-radius: 6px; background: var(--ui-soft); border-left: 4px solid rgba(var(--hl), .9); overflow: hidden; }
-.lucid-hl-jump { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 9px 10px 6px; cursor: pointer; line-height: 1.45; }
-.lucid-hl-jump:hover, .lucid-hl-jump:focus-visible { background: var(--ui-hover); }
+.lucid-hl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lucid-hl-list > li { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: start; column-gap: 4px;
+  padding: 0 0 0 12px; border-left: 3px solid rgb(var(--hl)); border-radius: 0; background: none; }
+.lucid-hl-list > li + li { margin-top: 12px; }
+.lucid-hl-jump { all: unset; box-sizing: border-box; display: block; min-width: 0; padding: 2px 0; cursor: pointer; line-height: 1.5; font-size: 13.5px; color: var(--ui-fg); }
+.lucid-hl-jump:hover .lucid-hl-quote { text-decoration: underline; text-decoration-color: var(--ui-outline, var(--ui-border)); text-underline-offset: 3px; }
+.lucid-hl-jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lucid-hl-quote { display: block; }
-.lucid-hl-note-text { display: block; margin-top: 6px; color: var(--ui-muted); font-size: 12px; }
-.lucid-hl-note-text::before { content: "✎ "; }
-.lucid-hl-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 4px 8px 8px; flex-wrap: wrap; }
-.lucid-hl-act { all: unset; cursor: pointer; padding: 3px 7px; border-radius: 6px; font-size: 12px; color: var(--ui-muted); }
+.lucid-hl-note-text { display: block; margin-top: 6px; color: var(--ui-muted); font-size: 12.5px; line-height: 1.45; }
+.lucid-hl-actions { display: flex; align-items: center; gap: 0; }
+.lucid-hl-act { all: unset; cursor: pointer; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--ui-muted); }
+.lucid-hl-icon { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; }
+.lucid-hl-icon svg { width: 16px; height: 16px; }
 .lucid-hl-act:hover { background: var(--ui-hover); color: var(--ui-fg); }
 .lucid-hl-act[data-act="remove"]:hover { color: #dc2626; }
 .lucid-hl-act.primary { background: var(--accent); color: var(--accent-fg, #fff); }
 .lucid-hl-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.lucid-hl-edit { padding: 0 8px; }
-.lucid-hl-edit .lucid-note-input { width: 100%; box-sizing: border-box; font: 13px/1.4 var(--ui-font); padding: 8px; border-radius: 6px; border: 1px solid var(--ui-outline, var(--ui-border)); background: var(--ui-surface); color: var(--ui-fg); resize: vertical; }
-.lucid-hl-empty { padding: 8px 4px; }
+.lucid-hl-edit { grid-column: 1 / -1; padding: 8px 0 0; }
+.lucid-hl-edit .lucid-hl-actions { justify-content: flex-end; gap: 4px; margin-top: 6px; }
+.lucid-hl-edit .lucid-note-input { width: 100%; box-sizing: border-box; font: 13px/1.45 var(--ui-font); padding: 8px; border-radius: 6px; border: 1px solid var(--ui-outline, var(--ui-border)); background: var(--ui-surface); color: var(--ui-fg); resize: vertical; }
+.lucid-hl-empty { padding: 8px 0; }
 `;

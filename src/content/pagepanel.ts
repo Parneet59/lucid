@@ -17,7 +17,7 @@ import { READER_CSS } from './styles';
 
 const HOST_ID = 'lucid-page-panel-host';
 const WIDTH = 300;
-const PUSH = WIDTH + 12;
+const PUSH = WIDTH;
 const MODE_KEY = 'pagePanelMode'; // { [hostname]: 'push' | 'overlay' }
 type Mode = 'push' | 'overlay';
 type Tab = 'summary' | 'contents' | 'highlights';
@@ -25,45 +25,61 @@ type Tab = 'summary' | 'contents' | 'highlights';
 const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
+/* Full height, flush with the window's top, bottom and left edge; a hairline on the page side, no shadow. */
 .panel {
   --ui-font: 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
-  --ui-surface: #ffffff; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
-  --ui-hover: #eef2ff; --ui-soft: #f3f4f6; --accent: #4f46e5; --accent-soft: #e0e7ff;
-  position: fixed; top: 12px; left: 12px; bottom: 12px; width: ${WIDTH}px; max-width: calc(100vw - 24px); pointer-events: auto;
-  display: flex; flex-direction: column; overflow: hidden; border-radius: 8px;
-  background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border);
-  box-shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10); font: 13px/1.4 var(--ui-font);
+  --ui-surface: #ffffff; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #e5e7eb; --ui-outline: #7f8793;
+  --ui-hover: #f3f4f6; --ui-soft: #f3f4f6; --accent: #4f46e5; --accent-soft: #e0e7ff;
+  position: fixed; top: 0; left: 0; bottom: 0; width: ${WIDTH}px; max-width: 100vw; pointer-events: auto;
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 0;
+  background: var(--ui-surface); color: var(--ui-fg); border: 0; border-right: 1px solid var(--ui-border);
+  box-shadow: none; font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased;
   animation: in .22s cubic-bezier(.22,.61,.36,1);
 }
 @keyframes in { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
 @media (prefers-color-scheme: dark) {
-  .panel { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #4b5563; --ui-outline: #77818f;
-    --ui-hover: #334155; --ui-soft: #0f172a; --accent: #818cf8; --accent-soft: #334155; --accent-strong: #e2e8f0; --accent-fg: #0f172a; }
+  .panel { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #334155; --ui-outline: #77818f;
+    --ui-hover: #273449; --ui-soft: #0f172a; --accent: #818cf8; --accent-soft: #334155; --accent-strong: #e2e8f0; --accent-fg: #0f172a; }
 }
-.head { display: flex; align-items: center; gap: 4px; padding: 12px 8px 10px 12px; }
-.tabs { display: flex; gap: 2px; flex: 1; padding: 3px; border-radius: 8px; background: var(--ui-soft); }
-.tabs button { all: unset; flex: 1; text-align: center; cursor: pointer; padding: 6px 8px; border-radius: 6px; color: var(--ui-muted); font-weight: 500; }
-.tabs button.on { background: var(--ui-surface); color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--ui-outline); }
-.icon { all: unset; width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
+/* Simple tabs: text, with a 2px underline on the open one. */
+.head { display: flex; align-items: stretch; gap: 4px; height: 48px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--ui-border); flex: none; }
+.tabs { display: flex; gap: 20px; flex: 1; padding: 0 8px; }
+.tabs button { all: unset; position: relative; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap;
+  color: var(--ui-muted); font-size: 13.5px; font-weight: 500; transition: color .18s cubic-bezier(.22,.61,.36,1); }
+.tabs button:hover { color: var(--ui-fg); }
+.tabs button::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); opacity: 0; transition: opacity .18s cubic-bezier(.22,.61,.36,1); }
+.tabs button.on { color: var(--ui-fg); font-weight: 600; }
+.tabs button.on::after { opacity: 1; }
+.tabs .n { font-size: 12px; font-weight: 500; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.icon { all: unset; align-self: center; width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
 .icon:hover { background: var(--ui-hover); color: var(--ui-fg); }
-.icon svg { width: 16px; height: 16px; }
-.content { flex: 1; overflow-y: auto; padding: 4px 0 14px; scrollbar-gutter: stable both-edges; scrollbar-width: thin; scrollbar-color: #c4c9d2 transparent; }
-.outline { list-style: none; margin: 0; padding: 0; }
-.outline button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.icon svg { width: 18px; height: 18px; }
+.content { flex: 1; overflow-y: auto; padding: 16px 20px 24px; scrollbar-width: thin; scrollbar-color: #c4c9d2 transparent; }
+/* Outline: plain rows; the section you're in gets the accent and a square bar. */
+.outline { list-style: none; margin: 0 -20px; padding: 0; }
+.outline button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 7px 20px; cursor: pointer; font-size: 13.5px; line-height: 1.45; color: var(--ui-fg);
+  box-shadow: inset 2px 0 0 transparent; transition: background-color .18s cubic-bezier(.22,.61,.36,1), color .18s cubic-bezier(.22,.61,.36,1); }
 .outline button:hover { background: var(--ui-hover); }
-.outline li.on > button { background: var(--accent-soft); color: var(--accent-strong, var(--accent)); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
-.tabs button:focus-visible, .icon:focus-visible, .outline button:focus-visible, .foot button:focus-visible, .panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.outline .l3 button { padding-left: 22px; }
-.outline .l4 button { padding-left: 34px; font-size: 12px; }
-.lucid-note, .empty { color: var(--ui-muted); padding: 8px 4px; margin: 0; }
-.foot { padding: 8px 14px 12px; color: var(--ui-muted); font-size: 12px; border-top: 1px solid var(--ui-border); }
+.outline li.on > button { color: var(--accent-strong, var(--accent)); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+.outline .l3 button { padding-left: 32px; color: var(--ui-muted); }
+.outline .l4 button { padding-left: 44px; font-size: 12.5px; color: var(--ui-muted); }
+.outline li.on.l3 > button, .outline li.on.l4 > button { color: var(--accent-strong, var(--accent)); }
+.tabs button:focus-visible, .icon:focus-visible, .outline button:focus-visible, .foot button:focus-visible, .panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lucid-note, .empty { color: var(--ui-muted); padding: 0; margin: 0; font-size: 13.5px; }
+.foot { flex: none; padding: 12px 20px 14px; color: var(--ui-muted); font-size: 12.5px; line-height: 1.5; border-top: 1px solid var(--ui-border); }
 .foot button { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; }
+.foot button:hover { text-decoration: underline; text-underline-offset: 3px; }
 ${HL_LIST_CSS}
 /* Summary: the reader's Summary block, inside the panel (no card of its own). */
-.sum.lucid-scroller { position: static; inset: auto; overflow: visible; background: none; color: var(--ui-fg); padding: 0 6px; }
-.sum .lucid-keypoints { margin: 0; padding: 4px 8px 0; border: 0; box-shadow: none; background: none; font: 14px/1.5 var(--ui-font); }
+.sum.lucid-scroller { position: static; inset: auto; overflow: visible; background: none; color: var(--ui-fg); padding: 0; }
+.sum .lucid-keypoints { margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; font: 14px/1.55 var(--ui-font); }
 .sum .lucid-kp-head { display: none; }
-@media (prefers-color-scheme: dark) { .sum.lucid-scroller { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #4b5563; --accent: #818cf8; } }
+.sum .lucid-kp-brief { margin: 0 0 14px; }
+.sum .lucid-keypoints ul { padding-left: 18px; }
+.sum .lucid-keypoints li { margin: 0 0 10px; padding-left: 2px; }
+.sum .lucid-keypoints li::marker { color: var(--ui-muted); }
+.sum .lucid-kp-foot { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--ui-border); font-size: 12.5px; }
+@media (prefers-color-scheme: dark) { .sum.lucid-scroller { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #334155; --accent: #818cf8; } }
 `;
 
 let host: HTMLElement | null = null;
@@ -226,13 +242,13 @@ function jumpTo(id: string): void {
 function render(): void {
   if (!host || !store) return;
   const n = store.count();
-  const tabBtn = (id: Tab, label: string) => h('button', {
+  const tabBtn = (id: Tab, label: string, count = 0) => h('button', {
     type: 'button', role: 'tab', 'data-tab': id, class: tab === id ? 'on' : '', 'aria-selected': String(tab === id),
     onclick: () => { tab = id; render(); },
-  }, label);
+  }, label, ...(count ? [h('span', { class: 'n' }, String(count))] : []));
   // AI tools off: no Summary tab (an open one falls back to Outline).
   if (!aiOn() && tab === 'summary') { tab = 'contents'; summary?.destroy(); summary = null; }
-  tabsEl.replaceChildren(...(aiOn() ? [tabBtn('summary', 'Summary')] : []), tabBtn('contents', 'Outline'), tabBtn('highlights', n ? `Highlights (${n})` : 'Highlights'));
+  tabsEl.replaceChildren(...(aiOn() ? [tabBtn('summary', 'Summary')] : []), tabBtn('contents', 'Outline'), tabBtn('highlights', 'Highlights', n));
   content.replaceChildren(tab === 'summary' ? summaryEl() : tab === 'contents'
     ? outline()
     : highlightList(store, jumpTo, 'No highlights yet. Select text on the page (or in reading view) and press Highlight.'));
