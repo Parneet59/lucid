@@ -369,7 +369,7 @@ export const READER_CSS = `
   --ui-hover: #e7e9ee; --ui-soft: #e7e9ee; --accent: #4f46e5; --accent-soft: #e0e7ff;
   position: fixed; top: 0; left: 0; bottom: 0; z-index: 4; width: min(300px, 100vw); box-sizing: border-box;
   display: flex; flex-direction: column; overflow: hidden;
-  background: var(--ui-surface); color: var(--ui-fg); border: 0; border-right: 1px solid var(--ui-border); box-shadow: none; border-radius: 0;
+  background: var(--ui-surface); color: var(--ui-fg); border: 0; border-right: 1px solid var(--ui-border); box-shadow: 4px 0 12px -4px rgba(15,23,42,.12), 1px 0 3px rgba(15,23,42,.05); /* soft, low shadow on the article side (user) */ border-radius: 0;
   font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased; animation: lucid-slide .22s cubic-bezier(.22,.61,.36,1);
 }
 .lucid-side.lucid-side-quiet { animation: none; }

@@ -25,7 +25,7 @@ type Tab = 'summary' | 'contents' | 'highlights';
 const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
-/* Full height, flush with the window's top, bottom and left edge. A tinted surface and a clear line on the page side set it apart from the page; no shadow. */
+/* Full height, flush with the window's top, bottom and left edge. A tinted surface, a clear line and a soft, low shadow on the page side set it apart from the page. */
 .panel {
   --ui-font: 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
   --ui-surface: #f4f5f7; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
@@ -33,7 +33,7 @@ const CSS = `
   position: fixed; top: 0; left: 0; bottom: 0; width: ${WIDTH}px; max-width: 100vw; pointer-events: auto;
   display: flex; flex-direction: column; overflow: hidden; border-radius: 0;
   background: var(--ui-surface); color: var(--ui-fg); border: 0; border-right: 1px solid var(--ui-border);
-  box-shadow: none; font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased;
+  box-shadow: 4px 0 12px -4px rgba(15,23,42,.12), 1px 0 3px rgba(15,23,42,.05); font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased;
   animation: in .22s cubic-bezier(.22,.61,.36,1);
 }
 @keyframes in { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
