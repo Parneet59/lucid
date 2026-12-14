@@ -173,7 +173,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   const offActs = onUiChange(syncActs);
   offUi = () => { offActs(); offHint(); offAi(); };
   body.before(acts, hint, kp.el);
-  side = new SidePanel(scroller, map, tools.highlights, () => { readingRefresh?.(); uiChanged(); });
+  side = new SidePanel(scroller, map, tools.highlights, () => { readingRefresh?.(); uiChanged(); railFollow(); });
   scroller.append(side.el, side.handle);
   void side.restore();
 

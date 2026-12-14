@@ -414,7 +414,7 @@ function setRail(on: boolean): void {
   if (on) hello?.classList.remove('show'); // the dock's hello doesn't belong to the header
   setHeaderSpace(on);
   if (!on) dock.classList.remove('scrolled');
-  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--fg', '--border', '--ring', '--accent', '--accent-soft']) dock.style.removeProperty(v);
+  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--fg', '--border', '--ring', '--accent', '--accent-soft', 'left']) dock.style.removeProperty(v);
   closeMenu();
   closeSettings();
   hideTip();
@@ -1301,6 +1301,7 @@ function place(): void {
 }
 
 // The header spans the window; its contents line up with the text column.
+const SIDE_W = 300; // reading view's side panel (styles.ts .lucid-side)
 function placeRail(W: number, _H: number): void {
   dock.classList.remove('left', 'up');
   dock.classList.add('h');
@@ -1308,6 +1309,8 @@ function placeRail(W: number, _H: number): void {
   watchReaderScroll();
   const c = readerPalette();
   if (c) dock.style.setProperty('--bar-bg', c.bg); // the bar matches the page; the tools keep their own look
+  // The Outline & highlights panel runs from the very top (user): the bar starts beside it.
+  dock.style.setProperty('left', isSideOpen() ? `${SIDE_W}px` : '0px', 'important');
   // When the page is close to the tools' own colours (Blue vs the lavender pill, white pages vs the
   // white buttons), they take a border and a soft shadow so they stay distinct (user, 2026-12-12).
   const bg = c ? rgbOf(c.bg) : null;

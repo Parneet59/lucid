@@ -137,9 +137,11 @@ const box = await R((r) => { const s = r.querySelector('.lucid-side'), b = s.get
   return { open: !s.hidden, left: b.left, top: b.top, bottom: innerHeight - b.bottom, w: b.width, radius: cs.borderTopRightRadius, shadow: cs.boxShadow, bg: cs.backgroundColor,
     tab: s.querySelector('[role=tab].on')?.dataset.tab, ind: s.querySelector('.lucid-side-ind').style.width }; });
 check(box.open && box.tab === 'contents', 'popup Outline opens the reader panel on Outline');
-check(box.left === 0 && box.top === 52 && box.bottom === 0 && box.w === 300, `flush under the header, full height, 300 wide (${JSON.stringify(box)})`);
+check(box.left === 0 && box.top === 0 && box.bottom === 0 && box.w === 300, `flush from the top, full height, 300 wide (${JSON.stringify(box)})`);
 check(box.radius === '0px' && box.shadow === 'none' && box.bg === 'rgb(244, 245, 247)', 'no radius, no shadow, tinted surface like the page panel');
 check(box.ind && box.ind !== '0px', 'underline sits under the open tab');
+const bar = await pg.evaluate(() => { const d = document.getElementById('lucid-dock-host')?.shadowRoot?.querySelector('.dock.rail'); return d ? Math.round(d.getBoundingClientRect().left) : -1; });
+check(bar === 300, `the header bar starts beside the panel (${bar})`);
 check((await colLeft()) === before, `floats: the article doesn't move (${before})`);
 await pg.mouse.move(900, 400); await wait(pg, 200);
 await pg.screenshot({ path: path.join(out, '3-reader-side-outline.png') });
@@ -156,6 +158,8 @@ await pg.keyboard.press('m'); await wait(pg, 400);
 check(!(await R((r) => r.querySelector('.lucid-side').hidden)), 'M opens it again');
 await R((r) => r.querySelector('.lucid-side-close').click()); await wait(pg, 300);
 check(await R((r) => r.querySelector('.lucid-side').hidden), '× closes it');
+const bar2 = await pg.evaluate(() => Math.round(document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock.rail').getBoundingClientRect().left));
+check(bar2 === 0, `closed: the header bar spans the window again (${bar2})`);
 await send({ type: 'lucid:close' }); await wait(pg, 500);
 check(errors.length === 0, `no errors (${errors.join(' | ')})`);
 await ctx.close(); server.close();

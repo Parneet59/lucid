@@ -384,7 +384,7 @@ export const READER_CSS = `
 .lucid-has-header { scroll-padding-top: 64px; }
 .lucid-has-header .lucid-article { padding-top: 76px; }
 .lucid-has-header .lucid-progress { top: 52px; }
-.lucid-has-header .lucid-side { top: 52px; }
+.lucid-has-header .lucid-side { top: 0; } /* from the very top, beside the header (user) */
 .lucid-has-header .lucid-panel:not(.lucid-panel-docked) { top: 64px; left: auto; right: 8px; max-height: calc(100vh - 72px); max-width: calc(100vw - 16px); }
 .lucid-panel.lucid-appearance { z-index: 5; }
 /* In reading view the header's pill is the player; the bar only shows to say what went wrong. */
