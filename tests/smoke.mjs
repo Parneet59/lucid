@@ -1403,6 +1403,7 @@ try {
   await opts.goto(`chrome-extension://${new URL(sw.url()).host}/options.html`);
   await opts.waitForTimeout(300);
   const optKey = await opts.inputValue('#key');
+  const optKeyHint = await opts.getAttribute('#key', 'placeholder');
   // In a full tab the side nav jumps to a section and marks it.
   await opts.setViewportSize({ width: 1180, height: 800 });
   await opts.click('nav.side [data-pane="lang"]');
@@ -1410,7 +1411,26 @@ try {
   const tabNav = await opts.evaluate(() => ({ top: Math.round(document.getElementById('pane-lang').getBoundingClientRect().top), on: document.querySelector('nav.side button.on')?.dataset.pane }));
   check(tabNav.top >= 0 && tabNav.top <= 40 && tabNav.on === 'lang', `in a full tab, the side nav jumps to a section and marks it (${JSON.stringify(tabNav)})`);
   await opts.evaluate(() => window.scrollTo(0, 0));
-  check(optErrors.length === 0 && optKey === 'sk-ant-test', `options page shows the saved key (${optErrors.join('; ')})`);
+  check(optErrors.length === 0 && optKey === '' && optKeyHint === 'Saved key ••••test', `options page shows a saved key only as its last four characters (${optKeyHint}; ${optErrors.join('; ')})`);
+  // Keys are out of storage.local (which content scripts can read); old ones were moved.
+  const stored = await sw.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)));
+  check(!/sk-ant-test|apiKey|ttsKeys/.test(stored), `no API key is left in storage.local (${stored.length} chars checked)`);
+  // Saving with the field left empty keeps the saved key.
+  await opts.click('#save');
+  await opts.waitForTimeout(300);
+  const keptKey = await sw.evaluate(() => new Promise((res) => { const r = indexedDB.open('lucid-secrets'); r.onsuccess = () => { const g = r.result.transaction('keys').objectStore('keys').get('ai'); g.onsuccess = () => res(g.result); }; }));
+  check(keptKey === 'sk-ant-test', `Save with an empty key field keeps the saved key (${keptKey ? 'kept' : 'lost'})`);
+  // Other OpenAI-compatible: http:// only for this computer.
+  await opts.evaluate(() => { const s = document.getElementById('provider'); s.value = 'custom'; s.dispatchEvent(new Event('change')); });
+  await opts.fill('#base-url', 'http://llm.example.test/v1');
+  await opts.fill('#model-name', 'm');
+  await opts.click('#save');
+  await opts.waitForTimeout(200);
+  const httpMsg = await opts.textContent('#status');
+  const httpSaved = await sw.evaluate(async () => (await chrome.storage.local.get('explain')).explain?.provider);
+  check(/https:\/\//.test(httpMsg) && httpSaved === 'anthropic', `a plain http:// address that isn't localhost is refused (${httpMsg})`);
+  await opts.reload();
+  await opts.waitForTimeout(300);
   const provs = await opts.$$eval('#provider option', (o) => o.map((x) => x.value));
   const fields = async (v) => { await opts.selectOption('#provider', v); return opts.evaluate(() => ({ base: !document.getElementById('base-row').hidden, key: !document.getElementById('key-row').hidden, name: !document.getElementById('model-name').hidden, model: !document.getElementById('model').hidden })); };
   const fCustom = await fields('custom'), fOpenai = await fields('openai');
@@ -2278,6 +2298,8 @@ try {
     `Site access lists saved text settings and removes them one by one (${txt0} -> ${txt1}, ${JSON.stringify(txtAfter)})`);
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.siteRules = {}; settings.pageTypography = {}; await chrome.storage.local.set({ settings }); });
   await page.screenshot({ path: 'test-results/dock-settings.png' });
+  // What a website could read from the open dock: the settings frame's address with its token.
+  const leakedSrc = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.settings iframe')?.src);
   await page.mouse.click(300, 400);
   await page.waitForTimeout(200);
   const settingsClosed = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.settings').hidden);
@@ -2285,10 +2307,21 @@ try {
   // A website framing the settings page itself gets nothing.
   await page.evaluate((src) => { const f = document.createElement('iframe'); f.id = 'evil'; f.src = src; document.body.append(f); }, `chrome-extension://${new URL(sw.url()).host}/options.html?embed=1#forged`);
   await page.waitForTimeout(800);
-  const evil = page.frames().find((f) => f.url().includes('#forged'));
-  const evilBody = evil && await evil.evaluate(() => ({ text: document.body.textContent.trim(), key: !!document.getElementById('key') }));
+  const evilFrame = async () => { const f = await (await page.$('#evil')).contentFrame(); const b = await f.evaluate(() => ({ text: document.body.textContent.trim(), key: !!document.getElementById('key') })); await page.evaluate(() => document.getElementById('evil').remove()); return b; };
+  const evilBody = await evilFrame();
   check(evilBody && !evilBody.key && /Open Lucid settings from Lucid's floating toolbar/.test(evilBody.text), `settings framed by a site without a token shows nothing (${evilBody?.text})`);
-  await page.evaluate(() => document.getElementById('evil').remove());
+  // Nor without ?embed, nor with a token that was already used.
+  await page.evaluate((src) => { const f = document.createElement('iframe'); f.id = 'evil'; f.src = src; document.body.append(f); }, `chrome-extension://${new URL(sw.url()).host}/options.html`);
+  await page.waitForTimeout(800);
+  const plain = await evilFrame();
+  let reused = null;
+  if (leakedSrc) {
+    await page.evaluate((src) => { const f = document.createElement('iframe'); f.id = 'evil'; f.src = src; document.body.append(f); }, leakedSrc);
+    await page.waitForTimeout(800);
+    reused = (await evilFrame()).key;
+  }
+  check(!plain.key && reused === false, `settings framed without ?embed, or with the dock's token reused, shows nothing (plain key=${plain.key}, reused=${reused})`);
+  await page.evaluate(() => document.getElementById('evil')?.remove());
 
   // The dock stays fully visible: not when idle, not while scrolling.
   await page.waitForTimeout(3300);

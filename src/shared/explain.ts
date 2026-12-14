@@ -1,4 +1,7 @@
 // Explain-selection config: bring your own API key, stored only in this browser.
+// The key itself lives in shared/secrets.ts (extension-only); storage.local holds
+// only the provider, model and address.
+import { getSecret, setSecret } from './secrets';
 
 // Which browser this is, for naming its built-in AI. (Whether it has one is
 // checked separately, by looking for the API itself, never by the name.)
@@ -124,20 +127,43 @@ export function originPattern(url: string): string | null {
   try {
     const u = new URL(url);
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    if (u.protocol === 'http:' && !isLocalHost(u.hostname)) return null;
     return `${u.protocol}//${u.hostname}/*`;
   } catch { return null; }
 }
 
 const KEY = 'explain';
 
+// The saved choice with its key filled in. Lucid's background and Settings only.
 export async function loadExplainConfig(): Promise<ExplainConfig | null> {
-  const c = (await chrome.storage.local.get(KEY))[KEY] as ExplainConfig | undefined;
+  const stored = (await chrome.storage.local.get(KEY))[KEY] as Omit<ExplainConfig, 'apiKey'> | undefined;
+  if (!stored) return null;
+  const c: ExplainConfig = { ...stored, apiKey: providerInfo(stored.provider).key === 'none' ? '' : await getSecret('ai') };
   return configReady(c) ? c : null;
 }
 
+// The saved choice without its key (what storage.local holds), for showing what's set.
+export async function loadExplainChoice(): Promise<Omit<ExplainConfig, 'apiKey'> | null> {
+  return ((await chrome.storage.local.get(KEY))[KEY] as Omit<ExplainConfig, 'apiKey'> | undefined) ?? null;
+}
+
 export async function saveExplainConfig(c: ExplainConfig | null): Promise<void> {
-  if (c) await chrome.storage.local.set({ [KEY]: c });
-  else await chrome.storage.local.remove(KEY);
+  if (!c) {
+    await chrome.storage.local.remove(KEY);
+    await setSecret('ai', null);
+    return;
+  }
+  const { apiKey, ...choice } = c;
+  await setSecret('ai', providerInfo(c.provider).key === 'none' ? null : apiKey);
+  await chrome.storage.local.set({ [KEY]: choice });
+}
+
+// Plain http:// is allowed only for a model on this computer; everything else needs https://.
+export function isLocalHost(host: string): boolean {
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1';
+}
+export function insecureUrl(url: string): boolean {
+  try { const u = new URL(url); return u.protocol === 'http:' && !isLocalHost(u.hostname); } catch { return false; }
 }
 
 // What the content script sends over the 'lucid-explain' port.

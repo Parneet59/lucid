@@ -1,3 +1,4 @@
+import { clearSecrets, forgetOnClose, setForgetOnClose } from '../shared/secrets';
 import { DEFAULT_SETTINGS, updateSettings } from '../shared/settings';
 import { setDockEverywhere, ALL_SITES } from '../shared/autoopen';
 import { setStatus } from './status';
@@ -18,6 +19,7 @@ const WHAT: Record<string, { label: string; run: () => Promise<void> }> = {
     run: async () => {
       const { explain } = await chrome.storage.local.get('explain');
       const keep = explain && (explain as { provider?: string }).provider === 'chrome' ? { explain } : {};
+      await clearSecrets();
       await chrome.storage.local.remove(['explain', 'ttsKeys']);
       if (keep.explain) await chrome.storage.local.set(keep);
     },
@@ -25,6 +27,7 @@ const WHAT: Record<string, { label: string; run: () => Promise<void> }> = {
   all: {
     label: 'Everything cleared. Lucid is back to how it was when installed.',
     run: async () => {
+      await clearSecrets();
       await chrome.storage.local.clear();
       await chrome.storage.local.set({ settings: DEFAULT_SETTINGS });
       await setDockEverywhere(false).catch(() => {});
@@ -35,6 +38,13 @@ const WHAT: Record<string, { label: string; run: () => Promise<void> }> = {
 
 export function initPrivacy(): void {
   const st = document.getElementById('p-status') as HTMLDivElement;
+  // Forget keys when Chrome closes: keys then live only in memory for this session.
+  const forget = document.getElementById('p-forget') as HTMLInputElement;
+  void forgetOnClose().then((on) => { forget.checked = on; });
+  forget.addEventListener('change', async () => {
+    await setForgetOnClose(forget.checked);
+    setStatus(st, forget.checked ? 'Keys will be forgotten when Chrome closes.' : 'Keys will be remembered on this device.', 'ok');
+  });
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-clear]')) {
     const original = b.textContent ?? 'Clear';
     let armed = 0;
@@ -50,7 +60,10 @@ export function initPrivacy(): void {
       b.textContent = original;
       await w.run();
       setStatus(st, w.label, 'ok');
-      if (b.dataset.clear === 'all' || b.dataset.clear === 'keys') window.setTimeout(() => location.reload(), 900);
+      // In Lucid's settings window the dock reloads it (with a fresh one-time token).
+      if (b.dataset.clear === 'all' || b.dataset.clear === 'keys') window.setTimeout(() => {
+        if (window.top !== window) parent.postMessage('lucid:reload-settings', '*'); else location.reload();
+      }, 900);
     });
   }
 }

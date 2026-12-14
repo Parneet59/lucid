@@ -7,7 +7,8 @@ import { openAiCompatProvider } from './openaiCompat';
 export interface Provider {
   explain(cfg: ExplainConfig, req: ExplainRequest, onText: (t: string) => void, signal: AbortSignal): Promise<void>;
   test(cfg: ExplainConfig): Promise<void>;
-  describeError(err: unknown): { error: string; needsKey?: boolean };
+  // error: friendly words for the page. detail: the service's own text, for Settings → Test only.
+  describeError(err: unknown): { error: string; needsKey?: boolean; detail?: string };
 }
 
 const providers: Record<ProviderId, Provider> = {

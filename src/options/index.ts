@@ -5,7 +5,8 @@ import { initSites } from './sites';
 import { initPrivacy } from './privacy';
 import { initAiTools } from './aitools';
 import { enhanceSelect } from './listbox';
-import { LANGUAGES, PROVIDERS, baseUrlOf, builtInAiName, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
+import { LANGUAGES, PROVIDERS, baseUrlOf, insecureUrl, builtInAiName, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
+import { maskKey } from '../shared/secrets';
 import { requestOrigins } from './permissions';
 import { setStatus, setStatusParts } from './status';
 import type { Tone } from '../shared/tone';
@@ -35,6 +36,8 @@ function fillProvider(provider: ProviderId, cfg?: ExplainConfig | null): void {
   $('key-row').hidden = info.key === 'none';
   $('key-get').hidden = !info.keyUrl;
   keyInput.placeholder = info.keyHint;
+  // A saved key is never put back in the field: only its last four characters show.
+  if (cfg?.provider === provider && cfg.apiKey) keyInput.placeholder = `Saved key ${maskKey(cfg.apiKey)}`;
   keyLink.href = info.keyUrl;
   keyLink.textContent = info.keyUrl.replace(/^https?:\/\//, '');
   const listed = info.models.map((m) => new Option(m.label, m.id));
@@ -65,10 +68,21 @@ function current(): ExplainConfig {
   return cfg;
 }
 
+// The form's choice, with the saved key when the field was left empty for the same provider.
+async function currentWithKey(): Promise<ExplainConfig> {
+  const cfg = current();
+  if (!cfg.apiKey && providerInfo(cfg.provider).key !== 'none') {
+    const saved = await loadExplainConfig();
+    if (saved?.provider === cfg.provider) cfg.apiKey = saved.apiKey;
+  }
+  return cfg;
+}
+
 // What's missing before this can be saved or tested, if anything.
 function missing(cfg: ExplainConfig): string | null {
   const info = providerInfo(cfg.provider);
-  if (cfg.provider === 'custom' && !originPattern(cfg.baseUrl ?? '')) return 'Enter the service\'s base URL first (starting with https:// or http://).';
+  if (cfg.provider === 'custom' && insecureUrl(cfg.baseUrl ?? '')) return 'Use an https:// address. Plain http:// only works for a model on this computer (localhost or 127.0.0.1).';
+  if (cfg.provider === 'custom' && !originPattern(cfg.baseUrl ?? '')) return 'Enter the service\'s base URL first (starting with https://).';
   if (info.key === 'required' && !cfg.apiKey) return 'Enter an API key first.';
   if (!cfg.model) return 'Enter the model name first.';
   return null;
@@ -165,8 +179,8 @@ async function init(): Promise<void> {
   }));
   // Show the AI that's really answering: the saved one, else the built-in AI when it can run.
   providerSel.value = cfg?.provider ?? (usable ? 'chrome' : PROVIDERS.find((p) => p.id !== 'chrome')!.id);
+  keyInput.value = '';
   fillProvider(providerSel.value as ProviderId, cfg);
-  keyInput.value = cfg?.apiKey ?? '';
   await showCurrent();
   // A download already under way (started here earlier, or by Chrome): show its progress.
   if (providerSel.value === 'chrome' && state === 'downloading' && lm()) void downloadBuiltIn();
@@ -176,17 +190,19 @@ providerSel.addEventListener('change', () => { keyInput.value = ''; fillProvider
 modelSel.addEventListener('change', () => { modelName.hidden = modelSel.value !== OTHER; if (!modelName.hidden) modelName.focus(); });
 
 $('save').addEventListener('click', async () => {
-  const cfg = current();
+  const cfg = await currentWithKey();
   const why = missing(cfg);
   if (why) return status(why, false);
   if (!(await allow(cfg))) return;
   await saveExplainConfig(cfg);
+  keyInput.value = '';
+  fillProvider(cfg.provider, cfg);
   status('Saved.');
   void showCurrent();
 });
 
 $('test').addEventListener('click', async () => {
-  const cfg = current();
+  const cfg = await currentWithKey();
   const why = missing(cfg);
   if (why) return status(why, false);
   if (!(await allow(cfg))) return;
@@ -260,13 +276,14 @@ function initNav(): () => void {
 
 // Embedded in the dock (options.html?embed=1#token): only when Lucid opened it.
 async function main(): Promise<void> {
-  if (new URLSearchParams(location.search).has('embed')) {
+  // Inside any frame, Settings opens only with a one-time token Lucid made for this
+  // tab, so a website can't put it in a frame of its own (clickjacking).
+  const framed = window.top !== window;
+  if (framed || new URLSearchParams(location.search).has('embed')) {
     document.documentElement.classList.add('embed');
     // Esc closes Lucid's settings window, as it does every other panel.
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) parent.postMessage('lucid:close-settings', '*'); });
-    const token = location.hash.slice(1);
-    const res = token ? await chrome.runtime.sendMessage({ type: 'lucid:checkSettingsToken', token }) : null;
-    if (!res?.ok) {
+    if (framed && !(await frameAllowed())) {
       document.body.replaceChildren(Object.assign(document.createElement('p'), { textContent: "Open Lucid settings from Lucid's floating toolbar or the extension menu." }));
       return;
     }
@@ -279,6 +296,14 @@ async function main(): Promise<void> {
   firstJump();
   document.getElementById('shortcut-edit')?.addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
   if (document.documentElement.classList.contains('embed')) watchTyped();
+}
+
+// The token is used up on first load. (To refresh, the dock loads a new token.)
+async function frameAllowed(): Promise<boolean> {
+  const token = location.hash.slice(1);
+  if (token) history.replaceState(null, '', location.pathname + location.search); // out of the address
+  const res = token ? await chrome.runtime.sendMessage({ type: 'lucid:checkSettingsToken', token }).catch(() => null) : null;
+  return !!res?.ok;
 }
 
 // In Lucid's settings window: tell the dock when a key, address or model name has been

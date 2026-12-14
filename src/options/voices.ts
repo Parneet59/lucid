@@ -1,3 +1,4 @@
+import { maskKey } from '../shared/secrets';
 import {
   HIGHLIGHTS, RATES, TTS_INFO, TTS_ORIGINS, OPENAI_VOICES, bestGroup, bestVoice, getBrowserVoices, loadTtsKeys, loadVoiceSettings,
   parseVoice, rankVoices, saveTtsKey, saveVoiceSettings, voiceTier, TIER_LABEL, type TtsProvider,
@@ -161,7 +162,10 @@ export async function initVoices(): Promise<void> {
   for (const box of document.querySelectorAll<HTMLElement>('.tts-key')) {
     const p = box.dataset.provider as TtsProvider;
     const input = box.querySelector('input')!;
-    input.value = keys[p] ?? '';
+    // A saved key is never put back in the field: only its last four characters show.
+    const hint = input.placeholder;
+    const showSaved = (k?: string) => { input.value = ''; input.placeholder = k ? `Saved key ${maskKey(k)}` : hint; };
+    showSaved(keys[p]);
     box.querySelector('.tts-save')!.addEventListener('click', async () => {
       const key = input.value.trim();
       if (!key) return status(ttsStatus, 'Enter a key first.', false);
@@ -173,12 +177,13 @@ export async function initVoices(): Promise<void> {
           : `Permission declined, so Lucid can't reach ${TTS_INFO[p].label}.`, false);
       }
       await saveTtsKey(p, key);
+      showSaved(key);
       status(ttsStatus, `${TTS_INFO[p].label} key saved.`);
       await fillVoices();
     });
     box.querySelector('.tts-remove')!.addEventListener('click', async () => {
       await saveTtsKey(p, null);
-      input.value = '';
+      showSaved();
       const s = await loadVoiceSettings();
       if (parseVoice(s.voice).kind === p) await saveVoiceSettings({ voice: '' });
       provider = 'browser'; // no key: back to the free voices

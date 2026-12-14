@@ -1,12 +1,14 @@
 import type { Provider } from './index';
 import { conversation, systemFor } from './index';
-import { baseUrlOf, originPattern, providerInfo, type ExplainConfig } from '../../shared/explain';
+import { baseUrlOf, insecureUrl, originPattern, providerInfo, type ExplainConfig } from '../../shared/explain';
 
 // OpenAI, Gemini (through Google's OpenAI-compatible endpoint) and any other
 // OpenAI-compatible service (OpenRouter, Mistral, Groq, Ollama, LM Studio...).
 
+// message: Lucid's own words (shown as is) when own is true; otherwise the
+// service's text, which is kept out of pages and shown only by Settings → Test.
 class ApiError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(message: string, readonly status: number, readonly own = false) { super(message); }
 }
 
 const nameOf = (cfg: ExplainConfig) => {
@@ -16,10 +18,11 @@ const nameOf = (cfg: ExplainConfig) => {
 
 async function call(cfg: ExplainConfig, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
   const base = baseUrlOf(cfg);
+  if (insecureUrl(base)) throw new ApiError('This address needs https://. Plain http:// only works for a model on this computer (localhost). Change it in Lucid Settings.', 0, true);
   const origin = originPattern(base);
-  if (!origin) throw new ApiError('The base URL looks wrong. It should start with https:// (or http:// for a model on this computer).', 0);
+  if (!origin) throw new ApiError('The base URL looks wrong. It should start with https:// (or http://localhost for a model on this computer).', 0, true);
   if (!(await chrome.permissions.contains({ origins: [origin] }))) {
-    throw new ApiError(`Lucid needs permission to reach ${nameOf(cfg)}. Save the AI settings again in Lucid Settings.`, 403);
+    throw new ApiError(`Lucid needs permission to reach ${nameOf(cfg)}. Save the AI settings again in Lucid Settings.`, 403, true);
   }
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (cfg.apiKey) headers.authorization = `Bearer ${cfg.apiKey}`;
@@ -28,7 +31,7 @@ async function call(cfg: ExplainConfig, body: Record<string, unknown>, signal?: 
     res = await fetch(`${base}/chat/completions`, { method: 'POST', headers, body: JSON.stringify({ model: cfg.model, ...body }), signal });
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err;
-    throw new ApiError(`Couldn't reach ${nameOf(cfg)}. Check the connection${cfg.provider === 'custom' ? ' and the base URL' : ''}.`, 0);
+    throw new ApiError(`Couldn't reach ${nameOf(cfg)}. Check the connection${cfg.provider === 'custom' ? ' and the base URL' : ''}.`, 0, true);
   }
   if (!res.ok) {
     let detail = '';
@@ -48,7 +51,7 @@ const chat = (req: Parameters<typeof conversation>[0]) => [{ role: 'system', con
 export const openAiCompatProvider: Provider = {
   async explain(cfg, req, onText, signal) {
     const res = await call(cfg, { stream: true, messages: chat(req) }, signal);
-    if (!res.body) throw new ApiError('Empty response.', 0);
+    if (!res.body) throw new ApiError("The AI service sent an empty answer. Try again.", 0, true);
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buf = '';
     for (;;) {
@@ -80,14 +83,15 @@ export const openAiCompatProvider: Provider = {
 
   describeError(err) {
     if (err instanceof ApiError) {
-      if (err.status === 0) return { error: err.message };
-      if (err.status === 401) return { error: `Your API key was rejected. Check it in Lucid Settings.`, needsKey: true };
-      if (err.status === 403) return { error: err.message || "Your API key doesn't have access to this model.", needsKey: /permission/i.test(err.message) };
-      if (err.status === 404) return { error: `Model not found${err.message ? ` (${err.message})` : ''}. Check the model name in Lucid Settings.` };
-      if (err.status === 429) return { error: 'Rate limited or out of credits. Try again in a moment, or check your plan.' };
-      if (err.status >= 500) return { error: 'The AI service is busy right now. Try again in a moment.' };
-      return { error: `The AI service couldn't answer (error ${err.status}${err.message ? `: ${err.message}` : ''}). Try again.` };
+      if (err.own) return { error: err.message, needsKey: err.status === 403 };
+      const detail = err.message || undefined;
+      if (err.status === 401) return { error: 'Your API key was rejected. Check it in Lucid Settings.', needsKey: true, detail };
+      if (err.status === 403) return { error: "Your API key doesn't have access to this model.", detail };
+      if (err.status === 404) return { error: 'Model not found. Check the model name in Lucid Settings.', detail };
+      if (err.status === 429) return { error: 'Rate limited or out of credits. Try again in a moment, or check your plan.', detail };
+      if (err.status >= 500) return { error: 'The AI service is busy right now. Try again in a moment.', detail };
+      return { error: `The AI service couldn't answer (error ${err.status}). Try again.`, detail };
     }
-    return { error: String((err as Error)?.message ?? err) };
+    return { error: 'Something went wrong getting an answer. Try again.', detail: String((err as Error)?.message ?? err).slice(0, 200) };
   },
 };

@@ -9,7 +9,7 @@ import {
 export interface SynthAudio { data: string; mime: string } // base64
 
 class TtsError extends Error {
-  constructor(message: string, readonly needsKey = false) { super(message); }
+  constructor(message: string, readonly needsKey = false, readonly detail = '') { super(message); }
 }
 
 const cache = new Map<string, Promise<SynthAudio>>();
@@ -47,7 +47,8 @@ async function describe(provider: TtsProvider, res: Response): Promise<TtsError>
   } catch { /* not JSON */ }
   if (res.status === 401 || res.status === 403) return new TtsError(`${label} rejected the API key. Check it in Lucid Settings.`, true);
   if (res.status === 429) return new TtsError(`${label} says you're over the rate limit or out of credits.`);
-  return new TtsError(`${label} voice failed (${res.status})${detail ? `: ${detail}` : ''}.`);
+  // The service's own words go to Settings' preview only, never into a page.
+  return new TtsError(`${label} voice failed (error ${res.status}). Try again.`, false, detail);
 }
 
 async function keyFor(provider: TtsProvider): Promise<string> {
@@ -70,7 +71,7 @@ export function synth(voice: string, text: string): Promise<SynthAudio> {
     const key = await keyFor(v.kind as TtsProvider);
     let res: Response;
     try { res = await request(v.kind as TtsProvider, v.id, text, key); } catch (err) {
-      throw new TtsError(`Couldn't reach ${TTS_INFO[v.kind as TtsProvider].label} (${(err as Error).message}).`);
+      throw new TtsError(`Couldn't reach ${TTS_INFO[v.kind as TtsProvider].label}. Check your connection.`, false, (err as Error).message);
     }
     if (!res.ok) throw await describe(v.kind as TtsProvider, res);
     return { data: toBase64(await res.arrayBuffer()), mime: res.headers.get('content-type')?.split(';')[0] || 'audio/mpeg' };

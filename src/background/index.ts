@@ -9,6 +9,14 @@ import { elevenLabsVoices, handleOffscreenEvent, handleTtsPort, synth } from './
 import { markActive, watchActiveTabs } from './activeicon';
 
 watchActiveTabs();
+import { ensureMigrated, getSecret } from '../shared/secrets';
+import { loadExplainChoice, providerInfo } from '../shared/explain';
+
+// Keys never go to content scripts: session storage stays for Lucid's own pages and
+// this worker only (Chrome's default, set here so it can't drift), and keys saved by
+// earlier versions in storage.local move to the extension-only store.
+void chrome.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
+void ensureMigrated().catch((err) => console.warn('[Lucid] key migration failed', err));
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (tab?.id === undefined) return;
@@ -26,6 +34,9 @@ onSettingsChanged(() => void syncAutoOpenScripts());
 
 // ---------- Explain selection ----------
 
+interface SettingsToken { token: string; tab: number; exp: number }
+const TOKEN_TTL = 60_000;
+
 const fromExtensionPage = (sender: chrome.runtime.MessageSender) => !!sender.url?.startsWith(chrome.runtime.getURL(''));
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -40,10 +51,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   // Options page: preview a premium voice, list ElevenLabs voices.
   if (msg?.type === 'lucid:ttsSynth' && fromExtensionPage(sender)) {
-    synth(msg.voice, msg.text).then((a) => sendResponse({ ok: true, ...a }), (err) => sendResponse({ ok: false, error: err.message }));
+    synth(msg.voice, msg.text).then((a) => sendResponse({ ok: true, ...a }), (err) => sendResponse({ ok: false, error: err.detail ? `${err.message} (${err.detail})` : err.message }));
     return true;
   }
-  if (msg?.type === 'lucid:ttsVoices' && fromExtensionPage(sender)) {
+  // Pages may know which voice keys are set, never the keys themselves.
+  if (msg?.type === 'lucid:ttsKeysSet') {
+    Promise.all([getSecret('tts:openai'), getSecret('tts:elevenlabs')]).then(
+      ([o, e]) => sendResponse({ set: { openai: !!o, elevenlabs: !!e } }),
+      () => sendResponse({ set: { openai: false, elevenlabs: false } }),
+    );
+    return true;
+  }
+  // Voice names only (the key stays here); the reader's voice list asks for them too.
+  if (msg?.type === 'lucid:ttsVoices' && (fromExtensionPage(sender) || sender.tab)) {
     elevenLabsVoices().then((voices) => sendResponse({ ok: true, voices }), (err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
@@ -54,18 +74,25 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   // Settings opened from the dock: the content script gets a one-time token for
   // the framed settings page, so a website can't frame it on its own.
-  if (msg?.type === 'lucid:settingsToken' && sender.tab) {
+  // Each token works once, within a minute, and only in the tab it was made for.
+  if (msg?.type === 'lucid:settingsToken' && sender.tab?.id !== undefined) {
     const token = crypto.randomUUID();
+    const tab = sender.tab.id;
     chrome.storage.session.get('settingsTokens').then(({ settingsTokens }) => {
-      const list = [...((settingsTokens as string[] | undefined) ?? []), token].slice(-10);
-      return chrome.storage.session.set({ settingsTokens: list });
+      const now = Date.now();
+      const list = ((settingsTokens as SettingsToken[] | undefined) ?? []).filter((t) => typeof t === 'object' && t.exp > now);
+      return chrome.storage.session.set({ settingsTokens: [...list, { token, tab, exp: now + TOKEN_TTL }].slice(-10) });
     }).then(() => sendResponse({ token }), () => sendResponse({}));
     return true;
   }
   if (msg?.type === 'lucid:checkSettingsToken' && fromExtensionPage(sender)) {
-    chrome.storage.session.get('settingsTokens').then(({ settingsTokens }) => {
-      sendResponse({ ok: ((settingsTokens as string[] | undefined) ?? []).includes(msg.token) });
-    });
+    chrome.storage.session.get('settingsTokens').then(async ({ settingsTokens }) => {
+      const now = Date.now();
+      const list = ((settingsTokens as SettingsToken[] | undefined) ?? []).filter((t) => typeof t === 'object' && t.exp > now);
+      const hit = list.find((t) => t.token === msg.token && t.tab === sender.tab?.id);
+      await chrome.storage.session.set({ settingsTokens: list.filter((t) => t !== hit) }); // used up
+      sendResponse({ ok: !!hit });
+    }, () => sendResponse({ ok: false }));
     return true;
   }
   // The page started the built-in model itself (Chrome wanted the click there).
@@ -74,11 +101,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     sendResponse({ ok: true });
   }
   // Only the options page (an extension page, no tab URL from a site) may test keys.
-  if (msg?.type === 'lucid:testKey' && sender.url?.startsWith(chrome.runtime.getURL(''))) {
+  // An empty key field means "the key already saved" (Settings never holds it).
+  if (msg?.type === 'lucid:testKey' && fromExtensionPage(sender)) {
     const provider = getProvider(msg.cfg.provider);
-    provider.test(msg.cfg).then(
+    (async () => {
+      const cfg = { ...msg.cfg };
+      const saved = await loadExplainChoice();
+      if (!cfg.apiKey && providerInfo(cfg.provider).key !== 'none' && saved?.provider === cfg.provider) cfg.apiKey = await getSecret('ai');
+      await provider.test(cfg);
+    })().then(
       () => sendResponse({ ok: true }),
-      (err) => sendResponse({ ok: false, ...provider.describeError(err) }),
+      (err) => { const d = provider.describeError(err); sendResponse({ ok: false, error: d.detail ? `${d.error} (${d.detail})` : d.error }); },
     );
     return true;
   }
@@ -110,7 +143,9 @@ chrome.runtime.onConnect.addListener((port) => {
       send({ type: 'done' });
     } catch (err) {
       if (abort.signal.aborted) return;
-      send({ type: 'error', ...provider.describeError(err) });
+      // Friendly words only: the service's own error text stays out of the page.
+      const { error, needsKey } = provider.describeError(err);
+      send({ type: 'error', error, needsKey });
     }
   });
 });

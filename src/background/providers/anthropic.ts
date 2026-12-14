@@ -2,6 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { Provider } from './index';
 import { conversation, systemFor } from './index';
 
+const REFUSED = 'The model declined to explain this passage.';
+
 function client(apiKey: string): Anthropic {
   // The user supplies their own key and it never leaves their browser except
   // to call Anthropic, so a browser-side client is the intended setup here.
@@ -29,7 +31,7 @@ export const anthropicProvider: Provider = {
     }
     const final = await stream.finalMessage();
     if (final.stop_reason === 'refusal') {
-      throw new Error('The model declined to explain this passage.');
+      throw new Error(REFUSED);
     }
   },
 
@@ -40,13 +42,14 @@ export const anthropicProvider: Provider = {
   describeError,
 };
 
-function describeError(err: unknown): { error: string; needsKey?: boolean } {
+function describeError(err: unknown): { error: string; needsKey?: boolean; detail?: string } {
   if (err instanceof Anthropic.AuthenticationError) return { error: 'Your API key was rejected. Check it in Lucid Settings.', needsKey: true };
   if (err instanceof Anthropic.PermissionDeniedError) return { error: "Your API key doesn't have access to this model." };
   if (err instanceof Anthropic.NotFoundError) return { error: 'Model not found. Pick another in Lucid Settings.' };
   if (err instanceof Anthropic.RateLimitError) return { error: 'Rate limited by Anthropic. Try again in a moment.' };
   if (err instanceof Anthropic.APIConnectionError) return { error: "Couldn't reach Anthropic. Check your connection." };
   if (err instanceof Anthropic.APIError && (err.status ?? 0) >= 500) return { error: 'Claude is busy right now. Try again in a moment.' };
-  if (err instanceof Anthropic.APIError) return { error: `Claude couldn't answer (error ${err.status ?? 'unknown'}). Try again.` };
-  return { error: String((err as Error)?.message ?? err) };
+  if (err instanceof Anthropic.APIError) return { error: `Claude couldn't answer (error ${err.status ?? 'unknown'}). Try again.`, detail: err.message.slice(0, 200) };
+  if ((err as Error)?.message === REFUSED) return { error: REFUSED };
+  return { error: 'Something went wrong getting an answer. Try again.', detail: String((err as Error)?.message ?? err).slice(0, 200) };
 }

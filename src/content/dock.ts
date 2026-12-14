@@ -344,6 +344,7 @@ let settingsFrame: HTMLIFrameElement | null = null;
 window.addEventListener('message', (e) => {
   if (settingsFrame && e.source === settingsFrame.contentWindow && e.data === 'lucid:close-settings') { closeSettings(); render(); }
   if (settingsFrame && e.source === settingsFrame.contentWindow && e.data?.type === 'lucid:settings-dirty') settingsDirty = !!e.data.dirty;
+  if (settingsFrame && e.source === settingsFrame.contentWindow && e.data === 'lucid:reload-settings') void reloadSettings();
 });
 let pos: DockPos = defaultPos();
 let settings: Settings | null = null;
@@ -1124,6 +1125,12 @@ async function toggleSettings(fromReading = false): Promise<void> {
   settingsBox.hidden = false;
   placeBeside(settingsBox, anchorEl());
   dock.classList.remove('faded');
+}
+
+// Settings asked to start over (after clearing data): a new token, since each works once.
+async function reloadSettings(): Promise<void> {
+  const res = await chrome.runtime.sendMessage({ type: 'lucid:settingsToken' }) as { token?: string } | undefined;
+  if (settingsFrame && res?.token) settingsFrame.src = chrome.runtime.getURL(`options.html?embed=1&r=${Date.now()}#${res.token}`);
 }
 
 // Lucid's full Settings (AI, voices, languages), from Reading settings' link.

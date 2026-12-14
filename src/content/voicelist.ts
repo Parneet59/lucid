@@ -1,5 +1,5 @@
 import {
-  OPENAI_VOICES, bestGroup, bestVoice, getBrowserVoices, loadTtsKeys, parseVoice, TIER_LABEL, voiceTier,
+  OPENAI_VOICES, bestGroup, bestVoice, getBrowserVoices, parseVoice, ttsKeysSet, TIER_LABEL, voiceTier,
 } from '../shared/voices';
 import { shortName } from './speaker';
 
@@ -9,7 +9,7 @@ export interface VoiceChoice { value: string; name: string; note: string }
 // page's language, then OpenAI / ElevenLabs when their keys are set. Used by Reading
 // settings → Voice and the read-aloud player's voice dropdown.
 export async function voiceChoices(lang: string, saved: string): Promise<VoiceChoice[]> {
-  const [list, keys] = await Promise.all([getBrowserVoices(), loadTtsKeys()]);
+  const [list, keys] = await Promise.all([getBrowserVoices(), ttsKeysSet()]);
   const best = bestVoice(list, lang);
   const out: VoiceChoice[] = [{ value: '', name: 'Automatic', note: best ? `Best for this page · ${shortName(best.name)}` : 'Best voice for this page' }];
   for (const v of bestGroup(list, lang)) out.push({ value: `browser:${v.voiceURI}`, name: shortName(v.name), note: TIER_LABEL[voiceTier(v)] });

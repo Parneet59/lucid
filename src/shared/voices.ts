@@ -1,3 +1,4 @@
+import { getSecret, setSecret } from './secrets';
 // Read-aloud voices: the browser's own voices (ranked so the best one is the
 // default) plus premium voices through the user's own ElevenLabs or OpenAI key.
 
@@ -35,7 +36,6 @@ export const OPENAI_TTS_MODEL = 'gpt-4o-mini-tts';
 export const ELEVENLABS_MODEL = 'eleven_multilingual_v2';
 
 const VOICE_KEY = 'voice';
-const KEYS_KEY = 'ttsKeys';
 
 export async function loadVoiceSettings(): Promise<VoiceSettings> {
   const v = (await chrome.storage.local.get(VOICE_KEY))[VOICE_KEY] as Partial<VoiceSettings> | undefined;
@@ -50,14 +50,23 @@ export async function saveVoiceSettings(patch: Partial<VoiceSettings>): Promise<
   return next;
 }
 
+// Voice keys live in shared/secrets.ts: Lucid's background and Settings only.
 export async function loadTtsKeys(): Promise<TtsKeys> {
-  return ((await chrome.storage.local.get(KEYS_KEY))[KEYS_KEY] as TtsKeys | undefined) ?? {};
+  const [openai, elevenlabs] = await Promise.all([getSecret('tts:openai'), getSecret('tts:elevenlabs')]);
+  return { ...(openai ? { openai } : {}), ...(elevenlabs ? { elevenlabs } : {}) };
 }
 
 export async function saveTtsKey(provider: TtsProvider, key: string | null): Promise<void> {
-  const keys = await loadTtsKeys();
-  if (key) keys[provider] = key; else delete keys[provider];
-  await chrome.storage.local.set({ [KEYS_KEY]: keys });
+  await setSecret(`tts:${provider}`, key);
+}
+
+// What a page may know: which voice keys are set, never the keys.
+export type TtsKeysSet = Record<TtsProvider, boolean>;
+export async function ttsKeysSet(): Promise<TtsKeysSet> {
+  try {
+    const r = await chrome.runtime.sendMessage({ type: 'lucid:ttsKeysSet' }) as { set?: TtsKeysSet } | undefined;
+    return r?.set ?? { openai: false, elevenlabs: false };
+  } catch { return { openai: false, elevenlabs: false }; }
 }
 
 export interface ParsedVoice { kind: 'auto' | 'browser' | TtsProvider; id: string; name: string }

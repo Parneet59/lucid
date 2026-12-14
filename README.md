@@ -64,10 +64,10 @@ Options → **Read aloud** has the voice picker, speed and a Preview button.
 ### AI actions (bring your own API key)
 
 1. Open Lucid **Options** (the gear in the popup).
-2. Paste an Anthropic API key from https://console.anthropic.com/settings/keys, pick a model (Claude Opus 5.5 by default; Sonnet 5.5 and Haiku 5.5 are cheaper), click **Test key**, then **Save**.
+2. Choose an AI. The browser's built-in AI needs no key; for Claude, OpenAI, Gemini or another OpenAI-compatible service paste your API key, pick a model, click **Test connection**, then **Save**.
 3. In the reader, select text and pick an action. The answer streams into a small card; **Esc** closes it.
 
-The key lives in this browser's extension storage (unencrypted, not synced) and is sent only to Anthropic. Calls go straight from the extension to the API and are billed to your key. Each request sends the selection, its paragraph and the neighbouring ones, the article title and URL. If Claude declines a request, the API retries it on a fallback model automatically (server-side fallbacks).
+**How keys are kept.** API keys (AI and voice) are kept on this device only, never synced, and sent only to the provider you choose. They live in the extension's own storage (its IndexedDB, or only in memory with Settings → Privacy & data → **Forget keys when Chrome closes**), which websites and Lucid's on-page scripts can't open; pages only learn whether a key is set. Every AI and premium-voice request is made by Lucid's background service worker, so a key never enters a web page's process. Keys are not encrypted at rest: anything able to read your Chrome profile could also read a key used to encrypt them. Settings shows a saved key only as `••••1234`. A custom (OpenAI-compatible) address must use `https://`; plain `http://` is accepted only for `localhost` / `127.0.0.1`. Each request sends the selection, its paragraph and the neighbouring ones, the article title and URL. If Claude declines a request, the API retries it on a fallback model automatically (server-side fallbacks).
 
 Providers are pluggable: see `src/background/providers/`.
 
