@@ -13,7 +13,7 @@ async function dotted(): Promise<Record<number, ImageData>> {
     const c = new OffscreenCanvas(size, size);
     const g = c.getContext('2d')!;
     g.drawImage(img, 0, 0, size, size);
-    const r = size * 0.19, cx = size - r - size * 0.02, cy = size - r - size * 0.02;
+    const r = size * 0.18, cx = size - r - size * 0.02, cy = size - r; // flush with the bottom edge (user: a bit lower)
     // A clear ring around the dot, so it reads on light and dark toolbars alike.
     g.globalCompositeOperation = 'destination-out';
     g.beginPath(); g.arc(cx, cy, r + size * 0.08, 0, Math.PI * 2); g.fill();
