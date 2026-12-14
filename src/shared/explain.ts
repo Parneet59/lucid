@@ -61,7 +61,7 @@ export const PROVIDERS: ProviderInfo[] = [
       { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (balanced)' },
       { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (fastest, cheapest)' },
     ],
-    defaultModel: 'claude-opus-5-5',
+    defaultModel: 'claude-haiku-5-5', // fastest first word; still changeable
   },
   {
     id: 'openai',
@@ -71,11 +71,11 @@ export const PROVIDERS: ProviderInfo[] = [
     keyUrl: 'https://platform.openai.com/api-keys',
     note: 'GPT models, with your OpenAI API key. A ChatGPT plan doesn\'t include one.',
     models: [
-      { id: 'gpt-5', label: 'GPT-5 (best)' },
-      { id: 'gpt-5-mini', label: 'GPT-5 mini (balanced)' },
-      { id: 'gpt-5-nano', label: 'GPT-5 nano (fastest, cheapest)' },
+      { id: 'gpt-5.4', label: 'GPT-5.4 (best)' },
+      { id: 'gpt-5.4-mini', label: 'GPT-5.4 mini (fast, balanced)' },
+      { id: 'gpt-5.4-nano', label: 'GPT-5.4 nano (fastest, cheapest)' },
     ],
-    defaultModel: 'gpt-5-mini',
+    defaultModel: 'gpt-5.4-mini',
     baseUrl: 'https://api.openai.com/v1',
   },
   {
@@ -87,10 +87,10 @@ export const PROVIDERS: ProviderInfo[] = [
     note: 'Gemini models, with a Google AI Studio key. It has a free tier.',
     models: [
       { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (best)' },
-      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (balanced)' },
-      { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (fastest, cheapest)' },
+      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (fast, balanced)' },
+      { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (fastest, cheapest)' },
     ],
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-3.8-flash',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
   },
   {
@@ -183,6 +183,7 @@ export interface ExplainRequest {
   turns?: AiTurn[];  // follow-ups: everything after the first question
   title: string;
   url: string;
+  fresh?: boolean;    // Regenerate: don't reuse a remembered answer
   // Added by the background from Settings, never by the page.
   prefs?: { instruction?: string; language?: string };
 }

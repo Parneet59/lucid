@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Provider } from './index';
-import { conversation, systemFor } from './index';
+import { conversation, maxTokensFor, systemFor } from './index';
 
 const REFUSED = 'The model declined to explain this passage.';
 
@@ -12,15 +12,17 @@ function client(apiKey: string): Anthropic {
 
 export const anthropicProvider: Provider = {
   async explain(cfg, req, onText, signal) {
+    // Speed: low effort everywhere. Haiku answers without thinking first (fastest first
+    // word); it has no server-side fallback, so that's only sent for the other models.
+    const haiku = /haiku/.test(cfg.model);
     const stream = client(cfg.apiKey).beta.messages.stream(
       {
         model: cfg.model,
-        max_tokens: 2000,
-        // Quick, short answers: keep thinking light.
+        max_tokens: maxTokensFor(req),
         output_config: { effort: 'low' },
-        // If the model declines, retry on a suitable fallback model server-side.
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
+        ...(haiku
+          ? { thinking: { type: 'disabled' as const } }
+          : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
         system: systemFor(req),
         messages: conversation(req),
       },

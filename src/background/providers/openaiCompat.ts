@@ -1,5 +1,5 @@
 import type { Provider } from './index';
-import { conversation, systemFor } from './index';
+import { conversation, maxTokensFor, systemFor } from './index';
 import { baseUrlOf, insecureUrl, originPattern, providerInfo, type ExplainConfig } from '../../shared/explain';
 
 // OpenAI, Gemini (through Google's OpenAI-compatible endpoint) and any other
@@ -45,12 +45,39 @@ async function call(cfg: ExplainConfig, body: Record<string, unknown>, signal?: 
   return res;
 }
 
+// Reasoning models think before the first word by default. Ask for the least thinking
+// each model allows (only for models known to take it: other services may reject it).
+export function reasoningFor(cfg: ExplainConfig): string | undefined {
+  const m = cfg.model;
+  if (cfg.provider === 'openai') {
+    if (/^gpt-5(-mini|-nano)?$/.test(m)) return 'minimal';
+    if (/^gpt-5\.\d/.test(m)) return 'none';
+    if (/^o\d/.test(m)) return 'low';
+    return undefined;
+  }
+  if (cfg.provider === 'gemini') {
+    if (/^gemini-2\.5-flash/.test(m)) return 'none';
+    if (/^gemini-\d/.test(m)) return 'low'; // 3.x and Pro can't switch thinking off
+  }
+  return undefined;
+}
+
+function speedParams(cfg: ExplainConfig, req: Parameters<typeof maxTokensFor>[0]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const effort = reasoningFor(cfg);
+  if (effort) out.reasoning_effort = effort;
+  // OpenAI's reasoning models take max_completion_tokens; everyone else max_tokens.
+  if (cfg.provider === 'openai') out.max_completion_tokens = maxTokensFor(req) + (effort && effort !== 'none' && effort !== 'minimal' ? 1500 : 0);
+  else out.max_tokens = maxTokensFor(req) + (effort && effort !== 'none' ? 1500 : 0);
+  return out;
+}
+
 const messages = (system: string, user: string) => [{ role: 'system', content: system }, { role: 'user', content: user }];
 const chat = (req: Parameters<typeof conversation>[0]) => [{ role: 'system', content: systemFor(req) }, ...conversation(req)];
 
 export const openAiCompatProvider: Provider = {
   async explain(cfg, req, onText, signal) {
-    const res = await call(cfg, { stream: true, messages: chat(req) }, signal);
+    const res = await call(cfg, { stream: true, messages: chat(req), ...speedParams(cfg, req) }, signal);
     if (!res.body) throw new ApiError("The AI service sent an empty answer. Try again.", 0, true);
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buf = '';

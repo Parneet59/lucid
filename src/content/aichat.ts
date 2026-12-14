@@ -328,7 +328,7 @@ export class AiChat {
       tools.remove();
       if (this.turns.at(-1)?.role === 'assistant') this.turns.pop();
       this.chips.hidden = true;
-      this.stream({ ...req, turns: this.turns.length ? [...this.turns] : undefined }, answer);
+      this.stream({ ...req, turns: this.turns.length ? [...this.turns] : undefined, fresh: true }, answer);
     });
     this.regen = regen;
     const tools = h('div', { class: 'lucid-answer-tools' }, copy, listen, regen);

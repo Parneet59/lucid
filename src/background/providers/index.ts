@@ -146,3 +146,19 @@ export function systemFor(req: ExplainRequest): string {
 Reader preferences (follow them when they don't conflict with the instructions above or the required format):
 ${extra.join('\n')}`;
 }
+
+// The most an answer may run to, in tokens: a safety net well above each action's
+// word limit (the prompt keeps answers short), so a long ramble can't hold the reader.
+export function maxTokensFor(req: ExplainRequest): number {
+  const sel = Math.ceil(words(req.selection) * 1.6);
+  switch (req.action) {
+    case 'define': return 200;
+    case 'explain': return 500;
+    case 'ask': return req.turns?.length ? 600 : 500;
+    case 'summarize': return 400;
+    case 'keypoints': return 700;
+    case 'simplify':
+    case 'translate': return Math.min(4000, Math.max(400, sel * 2));
+    default: return 800;
+  }
+}

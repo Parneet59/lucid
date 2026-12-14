@@ -94,7 +94,7 @@ export class KeyPoints {
     return m;
   }
 
-  private generate(): void {
+  private generate(fresh = false): void {
     this.port?.disconnect();
     this.list.replaceChildren(h('p', { class: 'lucid-kp-wait' }, thinking('Reading the article')));
     const port = chrome.runtime.connect({ name: 'lucid-explain' });
@@ -125,7 +125,7 @@ export class KeyPoints {
         this.port = null;
       }
     });
-    port.postMessage({ action: 'keypoints', selection: this.articleText(), context: '', title: this.title, url: location.href });
+    port.postMessage({ action: 'keypoints', selection: this.articleText(), context: '', title: this.title, url: location.href, fresh });
   }
 
   private render(s: Saved, done: boolean): void {
@@ -165,7 +165,7 @@ export class KeyPoints {
       if (this.speaking) { this.stopListening(); return; }
       void this.listen([s.brief, ...s.points.map((p) => p.text)].filter(Boolean).join('. '), b);
     });
-    const regen = btn(ICONS.restart, 'Regenerate', 'regenerate', () => { this.stopListening(); this.generate(); });
+    const regen = btn(ICONS.restart, 'Regenerate', 'regenerate', () => { this.stopListening(); this.generate(true); });
     return h('div', { class: 'lucid-answer-tools lucid-kp-tools' }, copy, listen, regen);
   }
 

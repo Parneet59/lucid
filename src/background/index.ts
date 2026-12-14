@@ -10,6 +10,7 @@ import { markActive, watchActiveTabs } from './activeicon';
 
 watchActiveTabs();
 import { ensureMigrated, getSecret } from '../shared/secrets';
+import { cacheKey, cachedAnswer, forgetAnswers, rememberAnswer, warmUp } from './speed';
 import { loadExplainChoice, providerInfo } from '../shared/explain';
 
 // Keys never go to content scripts: session storage stays for Lucid's own pages and
@@ -39,6 +40,9 @@ const TOKEN_TTL = 60_000;
 
 const fromExtensionPage = (sender: chrome.runtime.MessageSender) => !!sender.url?.startsWith(chrome.runtime.getURL(''));
 
+// A different AI or new instructions: earlier answers no longer apply.
+chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && (c.explain || c.aiInstructions || c.aiLanguage)) void forgetAnswers(); });
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // Lucid started on this tab: the green dot on the icon.
   if (msg?.type === 'lucid:active' && sender.tab?.id !== undefined) {
@@ -53,6 +57,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === 'lucid:ttsSynth' && fromExtensionPage(sender)) {
     synth(msg.voice, msg.text).then((a) => sendResponse({ ok: true, ...a }), (err) => sendResponse({ ok: false, error: err.detail ? `${err.message} (${err.detail})` : err.message }));
     return true;
+  }
+  // The selection toolbar is showing: get ready for a likely question.
+  if (msg?.type === 'lucid:warm' && sender.tab) {
+    void warmUp().catch(() => {});
+    return;
   }
   // Pages may know which voice keys are set, never the keys themselves.
   if (msg?.type === 'lucid:ttsKeysSet') {
@@ -138,8 +147,14 @@ chrome.runtime.onConnect.addListener((port) => {
     req.prefs = { instruction: instr[req.action], language: aiLang || undefined };
     if (req.action === 'translate') req.language = typeof req.language === 'string' && req.language.trim() ? req.language.trim().slice(0, 60) : await loadTranslateTo();
     const provider = getProvider(cfg.provider);
+    // The same question about the same text, asked again: answer at once.
+    const key = cacheKey(cfg, req);
+    const hit = req.fresh ? null : await cachedAnswer(key).catch(() => null);
+    if (hit !== null) { send({ type: 'text', text: hit }); send({ type: 'done' }); return; }
+    let full = '';
     try {
-      await provider.explain(cfg, req, (text) => send({ type: 'text', text }), abort.signal);
+      await provider.explain(cfg, req, (text) => { full += text; send({ type: 'text', text }); }, abort.signal);
+      void rememberAnswer(key, full).catch(() => {});
       send({ type: 'done' });
     } catch (err) {
       if (abort.signal.aborted) return;

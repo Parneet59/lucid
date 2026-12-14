@@ -31,6 +31,16 @@ const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(
   headless: true,
   args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
 });
+// Lucid opens the connection to the AI service early (a bare HEAD, no key, no text)
+// when the selection toolbar shows. Answer those here so each test sees real requests only.
+const warmups = [];
+{
+  const route = ctx.route.bind(ctx);
+  ctx.route = (pattern, handler) => route(pattern, (r, req) => {
+    if (r.request().method() === 'HEAD') { warmups.push({ url: r.request().url(), headers: r.request().headers(), body: r.request().postData() }); return r.fulfill({ status: 200, body: '' }); }
+    return handler(r, req);
+  });
+}
 let failed = false;
 const check = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${msg}`); if (!cond) failed = true; };
 
@@ -806,6 +816,17 @@ try {
     check(/From another provider\./.test(gem.card ?? '') && compat[1]?.url === 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions' && compat[1].auth === 'Bearer AIza-test',
       `Gemini answers with the user's key (${compat[1]?.url})`);
     await page.keyboard.press('Escape');
+    // Speed: least thinking each model allows, and a ceiling on answer length. Unknown services get neither reasoning setting.
+    check(compat[0].body.reasoning_effort === undefined && compat[0].body.max_tokens > 0 && compat[1].body.reasoning_effort === 'none' && compat[1].body.max_tokens > 0,
+      `fast settings: Gemini 2.5 Flash answers without thinking; a custom service gets only a length ceiling (${JSON.stringify([compat[0].body.reasoning_effort, compat[0].body.max_tokens, compat[1].body.reasoning_effort, compat[1].body.max_tokens])})`);
+    await ctx.route('https://api.openai.com/v1/chat/completions', sse);
+    await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'openai', apiKey: 'sk-oa-test', model: 'gpt-5.4-mini' } }));
+    const oa = await selectAndExplain();
+    const oaBody = compat.at(-1)?.body ?? {};
+    check(/From another provider\./.test(oa.card ?? '') && oaBody.reasoning_effort === 'none' && oaBody.max_completion_tokens > 0 && oaBody.max_tokens === undefined,
+      `OpenAI GPT-5.4 mini: no reasoning before the first word, max_completion_tokens set (${JSON.stringify(oaBody.reasoning_effort)})`);
+    await page.keyboard.press('Escape');
+    await ctx.unroute('https://api.openai.com/v1/chat/completions');
     // Chrome's built-in AI: no key; where the browser lacks it, it says so plainly.
     await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'chrome', apiKey: '', model: 'gemini-nano' } }));
     const nano = await selectAndExplain();
@@ -996,8 +1017,26 @@ try {
     && /listen:Stop:true/.test(t2[1]) && /listen:Listen:false/.test(t3[1]),
     `every answer, follow-ups too, has Copy and Listen (the newest also Regenerate); Copy confirms, Listen turns into Stop and back (${JSON.stringify({ t0, t1, t2, t3 })})`);
   await page.keyboard.press('Escape');
+  // A repeat of the same question is answered from memory; Regenerate asks again.
+  {
+    const before = apiCalls;
+    await selectP(4, 0, 50); await page.waitForTimeout(100); await page.keyboard.press('e'); await page.waitForTimeout(700);
+    await page.keyboard.press('Escape');
+    await selectP(4, 0, 50); await page.waitForTimeout(100); await page.keyboard.press('e'); await page.waitForTimeout(700);
+    const afterRepeat = apiCalls;
+    const repeatText = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card .lucid-explain-text')?.textContent ?? '');
+    await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-explain-card [data-tool="regenerate"], .lucid-explain-card [aria-label="Regenerate"]')?.click());
+    await page.waitForTimeout(700);
+    check(afterRepeat - before === 1 && /It means the web is noisy/.test(repeatText) && apiCalls - afterRepeat === 1,
+      `a repeated question is answered from memory, and Regenerate asks the AI again (${before}->${afterRepeat}->${apiCalls})`);
+    const w = warmups.filter((x) => x.url.startsWith('https://api.anthropic.com'));
+    check(w.length > 0 && w.every((x) => !x.body && !x.headers['x-api-key']), `the selection toolbar opens the connection early, with no key and no text (${w.length} warm-ups)`);
+    await page.keyboard.press('Escape');
+  }
+  const clearAnswers = () => sw.evaluate(() => chrome.storage.session.remove('answerCache'));
   // Errors say what went wrong and offer Retry.
   // (The client retries once by itself, so fail twice.)
+  await clearAnswers();
   let failures = 2;
   await ctx.route('https://api.anthropic.com/**', async (route) => {
     if (failures <= 0) return route.fallback();
@@ -1022,6 +1061,7 @@ try {
   check(failed.tools === 0 && retriedTools === 1, `an error has no Copy or Listen; the answer after Retry does (${failed.tools}, ${retriedTools})`);
   await page.keyboard.press('Escape');
   // Translate: the original and the translation together; the language changes in the card and is remembered.
+  await clearAnswers();
   await selectP(2, 0, 60);
   await page.waitForTimeout(100);
   await page.keyboard.press('t');

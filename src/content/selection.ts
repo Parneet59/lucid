@@ -7,6 +7,7 @@ import { h, hasTypedText, iconNode } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
 import { voiceChoices } from './voicelist';
+import { warmAi } from './warm';
 import { loadVoiceSettings, RATES, saveVoiceSettings, type VoiceHighlight } from '../shared/voices';
 import { ICONS } from './icons';
 import { TINTS } from '../shared/settings';
@@ -14,7 +15,7 @@ import { aiOn, onAiChange, markAiHintSeen } from './aiswitch';
 import { popupOpened, uiChanged } from './events';
 
 const MAX_SELECTION = 6000;
-const MAX_CONTEXT = 3000;
+const MAX_CONTEXT = 1500; // less to read = a quicker first word
 // A stretch to read aloud: its text, its block, and where in the DOM it starts
 // (the selection point for the first one; the block's start otherwise).
 type QueueItem = { text: string; block: HTMLElement | null; from?: Range };
@@ -715,6 +716,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       mark,
       this.button('Translate', 't', this.translateTo ? `Translate to ${this.translateTo}` : 'Translate', () => this.ask('translate'), 'translate', TOOL_ICONS.translate),
     );
+    if (aiOn()) warmAi();
     this.bar.hidden = false;
     this.placeBar();
   }
@@ -925,7 +927,11 @@ function contextFor(range: Range, body: HTMLElement): string {
   const all = [...body.querySelectorAll(BLOCK)];
   const i = all.indexOf(first);
   const j = last && body.contains(last) ? Math.max(i, all.indexOf(last)) : i;
-  const parts = all.slice(Math.max(0, i - 1), j + 2).map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  // The paragraph(s) the selection is in. A short one also gets the paragraph before
+  // it, so a line like "This changed everything." still has something to refer to.
+  const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const own = all.slice(i, j + 1).map(text).filter(Boolean);
+  const parts = own.join(' ').length < 400 && i > 0 ? [text(all[i - 1]), ...own].filter(Boolean) : own;
   let out = parts.join('\n\n');
   // A very long stretch: keep the start, where the selection is.
   if (out.length > MAX_CONTEXT) out = out.slice(0, MAX_CONTEXT) + '…';
