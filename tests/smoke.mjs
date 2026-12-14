@@ -1112,7 +1112,7 @@ try {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     return { tab: root.querySelector('.lucid-side [data-tab="highlights"]').textContent, items: [...root.querySelectorAll('.lucid-hl-list li')].map((li) => li.textContent) };
   });
-  check(sideHl.tab === 'Highlights (1)' && /Reading on the web is full/.test(sideHl.items[0] ?? '') && /Key claim/.test(sideHl.items[0] ?? ''), `side panel lists highlights with notes (${JSON.stringify(sideHl)})`);
+  check(sideHl.tab === 'Highlights1' && /Reading on the web is full/.test(sideHl.items[0] ?? '') && /Key claim/.test(sideHl.items[0] ?? ''), `side panel lists highlights with notes (${JSON.stringify(sideHl)})`);
   // Side panel: edit the note and change the color from the list.
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-hl-list [data-act="note"]').click());
   await page.waitForTimeout(100);

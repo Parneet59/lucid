@@ -359,19 +359,21 @@ export const READER_CSS = `
 /* Switching reading theme: every colour changes at once, with no transition smearing. */
 .lucid-scroller.lucid-swap, .lucid-scroller.lucid-swap *, .lucid-scroller.lucid-swap *::before, .lucid-scroller.lucid-swap *::after { transition: none !important; }
 
-/* ---------- side panel: outline & notes ---------- */
+/* ---------- side panel: outline & notes ----------
+   Same look as the original page's panel (pagepanel.ts): full height, flush with the
+   left edge, no radius or shadow, tinted surface and a clear line on the article side.
+   It floats over the article (user, 2026-12-14); the text doesn't move. Fixed Lucid
+   colours: reading themes never restyle it. */
 .lucid-side {
-  position: fixed; top: 12px; left: 12px; bottom: 12px; z-index: 4; width: min(300px, calc(100vw - 24px)); box-sizing: border-box;
-  display: flex; flex-direction: column; border-radius: 18px; overflow: hidden;
-  background: var(--ui-surface); color: var(--ui-fg); border: 1px solid var(--ui-border); box-shadow: var(--ui-shadow);
-  font: 13px/1.4 var(--ui-font); animation: lucid-slide .22s cubic-bezier(.22,.61,.36,1);
+  --ui-surface: #f4f5f7; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
+  --ui-hover: #e7e9ee; --ui-soft: #e7e9ee; --accent: #4f46e5; --accent-soft: #e0e7ff;
+  position: fixed; top: 0; left: 0; bottom: 0; z-index: 4; width: min(300px, 100vw); box-sizing: border-box;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--ui-surface); color: var(--ui-fg); border: 0; border-right: 1px solid var(--ui-border); box-shadow: none; border-radius: 0;
+  font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased; animation: lucid-slide .22s cubic-bezier(.22,.61,.36,1);
 }
 .lucid-side.lucid-side-quiet { animation: none; }
 @keyframes lucid-slide { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
-/* Wide windows: move the article over so the panel never covers it. */
-@media (min-width: 1000px) {
-  .lucid-scroller.lucid-side-open { padding-left: 324px; box-sizing: border-box; }
-}
 .lucid-side-handle {
   position: fixed; left: 12px; top: 50%; z-index: 4; width: 36px; height: 44px; margin-top: -22px; padding: 0; cursor: pointer;
   display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--ui-border);
@@ -382,21 +384,41 @@ export const READER_CSS = `
 .lucid-has-header { scroll-padding-top: 64px; }
 .lucid-has-header .lucid-article { padding-top: 76px; }
 .lucid-has-header .lucid-progress { top: 52px; }
-.lucid-has-header .lucid-side { top: 64px; }
+.lucid-has-header .lucid-side { top: 52px; }
 .lucid-has-header .lucid-panel:not(.lucid-panel-docked) { top: 64px; left: auto; right: 8px; max-height: calc(100vh - 72px); max-width: calc(100vw - 16px); }
 .lucid-panel.lucid-appearance { z-index: 5; }
 /* In reading view the header's pill is the player; the bar only shows to say what went wrong. */
 .lucid-has-header .lucid-player:not([data-error]) { display: none; }
 .lucid-side-handle[hidden] { display: none; }
-.lucid-side-close { font-size: 20px !important; }
 .lucid-side[hidden] { display: none; }
-.lucid-side-head { display: flex; align-items: center; gap: 6px; padding: 12px 10px 10px 12px; }
-.lucid-side-tabs { display: flex; gap: 2px; flex: 1; padding: 3px; border-radius: 10px; background: var(--ui-soft); }
-.lucid-side-tabs button {
-  all: unset; flex: 1; text-align: center; cursor: pointer; padding: 6px 8px; border-radius: 8px; color: var(--ui-muted); font-weight: 500;
-}
-.lucid-side-tabs button.on { background: var(--ui-surface); color: var(--ui-fg); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
-.lucid-side-content { flex: 1; overflow-y: auto; padding: 4px 10px 14px; }
+/* Text tabs with a 2px underline on the open one (slides between tabs). */
+.lucid-side-head { display: flex; align-items: stretch; gap: 4px; height: 48px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--ui-border); flex: none; box-sizing: border-box; }
+.lucid-side-tabs { position: relative; display: flex; flex: 1; padding: 0 8px; }
+.lucid-side-btns { display: flex; gap: 20px; }
+.lucid-side-ind { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; background: var(--accent); opacity: 0; pointer-events: none; }
+.lucid-side-ind.glide { transition: transform .26s cubic-bezier(.22,.61,.36,1), width .26s cubic-bezier(.22,.61,.36,1); }
+.lucid-side-tabs button { all: unset; position: relative; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap;
+  color: var(--ui-muted); font-size: 13.5px; font-weight: 500; transition: color .18s cubic-bezier(.22,.61,.36,1); }
+.lucid-side-tabs button:hover { color: var(--ui-fg); }
+.lucid-side-tabs button.on { color: var(--ui-fg); font-weight: 600; }
+.lucid-side-tabs .n { font-size: 12px; font-weight: 500; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.lucid-side-close { all: unset; align-self: center; width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
+.lucid-side-close:hover { background: var(--ui-hover); color: var(--ui-fg); }
+.lucid-side-close svg { width: 18px; height: 18px; }
+.lucid-side-content { flex: 1; overflow-y: auto; padding: 16px 20px 24px; scrollbar-width: thin; scrollbar-color: #c4c9d2 transparent; }
+/* Outline: plain rows; the section you're in gets the accent and a square bar. */
+.lucid-side .lucid-map { font: 13.5px/1.45 var(--ui-font); }
+.lucid-side .lucid-map-head { display: none; }
+.lucid-side .lucid-map ol { margin: 0 -20px; }
+.lucid-side .lucid-map button { padding: 7px 20px; border-radius: 0; color: var(--ui-fg); box-shadow: inset 2px 0 0 transparent;
+  transition: background-color .18s cubic-bezier(.22,.61,.36,1), color .18s cubic-bezier(.22,.61,.36,1); }
+.lucid-side .lucid-map button:hover { background: var(--ui-hover); }
+.lucid-side .lucid-map li.on > button:first-child { background: none; color: var(--accent); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+.lucid-side .lucid-map li.on > button:first-child:hover { background: var(--ui-hover); }
+.lucid-side .lucid-map-l3 button { padding-left: 32px; color: var(--ui-muted); }
+.lucid-side .lucid-map-l4 button { padding-left: 44px; font-size: 12.5px; color: var(--ui-muted); }
+.lucid-side .lucid-map .lucid-note { margin: 0; color: var(--ui-muted); }
+.lucid-side :focus-visible { outline-offset: -2px !important; }
 mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 
 /* ---------- toasts ---------- */
@@ -600,7 +622,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 /* ---------- Clean Slate layer: shape, outlines and focus for all of Lucid's own UI ----------
    8px popovers, 6px controls, Clean Slate shadow-md, outline grey for inputs and off switches (3:1),
    selected states filled, solid 2px indigo focus ring. */
-.lucid-panel, .lucid-ap-fly, .lucid-side, .lucid-explain-card { border-radius: 8px; box-shadow: var(--ui-shadow); border: 1px solid var(--ui-border); font-family: var(--ui-font); }
+.lucid-panel, .lucid-ap-fly, .lucid-explain-card { border-radius: 8px; box-shadow: var(--ui-shadow); border: 1px solid var(--ui-border); font-family: var(--ui-font); }
 .lucid-side-handle { border-radius: 6px; }
 .lucid-selbar { border-radius: 8px; font-family: var(--ui-font); }
 .lucid-selbar button { border-radius: 6px; }
@@ -613,9 +635,9 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-explain-head .lucid-lang { border-radius: 6px; border-color: var(--ui-outline, var(--ui-border)); }
 .lucid-panel input[type=checkbox] { background: var(--ui-outline, var(--ui-border)); }
 .lucid-panel input[type=checkbox]:checked { background: var(--accent); }
-.lucid-choices, .lucid-side-tabs { border-radius: 8px; }
-.lucid-panel .lucid-choices button, .lucid-side-tabs button { border-radius: 6px; }
-.lucid-panel .lucid-choices button.on, .lucid-panel .lucid-choices button[aria-pressed=true], .lucid-side-tabs button[aria-selected=true], .lucid-side-tabs button.on { background: var(--ui-surface); color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--ui-outline, var(--ui-border)); }
+.lucid-choices { border-radius: 8px; }
+.lucid-panel .lucid-choices button { border-radius: 6px; }
+.lucid-panel .lucid-choices button.on, .lucid-panel .lucid-choices button[aria-pressed=true] { background: var(--ui-surface); color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--ui-outline, var(--ui-border)); }
 .lucid-map button { border-radius: 6px; }
 .lucid-explain-card .lucid-chip { border-radius: 6px; }
 .lucid-atool { border-radius: 6px; }
@@ -825,20 +847,18 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-chips { gap: 8px; margin-top: 12px; }
 .lucid-chat-card > .lucid-ask-form, .lucid-explain-card .lucid-ask-form { margin-top: 12px; }
 /* Outline & highlights panel: 12px frame, 8px under the tabs. */
-.lucid-side-head { gap: 8px; padding: 12px 12px 8px; }
 /* Scrolling panels keep their width, so nothing inside them resizes when they start to scroll
    (opening the colour picker, a long answer). Flyouts, lists and card bodies reserve a thin
    scrollbar's gutter on both sides from the start, keeping left and right insets equal (their own
    side padding is trimmed to match). Panels whose dividers run edge to edge (Appearance, Reading
    settings) scroll with the wheel, keys or touch and show no scrollbar. */
-.lucid-ap-fly.wide, .lucid-side-content, .lucid-card-body, .lucid-explain-card:not(.lucid-chat-card), .lucid-original > div {
+.lucid-ap-fly.wide, .lucid-card-body, .lucid-explain-card:not(.lucid-chat-card), .lucid-original > div {
   scrollbar-gutter: stable both-edges; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ui-fg) 25%, transparent) transparent;
 }
 .lucid-rs-fly .lucid-ap-choices { scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ui-fg) 25%, transparent) transparent; }
 .lucid-panel { scrollbar-width: none; }
 .lucid-card-body { padding-left: 6px; padding-right: 6px; }
 .lucid-explain-card:not(.lucid-chat-card) { padding-left: 6px; padding-right: 6px; }
-.lucid-side-content { padding-left: 0; padding-right: 0; }
 .lucid-ap-fly.wide { width: 332px; padding: 16px 6px; }
 /* Dropdowns: appearance off, equal text and caret insets, Lucid chevron (shared/chevron.ts). */
 .lucid-explain-head .lucid-lang { appearance: none; -webkit-appearance: none; height: 28px; box-sizing: border-box; padding: 0 28px 0 8px; border-radius: 6px;

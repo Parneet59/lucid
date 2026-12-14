@@ -576,6 +576,7 @@ function onKeyDown(e: KeyboardEvent): void {
     else if (isTypographyOpen()) { if (!panelBack?.()) toggleTypography(false); }
     else if (isReadingSettingsOpen()) { if (!readingBack?.()) toggleReadingSettings(false); }
     else if (closeHeaderPopup()) return;
+    else if (side?.isOpen()) side.toggle(false, true); // like the panel's ×
     else closeOverlay();
     return;
   }

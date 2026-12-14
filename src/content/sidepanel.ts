@@ -1,6 +1,5 @@
-import { chevron } from '../shared/chevron';
 import { h } from './dom';
-import { scrollBehavior } from './motion';
+import { reducedMotion, scrollBehavior } from './motion';
 import type { ArticleMap } from './nav';
 import type { Highlights } from './highlights';
 import { highlightList } from './hllist';
@@ -13,28 +12,35 @@ const OPEN_KEY = 'sideOpen';
 type Tab = 'contents' | 'highlights';
 
 // "Outline & notes" in reading view: the article outline and this article's
-// highlights and notes. Docked on the left, shown or hidden from Reading
-// settings → Show outline (off by default, remembered) or the M key. On wide windows the article moves over so the
-// panel never covers the text.
+// highlights and notes. Shown or hidden from Reading settings → Show outline
+// (off by default, remembered), the header's Highlights button or the M key.
+// Same look as the original page's panel (pagepanel.ts): full height under the
+// header, flush with the left edge, text tabs with a sliding underline.
+// It floats over the article; the text doesn't move (user, 2026-12-14).
 export class SidePanel {
   readonly el: HTMLElement;
   readonly handle: HTMLElement;
   private tab: Tab = 'contents';
   private tabs: HTMLElement;
+  private tabBtns: HTMLElement;
+  private ind: HTMLElement;
+  private shown: Tab | null = null;
   private content: HTMLElement;
 
   constructor(private scroller: HTMLElement, private map: ArticleMap, private highlights: Highlights, private onToggle: () => void) {
     map.el.hidden = false;
-    this.tabs = h('div', { class: 'lucid-side-tabs', role: 'tablist' });
+    this.tabBtns = h('div', { class: 'lucid-side-btns' });
+    this.ind = h('span', { class: 'lucid-side-ind', 'aria-hidden': 'true' });
+    this.tabs = h('div', { class: 'lucid-side-tabs', role: 'tablist' }, this.tabBtns, this.ind);
     this.content = h('div', { class: 'lucid-side-content' });
     this.el = h('aside', { class: 'lucid-side', hidden: true, 'aria-label': 'Outline and notes' },
       h('div', { class: 'lucid-side-head' },
         this.tabs,
-        h('button', { type: 'button', class: 'lucid-side-close lucid-x', 'aria-label': 'Collapse panel', title: 'Collapse (m)', onclick: () => this.toggle(false, true) }),
+        h('button', { type: 'button', class: 'lucid-side-close', 'aria-label': 'Close', title: 'Close (m)', onclick: () => this.toggle(false, true) }),
       ),
       this.content,
     );
-    (this.el.querySelector('.lucid-side-close') as HTMLElement).innerHTML = chevron('left');
+    (this.el.querySelector('.lucid-side-close') as HTMLElement).innerHTML = ICONS.close;
     this.handle = h('button', { type: 'button', class: 'lucid-side-handle', 'aria-label': 'Show outline and notes', title: 'Outline & notes (m)', onclick: () => this.toggle(true, true) });
     this.handle.innerHTML = ICONS.outline;
     // A new or removed highlight also updates the header's Highlights button.
@@ -58,7 +64,8 @@ export class SidePanel {
     this.el.classList.toggle('lucid-side-quiet', quiet);
     this.scroller.classList.toggle('lucid-side-open', this.isOpen());
     this.handle.hidden = true; // shown or hidden from Reading settings → Show outline (or M)
-    if (this.isOpen()) requestAnimationFrame(() => this.map.update());
+    this.shown = this.isOpen() ? this.tab : null;
+    if (this.isOpen()) requestAnimationFrame(() => { this.map.update(); this.placeInd(false); });
     if (remember) void chrome.storage.local.set({ [OPEN_KEY]: this.isOpen() });
     this.onToggle();
   }
@@ -71,13 +78,36 @@ export class SidePanel {
 
   get currentTab(): Tab { return this.tab; }
 
+  // The underline sits under the open tab and slides to a new one.
+  private placeInd(animate: boolean): void {
+    const b = this.tabBtns.querySelector<HTMLElement>('button.on');
+    if (!b || !b.offsetWidth) { this.ind.style.opacity = '0'; return; }
+    this.ind.classList.toggle('glide', animate && !reducedMotion());
+    this.ind.style.opacity = '1';
+    this.ind.style.transform = `translateX(${b.offsetLeft}px)`;
+    this.ind.style.width = `${b.offsetWidth}px`;
+  }
+
   private render(): void {
     const n = this.highlights.count();
-    const tabBtn = (id: Tab, label: string) => h('button', {
+    const tabBtn = (id: Tab, label: string, count = 0) => h('button', {
       type: 'button', role: 'tab', 'data-tab': id, class: this.tab === id ? 'on' : '', 'aria-selected': String(this.tab === id),
       onclick: () => { this.tab = id; this.render(); },
-    }, label);
-    this.tabs.replaceChildren(tabBtn('contents', 'Outline'), tabBtn('highlights', n ? `Highlights (${n})` : 'Highlights'));
+    }, label, ...(count ? [h('span', { class: 'n' }, String(count))] : []));
+    this.tabBtns.replaceChildren(tabBtn('contents', 'Outline'), tabBtn('highlights', 'Highlights', n));
+    // Switching tabs: the content pushes in from the side of the new tab (fade only with reduced motion).
+    const from = this.shown;
+    this.shown = this.isOpen() ? this.tab : null;
+    requestAnimationFrame(() => this.placeInd(from !== null));
+    if (from !== null && from !== this.tab) {
+      const order: Tab[] = ['contents', 'highlights'];
+      const dir = order.indexOf(this.tab) > order.indexOf(from) ? 1 : -1;
+      const moves = !reducedMotion();
+      this.content.animate(moves
+        ? [{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: 'none' }]
+        : [{ opacity: 0 }, { opacity: 1 }], { duration: moves ? 260 : 150, easing: 'cubic-bezier(.22,.61,.36,1)' });
+      this.content.scrollTop = 0;
+    }
     this.content.replaceChildren(this.tab === 'contents'
       ? this.map.el
       : highlightList(this.highlights, (id) => this.jump(id), 'No highlights yet. Select text and press Highlight (h). Click a highlight to add a note.'));
