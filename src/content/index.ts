@@ -26,6 +26,8 @@ export function install(): boolean {
     toolbar = s.pageToolbar;
     if (toolbar) void showDock(); else hideDock();
   });
+  // The green dot on Lucid's icon for this tab.
+  void chrome.runtime.sendMessage({ type: 'lucid:active' }).catch(() => {});
   startPageResume();
   void startPageTools();
   startMotion();

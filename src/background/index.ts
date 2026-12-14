@@ -6,6 +6,9 @@ import { loadTranslateTo, type ExplainEvent, type ExplainRequest } from '../shar
 import { getProvider } from './providers';
 import { activeConfig, builtInState, handleSetupPort } from './aisetup';
 import { elevenLabsVoices, handleOffscreenEvent, handleTtsPort, synth } from './tts';
+import { markActive, watchActiveTabs } from './activeicon';
+
+watchActiveTabs();
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (tab?.id === undefined) return;
@@ -26,6 +29,11 @@ onSettingsChanged(() => void syncAutoOpenScripts());
 const fromExtensionPage = (sender: chrome.runtime.MessageSender) => !!sender.url?.startsWith(chrome.runtime.getURL(''));
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  // Lucid started on this tab: the green dot on the icon.
+  if (msg?.type === 'lucid:active' && sender.tab?.id !== undefined) {
+    void markActive(sender.tab.id, true);
+    return;
+  }
   if (msg?.type === 'lucid:ttsEvent' && fromExtensionPage(sender)) {
     handleOffscreenEvent(msg);
     return;
