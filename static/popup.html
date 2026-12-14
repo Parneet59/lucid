@@ -44,8 +44,15 @@
     .card.off .row { opacity: .55; }
     .card.off label { cursor: default; }
     .desc { margin: 4px 48px 0 34px; color: var(--muted); font-size: 13px; line-height: 1.4; }
-    .sub { display: flex; align-items: center; gap: 12px; padding: 12px 4px 0 16px; }
-    .sub label { flex: 1; color: var(--muted); font-size: 13px; cursor: pointer; }
+    /* "Always on this site": a checkbox inside the Reader View card, under its description. */
+    .sub { display: flex; align-items: center; gap: 8px; margin: 10px 0 0 34px; font-size: 13px; color: var(--fg); cursor: pointer; width: fit-content; }
+    .card label.sub { flex: none; font-weight: 500; font-size: 13px; }
+    .check { appearance: none; -webkit-appearance: none; width: 16px; height: 16px; margin: 0; flex: none; border-radius: 4px; cursor: pointer;
+      border: 1.5px solid var(--outline); background: var(--card) center / 12px 12px no-repeat;
+      transition: background-color .18s cubic-bezier(.22,.61,.36,1), border-color .18s cubic-bezier(.22,.61,.36,1); }
+    .check:checked { background-color: var(--accent); border-color: var(--accent);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='2.5,6.25 5,8.5 9.5,3.5'/%3E%3C/svg%3E"); }
+    .check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .sub.show { animation: glide .22s cubic-bezier(.22,.61,.36,1); }
     @keyframes glide { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
     hr { border: 0; border-top: 1px solid var(--border-soft); margin: 14px 0 6px; }
@@ -90,11 +97,8 @@
       <input type="checkbox" role="switch" class="switch" id="reader" />
     </div>
     <p class="desc" id="reader-desc">Just the article, in your own font, size and colours.</p>
+    <label class="sub" id="always-row" hidden><input type="checkbox" class="check" id="always" /><span>Always on this site</span></label>
   </section>
-  <div class="sub" id="always-row" hidden>
-    <label for="always">Always on this site</label>
-    <input type="checkbox" role="switch" class="switch" id="always" />
-  </div>
 
   <hr />
   <div class="tools">
