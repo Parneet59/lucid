@@ -596,7 +596,23 @@ function onKeyDown(e: KeyboardEvent): void {
 }
 
 function hardenLinks(root: HTMLElement): void {
-  for (const a of root.querySelectorAll('a[href]')) {
+  const page = location.href.split('#')[0];
+  for (const a of root.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+    // Footnotes and other links within the article scroll reading view to the spot,
+    // instead of opening the page again in a new tab.
+    const href = a.getAttribute('href') ?? '';
+    const at = href.indexOf('#');
+    if (at >= 0 && href.length > at + 1 && (at === 0 || href.slice(0, at) === page)) {
+      const id = decodeURIComponent(href.slice(at + 1));
+      a.addEventListener('click', (e) => {
+        const target = root.querySelector(`[id="${CSS.escape(id)}"], [name="${CSS.escape(id)}"]`);
+        const sc = root.closest<HTMLElement>('.lucid-scroller');
+        if (!target || !sc) return;
+        e.preventDefault();
+        sc.scrollTo({ top: target.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 96, behavior: scrollBehavior() });
+      });
+      continue;
+    }
     a.setAttribute('target', '_blank');
     a.setAttribute('rel', 'noopener noreferrer');
   }

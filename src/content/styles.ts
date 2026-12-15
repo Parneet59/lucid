@@ -62,6 +62,9 @@ export const READER_CSS = `
 .lucid-scroller ::selection { background: var(--sel, rgba(79,70,229,.26)); }
 .lucid-scroller[data-tone="dark"] .lucid-body img { filter: brightness(.9); }
 .lucid-scroller[data-theme="contrast"] .lucid-body img { filter: none; }
+/* Diagrams and charts are usually drawn in dark ink on a see-through background: on a dark
+   theme they'd vanish, so they sit on a light card there. */
+.lucid-scroller[data-tone="dark"] .lucid-body :is(svg:not(:is(a, button) svg), img[src^="data:image/png"]) { background: #fff; border-radius: 6px; padding: 8px; box-sizing: border-box; }
 .lucid-body h1, .lucid-body h2, .lucid-body h3, .lucid-body h4, .lucid-title { color: var(--fg); }
 .lucid-body code { background: var(--code); border-radius: 4px; padding: .05em .3em; }
 .lucid-body pre code { background: none; padding: 0; }

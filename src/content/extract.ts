@@ -1,5 +1,6 @@
 import { Readability, isProbablyReaderable } from '@mozilla/readability';
 import { prepareImages, restoreImages } from './images';
+import { KEEP_EMBEDS, prepareEmbeds } from './embeds';
 
 export interface Article {
   title: string;
@@ -16,7 +17,8 @@ export interface Article {
 export function extractArticle(doc: Document = document): Article | null {
   const clone = doc.cloneNode(true) as Document;
   const keep = prepareImages(doc, clone);
-  const parsed = new Readability(clone, { keepClasses: false }).parse();
+  prepareEmbeds(doc, clone); // after prepareImages: it pairs page and clone images by position
+  const parsed = new Readability(clone, { keepClasses: false, allowedVideoRegex: KEEP_EMBEDS }).parse();
   if (!parsed || !parsed.content || (parsed.textContent ?? '').trim().length < 200) return null;
   const text = parsed.textContent ?? '';
   return {
@@ -45,6 +47,18 @@ function dropEmptyLists(html: string, pageUrl: string): string {
   const text = (el: Element) => (el.textContent ?? '').replace(/[\s\u00a0\u200b]+/g, '');
   let changed = false;
   for (const nav of [...root.querySelectorAll('nav')]) { nav.remove(); changed = true; }
+  // A control's label whose control was dropped (scripts don't run here) is just a stray word.
+  for (const label of [...root.querySelectorAll('label')]) {
+    if (!label.querySelector('input, select, textarea, button, meter, progress')) { label.remove(); changed = true; }
+  }
+  // Embeds keep the shape they had on the page (an iframe otherwise shrinks to 150px tall).
+  for (const f of [...root.querySelectorAll<HTMLElement>('iframe, embed, object')]) {
+    const w = Number(f.getAttribute('width')), hh = Number(f.getAttribute('height'));
+    const ratio = f.getAttribute('data-lucid-ratio') ?? (w && hh ? `${w} / ${hh}` : '16 / 9');
+    f.setAttribute('style', `aspect-ratio: ${ratio}; width: 100%; height: auto; border: 0;`);
+    f.setAttribute('loading', 'lazy');
+    changed = true;
+  }
   // Innermost lists first, so an outer list left empty is caught too.
   for (const list of [...root.querySelectorAll('ul, ol')].reverse()) {
     if (!list.isConnected) continue;
