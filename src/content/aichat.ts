@@ -6,7 +6,7 @@ import { ph } from '../shared/phosphor';
 import type { AiAction, AiTurn, ExplainEvent, ExplainRequest } from '../shared/explain';
 import { LANGUAGES, LANGUAGE_CODES, builtInAiName, loadTranslateTo, saveTranslateTo } from '../shared/explain';
 import { h, iconNode } from './dom';
-import { msg } from './msg';
+import { msg, thinking } from './msg';
 import { ICONS } from './icons';
 import { createSpeaker, type Speaker } from './speaker';
 import { aiSetup, aiStatus, confirmAiOnce, openSettings, type AiStatus } from './aisetup';
@@ -228,7 +228,7 @@ export class AiChat {
     this.regen?.remove(); // only the newest answer can be regenerated
     this.regen = null;
     // A quiet shimmer over the word while it works (beUI's Thinking Shimmer, in plain CSS).
-    answer.replaceChildren(h('span', { class: 'lucid-loading', role: 'status' }, h('span', { class: 'lucid-dots', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {})), h('span', { class: 'lucid-shimmer' }, 'Thinking')));
+    answer.replaceChildren(thinking());
     const port = chrome.runtime.connect({ name: 'lucid-explain' });
     this.port = port;
     let raw = '';

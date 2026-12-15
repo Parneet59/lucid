@@ -6,7 +6,7 @@ import type { ExplainEvent } from '../shared/explain';
 import { scrollBehavior } from './motion';
 import { h, iconNode } from './dom';
 import { aiSetup, aiStatus, openSettings } from './aisetup';
-import { msg } from './msg';
+import { msg, thinking } from './msg';
 import { readingBlocks } from './aids';
 import { articleKey, flash } from './nav';
 import { copyText } from './aichat';
@@ -96,7 +96,7 @@ export class KeyPoints {
 
   private generate(): void {
     this.port?.disconnect();
-    this.list.replaceChildren(h('p', { class: 'lucid-muted' }, 'Reading the article…'));
+    this.list.replaceChildren(h('p', { class: 'lucid-kp-wait' }, thinking('Reading the article')));
     const port = chrome.runtime.connect({ name: 'lucid-explain' });
     this.port = port;
     let raw = '';

@@ -13,3 +13,11 @@ export function msg(tone: Tone, text: string, ...actions: Node[]): HTMLElement {
     toneIcon(DEFAULT_ICON[tone]), h('span', { class: 'lucid-msg-text' }, text),
     ...(actions.length ? [h('span', { class: 'lucid-msg-actions' }, ...actions)] : []));
 }
+
+// The one "AI is working" look (user, 2026-12-15): three bouncing dots, then the label
+// with a light band sweeping across it. Used for every AI generating state.
+export function thinking(label = 'Thinking'): HTMLElement {
+  return h('span', { class: 'lucid-loading', role: 'status' },
+    h('span', { class: 'lucid-dots', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {})),
+    h('span', { class: 'lucid-shimmer' }, label));
+}

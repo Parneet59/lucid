@@ -146,6 +146,16 @@
     .msg .ico .spin { animation: spin 1s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .msg .ico .spin { animation: none; } }
+    /* Work in progress: bouncing dots + shimmer, as in the AI card (content/styles.ts). */
+    .msg .ico.lucid-dots { align-self: center; margin-top: 0; gap: 3px; color: var(--muted); }
+    .lucid-dots i { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: lucid-bounce 500ms ease-in-out infinite alternate; }
+    .lucid-dots i:nth-child(1) { animation-delay: -500ms; } .lucid-dots i:nth-child(2) { animation-delay: -333ms; } .lucid-dots i:nth-child(3) { animation-delay: -167ms; }
+    .lucid-shimmer { --sh-base: color-mix(in srgb, var(--muted) 45%, var(--card)); font-weight: 500; color: transparent; -webkit-background-clip: text; background-clip: text;
+      background-image: linear-gradient(90deg, var(--sh-base) 0%, var(--sh-base) 35%, var(--fg) 50%, var(--sh-base) 65%, var(--sh-base) 100%);
+      background-size: 250% 100%; animation: lucid-shimmer 1.6s linear infinite; }
+    @keyframes lucid-shimmer { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+    @keyframes lucid-bounce { from { transform: translateY(28%); } to { transform: translateY(-72%); } }
+    @media (prefers-reduced-motion: reduce) { .lucid-dots i { animation: none; } .lucid-shimmer { animation: none; color: var(--muted); background: none; } }
     .current { padding: 10px 12px; }
     .current:empty { display: none; }
     .pane > .current + .card, #ai-body > .current + .card { margin-top: 16px; }

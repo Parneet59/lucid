@@ -8,9 +8,19 @@ export function setStatus(el: HTMLElement, text: string, ok: boolean | Tone = tr
   el.className = `msg tone-${tone}`;
   const ico = document.createElement('span');
   ico.className = 'ico';
-  ico.innerHTML = TONE_ICONS[icon ?? (tone === 'info' && /…/.test(text) ? 'progress' : DEFAULT_ICON[tone])]; // fixed markup
   const t = document.createElement('span');
-  t.textContent = text;
+  // Work in progress ("Testing…", "Downloading…"): the same bouncing dots and shimmer
+  // as the AI card's "Thinking" (user, 2026-12-15).
+  if (!icon && tone === 'info' && /…/.test(text)) {
+    ico.classList.add('lucid-dots');
+    ico.setAttribute('aria-hidden', 'true');
+    ico.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+    t.className = 'lucid-shimmer';
+    t.textContent = text.replace(/…$/, '');
+  } else {
+    ico.innerHTML = TONE_ICONS[icon ?? DEFAULT_ICON[tone]]; // fixed markup
+    t.textContent = text;
+  }
   el.replaceChildren(ico, t);
 }
 
