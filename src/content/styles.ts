@@ -446,6 +446,9 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
   background: var(--bar); box-shadow: 0 10px 28px rgba(0,0,0,.24); font: 500 13px/1 var(--ui-font);
 }
 .lucid-selbar[hidden] { display: none; }
+/* In reading view the toolbar follows the reading theme (theme vars from shared/colors.ts). */
+.lucid-scroller .lucid-selbar { --bar: var(--sel-bar, #1e293b); --bar-fg: var(--sel-bar-fg, #f8fafc); --bar-hover: var(--sel-bar-hover, rgba(255,255,255,.12));
+  box-shadow: inset 0 0 0 1px var(--sel-bar-edge, transparent), var(--sel-bar-shadow, 0 10px 28px rgba(0,0,0,.24)); }
 .lucid-selbar { max-width: calc(100vw - 16px); flex-wrap: wrap; box-sizing: border-box; }
 .lucid-selbar button {
   font: inherit; padding: 7px 9px; cursor: pointer; border: 0; border-radius: 8px;

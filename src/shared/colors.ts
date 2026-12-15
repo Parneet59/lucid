@@ -111,6 +111,16 @@ function readable(c: string, bg: string, to: string, ratio: number): string {
   return out;
 }
 
+function selectionBar(bg: string, fg: string, dark: boolean): Record<string, string> {
+  const bar = dark ? mix(bg, fg, 0.18) : fg;
+  const ink = dark ? readable(fg, bar, '#ffffff', 4.5) : readable(bg, bar, '#ffffff', 4.5);
+  return {
+    '--sel-bar': bar, '--sel-bar-fg': ink, '--sel-bar-hover': alpha(ink, dark ? 0.12 : 0.14),
+    '--sel-bar-edge': dark ? alpha(fg, 0.22) : 'transparent',
+    '--sel-bar-shadow': dark ? '0 10px 28px rgba(0,0,0,.45)' : '0 10px 28px rgba(0,0,0,.22)',
+  };
+}
+
 // Every colour the reading view and its panels use, from the three a theme sets.
 export function themeVars(t: ThemeColors): Record<string, string> {
   const { bg, fg, accent } = t;
@@ -125,6 +135,10 @@ export function themeVars(t: ThemeColors): Record<string, string> {
     '--ui-shadow': dark ? '0 18px 44px rgba(0,0,0,.5)' : '0 18px 44px rgba(15,23,42,.14), 0 2px 6px rgba(15,23,42,.06)',
     '--bar': dark ? mix(bg, '#ffffff', 0.12) : '#111827', '--bar-fg': dark ? mix(fg, '#ffffff', 0.4) : '#f9fafb',
     '--sel': alpha(accent, dark ? 0.38 : 0.26),
+    // The selection toolbar takes the theme's colours (user, 2026-12-15): on a light page
+    // it's drawn in the page's own text colour; on a dark one it's a lifted surface of the
+    // page with a fine edge, so it never sinks into the background. Text stays at 4.5:1.
+    ...selectionBar(bg, fg, dark),
     ...(dark
       ? { '--ok': '#4ade80', '--info': '#93c5fd', '--warn': '#fbbf24', '--err': '#fca5a5' }
       : { '--ok': '#15803d', '--info': '#1d4ed8', '--warn': '#b45309', '--err': '#b91c1c' }),
