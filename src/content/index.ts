@@ -18,7 +18,7 @@ declare global {
 export function install(): boolean {
   if (window.__lucidLoaded) return false;
   window.__lucidLoaded = true;
-  // The toolbar (dock) shows only when "Toolbar on page" is on, and follows that
+  // The toolbar (dock) shows only when "Pin tools to page" is on, and follows that
   // switch on every page where Lucid runs.
   void loadSettings().then((s) => { toolbar = s.pageToolbar; if (toolbar) void showDock(); });
   onSettingsChanged((s) => {

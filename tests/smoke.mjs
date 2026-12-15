@@ -1591,8 +1591,8 @@ try {
   await page.waitForTimeout(150);
   let d1 = await dockState();
   const dotTip2 = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.tip').textContent);
-  check(!hoverOnly.expanded && /^Expand toolbar/.test(dotTip), `hovering alone doesn't expand; the dot says "Expand toolbar" (${dotTip})`);
-  check(d1.expanded && /^Collapse toolbar/.test(dotTip2) && d1.items.join(',') === 'read,listen,ruler,panel,settings,hide', `clicking the dot expands the toolbar to the tools that work on the page (${d1.items.join(',')})`);
+  check(!hoverOnly.expanded && /^Show tools/.test(dotTip), `hovering alone doesn't expand; the dot says "Show tools" (${dotTip})`);
+  check(d1.expanded && /^Hide tools/.test(dotTip2) && d1.items.join(',') === 'read,listen,ruler,panel,settings,hide', `clicking the dot expands the toolbar to the tools that work on the page (${d1.items.join(',')})`);
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="read"]').click());
   await page.waitForTimeout(300);
   d1 = await dockState();
@@ -1869,7 +1869,7 @@ try {
   await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="hide"]').click());
   await page.waitForTimeout(300);
   const tbOff = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.pageToolbar);
-  check(tbOff === false && !(await page.$('#lucid-dock-host')), 'the dock\'s × hides the toolbar and turns "Toolbar on page" off');
+  check(tbOff === false && !(await page.$('#lucid-dock-host')), 'the dock\'s × hides the toolbar and turns "Pin tools to page" off');
   await send({ type: 'lucid:dock', on: true });
   await send({ type: 'lucid:open' });
   await page.waitForTimeout(800);
@@ -2287,7 +2287,7 @@ try {
   await page.waitForTimeout(800);
   const evil = page.frames().find((f) => f.url().includes('#forged'));
   const evilBody = evil && await evil.evaluate(() => ({ text: document.body.textContent.trim(), key: !!document.getElementById('key') }));
-  check(evilBody && !evilBody.key && /Open Lucid settings from the Lucid dock/.test(evilBody.text), `settings framed by a site without a token shows nothing (${evilBody?.text})`);
+  check(evilBody && !evilBody.key && /Open Lucid settings from Lucid's pinned tools/.test(evilBody.text), `settings framed by a site without a token shows nothing (${evilBody?.text})`);
   await page.evaluate(() => document.getElementById('evil').remove());
 
   // The dock stays fully visible: not when idle, not while scrolling.

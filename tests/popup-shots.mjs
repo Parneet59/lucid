@@ -1,4 +1,4 @@
-// The popup (Reader View switch, tools, Toolbar on page) and what each control does
+// The popup (Reader View switch, tools, Pin tools to page) and what each control does
 // on the page, walked state by state, with screenshots.
 // AI tools on/off and the one-time hint too.
 // Usage: node tests/popup-shots.mjs <outDir> [distDir]   Env: SCHEME=dark
@@ -151,12 +151,12 @@ await pg.screenshot({ path: path.join(out, '12-page-read-aloud.png') });
 await pg.keyboard.press('Escape');
 await pp.close();
 
-// 6. Toolbar on page: the dock appears here and on other pages; collapse; × turns it off everywhere.
+// 6. Pin tools to page: the dock appears here and on other pages; collapse; × turns it off everywhere.
 pp = await openPopup(tab);
 await pp.click('label[for="toolbar"]'); await wait(pg, 700);
 s = await onPage(pg);
 const setting = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.pageToolbar);
-check(s.dock && setting === true, `Toolbar on page shows the dock and is saved (${JSON.stringify({ s, setting })})`);
+check(s.dock && setting === true, `Pin tools to page shows the dock and is saved (${JSON.stringify({ s, setting })})`);
 await shot(pp, '04-popup-toolbar-on.png');
 await pp.close();
 const items = await pg.evaluate(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock).join(','));
@@ -185,7 +185,7 @@ const after = await sw.evaluate(async () => (await chrome.storage.local.get('set
 check(!(await onPage(pg)).dock && !(await onPage(pg2)).dock && after === false, 'the toolbar × hides it on every page and turns the switch off');
 pp = await openPopup(tab);
 v = await view(pp);
-check(!v.toolbar, 'the popup shows Toolbar on page off after ×');
+check(!v.toolbar, 'the popup shows Pin tools to page off after ×');
 await pp.close();
 
 // 7. No article: Reader View, Read aloud, Summary and Outline greyed; guide and highlights work.

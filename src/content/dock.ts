@@ -492,7 +492,7 @@ function announceDock(): void {
   armIdle();
   if (saidHello) return;
   saidHello = true;
-  hello.replaceChildren(h('strong', {}, 'Lucid is here'), h('span', {}, expanded ? 'Your reading tools. Drag the dot to move them.' : 'Click the dot for your reading tools.'));
+  hello.replaceChildren(h('strong', {}, 'Your tools are pinned here'), h('span', {}, expanded ? 'Drag the Lucid button to move them.' : 'Click the Lucid button to open them.'));
   window.setTimeout(() => { if (!host || rail) return; placeBeside(hello, dot); hello.classList.add('show'); }, 350);
   window.clearTimeout(helloTimer);
   helloTimer = window.setTimeout(() => hello.classList.remove('show'), 3600);
@@ -726,12 +726,12 @@ function render(): void {
     more.addEventListener('mouseleave', () => hideTip());
     return h('div', { class: 'tool' }, b, more);
   });
-  const hideLabel = rail ? 'Close reading view' : 'Hide toolbar';
+  const hideLabel = rail ? 'Close reading view' : 'Unpin tools';
   const hide = h('button', { type: 'button', 'data-dock': 'hide', 'aria-label': hideLabel, class: 'close' });
   hide.innerHTML = ICONS.close;
   hide.addEventListener('click', () => {
     if (rail) { closeOverlay(); return; }
-    // Same as the popup's "Toolbar on page" switch: off on every page.
+    // Same as the popup's "Pin tools to page" switch: off on every page.
     hideDock();
     void updateSettings((s) => { s.pageToolbar = false; });
   });
@@ -1207,7 +1207,7 @@ function hideTip(): void {
 
 function dotTip(): void {
   if (rail) return;
-  showTip(dot, expanded ? 'Collapse toolbar' : 'Expand toolbar', 'drag to move');
+  showTip(dot, expanded ? 'Hide tools' : 'Show tools', 'drag to move');
 }
 
 // Puts a floating element beside an anchor, on the side with more room.

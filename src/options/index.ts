@@ -267,7 +267,7 @@ async function main(): Promise<void> {
     const token = location.hash.slice(1);
     const res = token ? await chrome.runtime.sendMessage({ type: 'lucid:checkSettingsToken', token }) : null;
     if (!res?.ok) {
-      document.body.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Open Lucid settings from the Lucid dock or the extension menu.' }));
+      document.body.replaceChildren(Object.assign(document.createElement('p'), { textContent: "Open Lucid settings from Lucid's pinned tools or the extension menu." }));
       return;
     }
   }

@@ -6,7 +6,7 @@ import { ph } from '../shared/phosphor';
 
 // What you see when you click the Lucid icon. A Reader View switch (it applies
 // at once; "Always on this site" appears once it's on), then the other tools,
-// which act on the page (or in Reader View), and "Toolbar on page", which puts
+// which act on the page (or in Reader View), and "Pin tools to page", which puts
 // the same tools in Lucid's dock on the page. "AI tools" turns Explain, Simplify,
 // Ask, Translate and Summary on or off everywhere (also in Settings).
 
