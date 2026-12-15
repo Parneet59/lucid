@@ -116,7 +116,7 @@ function selectionBar(bg: string, fg: string, dark: boolean): Record<string, str
   const ink = dark ? readable(fg, bar, '#ffffff', 4.5) : readable(bg, bar, '#ffffff', 4.5);
   return {
     '--sel-bar': bar, '--sel-bar-fg': ink, '--sel-bar-hover': alpha(ink, dark ? 0.12 : 0.14),
-    '--sel-bar-edge': dark ? alpha(fg, 0.22) : 'transparent',
+    '--sel-bar-edge': alpha(ink, dark ? 0.16 : 0.14), // a fine edge just inside the toolbar
     '--sel-bar-shadow': dark ? '0 10px 28px rgba(0,0,0,.45)' : '0 10px 28px rgba(0,0,0,.22)',
   };
 }

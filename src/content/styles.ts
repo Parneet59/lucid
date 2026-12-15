@@ -443,12 +443,12 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 /* ---------- selection toolbar ---------- */
 .lucid-selbar {
   position: fixed; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px;
-  background: var(--bar); box-shadow: 0 10px 28px rgba(0,0,0,.24); font: 500 13px/1 var(--ui-font);
+  background: var(--bar); border: 1px solid var(--bar-edge, rgba(255,255,255,.12)); box-shadow: 0 10px 28px rgba(0,0,0,.24); font: 500 13px/1 var(--ui-font);
 }
 .lucid-selbar[hidden] { display: none; }
 /* In reading view the toolbar follows the reading theme (theme vars from shared/colors.ts). */
 .lucid-scroller .lucid-selbar { --bar: var(--sel-bar, #1e293b); --bar-fg: var(--sel-bar-fg, #f8fafc); --bar-hover: var(--sel-bar-hover, rgba(255,255,255,.12));
-  box-shadow: inset 0 0 0 1px var(--sel-bar-edge, transparent), var(--sel-bar-shadow, 0 10px 28px rgba(0,0,0,.24)); }
+  --bar-edge: var(--sel-bar-edge, rgba(255,255,255,.12)); box-shadow: var(--sel-bar-shadow, 0 10px 28px rgba(0,0,0,.24)); }
 .lucid-selbar { max-width: calc(100vw - 16px); flex-wrap: wrap; box-sizing: border-box; }
 .lucid-selbar button {
   font: inherit; padding: 7px 9px; cursor: pointer; border: 0; border-radius: 8px;
@@ -630,8 +630,13 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
    selected states filled, solid 2px indigo focus ring. */
 .lucid-panel, .lucid-ap-fly, .lucid-explain-card { border-radius: 8px; box-shadow: var(--ui-shadow); border: 1px solid var(--ui-border); font-family: var(--ui-font); }
 .lucid-side-handle { border-radius: 6px; }
-.lucid-selbar { border-radius: 8px; font-family: var(--ui-font); }
-.lucid-selbar button { border-radius: 6px; }
+.lucid-selbar { border-radius: 12px; font-family: var(--ui-font); padding: 5px; }
+.lucid-selbar button { border-radius: 8px; }
+/* Smooth (squircle) corners where the browser can draw them (user, 2026-12-15). */
+@supports (corner-shape: squircle) {
+  .lucid-selbar { border-radius: 18px; corner-shape: squircle; }
+  .lucid-selbar button { border-radius: 12px; corner-shape: squircle; }
+}
 .lucid-toast { border-radius: 8px; font-family: var(--ui-font); }
 .lucid-toast button, .lucid-toast select { border-radius: 6px; }
 .lucid-keypoints, .lucid-ai-status, .lucid-msg { border-radius: 8px; }
