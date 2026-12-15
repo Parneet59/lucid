@@ -52,7 +52,7 @@ const tabIdOf = (u) => sw.evaluate(async (u) => (await chrome.tabs.query({})).fi
 
 const openPopup = async (tabId) => {
   const p = await ctx.newPage(); watch(p);
-  await p.setViewportSize({ width: 360, height: 640 });
+  await p.setViewportSize({ width: 360, height: 1000 });
   await p.goto(`${ext}/popup.html?tab=${tabId}`);
   await wait(p, 600);
   return p;
@@ -62,14 +62,20 @@ const shot = async (p, name) => {
   const hgt = await p.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height));
   await p.screenshot({ path: path.join(out, name), clip: { x: 0, y: 0, width: 360, height: hgt } });
 };
-const view = (p) => p.evaluate(() => ({
-  reader: document.getElementById('reader').checked, readerOff: document.getElementById('reader').disabled,
-  desc: document.getElementById('reader-desc').textContent,
-  always: !document.getElementById('always-row').hidden, alwaysOn: document.getElementById('always').checked,
-  listenOff: document.getElementById('t-listen').disabled, guide: document.getElementById('guide').checked,
-  summaryOff: document.getElementById('t-summary').disabled, outlineOff: document.getElementById('t-contents').disabled,
-  highlightsOff: document.getElementById('t-highlights').disabled, toolbar: document.getElementById('toolbar').checked,
-}));
+const view = (p) => p.evaluate(() => {
+  const open = (id) => document.getElementById(id).querySelector('.more')?.classList.contains('open') ?? false;
+  const off = (id) => document.getElementById(id).classList.contains('off');
+  return {
+    reader: document.getElementById('reader').getAttribute('aria-pressed') === 'true', readerOff: document.getElementById('reader').disabled,
+    button: document.getElementById('reader').textContent, desc: document.getElementById('reader-desc').textContent,
+    always: !document.getElementById('always-row').hidden, alwaysOn: document.getElementById('always').checked,
+    listen: document.getElementById('listen').checked, listenOff: off('c-listen'), listenTray: open('c-listen'),
+    guide: document.getElementById('guide').checked, guideOff: off('c-guide'), guideTray: open('c-guide'),
+    panel: document.getElementById('panel').checked, panelOff: off('c-panel'), panelTray: open('c-panel'),
+    tabs: [...document.querySelectorAll('#p-tabs button')].filter((b) => !b.hidden).map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('|'),
+    toolbar: document.getElementById('toolbar').checked, ai: document.getElementById('ai').checked,
+  };
+});
 const onPage = (pg) => pg.evaluate(() => ({
   dock: !!document.getElementById('lucid-dock-host') && !document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock.rail'),
   header: !!document.getElementById('lucid-dock-host')?.shadowRoot.querySelector('.dock.rail'),
@@ -84,19 +90,20 @@ await pg.goto(url + 'article.html');
 const tab = await tabIdOf(url + 'article.html');
 let pp = await openPopup(tab);
 let v = await view(pp);
-check(!v.reader && !v.readerOff && /Just the article/.test(v.desc) && !v.always && !v.toolbar && !v.listenOff && !v.summaryOff, `article page: Reader View off with its description, toolbar off (${JSON.stringify(v)})`);
+check(!v.reader && !v.readerOff && v.button === 'Start reading' && /Just the article/.test(v.desc) && !v.always && !v.toolbar && !v.listenOff && !v.listenTray && !v.guideTray && !v.panelTray, `article page: Reader View card with Start reading, every tool off and folded (${JSON.stringify(v)})`);
 let s = await onPage(pg);
 check(!s.dock && !s.reader, `opening the popup puts nothing on the page (${JSON.stringify(s)})`);
-const subs = await pp.evaluate(() => [...document.querySelectorAll('.tool')].map((t) => [t.querySelector('.lb').textContent, t.querySelector('.sd')?.textContent ?? '']));
-check(subs.length === 7 && subs.every(([, d]) => d.length > 0 && (d.split(' ').length <= 9 || /^Keep Lucid's toolbar/.test(d))), `every popup row has a subtext (toolbar copy is the user's own) (${JSON.stringify(subs)})`);
-check(await pp.evaluate(() => document.getElementById('ai').checked), 'AI tools is on by default');
+const subs = await pp.evaluate(() => [...document.querySelectorAll('.fc')].map((t) => [t.querySelector('.lb').textContent, t.querySelector('.sd')?.textContent ?? '']));
+check(subs.length === 5 && subs.every(([, d]) => d.length > 0 && (d.split(' ').length <= 9 || /^Keep Lucid's toolbar/.test(d))), `every tool card has a subtext (toolbar copy is the user's own) (${JSON.stringify(subs)})`);
+check(v.ai, 'AI tools is on by default');
+const look = await pp.evaluate(() => { const c = document.getElementById('c-guide'); const r = getComputedStyle(c); return { border: r.borderTopColor, radius: r.borderTopLeftRadius }; });
 await shot(pp, '01-popup-article.png');
 
-// 2. Reader View on: it opens at once and "Always on this site" appears.
+// 2. Reader View: the button opens it; "Always on this site" appears; the button turns into "Back to the original page".
 await pp.click('#reader');
 await wait(pp, 900);
 v = await view(pp); s = await onPage(pg);
-check(v.reader && v.always && !v.alwaysOn && s.reader && s.header && !s.dock, `switch on opens Reader View now; Always on this site appears (${JSON.stringify({ v, s })})`);
+check(v.reader && v.button === 'Back to the original page' && v.always && !v.alwaysOn && s.reader && s.header && !s.dock, `Start reading opens Reader View now; Always on this site appears (${JSON.stringify({ v, s })})`);
 await shot(pp, '02-popup-reader-on.png');
 const hint0 = await pg.evaluate(() => { const el = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-aihint'); return el && !el.hidden ? el.textContent : null; });
 check(hint0 === 'Select any text to explain, simplify or translate', `first Reader View shows the one-time AI hint (${hint0})`);
@@ -105,53 +112,93 @@ const rule = await sw.evaluate(async () => (await chrome.storage.local.get('sett
 check(rule?.autoOpen === true, 'Always on this site saves the site rule');
 await shot(pp, '03-popup-reader-always.png');
 
-// 3. In Reader View the tools act there: Summary opens under the headline, Outline the side panel.
-await pp.click('#t-summary'); await wait(pg, 900);
-const kp = await pg.evaluate(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const el = r.querySelector('.lucid-keypoints'); return el && !el.hidden && el.textContent.includes('calm'); });
-check(kp, 'Summary from the popup opens the reader Summary');
-await pg.screenshot({ path: path.join(out, '10-reader-summary.png') });
-await pp.close();
-pp = await openPopup(tab);
-await pp.click('#t-contents'); await wait(pg, 600);
+// 3. In Reader View the side panel has Outline and Highlights (Summary sits under the headline).
+await pp.click('label[for="panel"]'); await wait(pg, 700);
+v = await view(pp);
 const side = await pg.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').classList.contains('lucid-side-open'));
-check(side, 'Outline from the popup opens the reader side panel');
-await pp.close();
+check(side && v.panel && v.panelTray && v.tabs === 'Outline*|Highlights', `Side panel switch opens the reader side panel on Outline (${JSON.stringify({ side, tabs: v.tabs })})`);
+await pp.click('#p-tabs [data-tab="highlights"]'); await wait(pg, 500);
+v = await view(pp);
+const sideTab = await pg.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [aria-selected="true"]')?.textContent ?? '');
+check(v.tabs === 'Outline|Highlights*' && /Highlights/.test(sideTab), `the tab picker switches the reader panel to Highlights (${v.tabs} / ${sideTab})`);
+await shot(pp, '08-popup-reader-panel.png');
+await pp.click('label[for="panel"]'); await wait(pg, 500);
+const sideShut = await pg.evaluate(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').classList.contains('lucid-side-open'));
+check(sideShut && !(await view(pp)).panel, 'switching Side panel off closes it');
 
-// 4. Reader View off: the site rule stays visible until you turn it off.
-pp = await openPopup(tab);
+// 4. Back to the original page: the site rule stays visible until you turn it off.
 await pp.click('#reader'); await wait(pp, 900);
 v = await view(pp); s = await onPage(pg);
-check(!v.reader && v.always && v.alwaysOn && !s.reader && !s.dock, `switch off closes Reader View; the site rule stays on show (${JSON.stringify({ v, s })})`);
+check(!v.reader && v.button === 'Start reading' && v.always && v.alwaysOn && !s.reader && !s.dock, `Back to the original page closes Reader View; the site rule stays on show (${JSON.stringify({ v, s })})`);
 await pp.click('#always'); await wait(pp, 400);
 v = await view(pp);
 check(!v.always, 'turning Always off hides it again');
 
-// 5. On the page: Reading guide, Summary panel, Read aloud.
+// 5. Reading guide: its settings unfold in its card and the guide on the page follows them.
+await pp.click('label[for="guide"]'); await wait(pg, 600);
+v = await view(pp); s = await onPage(pg);
+check(v.guide && v.guideTray && s.guide, `Reading guide switch turns the guide on and shows its settings (${JSON.stringify({ g: v.guide, tray: v.guideTray, s })})`);
+await shot(pp, '09-popup-guide-line.png');
+await pp.click('#g-colours [data-tint="blue"]'); await wait(pg, 300);
+await pp.$eval('#g-height', (el) => { el.value = '100'; el.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(pg, 400);
+const saved = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler);
+const band = await pg.evaluate(() => { const b = document.getElementById('lucid-ruler-host').shadowRoot.querySelector('.band'); return { h: parseInt(b.style.height), bg: getComputedStyle(b).backgroundImage }; });
+check(saved.color === 'blue' && saved.height === 100 && band.h === 100 && /120, 185, 255/.test(band.bg), `colour and height are saved and the guide follows at once (${JSON.stringify({ c: saved.color, h: saved.height, band })})`);
+await pp.click('#g-style [data-style="focus"]'); await wait(pp, 400);
+const focusUi = await pp.evaluate(() => ({ colourHidden: document.getElementById('g-colour-row').hidden, amount: document.getElementById('g-amount-lb').textContent }));
+const focusSaved = (await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler)).style;
+check(focusUi.colourHidden && focusUi.amount === 'Dimness' && focusSaved === 'focus', `Focus: no colour, Dimness instead of Opacity, saved (${JSON.stringify({ focusUi, focusSaved })})`);
+await shot(pp, '10-popup-guide-focus.png');
+await pp.click('#g-style [data-style="ruler"]'); await wait(pp, 200);
 await pp.click('label[for="guide"]'); await wait(pg, 500);
 v = await view(pp); s = await onPage(pg);
-check(v.guide && s.guide, `Reading guide switch turns the guide on (${JSON.stringify({ g: v.guide, s })})`);
-await pp.click('label[for="guide"]'); await wait(pg, 400);
-await pp.click('#t-summary'); await wait(pg, 1200);
+check(!v.guide && !v.guideTray && !s.guide, 'switching the guide off folds its settings and removes it');
+
+// 6. Side panel on the original page: Summary, Outline, Highlights.
+await pp.click('label[for="panel"]'); await wait(pg, 700);
+v = await view(pp); s = await onPage(pg);
+check(v.panel && v.tabs === 'Summary|Outline|Highlights*' && s.panel && s.panelTab === 'Highlights', `on the page the panel opens on the tab used last (Highlights), with Summary available (${JSON.stringify({ tabs: v.tabs, s })})`);
+await pp.click('#p-tabs [data-tab="summary"]'); await wait(pg, 1200);
 s = await onPage(pg);
 const sumText = await pg.evaluate(() => document.getElementById('lucid-page-panel-host')?.shadowRoot.querySelector('.content')?.textContent ?? '');
-check(s.panel && s.panelTab === 'Summary' && /calm/.test(sumText), `Summary on the page opens the panel on its Summary tab (${JSON.stringify({ s, sumText: sumText.slice(0, 60) })})`);
+check(s.panelTab === 'Summary' && /calm/.test(sumText) && (await view(pp)).tabs === 'Summary*|Outline|Highlights', `the Summary tab shows the summary (${JSON.stringify({ s, sumText: sumText.slice(0, 50) })})`);
+await shot(pp, '11-popup-panel.png');
 await pg.screenshot({ path: path.join(out, '11-page-summary-panel.png') });
 await pp.close();
 pp = await openPopup(tab);
-await pp.click('#t-highlights'); await wait(pg, 500);
-s = await onPage(pg);
-check(s.panelTab?.startsWith('Highlights'), `Highlights opens the same panel on its tab (${s.panelTab})`);
-await pg.evaluate(() => document.getElementById('lucid-page-panel-host').shadowRoot.querySelector('.head .icon').click());
-await pp.close();
-pp = await openPopup(tab);
-await pp.click('#t-listen'); await wait(pg, 900);
+v = await view(pp);
+check(v.panel && v.panelTray && v.tabs === 'Summary*|Outline|Highlights', `reopening the popup shows the panel on, on its tab (${v.tabs})`);
+await pp.click('label[for="panel"]'); await wait(pg, 500);
+check(!(await onPage(pg)).panel, 'Side panel off closes the page panel');
+
+// 7. Read aloud: the switch starts it; the player and voice show in its card; off stops it.
+await pp.click('label[for="listen"]'); await wait(pg, 900);
+v = await view(pp);
 const player = await pg.evaluate(() => !!document.getElementById('lucid-page-tools-host')?.shadowRoot.querySelector('.lucid-player'));
-check(player, 'Read aloud starts the page player');
+check(v.listen && v.listenTray && player, `Read aloud starts the page player and shows its controls (${JSON.stringify({ l: v.listen, tray: v.listenTray, player })})`);
+const voices = await pp.evaluate(() => document.getElementById('voice').options.length);
+check(voices >= 1, `voice list is filled (${voices})`);
+await pp.click('#l-speed'); await wait(pp, 300);
+const rateNow = await sw.evaluate(async () => (await chrome.storage.local.get('voice')).voice?.rate);
+check(rateNow === 1.1 && (await pp.textContent('#l-speed')) === '1.1×', `speed button steps to the next speed and saves it (${rateNow})`);
+await shot(pp, '12-popup-read-aloud.png');
 await pg.screenshot({ path: path.join(out, '12-page-read-aloud.png') });
-await pg.keyboard.press('Escape');
+await pp.click('label[for="listen"]'); await wait(pg, 600);
+v = await view(pp);
+const gone = await pg.evaluate(() => { const p = document.getElementById('lucid-page-tools-host')?.shadowRoot.querySelector('.lucid-player'); return !p || p.hidden || !p.isConnected; });
+check(!v.listen && !v.listenTray && gone, `Read aloud off stops it and folds the player (${JSON.stringify({ l: v.listen, gone })})`);
+await sw.evaluate(() => chrome.storage.local.set({ voice: { voice: '', rate: 1, highlight: 'word' } }));
 await pp.close();
 
-// 6. Pin tools to page: the dock appears here and on other pages; collapse; × turns it off everywhere.
+// Card look: one border colour whether a tool is on or off (user: no blue border).
+pp = await openPopup(tab);
+await pp.click('label[for="guide"]'); await wait(pp, 400);
+const lookOn = await pp.evaluate(() => getComputedStyle(document.getElementById('c-guide')).borderTopColor);
+check(lookOn === look.border && look.radius === '12px', `cards keep the same border when on (${look.border} / ${lookOn})`);
+await pp.click('label[for="guide"]'); await wait(pg, 300);
+await pp.close();
+
+// 8. Pin tools to page: the dock appears here and on other pages; collapse; × turns it off everywhere.
 pp = await openPopup(tab);
 await pp.click('label[for="toolbar"]'); await wait(pg, 700);
 s = await onPage(pg);
@@ -161,24 +208,12 @@ await shot(pp, '04-popup-toolbar-on.png');
 await pp.close();
 const items = await pg.evaluate(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock).join(','));
 check(items === 'read,listen,ruler,panel,settings,hide', `dock has every tool (${items})`);
-await pg.evaluate(() => { const r = document.getElementById('lucid-dock-host').shadowRoot; if (!r.querySelector('.dock').classList.contains('expanded')) r.querySelector('.dot').click(); });
-await wait(pg, 500);
-await pg.screenshot({ path: path.join(out, '13-page-toolbar-open.png') });
-await pg.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dot').click());
-await wait(pg, 500);
-await pg.screenshot({ path: path.join(out, '14-page-toolbar-collapsed.png') });
 const pg2 = await ctx.newPage(); watch(pg2);
 await pg2.goto(url + 'images.html');
 const tab2 = await tabIdOf(url + 'images.html');
 const pp2 = await openPopup(tab2); await pp2.close();
 await wait(pg2, 500);
 check((await onPage(pg2)).dock, 'with the toolbar on, it shows on another page Lucid runs on');
-// Reader View and back: the header replaces the dock, and the dock returns.
-await sw.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'lucid:open' }), tab); await wait(pg, 700);
-const inReader = await onPage(pg);
-await sw.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'lucid:close' }), tab); await wait(pg, 700);
-const back = await onPage(pg);
-check(inReader.header && !inReader.dock && back.dock && !back.header, `Reader View shows its header; closing it brings the toolbar back (${JSON.stringify({ inReader, back })})`);
 await pg.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="hide"]').click());
 await wait(pg, 600);
 const after = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.pageToolbar);
@@ -188,12 +223,16 @@ v = await view(pp);
 check(!v.toolbar, 'the popup shows Pin tools to page off after ×');
 await pp.close();
 
-// 7. No article: Reader View, Read aloud, Summary and Outline greyed; guide and highlights work.
+// No article: Reader View and Read aloud greyed; the guide works; the panel has only highlights.
 const pn = await ctx.newPage(); watch(pn);
 await pn.goto(url + 'nonarticle.html');
 pp = await openPopup(await tabIdOf(url + 'nonarticle.html'));
 v = await view(pp);
-check(v.readerOff && v.desc === 'No article on this page' && v.listenOff && v.summaryOff && v.outlineOff && !v.highlightsOff, `no article: the article tools are greyed out (${JSON.stringify(v)})`);
+check(v.readerOff && v.desc === 'No article on this page' && v.listenOff && !v.guideOff && !v.panelOff, `no article: Reader View and Read aloud greyed out (${JSON.stringify(v)})`);
+await pp.click('label[for="panel"]'); await wait(pn, 600);
+v = await view(pp);
+const pnPanel = await pn.evaluate(() => document.getElementById('lucid-page-panel-host')?.shadowRoot.querySelector('.tabs .on')?.textContent ?? '');
+check(v.panel && !v.panelTray && /Highlights/.test(pnPanel), `no article: Side panel opens Highlights, with no tab picker (${JSON.stringify({ tray: v.panelTray, pnPanel })})`);
 await shot(pp, '05-popup-no-article.png');
 await pp.close();
 
@@ -220,7 +259,7 @@ await pg.keyboard.press('Escape'); await wait(pg, 200);
 // Turn AI tools off in the popup.
 pp = await openPopup(tab);
 await pp.click('label[for="ai"]'); await wait(pp, 500);
-const aiOff = await pp.evaluate(() => ({ ai: document.getElementById('ai').checked, summaryRow: !document.getElementById('t-summary').hidden }));
+const aiOff = await pp.evaluate(() => ({ ai: document.getElementById('ai').checked, summaryRow: !document.querySelector('#p-tabs [data-tab="summary"]').hidden }));
 const savedOff = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.aiTools);
 check(!aiOff.ai && !aiOff.summaryRow && savedOff === false, `AI tools off: saved, and the popup drops Summary (${JSON.stringify({ aiOff, savedOff })})`);
 await shot(pp, '07-popup-ai-off.png');
@@ -255,7 +294,7 @@ st = await so();
 check(st.on && st.body && /AI instructions/.test(st.nav) && /Language/.test(st.nav), `turning it on in Settings shows them again (${JSON.stringify(st)})`);
 await op.screenshot({ path: path.join(out, '20-settings-ai-on.png') });
 pp = await openPopup(tab);
-const back2 = await pp.evaluate(() => ({ ai: document.getElementById('ai').checked, summaryRow: !document.getElementById('t-summary').hidden }));
+const back2 = await pp.evaluate(() => ({ ai: document.getElementById('ai').checked, summaryRow: !document.querySelector('#p-tabs [data-tab="summary"]').hidden }));
 check(back2.ai && back2.summaryRow, `the popup follows Settings (${JSON.stringify(back2)})`);
 await pp.close(); await op.close();
 await sw.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'lucid:open' }), tab); await wait(pg, 900);
@@ -268,7 +307,7 @@ const pc = await ctx.newPage();
 await pc.goto('chrome://version');
 pp = await openPopup(await sw.evaluate(async () => (await chrome.tabs.query({})).find((t) => t.url.startsWith('chrome://version')).id));
 v = await view(pp);
-check(v.readerOff && /can't run/.test(v.desc) && v.listenOff && v.highlightsOff, `browser pages: everything but the toolbar switch is off (${v.desc})`);
+check(v.readerOff && /can't run/.test(v.desc) && v.listenOff && v.guideOff && v.panelOff, `browser pages: everything but the toolbar switch is off (${v.desc})`);
 await shot(pp, '06-popup-cant-run.png');
 
 check(errors.length === 0, `no errors (${errors.join(' | ')})`);

@@ -1,12 +1,12 @@
 import type { LucidRequest, LucidResponse } from '../shared/messages';
 import { extractArticle, looksReadable } from './extract';
-import { applyPreset, closeOverlay, currentPresetId, isOpen, listenState, openOverlay, openReaderPanel, readingMinutes, toggleListen } from './overlay';
+import { applyPreset, closeOverlay, currentPresetId, isOpen, listenRestart, listenSkip, listenState, listenStop, openOverlay, openReaderPanel, readerPanelTab, readingMinutes, toggleListen, closeReaderSide } from './overlay';
 import { isRulerOn, setRuler } from './ruler';
 import { hideDock, isDockShown, showDock } from './dock';
-import { openPagePanel } from './pagepanel';
+import { closePagePanel, openPagePanel, pagePanelTab } from './pagepanel';
 import { loadSettings, onSettingsChanged, updateSettings } from '../shared/settings';
 import { startPageResume } from './pause';
-import { pageListenState, startPageTools, toggleListenOnPage } from './pagetools';
+import { pageListenCtl, pageListenState, startPageTools, toggleListenOnPage } from './pagetools';
 import { startMotion } from './motion';
 
 declare global {
@@ -57,7 +57,8 @@ function pageArticle(): { minutes: number; title: string } | null {
 
 const status = (): LucidResponse => ({
   ok: true, open: isOpen(), presetId: currentPresetId(), host: location.hostname, ruler: isRulerOn(),
-  dock: isDockShown(), toolbar, listen: isOpen() ? listenState() : pageListenState(), article: pageArticle(),
+  dock: isDockShown(), toolbar, listen: isOpen() ? listenState() : pageListenState(), panel: isOpen() ? readerPanelTab() : pagePanelTab(),
+  lang: document.documentElement.lang || navigator.language, article: pageArticle(),
 });
 
 async function handle(req: LucidRequest): Promise<LucidResponse> {
@@ -86,6 +87,16 @@ async function handle(req: LucidRequest): Promise<LucidResponse> {
         return status();
       case 'lucid:listen':
         if (isOpen()) toggleListen(); else await toggleListenOnPage();
+        return status();
+      case 'lucid:listenCtl':
+        if (isOpen()) {
+          if (req.act === 'stop') listenStop();
+          else if (req.act === 'restart') listenRestart();
+          else listenSkip(req.act === 'next' ? 1 : -1);
+        } else pageListenCtl(req.act);
+        return status();
+      case 'lucid:panelClose':
+        if (isOpen()) closeReaderSide(); else closePagePanel();
         return status();
       case 'lucid:panel':
         if (isOpen()) openReaderPanel(req.tab); else await openPagePanel(req.tab);

@@ -93,6 +93,13 @@ export async function toggleListenOnPage(): Promise<void> {
   else tools.listen();
 }
 
+export function pageListenCtl(act: 'stop' | 'restart' | 'prev' | 'next'): void {
+  if (!tools) return;
+  if (act === 'stop') tools.stopReading();
+  else if (act === 'restart') tools.restart();
+  else tools.skipParagraph(act === 'next' ? 1 : -1);
+}
+
 export function pageListenState(): 'playing' | 'paused' | null {
   return tools?.playerState() ?? null;
 }

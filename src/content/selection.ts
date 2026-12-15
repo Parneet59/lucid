@@ -176,6 +176,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       if (changes.translateTo) this.translateTo = String(changes.translateTo.newValue ?? '');
       if (changes.voice) void loadVoiceSettings().then((v) => {
         const voiceChanged = v.voice !== this.voice;
+        // Speed changed elsewhere (the popup's player, the header pill): follow it.
+        if (this.speaker && RATES.includes(v.rate)) this.setRate(v.rate);
         this.voice = v.voice;
         if (v.highlight !== this.hl) { this.hl = v.highlight; this.repaintHighlight(); }
         // A new voice takes over from the paragraph being read.

@@ -2482,8 +2482,8 @@ try {
       return p;
     };
     let cc = await openPopup();
-    const pv = await cc.evaluate(() => ({ reader: document.getElementById('reader').checked, toolbar: document.getElementById('toolbar').checked, desc: document.getElementById('reader-desc').textContent }));
-    check(!pv.reader && pv.toolbar && /Just the article/.test(pv.desc), `popup: Reader View switch with its description; toolbar on (as this run set it) (${JSON.stringify(pv)})`);
+    const pv = await cc.evaluate(() => ({ reader: document.getElementById('reader').getAttribute('aria-pressed') === 'true', toolbar: document.getElementById('toolbar').checked, desc: document.getElementById('reader-desc').textContent }));
+    check(!pv.reader && pv.toolbar && /Just the article/.test(pv.desc), `popup: Reader View card with its description; toolbar on (as this run set it) (${JSON.stringify(pv)})`);
     await cc.click('#reader');
     for (let k = 0; k < 6 && !(await pc.evaluate(() => !!document.getElementById('lucid-reader-host'))); k++) await pc.waitForTimeout(300);
     const on = await pc.evaluate(() => !!document.getElementById('lucid-reader-host'));

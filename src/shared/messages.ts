@@ -8,10 +8,12 @@ export type LucidRequest =
   | { type: 'lucid:ruler'; on?: boolean } // on omitted = toggle
   | { type: 'lucid:dock'; on: boolean } // the toolbar (dock) on pages: on or off everywhere
   | { type: 'lucid:listen' } // read aloud: start, or pause/resume
-  | { type: 'lucid:panel'; tab: PanelTab }; // open Summary, Outline or Highlights
+  | { type: 'lucid:listenCtl'; act: 'stop' | 'restart' | 'prev' | 'next' } // the popup's read-aloud player
+  | { type: 'lucid:panel'; tab: PanelTab } // open Summary, Outline or Highlights
+  | { type: 'lucid:panelClose' };
 
 export type PanelTab = 'summary' | 'contents' | 'highlights';
 
 export type LucidResponse =
-  | { ok: true; open: boolean; presetId?: string; host?: string; ruler?: boolean; dock?: boolean; toolbar?: boolean; listen?: 'playing' | 'paused' | null; article?: { minutes: number; title: string } | null }
+  | { ok: true; open: boolean; presetId?: string; host?: string; ruler?: boolean; dock?: boolean; toolbar?: boolean; listen?: 'playing' | 'paused' | null; panel?: PanelTab | null; lang?: string; article?: { minutes: number; title: string } | null }
   | { ok: false; error: string };

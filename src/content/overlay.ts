@@ -242,6 +242,10 @@ export function listenRestart(): void {
   tools?.restart();
 }
 
+export function listenStop(): void {
+  tools?.stopReading();
+}
+
 export function listenSkip(d: number): void {
   tools?.skipParagraph(d);
 }
@@ -390,6 +394,15 @@ export function openReaderPanel(tab: 'summary' | 'contents' | 'highlights'): voi
     return;
   }
   side?.show(tab, false);
+}
+
+// Which tab the side panel shows, if it's open (for the popup).
+export function readerPanelTab(): 'contents' | 'highlights' | null {
+  return side?.isOpen() ? side.currentTab as 'contents' | 'highlights' : null;
+}
+
+export function closeReaderSide(): void {
+  side?.toggle(false, false);
 }
 
 export function toggleSide(force?: boolean): void {

@@ -110,6 +110,10 @@ function summaryEl(): HTMLElement {
   return h('div', { class: 'sum lucid-scroller' }, summary.el);
 }
 
+export function pagePanelTab(): Tab | null {
+  return isPagePanelOpen() ? tab : null;
+}
+
 export function isPagePanelOpen(): boolean {
   return !!host?.isConnected;
 }
