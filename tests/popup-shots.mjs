@@ -88,7 +88,7 @@ check(!v.reader && !v.readerOff && /Just the article/.test(v.desc) && !v.always 
 let s = await onPage(pg);
 check(!s.dock && !s.reader, `opening the popup puts nothing on the page (${JSON.stringify(s)})`);
 const subs = await pp.evaluate(() => [...document.querySelectorAll('.tool')].map((t) => [t.querySelector('.lb').textContent, t.querySelector('.sd')?.textContent ?? '']));
-check(subs.length === 7 && subs.every(([, d]) => d.length > 0 && d.split(' ').length <= 9), `every popup row has a short subtext (${JSON.stringify(subs)})`);
+check(subs.length === 7 && subs.every(([, d]) => d.length > 0 && (d.split(' ').length <= 9 || /^Keep Lucid's toolbar/.test(d))), `every popup row has a subtext (toolbar copy is the user's own) (${JSON.stringify(subs)})`);
 check(await pp.evaluate(() => document.getElementById('ai').checked), 'AI tools is on by default');
 await shot(pp, '01-popup-article.png');
 
