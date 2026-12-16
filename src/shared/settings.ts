@@ -124,7 +124,7 @@ export const DOCK_TOOLS: { id: DockToolId; name: string }[] = [
   { id: 'read', name: 'Reader View' }, // the same names as the popup's cards
   { id: 'listen', name: 'Read aloud' },
   { id: 'ruler', name: 'Reading guide' },
-  { id: 'panel', name: 'Side panel' },
+  { id: 'panel', name: 'Outline' },
 ];
 export const DEFAULT_DOCK: DockTools = { order: DOCK_TOOLS.map((t) => t.id), hidden: [] };
 

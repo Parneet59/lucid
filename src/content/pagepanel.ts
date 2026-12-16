@@ -11,8 +11,6 @@ import { highlightList, HL_LIST_CSS } from './hllist';
 import { articleRoot, pageHighlights, type PageHighlights } from './pagehl';
 import { ICONS } from './icons';
 import { uiChanged } from './events';
-import { KeyPoints } from './keypoints';
-import { aiOn, onAiChange } from './aiswitch';
 import { READER_CSS } from './styles';
 
 const HOST_ID = 'lucid-page-panel-host';
@@ -20,7 +18,9 @@ const WIDTH = 300;
 const PUSH = WIDTH;
 const MODE_KEY = 'pagePanelMode'; // { [hostname]: 'push' | 'overlay' }
 type Mode = 'push' | 'overlay';
-type Tab = 'summary' | 'contents' | 'highlights';
+// Outline and Highlights, the same tabs as Reader View's side panel. Summary was taken off the
+// original page (user, 2026-12-16); it stays under the headline in Reader View.
+type Tab = 'contents' | 'highlights';
 
 const CSS = `
 :host { all: initial; }
@@ -71,17 +71,6 @@ const CSS = `
 .foot button { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; }
 .foot button:hover { text-decoration: underline; text-underline-offset: 3px; }
 ${HL_LIST_CSS}
-/* Summary: the reader's Summary block, inside the panel (no card of its own). */
-.sum.lucid-scroller { position: static; inset: auto; overflow: visible; background: none; color: var(--ui-fg); padding: 0; }
-.sum .lucid-keypoints { margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; font: 14px/1.55 var(--ui-font); }
-.sum .lucid-kp-head { display: none; }
-.sum .lucid-kp-brief { margin: 0 0 14px; }
-.sum .lucid-keypoints ul { padding-left: 18px; }
-.sum .lucid-keypoints li { margin: 0 0 10px; padding-left: 2px; }
-.sum .lucid-keypoints li::marker { color: var(--ui-muted); }
-.sum .lucid-kp-tools { margin: 12px 0 0 -6px; }
-.sum .lucid-kp-foot { margin: 4px 0 0; font-size: 12.5px; }
-@media (prefers-color-scheme: dark) { .sum.lucid-scroller { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #334155; --accent: #818cf8; } }
 `;
 
 let host: HTMLElement | null = null;
@@ -98,17 +87,6 @@ let headings: HTMLElement[] = [];
 let store: PageHighlights | null = null;
 let offStore: (() => void) | null = null;
 let raf = 0;
-let summary: KeyPoints | null = null;
-let offAi: (() => void) | null = null;
-
-// Summary of the page's article, made once per panel (and saved per article, like reading view's).
-function summaryEl(): HTMLElement {
-  if (!summary) {
-    summary = new KeyPoints(document.documentElement, articleRoot(), document.title, (el) => go(el.getBoundingClientRect()));
-    summary.toggle(true);
-  }
-  return h('div', { class: 'sum lucid-scroller' }, summary.el);
-}
 
 export function pagePanelTab(): Tab | null {
   return isPagePanelOpen() ? tab : null;
@@ -118,7 +96,7 @@ export function isPagePanelOpen(): boolean {
   return !!host?.isConnected;
 }
 
-// The popup's Summary / Outline / Highlights: open the panel on that tab.
+// The popup's Outline (or Highlights): open the panel on that tab.
 export async function openPagePanel(t: Tab): Promise<void> {
   tab = t;
   if (isPagePanelOpen()) { render(); return; }
@@ -147,14 +125,13 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
   const close = h('button', { type: 'button', class: 'icon', 'aria-label': 'Close', title: 'Close' });
   close.innerHTML = ICONS.close;
   close.addEventListener('click', () => closePagePanel());
-  root.append(h('aside', { class: 'panel', 'aria-label': 'Summary, outline and highlights' }, h('div', { class: 'head' }, tabsEl, close), content, footEl));
+  root.append(h('aside', { class: 'panel', 'aria-label': 'Outline and highlights' }, h('div', { class: 'head' }, tabsEl, close), content, footEl));
   for (const type of ['keydown', 'keyup', 'mousedown', 'mouseup', 'click']) host.addEventListener(type, (e) => e.stopPropagation());
   document.documentElement.appendChild(host);
 
   headings = findHeadings();
   store = await pageHighlights();
   offStore = store.subscribe(() => render());
-  offAi = onAiChange(() => render());
   applyMode();
   render();
   window.addEventListener('scroll', onScroll, { passive: true });
@@ -163,15 +140,11 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
 
 export function closePagePanel(): void {
   if (!host) return;
-  summary?.destroy();
-  summary = null;
   host.remove();
   host = null;
   unpush();
   offStore?.();
   offStore = null;
-  offAi?.();
-  offAi = null;
   window.removeEventListener('scroll', onScroll);
   uiChanged();
 }
@@ -267,11 +240,8 @@ function render(): void {
     type: 'button', role: 'tab', 'data-tab': id, class: tab === id ? 'on' : '', 'aria-selected': String(tab === id),
     onclick: () => { tab = id; render(); },
   }, label, ...(count ? [h('span', { class: 'n' }, String(count))] : []));
-  // AI tools off: no Summary tab (an open one falls back to Outline).
-  if (!aiOn() && tab === 'summary') { tab = 'contents'; summary?.destroy(); summary = null; }
-  const order: Tab[] = aiOn() ? ['summary', 'contents', 'highlights'] : ['contents', 'highlights'];
-  tabBtns.replaceChildren(...(aiOn() ? [tabBtn('summary', 'Summary')] : []), tabBtn('contents', 'Outline'), tabBtn('highlights', 'Highlights', n));
-  if (tab !== 'summary') summary?.stopListening();
+  const order: Tab[] = ['contents', 'highlights'];
+  tabBtns.replaceChildren(tabBtn('contents', 'Outline'), tabBtn('highlights', 'Highlights', n));
   // Switching tabs: the underline slides to the new tab and the content pushes in
   // from the side the tab is on (fade only with reduced motion).
   const from = shownTab;
@@ -285,7 +255,7 @@ function render(): void {
       : [{ opacity: 0 }, { opacity: 1 }], { duration: moves ? 260 : 150, easing: 'cubic-bezier(.22,.61,.36,1)' });
     content.scrollTop = 0;
   }
-  content.replaceChildren(tab === 'summary' ? summaryEl() : tab === 'contents'
+  content.replaceChildren(tab === 'contents'
     ? outline()
     : highlightList(store, jumpTo, 'No highlights yet. Select text on the page (or in reading view) and press Highlight.'));
   if (tab === 'contents') onScroll();

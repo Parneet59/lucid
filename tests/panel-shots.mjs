@@ -81,16 +81,14 @@ await mark(3, 13, 120);
 await pg.evaluate(() => window.scrollTo(0, 0));
 const P = (fn) => pg.evaluate((f) => new Function('r', `return (${f})(r)`)(document.getElementById('lucid-page-panel-host').shadowRoot), String(fn));
 const shotAll = async (prefix) => {
-  for (const t of ['summary', 'contents', 'highlights']) {
-    await send({ type: 'lucid:panel', tab: t }); await wait(pg, t === 'summary' ? 1200 : 500);
+  for (const t of ['contents', 'highlights']) {
+    await send({ type: 'lucid:panel', tab: t }); await wait(pg, 500);
     await pg.mouse.move(900, 400);
     await pg.screenshot({ path: path.join(out, `${prefix}-${t}.png`) });
   }
 };
 await shotAll('1-docked');
-await send({ type: 'lucid:panel', tab: 'summary' }); await wait(pg, 600);
-const sumTools = await P((r) => [...r.querySelectorAll('.lucid-kp-tools button')].map((b) => b.title).join());
-check(sumTools === 'Copy,Listen,Regenerate', `Summary has Copy, Listen and Regenerate (${sumTools})`);
+await send({ type: 'lucid:panel', tab: 'contents' }); await wait(pg, 600);
 await P((r) => r.querySelector('[data-tab="highlights"]').click());
 await wait(pg, 90);
 const mid = await P((r) => ({ t: getComputedStyle(r.querySelector('.content')).transform, ind: getComputedStyle(r.querySelector('.ind')).transform }));
@@ -114,7 +112,7 @@ const g = await P((r) => {
 });
 check(g.top === 0 && g.bottom === 0 && g.left === 0 && g.shadow !== 'none' && g.radius === '0px', `panel is flush with the window, soft shadow, no corners (${JSON.stringify(g)})`);
 check(g.liBg === 'rgba(0, 0, 0, 0)' && g.liRadius === '0px' && g.bar === '3px' && g.icons.join() === 'Edit note:true,Delete highlight:true' && g.note === 'Key claim for the essay', 'highlights: plain square bar, no box, icon actions with tooltips');
-check(g.tabs.every(([, hgt]) => hgt <= 48) && g.tabs.map(([t]) => t).join('|') === 'Summary|Outline|Highlights2', `tabs are one line each (${JSON.stringify(g.tabs)})`);
+check(g.tabs.every(([, hgt]) => hgt <= 48) && g.tabs.map(([t]) => t).join('|') === 'Outline|Highlights2', `tabs are one line each (${JSON.stringify(g.tabs)})`);
 const bullets = await P((r) => [...r.querySelectorAll('.lucid-keypoints li')].length);
 const margin = await pg.evaluate(() => document.documentElement.style.marginLeft);
 check(margin === '300px', `docked: the page moves over by exactly the panel's width (${margin}, ${bullets} points)`);

@@ -1,5 +1,5 @@
 import { sendToTab } from '../shared/inject';
-import type { LucidRequest, LucidResponse, PanelTab } from '../shared/messages';
+import type { LucidRequest, LucidResponse } from '../shared/messages';
 import { guideRows, opacityKey, type GuideRow } from '../shared/guidespec';
 import { loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
 import { originPattern } from '../shared/autoopen';
@@ -8,7 +8,7 @@ import { ph } from '../shared/hugeicons';
 // What you see when you click the Lucid icon (user's pick, 2026-12-15): a Reader View
 // card with one button, then one card per tool. Each tool has a switch; while it's on,
 // its settings show inside its card (Read aloud has none: its player bar on the page has them; Reading guide: the same rows as
-// Reader View's guide panel, from shared/guidespec.ts; Side panel: which tab). "Floating toolbar" (header button)
+// Reader View's guide panel, from shared/guidespec.ts; Outline: a plain switch). "Floating toolbar" (header button)
 // puts the same tools in Lucid's dock on the page. "AI tools" turns Explain, Simplify,
 // Ask, Translate and Summary on or off everywhere (also in Settings).
 
@@ -32,7 +32,6 @@ const gFollow = $<HTMLInputElement>('g-follow');
 const statusEl = $<HTMLDivElement>('status');
 const inTest = new URLSearchParams(location.search).has('tab');
 const DESC = 'Just the article, in your own font, size and colours';
-const TAB_KEY = 'lucid-popup-tab';
 
 for (const el of document.querySelectorAll<SVGElement>('svg[data-ph]')) {
   el.outerHTML = ph(el.dataset.ph!, 20, el.getAttribute('class') ?? '');
@@ -78,13 +77,6 @@ function setCard(id: string, on: boolean, off: boolean): void {
   }
 }
 
-function panelTabs(): PanelTab[] {
-  if (!hasArticle() || !canRun) return ['highlights'];
-  // In Reader View the Summary sits under the headline, not in the side panel.
-  if (page?.open) return ['contents', 'highlights'];
-  return settings.aiTools ? ['summary', 'contents', 'highlights'] : ['contents', 'highlights'];
-}
-
 function render(): void {
   const article = canRun && hasArticle();
   const open = !!page?.open;
@@ -112,20 +104,11 @@ function render(): void {
   setCard('c-guide', guide.checked, !canRun);
   renderGuide(settings.ruler);
 
-  // Side panel: one switch, and which tab it shows.
-  const tabs = panelTabs();
-  const shown = page?.panel ?? null;
-  panel.checked = shown !== null;
-  panel.disabled = !canRun;
-  const more = $('c-panel').querySelector<HTMLElement>('.more')!;
-  more.dataset.empty = String(tabs.length < 2);
-  setCard('c-panel', panel.checked, !canRun);
-  $('sd-panel').textContent = tabs.length < 2 ? 'Your highlights and notes' : tabs.includes('summary') ? 'Summary, outline and your highlights' : 'Outline and your highlights';
-  for (const b of $('p-tabs').querySelectorAll<HTMLButtonElement>('button')) {
-    const t = b.dataset.tab as PanelTab;
-    b.hidden = !tabs.includes(t);
-    b.setAttribute('aria-pressed', String(shown === t));
-  }
+  // Outline (user, 2026-12-16): one switch that opens the panel (Outline and Highlights tabs, as in
+  // Reader View) on Outline. Needs an article to have sections.
+  panel.checked = (page?.panel ?? null) !== null;
+  panel.disabled = !article;
+  setCard('c-panel', panel.checked, !article);
 
   ai.checked = settings.aiTools;
   setCard('c-ai', ai.checked, false);
@@ -237,26 +220,9 @@ gAmount.addEventListener('input', () => setGuide({ [opacityKey(settings.ruler)]:
 gPosition.addEventListener('input', () => setGuide({ position: Number(gPosition.value) }));
 gFollow.addEventListener('change', () => setGuide({ mode: gFollow.checked ? 'follow' : 'fixed' }, true));
 
-// Side panel: the switch opens it on the tab you used last; the tabs switch it.
-function lastTab(): PanelTab {
-  const tabs = panelTabs();
-  let t: PanelTab | null = null;
-  try { t = localStorage.getItem(TAB_KEY) as PanelTab | null; } catch { /* no storage */ }
-  return t && tabs.includes(t) ? t : tabs.includes('contents') ? 'contents' : tabs[0];
-}
-async function showTab(tab: PanelTab): Promise<void> {
-  try { localStorage.setItem(TAB_KEY, tab); } catch { /* no storage */ }
-  await send({ type: 'lucid:panel', tab });
-  // Reader View's panel opens on its own tab; the content script reports it back.
-  render();
-}
 panel.addEventListener('change', async () => {
-  if (panel.checked) await showTab(lastTab());
-  else { await send({ type: 'lucid:panelClose' }); render(); }
-});
-$('p-tabs').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tab]');
-  if (b) void showTab(b.dataset.tab as PanelTab);
+  await send(panel.checked ? { type: 'lucid:panel', tab: 'contents' } : { type: 'lucid:panelClose' });
+  render();
 });
 
 // One setting for every page; the page you're on follows straight away.

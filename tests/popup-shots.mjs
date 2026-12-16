@@ -78,7 +78,7 @@ const view = (p) => p.evaluate(() => {
     listen: document.getElementById('listen').checked, listenOff: off('c-listen'), listenTray: open('c-listen'),
     guide: document.getElementById('guide').checked, guideOff: off('c-guide'), guideTray: open('c-guide'),
     panel: document.getElementById('panel').checked, panelOff: off('c-panel'), panelTray: open('c-panel'),
-    tabs: [...document.querySelectorAll('#p-tabs button')].filter((b) => !b.hidden).map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('|'),
+    outlineLabel: document.querySelector('#c-panel .lb').textContent,
     toolbar: document.getElementById('toolbar').getAttribute('aria-pressed') === 'true', toolbarTip: document.getElementById('toolbar').dataset.tip, ai: document.getElementById('ai').checked,
   };
 });
@@ -120,19 +120,16 @@ const rule = await sw.evaluate(async () => (await chrome.storage.local.get('sett
 check(rule?.autoOpen === true, 'Always on this site saves the site rule');
 await shot(pp, '03-popup-reader-always.png');
 
-// 3. In Reader View the side panel has Outline and Highlights (Summary sits under the headline).
+// 3. In Reader View the Outline switch opens the side panel on Outline (Summary sits under the headline).
 await pp.click('label[for="panel"]'); await wait(pg, 700);
 v = await view(pp);
 const side = await pg.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').classList.contains('lucid-side-open'));
-check(side && v.panel && v.panelTray && v.tabs === 'Outline*|Highlights', `Side panel switch opens the reader side panel on Outline (${JSON.stringify({ side, tabs: v.tabs })})`);
-await pp.click('#p-tabs [data-tab="highlights"]'); await wait(pg, 500);
-v = await view(pp);
 const sideTab = await pg.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [aria-selected="true"]')?.textContent ?? '');
-check(v.tabs === 'Outline|Highlights*' && /Highlights/.test(sideTab), `the tab picker switches the reader panel to Highlights (${v.tabs} / ${sideTab})`);
+check(side && v.panel && !v.panelTray && v.outlineLabel === 'Outline' && /Outline/.test(sideTab), `Outline switch opens the reader side panel on Outline, no tab picker (${JSON.stringify({ side, sideTab })})`);
 await shot(pp, '08-popup-reader-panel.png');
 await pp.click('label[for="panel"]'); await wait(pg, 500);
 const sideShut = await pg.evaluate(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').classList.contains('lucid-side-open'));
-check(sideShut && !(await view(pp)).panel, 'switching Side panel off closes it');
+check(sideShut && !(await view(pp)).panel, 'switching Outline off closes it');
 
 // 4. Back to the original page: the site rule stays visible until you turn it off.
 await pp.click('#reader'); await wait(pp, 900);
@@ -170,22 +167,19 @@ await pp.click('label[for="guide"]'); await wait(pg, 500);
 v = await view(pp); s = await onPage(pg);
 check(!v.guide && !v.guideTray && !s.guide, 'switching the guide off folds its settings and removes it');
 
-// 6. Side panel on the original page: Summary, Outline, Highlights.
+// 6. Outline on the original page: the page panel has Outline and Highlights, like Reader View (no Summary).
 await pp.click('label[for="panel"]'); await wait(pg, 700);
 v = await view(pp); s = await onPage(pg);
-check(v.panel && v.tabs === 'Summary|Outline|Highlights*' && s.panel && s.panelTab === 'Highlights', `on the page the panel opens on the tab used last (Highlights), with Summary available (${JSON.stringify({ tabs: v.tabs, s })})`);
-await pp.click('#p-tabs [data-tab="summary"]'); await wait(pg, 1200);
-s = await onPage(pg);
-const sumText = await pg.evaluate(() => document.getElementById('lucid-page-panel-host')?.shadowRoot.querySelector('.content')?.textContent ?? '');
-check(s.panelTab === 'Summary' && /calm/.test(sumText) && (await view(pp)).tabs === 'Summary*|Outline|Highlights', `the Summary tab shows the summary (${JSON.stringify({ s, sumText: sumText.slice(0, 50) })})`);
+const pageTabs = await pg.evaluate(() => [...document.getElementById('lucid-page-panel-host').shadowRoot.querySelectorAll('.tabs [role=tab]')].map((b) => b.firstChild.textContent).join('|'));
+check(v.panel && s.panel && s.panelTab === 'Outline' && pageTabs === 'Outline|Highlights', `on the page the Outline switch opens the panel on Outline; tabs Outline|Highlights (${JSON.stringify({ pageTabs, s })})`);
 await shot(pp, '11-popup-panel.png');
-await pg.screenshot({ path: path.join(out, '11-page-summary-panel.png') });
+await pg.screenshot({ path: path.join(out, '11-page-outline-panel.png') });
 await pp.close();
 pp = await openPopup(tab);
 v = await view(pp);
-check(v.panel && v.panelTray && v.tabs === 'Summary*|Outline|Highlights', `reopening the popup shows the panel on, on its tab (${v.tabs})`);
+check(v.panel, 'reopening the popup shows Outline on');
 await pp.click('label[for="panel"]'); await wait(pg, 500);
-check(!(await onPage(pg)).panel, 'Side panel off closes the page panel');
+check(!(await onPage(pg)).panel, 'Outline off closes the page panel');
 
 // 7. Read aloud: the switch starts it (no settings in the card: the player bar on the page has them); off stops it.
 await pp.click('label[for="listen"]'); await wait(pg, 900);
@@ -241,11 +235,7 @@ const pn = await ctx.newPage(); watch(pn);
 await pn.goto(url + 'nonarticle.html');
 pp = await openPopup(await tabIdOf(url + 'nonarticle.html'));
 v = await view(pp);
-check(v.readerOff && v.desc === 'No article on this page' && v.listenOff && !v.guideOff && !v.panelOff, `no article: Reader View and Read aloud greyed out (${JSON.stringify(v)})`);
-await pp.click('label[for="panel"]'); await wait(pn, 600);
-v = await view(pp);
-const pnPanel = await pn.evaluate(() => document.getElementById('lucid-page-panel-host')?.shadowRoot.querySelector('.tabs .on')?.textContent ?? '');
-check(v.panel && !v.panelTray && /Highlights/.test(pnPanel), `no article: Side panel opens Highlights, with no tab picker (${JSON.stringify({ tray: v.panelTray, pnPanel })})`);
+check(v.readerOff && v.desc === 'No article on this page' && v.listenOff && !v.guideOff && v.panelOff, `no article: Reader View, Read aloud and Outline greyed out (${JSON.stringify(v)})`);
 await shot(pp, '05-popup-no-article.png');
 await pp.close();
 
@@ -272,9 +262,9 @@ await pg.keyboard.press('Escape'); await wait(pg, 200);
 // Turn AI tools off in the popup.
 pp = await openPopup(tab);
 await pp.click('label[for="ai"]'); await wait(pp, 500);
-const aiOff = await pp.evaluate(() => ({ ai: document.getElementById('ai').checked, summaryRow: !document.querySelector('#p-tabs [data-tab="summary"]').hidden }));
+const aiOff = await pp.evaluate(() => ({ ai: document.getElementById('ai').checked, summaryRow: /Summary/.test(document.body.textContent.replace(/AI tools[\s\S]*$/, '')) }));
 const savedOff = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.aiTools);
-check(!aiOff.ai && !aiOff.summaryRow && savedOff === false, `AI tools off: saved, and the popup drops Summary (${JSON.stringify({ aiOff, savedOff })})`);
+check(!aiOff.ai && !aiOff.summaryRow && savedOff === false, `AI tools off: saved (the popup has no Summary anywhere) (${JSON.stringify({ aiOff, savedOff })})`);
 await shot(pp, '07-popup-ai-off.png');
 await pp.close();
 await wait(pg, 300);
@@ -288,10 +278,10 @@ await selectP(); await wait(pg, 300);
 await pg.screenshot({ path: path.join(out, '17-reader-ai-off-selection.png') });
 await pg.keyboard.press('Escape'); await wait(pg, 200);
 await sw.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'lucid:close' }), tab); await wait(pg, 700);
-await sw.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'lucid:panel', tab: 'summary' }), tab); await wait(pg, 600);
+await sw.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'lucid:panel', tab: 'contents' }), tab); await wait(pg, 600);
 const tabsOff = await pg.evaluate(() => [...document.getElementById('lucid-page-panel-host').shadowRoot.querySelectorAll('.tabs [role=tab]')].map((b) => b.textContent).join('|'));
 const onTab = (await onPage(pg)).panelTab;
-check(!/Summary/.test(tabsOff) && onTab === 'Outline', `page panel with AI off: no Summary tab, falls back to Outline (${tabsOff} / ${onTab})`);
+check(!/Summary/.test(tabsOff) && onTab === 'Outline', `page panel: no Summary tab, opens on Outline (${tabsOff} / ${onTab})`);
 await pg.evaluate(() => document.getElementById('lucid-page-panel-host').shadowRoot.querySelector('.head .icon').click());
 // Settings shows the same switch and hides the AI sections.
 const op = await ctx.newPage(); watch(op);
@@ -307,8 +297,8 @@ st = await so();
 check(st.on && st.body && /AI instructions/.test(st.nav) && /Language/.test(st.nav), `turning it on in Settings shows them again (${JSON.stringify(st)})`);
 await op.screenshot({ path: path.join(out, '20-settings-ai-on.png') });
 pp = await openPopup(tab);
-const back2 = await pp.evaluate(() => ({ ai: document.getElementById('ai').checked, summaryRow: !document.querySelector('#p-tabs [data-tab="summary"]').hidden }));
-check(back2.ai && back2.summaryRow, `the popup follows Settings (${JSON.stringify(back2)})`);
+const back2 = await pp.evaluate(() => ({ ai: document.getElementById('ai').checked }));
+check(back2.ai, `the popup follows Settings (${JSON.stringify(back2)})`);
 await pp.close(); await op.close();
 await sw.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'lucid:open' }), tab); await wait(pg, 900);
 const again = await R((r) => ({ acts: !r.querySelector('.lucid-acts').hidden, hint: !r.querySelector('.lucid-aihint').hidden }));

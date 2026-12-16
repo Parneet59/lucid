@@ -384,18 +384,9 @@ export function toggleHighlights(): void {
   else side.show('highlights', false);
 }
 
-// The popup's Summary / Outline / Highlights in reading view: Summary opens under
-// the headline (and scrolls to it); the other two open the side panel on that tab,
+// The popup's Outline (or Highlights) in reading view: opens the side panel on that tab,
 // without changing the Show outline preference.
-export function openReaderPanel(tab: 'summary' | 'contents' | 'highlights'): void {
-  if (tab === 'summary') {
-    if (!keyPoints || !aiOn()) return;
-    keyPoints.toggle(true);
-    uiChanged();
-    const sc = readerScroller();
-    if (sc) sc.scrollTo({ top: Math.max(0, keyPoints.el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 120), behavior: scrollBehavior() });
-    return;
-  }
+export function openReaderPanel(tab: 'contents' | 'highlights'): void {
   side?.show(tab, false);
 }
 
