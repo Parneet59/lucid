@@ -837,6 +837,11 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-panel.lucid-appearance, .lucid-panel.lucid-reading-settings { padding: 0 0 8px; }
 .lucid-ap-section h3 { margin: 0 0 4px; }
 .lucid-panel.lucid-appearance .lucid-ap-row { min-height: 44px; padding-top: 4px; padding-bottom: 4px; gap: 12px; }
+/* Rows with a subtext (user, 2026-12-16: they looked cramped): the same 12px above and below the text as a
+   one-line row has, and the icon lines up with the title, not the middle of both lines. The switch stays centred. */
+.lucid-panel.lucid-appearance .lucid-ap-row.lucid-rs-two { padding-top: 10px; padding-bottom: 10px; align-items: flex-start; }
+.lucid-panel.lucid-appearance .lucid-rs-two .lucid-ap-icon { height: 18px; }
+.lucid-panel.lucid-appearance .lucid-rs-two > input { align-self: center; }
 .lucid-rs-foot { padding: 8px 16px 0; }
 .lucid-panel.lucid-reading-settings button.lucid-rs-all { padding: 8px 0; }
 /* Short lists beside a panel (font, line height, voices): 4px frame, 36px items. */

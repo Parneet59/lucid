@@ -154,7 +154,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   function toggleRow(k: string, icon: string, label: string, note: string, on: boolean, change: (on: boolean) => void): HTMLElement {
     const box = h('input', { type: 'checkbox', checked: on, 'data-k': k, 'data-setting': k }) as HTMLInputElement;
     box.addEventListener('change', () => { switchAt = performance.now(); change(box.checked); });
-    return h('label', { class: 'lucid-ap-row lucid-rs-toggle' }, iconEl(icon),
+    return h('label', { class: `lucid-ap-row lucid-rs-toggle${note ? ' lucid-rs-two' : ''}` }, iconEl(icon),
       h('span', { class: 'lucid-rs-text' }, h('span', { class: 'lucid-ap-label' }, label), ...(note ? [h('span', { class: 'lucid-rs-note' }, note)] : [])),
       box);
   }
@@ -202,7 +202,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
           void updateSettings((s) => { s.motion = motion; });
           soon();
         }),
-        toggleRow('underline', ICONS.underline, 'Underline links', '', underline, (on) => {
+        toggleRow('underline', ICONS.underline, 'Underline links', 'Makes links easy to spot without colour', underline, (on) => {
           underline = on;
           void updateSettings((s) => { s.underlineLinks = on; });
         }),
