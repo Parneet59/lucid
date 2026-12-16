@@ -92,9 +92,6 @@ const dock = (sel) => page.evaluate((sel) => document.getElementById('lucid-dock
 await send({ type: 'lucid:dock', on: true }); await wait(page, 900);
 await dock('.dot'); await wait(page, 300);
 await shot('10-dock');
-await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="listen"]').closest('.tool').querySelector('[data-more]').click()); await wait(page, 300);
-await shot('11-dock-listen-panel');
-await page.keyboard.press('Escape'); await wait(page);
 await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').closest('.tool').querySelector('[data-more]').click()); await wait(page, 300);
 await shot('12-dock-guide-panel');
 await page.keyboard.press('Escape'); await wait(page);

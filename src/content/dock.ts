@@ -9,9 +9,9 @@ import { extractArticle } from './extract';
 import { highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { isRulerOn, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
-import { pageListenState, pageTools, toggleListenOnPage } from './pagetools';
+import { pageListenState, toggleListenOnPage } from './pagetools';
 import { COMFY_LINE, DEFAULT_DOCK, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
-import { loadVoiceSettings, parseVoice, RATES, saveVoiceSettings } from '../shared/voices';
+import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
 import { radioGroup, slider, switchRow, SLATE_GUIDE_CSS, SOFT_POP_CSS, ZAG_CSS, type Control } from './zag';
 import { ensureFonts } from './fonts';
@@ -595,7 +595,8 @@ function list(): Item[] {
 
 // Tools with a mini panel of their own settings, opened from the small arrow
 // on the tool. (No right-click: it was hidden, and it took over the browser's menu.)
-const MINI: Record<string, string> = { ruler: 'Reading guide', aa: 'Text', listen: 'Listen' };
+// Read aloud has none: its player bar holds every control (user, 2026-12-16).
+const MINI: Record<string, string> = { ruler: 'Reading guide', aa: 'Text' };
 
 // Read aloud works in both: the article in reading view, or on the page itself.
 function lState(): 'playing' | 'paused' | null {
@@ -698,7 +699,7 @@ const syncRate = () => void loadVoiceSettings().then((v) => {
   if (r !== railRate) { railRate = r; if (isUp() && rail) render(); }
 }).catch(() => {});
 syncRate();
-// Speed changed elsewhere (Settings, the Listen panel): the pill follows.
+// Speed changed elsewhere (Settings, the page player): the pill follows.
 chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.voice) syncRate(); });
 
 function render(): void {
@@ -834,7 +835,6 @@ let miniAnchor: HTMLElement | null = null;
 function renderMini(key: string): void {
   if (key === 'ruler') renderRulerMini();
   else if (key === 'aa') renderTextMini();
-  else if (key === 'listen') void renderListenMini();
 }
 
 
@@ -1089,30 +1089,6 @@ function menuTitle(text: string, icon?: string): HTMLElement {
   x.addEventListener('click', () => { const a = miniAnchor; closeMenu(); render(); a?.focus({ preventScroll: true }); });
   const ic = icon ? [h('span', { class: 'm-icon', 'aria-hidden': 'true' }, iconNode(icon))] : [];
   return h('div', { class: 'title has-x m-head' }, ...ic, h('strong', {}, text), x);
-}
-
-async function renderListenMini(): Promise<void> {
-  const v = await loadVoiceSettings();
-  if (miniFor !== 'listen') return;
-  const parsed = parseVoice(v.voice);
-  const voice = parsed.kind === 'auto' ? 'Automatic (best in this browser)' : parsed.name;
-  const state = lState();
-  const go = h('button', { type: 'button', class: 'link', 'data-act': 'listen' }, state === 'playing' ? 'Pause' : state === 'paused' ? 'Resume' : 'Listen from here');
-  go.addEventListener('click', () => void run(async () => { await listenNow(); void renderListenMini(); }));
-  const change = h('button', { type: 'button', class: 'link' }, 'Change voice');
-  change.addEventListener('click', () => { closeMenu(); void run(() => toggleSettings()); });
-  menu.replaceChildren(
-    menuTitle('Listen', ICONS.listen),
-    row('Speed', seg<number>('Speed', RATES.filter((r) => [0.9, 1, 1.25, 1.5, 2].includes(r)).map((r) => [r, `${r}×`]), v.rate, (rate) => {
-      void saveVoiceSettings({ rate }).then(() => renderListenMini());
-      setListenRate(rate);
-      pageTools()?.setRate(rate);
-    })),
-    row('Voice', h('span', { class: 'note' }, voice)),
-    h('div', { class: 'row' }, go, change),
-  );
-  // Filled in after a wait: place it again now that it has its real size.
-  if (miniAnchor?.isConnected && !menu.hidden) placeBeside(menu, miniAnchor);
 }
 
 function onOutside(e: Event): void {

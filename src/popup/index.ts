@@ -3,13 +3,10 @@ import type { LucidRequest, LucidResponse, PanelTab } from '../shared/messages';
 import { loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
 import { originPattern } from '../shared/autoopen';
 import { ph } from '../shared/hugeicons';
-import { chevronUrl } from '../shared/chevron';
-import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
-import { voiceChoices } from '../content/voicelist';
 
 // What you see when you click the Lucid icon (user's pick, 2026-12-15): a Reader View
 // card with one button, then one card per tool. Each tool has a switch; while it's on,
-// its settings show inside its card (Read aloud: player + voice; Reading guide: style,
+// its settings show inside its card (Read aloud has none: its player bar on the page has them; Reading guide: style,
 // colour, height, strength, follows cursor; Side panel: which tab). "Pin tools to page"
 // puts the same tools in Lucid's dock on the page. "AI tools" turns Explain, Simplify,
 // Ask, Translate and Summary on or off everywhere (also in Settings).
@@ -25,9 +22,6 @@ const guide = $<HTMLInputElement>('guide');
 const panel = $<HTMLInputElement>('panel');
 const toolbar = $<HTMLInputElement>('toolbar');
 const ai = $<HTMLInputElement>('ai');
-const voiceSel = $<HTMLSelectElement>('voice');
-const speedBtn = $<HTMLButtonElement>('l-speed');
-const toggleBtn = $<HTMLButtonElement>('l-toggle');
 const gHeight = $<HTMLInputElement>('g-height');
 const gAmount = $<HTMLInputElement>('g-amount');
 const gFollow = $<HTMLInputElement>('g-follow');
@@ -39,8 +33,6 @@ const TAB_KEY = 'lucid-popup-tab';
 for (const el of document.querySelectorAll<SVGElement>('svg[data-ph]')) {
   el.outerHTML = ph(el.dataset.ph!, 20, el.getAttribute('class') ?? '');
 }
-const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-voiceSel.style.backgroundImage = chevronUrl(dark ? '#cbd5e1' : '#4b5563');
 
 let settings: Settings;
 let tabId: number | undefined;
@@ -48,15 +40,12 @@ let page: Extract<LucidResponse, { ok: true }> | null = null;
 let host = '';
 let canRun = true;
 let cantRunWhy = '';
-let rate = 1;
-let voicesFilled = false;
 
 const hasArticle = () => !!page?.article || !!page?.open;
 const ruleOn = () => !!settings.siteRules[host]?.autoOpen;
 
 async function init(): Promise<void> {
   settings = await loadSettings();
-  rate = (await loadVoiceSettings()).rate;
   // ?tab=<id> lets tests point the popup at a tab.
   const forced = Number(new URLSearchParams(location.search).get('tab'));
   tabId = forced || (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
@@ -107,16 +96,11 @@ function render(): void {
   alwaysRow.hidden = !showAlways;
   always.checked = ruleOn();
 
-  // Read aloud: on while it reads (or is paused); the player and voice show.
+  // Read aloud: the switch starts or stops it; the player bar on the page has every control.
   const st = page?.listen ?? null;
   listen.checked = st !== null && article;
   listen.disabled = !article;
   setCard('c-listen', listen.checked, !article);
-  toggleBtn.innerHTML = ph(st === 'playing' ? 'pause-circle-fill' : 'play-circle-fill', 28);
-  toggleBtn.setAttribute('aria-label', st === 'playing' ? 'Pause' : 'Resume');
-  toggleBtn.title = toggleBtn.getAttribute('aria-label')!;
-  speedBtn.textContent = `${rate}×`;
-  if (listen.checked && !voicesFilled) void fillVoices();
 
   // Reading guide.
   guide.checked = !!page?.ruler;
@@ -171,14 +155,6 @@ function buildColours(): void {
   }));
 }
 
-async function fillVoices(): Promise<void> {
-  voicesFilled = true;
-  const saved = (await loadVoiceSettings()).voice;
-  const list = await voiceChoices(page?.lang || navigator.language, saved).catch(() => []);
-  if (!list.length) return;
-  voiceSel.replaceChildren(...list.map((v) => new Option(v.name, v.value, false, v.value === saved)));
-}
-
 async function send(req: LucidRequest): Promise<boolean> {
   if (tabId === undefined || !canRun) return false;
   const res = await sendToTab(tabId, req);
@@ -212,23 +188,12 @@ always.addEventListener('change', async () => {
   render();
 });
 
-// Read aloud: the switch starts or stops it; the player works like the page's.
+// Read aloud: the switch starts or stops it.
 listen.addEventListener('change', async () => {
   if (listen.checked) { if (!page?.listen) await send({ type: 'lucid:listen' }); }
   else await send({ type: 'lucid:listenCtl', act: 'stop' });
   render();
 });
-toggleBtn.addEventListener('click', async () => { await send({ type: 'lucid:listen' }); render(); });
-$('l-restart').addEventListener('click', async () => { await send({ type: 'lucid:listenCtl', act: 'restart' }); render(); });
-$('l-prev').addEventListener('click', () => void send({ type: 'lucid:listenCtl', act: 'prev' }));
-$('l-next').addEventListener('click', () => void send({ type: 'lucid:listenCtl', act: 'next' }));
-// Speed and voice are saved; whatever is reading follows straight away.
-speedBtn.addEventListener('click', async () => {
-  rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length] ?? 1;
-  render();
-  await saveVoiceSettings({ rate });
-});
-voiceSel.addEventListener('change', () => void saveVoiceSettings({ voice: voiceSel.value }));
 
 guide.addEventListener('change', async () => {
   await send({ type: 'lucid:ruler', on: guide.checked });

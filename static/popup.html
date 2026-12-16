@@ -97,17 +97,6 @@
     .dots button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
     .dots button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     input[type="range"] { width: 140px; margin: 0; accent-color: var(--accent); }
-    .player { display: flex; align-items: center; justify-content: space-between; }
-    .player button { all: unset; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); cursor: pointer; }
-    .player button:hover { background: var(--hover); color: var(--fg); }
-    .player button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-    .player button:disabled { opacity: .4; cursor: default; }
-    .player svg { width: 18px; height: 18px; }
-    .player #l-toggle svg { width: 28px; height: 28px; color: var(--accent); }
-    .player #l-speed { width: 44px; font-size: 13px; font-weight: 600; color: var(--fg); }
-    select { appearance: none; -webkit-appearance: none; font: inherit; font-size: 13px; height: 32px; padding: 0 28px 0 10px; border-radius: 6px; border: 1px solid var(--border);
-      background: var(--card) no-repeat right 10px center / 12px 12px; color: var(--fg); max-width: 190px; cursor: pointer; }
-    select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     .switch { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; margin: 0; flex: none; border-radius: 999px; cursor: pointer;
       background: var(--outline); position: relative; transition: background-color .22s cubic-bezier(.22,.61,.36,1); }
     .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
@@ -142,16 +131,6 @@
   <div class="sec">Tools</div>
   <section class="fc" id="c-listen">
     <label class="head" for="listen"><span class="tile"><svg data-ph="headphones"></svg></span><span class="txt"><span class="lb">Read aloud</span><span class="sd" id="sd-listen">Listen to the article out loud</span></span><input type="checkbox" role="switch" class="switch" id="listen" aria-describedby="sd-listen" /></label>
-    <div class="more"><div><div class="tray">
-      <div class="player" role="group" aria-label="Player">
-        <button type="button" id="l-restart" aria-label="Start from the beginning" title="Start from the beginning"><svg data-ph="arrow-counter-clockwise"></svg></button>
-        <button type="button" id="l-prev" aria-label="Previous paragraph" title="Previous paragraph"><svg data-ph="skip-back"></svg></button>
-        <button type="button" id="l-toggle" aria-label="Pause" title="Pause"></button>
-        <button type="button" id="l-next" aria-label="Next paragraph" title="Next paragraph"><svg data-ph="skip-forward"></svg></button>
-        <button type="button" id="l-speed" aria-label="Reading speed" title="Reading speed">1×</button>
-      </div>
-      <div class="kv"><span>Voice</span><select id="voice" aria-label="Voice"><option value="">Automatic</option></select></div>
-    </div></div></div>
   </section>
   <section class="fc" id="c-guide">
     <label class="head" for="guide"><span class="tile"><svg data-ph="guide-line"></svg></span><span class="txt"><span class="lb">Reading guide</span><span class="sd" id="sd-guide">Keeps your place as you read</span></span><input type="checkbox" role="switch" class="switch" id="guide" aria-describedby="sd-guide" /></label>

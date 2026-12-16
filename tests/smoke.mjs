@@ -2201,7 +2201,7 @@ try {
   });
   check(flatLeft.h && flatLeft.left && flatLeft.x >= 0 && flatLeft.right <= 1280, `near a corner it unfolds the way there's room (${JSON.stringify(flatLeft)})`);
   // Its panels open above it.
-  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="listen"]').click());
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="ruler"]').click());
   await page.waitForTimeout(200);
   const menuAbove = await page.evaluate(() => {
     const root = document.getElementById('lucid-dock-host').shadowRoot;
@@ -2521,8 +2521,8 @@ try {
       const arrows = [...r.querySelectorAll('[data-more]')].map((m) => [m.dataset.more, getComputedStyle(m).opacity]);
       return { browserMenu: !ev.defaultPrevented, mini: !r.querySelector('.menu.mini:not([hidden])'), arrows };
     });
-    check(rc.browserMenu && rc.mini && rc.arrows.some(([k]) => k === 'ruler') && rc.arrows.every(([, o]) => o === '1'),
-      `right-click leaves the browser's menu alone; each tool with settings shows its arrow (${JSON.stringify(rc)})`);
+    check(rc.browserMenu && rc.mini && rc.arrows.some(([k]) => k === 'ruler') && !rc.arrows.some(([k]) => k === 'listen') && rc.arrows.every(([, o]) => o === '1'),
+      `right-click leaves the browser's menu alone; each tool with settings shows its arrow; Read aloud has none (its player bar has the controls) (${JSON.stringify(rc)})`);
     // Old saved settings map onto the two styles: dimming → Focus guide, the rest → Line ruler.
     await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler = { style: 'word', mode: 'follow', height: 56, position: 50, dim: true, color: 'none', opacity: 70, wordWidth: 180, wordHeight: 26 }; await chrome.storage.local.set({ settings }); });
     await pc.waitForTimeout(200);

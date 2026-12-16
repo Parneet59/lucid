@@ -171,23 +171,18 @@ check(v.panel && v.panelTray && v.tabs === 'Summary*|Outline|Highlights', `reope
 await pp.click('label[for="panel"]'); await wait(pg, 500);
 check(!(await onPage(pg)).panel, 'Side panel off closes the page panel');
 
-// 7. Read aloud: the switch starts it; the player and voice show in its card; off stops it.
+// 7. Read aloud: the switch starts it (no settings in the card: the player bar on the page has them); off stops it.
 await pp.click('label[for="listen"]'); await wait(pg, 900);
 v = await view(pp);
 const player = await pg.evaluate(() => !!document.getElementById('lucid-page-tools-host')?.shadowRoot.querySelector('.lucid-player'));
-check(v.listen && v.listenTray && player, `Read aloud starts the page player and shows its controls (${JSON.stringify({ l: v.listen, tray: v.listenTray, player })})`);
-const voices = await pp.evaluate(() => document.getElementById('voice').options.length);
-check(voices >= 1, `voice list is filled (${voices})`);
-await pp.click('#l-speed'); await wait(pp, 300);
-const rateNow = await sw.evaluate(async () => (await chrome.storage.local.get('voice')).voice?.rate);
-check(rateNow === 1.1 && (await pp.textContent('#l-speed')) === '1.1×', `speed button steps to the next speed and saves it (${rateNow})`);
+const noTray = await pp.evaluate(() => !document.querySelector('#c-listen .more'));
+check(v.listen && noTray && player, `Read aloud starts the page player; its card has no extra controls (${JSON.stringify({ l: v.listen, noTray, player })})`);
 await shot(pp, '12-popup-read-aloud.png');
 await pg.screenshot({ path: path.join(out, '12-page-read-aloud.png') });
 await pp.click('label[for="listen"]'); await wait(pg, 600);
 v = await view(pp);
 const gone = await pg.evaluate(() => { const p = document.getElementById('lucid-page-tools-host')?.shadowRoot.querySelector('.lucid-player'); return !p || p.hidden || !p.isConnected; });
-check(!v.listen && !v.listenTray && gone, `Read aloud off stops it and folds the player (${JSON.stringify({ l: v.listen, gone })})`);
-await sw.evaluate(() => chrome.storage.local.set({ voice: { voice: '', rate: 1, highlight: 'word' } }));
+check(!v.listen && gone, `Read aloud off stops it (${JSON.stringify({ l: v.listen, gone })})`);
 await pp.close();
 
 // Card look: one border colour whether a tool is on or off (user: no blue border).
