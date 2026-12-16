@@ -501,7 +501,11 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-kp-foot { margin: 10px 0 0; font-size: 12px; color: var(--ui-muted); }
 .lucid-kp-redo { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; }
 .lucid-keypoints .lucid-muted { color: var(--ui-muted); margin: 0; }
-.lucid-player { gap: 4px; padding: 4px 8px 4px 4px; }
+.lucid-player { gap: 4px; padding: 5px; border-radius: 12px; border: 1px solid var(--bar-edge, rgba(255,255,255,.12)); box-shadow: 0 10px 28px rgba(0,0,0,.24); }
+/* Same look as the selection toolbar (user, 2026-12-16): hairline edge, soft corners, the reading theme's bar colours in Reader View. */
+.lucid-scroller .lucid-player { --bar: var(--sel-bar, #1e293b); --bar-fg: var(--sel-bar-fg, #f8fafc); --bar-hover: var(--sel-bar-hover, rgba(255,255,255,.12));
+  --bar-edge: var(--sel-bar-edge, rgba(255,255,255,.12)); box-shadow: var(--sel-bar-shadow, 0 10px 28px rgba(0,0,0,.24)); }
+.lucid-player > button:not(.lucid-pbtn), .lucid-player > select { border-radius: 8px; }
 /* Same controls as the reading view's header pill: one icon family at 18px, 32px buttons, 4px apart. */
 .lucid-player .lucid-pbtn {
   display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px;
@@ -636,6 +640,8 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 @supports (corner-shape: squircle) {
   .lucid-selbar { border-radius: 18px; corner-shape: squircle; }
   .lucid-selbar button { border-radius: 12px; corner-shape: squircle; }
+  .lucid-player { border-radius: 18px; corner-shape: squircle; }
+  .lucid-player .lucid-pbtn, .lucid-player > button:not(.lucid-pbtn), .lucid-player > select { border-radius: 12px; corner-shape: squircle; }
 }
 .lucid-toast { border-radius: 8px; font-family: var(--ui-font); }
 .lucid-toast button, .lucid-toast select { border-radius: 6px; }
