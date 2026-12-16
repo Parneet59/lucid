@@ -1,4 +1,4 @@
-import { ph } from '../shared/phosphor';
+import { ph } from '../shared/hugeicons';
 // One conversation card for every AI action on a selection (Explain, Define,
 // Simplify, Summarize, Translate, Ask). The first answer comes from the action;
 // after it, the reader can keep asking about the same selection without

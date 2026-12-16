@@ -1,8 +1,8 @@
 import { chevron } from '../shared/chevron';
-// Lucid's icons: Phosphor, Regular weight, inline SVG in currentColor (see scripts/phosphor.mjs).
-// Line height and letter spacing (row icons and option previews) have no Phosphor match, so they're drawn
-// here with Phosphor Regular's stroke (1.5 on a 24 grid, round caps).
-import { ph } from '../shared/phosphor';
+// Lucid's icons: Hugeicons Stroke Rounded (free set), inline SVG in currentColor (see scripts/hugeicons.mjs).
+// Line height and letter spacing (row icons and option previews) have no Hugeicons match, so they're drawn
+// here with the same stroke (1.5 on a 24 grid, round caps).
+import { ph } from '../shared/hugeicons';
 
 const svg = (body: string) =>
   `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;

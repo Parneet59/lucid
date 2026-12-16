@@ -2,7 +2,7 @@ import { sendToTab } from '../shared/inject';
 import type { LucidRequest, LucidResponse, PanelTab } from '../shared/messages';
 import { loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
 import { originPattern } from '../shared/autoopen';
-import { ph } from '../shared/phosphor';
+import { ph } from '../shared/hugeicons';
 import { chevronUrl } from '../shared/chevron';
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { voiceChoices } from '../content/voicelist';

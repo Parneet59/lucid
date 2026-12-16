@@ -1,4 +1,4 @@
-import { ph } from '../shared/phosphor';
+import { ph } from '../shared/hugeicons';
 import type { AiAction } from '../shared/explain';
 import { loadTranslateTo } from '../shared/explain';
 import { AiChat } from './aichat';
