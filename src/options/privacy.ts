@@ -29,6 +29,7 @@ const WHAT: Record<string, { label: string; run: () => Promise<void> }> = {
     run: async () => {
       await clearSecrets();
       await chrome.storage.local.clear();
+      await chrome.storage.session.clear().catch(() => {});
       await chrome.storage.local.set({ settings: DEFAULT_SETTINGS });
       await setDockEverywhere(false).catch(() => {});
       await chrome.permissions.remove({ origins: [ALL_SITES] }).catch(() => {});
