@@ -1,3 +1,4 @@
+import { GUIDE_LABELS } from '../shared/guidespec';
 import { ph } from '../shared/hugeicons';
 import { h, iconNode } from './dom';
 import { markSvg } from '../shared/mark';
@@ -610,13 +611,13 @@ async function listenNow(): Promise<void> {
 function allItems(): Item[] {
   const st = lState();
   return [
-    { key: 'read', name: 'Reading view', hint: 'Alt+Shift+R', icon: ICONS.read, on: () => isOpen(),
+    { key: 'read', name: isOpen() ? 'Back to the original page' : 'Reader View', hint: 'Alt+Shift+R', icon: ICONS.read, on: () => isOpen(),
       run: async () => { if (isOpen()) closeOverlay(); else await openWith(); } },
-    { key: 'listen', name: st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Listen to the article',
+    { key: 'listen', name: st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Read aloud',
       icon: st === 'playing' ? ICONS.pause : ICONS.listen, on: () => lState() !== null, run: () => listenNow() },
     { key: 'ruler', name: isRulerOn() && !rail ? 'Turn reading guide off' : 'Reading guide', hint: 'Alt+Shift+L', icon: ICONS.guide, on: () => isRulerOn(),
       run: () => (rail ? openGuidePanel() : setRuler(!isRulerOn())) },
-    { key: 'panel', name: 'Summary, outline & highlights', hint: 'M', icon: ICONS.outline, on: () => (isOpen() && isSideOpen()) || isPagePanelOpen(),
+    { key: 'panel', name: 'Side panel', hint: 'M', icon: ICONS.outline, on: () => (isOpen() && isSideOpen()) || isPagePanelOpen(),
       // In reading view it's the docked side panel; on the page itself, a panel that moves the page over.
       run: async () => { if (isOpen()) toggleSide(); else await togglePagePanel(); } },
     { key: 'aa', name: 'Text settings & presets', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
@@ -897,6 +898,7 @@ function renderRulerMini(): void {
   // is the Focus guide (a clear band, the rest of the page dimmed): it has no
   // colour, and Opacity then sets how dark the dimming is.
   const focus = r.style === 'focus';
+  const L = GUIDE_LABELS; // one spec with the popup's Reading guide card
   const close = h('button', { type: 'button', class: 'g-close', 'aria-label': 'Close', title: 'Close (Esc)' }, iconNode(ICONS.close));
   close.addEventListener('click', () => { closeMenu(); render(); guideTrigger()?.focus({ preventScroll: true }); });
   const icon = h('span', { class: 'g-icon', 'aria-hidden': 'true' });
@@ -911,18 +913,18 @@ function renderRulerMini(): void {
   menu.replaceChildren(
     h('div', { class: 'g-head' }, icon, title, close),
     // By priority: on/off, what it covers, its size, how it looks, then how it moves.
-    toggle('lg-show', rail ? 'Show guide' : 'On this page', isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); })),
+    toggle('lg-show', L.show, isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); })),
     // Line: a band across the whole line. Focus: a short window of a few words, with its own Width.
-    h('div', { class: 'row g-kind' }, use(radioGroup<RulerSettings['span']>('lg-kind', 'Guide type', [{ value: 'line', text: 'Line' }, { value: 'words', text: 'Focus' }], r.span, rootNode, (span) => void set({ span }, true), 'seg', 'seg-item'))),
-    ...(r.span === 'words' ? [range('lg-width', 'Width', RULER_LIMITS.width, r.width, 'px', (width) => void set({ width }))] : []),
-    range('lg-height', 'Height', RULER_LIMITS.height, r.height, 'px', (height) => void set({ height })),
-    toggle('lg-dim', 'Dim everything else', focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true)),
-    ...(focus ? [] : [row('Color', use(radioGroup<string>('lg-color', 'Guide color', TINTS.map((t) => ({ value: t.id, title: t.name, css: { '--c': t.rgb } })), r.color, rootNode, (color) => void set({ color: color as RulerSettings['color'] }, true), 'swatches', 'sw')))]),
+    h('div', { class: 'row g-kind' }, use(radioGroup<RulerSettings['span']>('lg-kind', L.kind, [{ value: 'line', text: L.line }, { value: 'words', text: L.focus }], r.span, rootNode, (span) => void set({ span }, true), 'seg', 'seg-item'))),
+    ...(r.span === 'words' ? [range('lg-width', L.width, RULER_LIMITS.width, r.width, 'px', (width) => void set({ width }))] : []),
+    range('lg-height', L.height, RULER_LIMITS.height, r.height, 'px', (height) => void set({ height })),
+    toggle('lg-dim', L.dim, focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true)),
+    ...(focus ? [] : [row(L.color, use(radioGroup<string>('lg-color', 'Guide color', TINTS.map((t) => ({ value: t.id, title: t.name, css: { '--c': t.rgb } })), r.color, rootNode, (color) => void set({ color: color as RulerSettings['color'] }, true), 'swatches', 'sw')))]),
     focus
       ? range('lg-dimness', 'Dimming opacity', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness }))
-      : range('lg-opacity', 'Opacity', RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity })),
-    toggle('lg-follow', 'Follows cursor', r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true)),
-    ...(r.mode === 'fixed' ? [range('lg-position', 'Position', RULER_LIMITS.position, r.position, '%', (position) => void set({ position }))] : []),
+      : range('lg-opacity', L.opacity, RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity })),
+    toggle('lg-follow', L.follow, r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true)),
+    ...(r.mode === 'fixed' ? [range('lg-position', L.position, RULER_LIMITS.position, r.position, '%', (position) => void set({ position }))] : []),
   );
   if (had) focusControl(had);
 }

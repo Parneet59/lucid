@@ -96,6 +96,15 @@
     .kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; min-height: 28px; }
     .kv.col { flex-direction: column; align-items: stretch; gap: 6px; }
     .lbl { font-size: 12px; font-weight: 600; color: var(--faint); }
+    /* Reading guide rows: same labels, order and controls as Reader View's Reading guide panel (user, 2026-12-16). */
+    .tray .kv { font-size: 13px; font-weight: 500; color: var(--fg); }
+    .tray .kv .lbl { font: inherit; color: inherit; }
+    .kv.rng > label { flex: none; width: 56px; }
+    .kv.rng input[type=range] { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); }
+    .kv.rng output { flex: none; width: 40px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .seg.solid { gap: 0; padding: 0; overflow: hidden; }
+    .seg.solid button { border-radius: 0; height: 32px; line-height: 32px; }
+    .seg.solid button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
     .seg { display: flex; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); }
     .seg button { all: unset; flex: 1; text-align: center; font-size: 13px; font-weight: 500; height: 28px; line-height: 28px; border-radius: 6px; color: var(--muted); cursor: pointer;
       transition: background-color .18s cubic-bezier(.22,.61,.36,1), color .18s cubic-bezier(.22,.61,.36,1); }
@@ -148,17 +157,20 @@
   <section class="fc" id="c-guide">
     <label class="head" for="guide"><span class="tile"><svg data-ph="guide-line"></svg></span><span class="txt"><span class="lb">Reading guide</span><span class="sd" id="sd-guide">Keeps your place as you read</span></span><input type="checkbox" role="switch" class="switch" id="guide" aria-describedby="sd-guide" /></label>
     <div class="more"><div><div class="tray">
-      <div class="seg" role="group" aria-label="Style" id="g-style"><button type="button" data-style="ruler">Line</button><button type="button" data-style="focus">Focus</button></div>
-      <div class="kv col" id="g-colour-row"><span class="lbl">Colour</span><div class="dots" id="g-colours" role="group" aria-label="Colour"></div></div>
-      <div class="kv"><label for="g-height">Height</label><input type="range" id="g-height" /></div>
-      <div class="kv"><label for="g-amount" id="g-amount-lb">Opacity</label><input type="range" id="g-amount" /></div>
-      <div class="kv"><label for="g-follow">Follows cursor</label><input type="checkbox" role="switch" class="switch" id="g-follow" /></div>
+      <div class="seg solid" role="group" aria-label="Guide type" id="g-span" data-row="kind"><button type="button" data-span="line">Line</button><button type="button" data-span="words">Focus</button></div>
+      <div class="kv rng" data-row="width"><label for="g-width">Width</label><input type="range" id="g-width" /><output for="g-width" id="g-width-v"></output></div>
+      <div class="kv rng" data-row="height"><label for="g-height">Height</label><input type="range" id="g-height" /><output for="g-height" id="g-height-v"></output></div>
+      <div class="kv" data-row="dim"><label for="g-dim">Dim everything else</label><input type="checkbox" role="switch" class="switch" id="g-dim" /></div>
+      <div class="kv" data-row="color"><span class="lbl">Color</span><div class="dots" id="g-colours" role="group" aria-label="Guide color"></div></div>
+      <div class="kv rng" data-row="opacity"><label for="g-amount">Opacity</label><input type="range" id="g-amount" /><output for="g-amount" id="g-amount-v"></output></div>
+      <div class="kv" data-row="follow"><label for="g-follow">Follows cursor</label><input type="checkbox" role="switch" class="switch" id="g-follow" /></div>
+      <div class="kv rng" data-row="position"><label for="g-position">Position</label><input type="range" id="g-position" /><output for="g-position" id="g-position-v"></output></div>
     </div></div></div>
   </section>
   <section class="fc" id="c-panel">
     <label class="head" for="panel"><span class="tile"><svg data-ph="sidebar-simple"></svg></span><span class="txt"><span class="lb">Side panel</span><span class="sd" id="sd-panel">Summary, outline and your highlights</span></span><input type="checkbox" role="switch" class="switch" id="panel" aria-describedby="sd-panel" /></label>
     <div class="more"><div><div class="tray">
-      <div class="seg" role="group" aria-label="Show" id="p-tabs"><button type="button" data-tab="summary">Summary</button><button type="button" data-tab="contents">Outline</button><button type="button" data-tab="highlights">Highlights</button></div>
+      <div class="seg solid" role="group" aria-label="Show" id="p-tabs"><button type="button" data-tab="summary">Summary</button><button type="button" data-tab="contents">Outline</button><button type="button" data-tab="highlights">Highlights</button></div>
     </div></div></div>
   </section>
   <section class="fc" id="c-ai">

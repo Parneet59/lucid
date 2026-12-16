@@ -2536,7 +2536,7 @@ try {
     const mini1 = await miniRows();
     const switchIn = (label) => dockEval((label) => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu label.row')].find((r) => r.querySelector('span')?.textContent === label)?.querySelector('input[role=switch]')?.checked, label);
     const dimOn = await switchIn('Dim everything else');
-    check(mini1.shown && mini1.title === 'Reading guide' && mini1.rows.join(',') === 'On this page,Width,Height,Dim everything else,Opacity,Follows cursor' && mini1.styles.join(',') === 'Line,Focus*' && !mini1.more && dimOn,
+    check(mini1.shown && mini1.title === 'Reading guide' && mini1.rows.join(',') === 'Show guide,Width,Height,Dim everything else,Opacity,Follows cursor' && mini1.styles.join(',') === 'Line,Focus*' && !mini1.more && dimOn,
       `the Reading guide panel shows every option upfront; an old dimmed word pill becomes Focus (its width kept) with Dim everything else on, no colour row (${JSON.stringify(mini1)})`);
     const menuEval = (fn, arg) => dockEval(fn, arg);
     // Sliders move with the keyboard, the way a person without a mouse would.
@@ -2550,7 +2550,7 @@ try {
     }, [label, v]);
     const toggle = (label) => menuEval((label) => {
       const rows = [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu label.row')];
-      const name = label === 'Reading guide on' ? 'On this page' : label;
+      const name = label === 'Reading guide on' ? 'Show guide' : label;
       rows.find((r) => r.querySelector('span')?.textContent === name).querySelector('input[role=switch]').click();
     }, label);
     const savedRuler = () => sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler);

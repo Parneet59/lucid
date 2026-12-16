@@ -120,10 +120,10 @@ export interface Settings {
 export type DockToolId = 'read' | 'listen' | 'ruler' | 'panel';
 export interface DockTools { order: DockToolId[]; hidden: DockToolId[] }
 export const DOCK_TOOLS: { id: DockToolId; name: string }[] = [
-  { id: 'read', name: 'Reading view' },
-  { id: 'listen', name: 'Listen' },
+  { id: 'read', name: 'Reader View' }, // the same names as the popup's cards
+  { id: 'listen', name: 'Read aloud' },
   { id: 'ruler', name: 'Reading guide' },
-  { id: 'panel', name: 'Outline & notes' },
+  { id: 'panel', name: 'Side panel' },
 ];
 export const DEFAULT_DOCK: DockTools = { order: DOCK_TOOLS.map((t) => t.id), hidden: [] };
 

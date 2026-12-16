@@ -152,12 +152,20 @@ await pp.$eval('#g-height', (el) => { el.value = '100'; el.dispatchEvent(new Eve
 const saved = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler);
 const band = await pg.evaluate(() => { const b = document.getElementById('lucid-ruler-host').shadowRoot.querySelector('.band'); return { h: parseInt(b.style.height), bg: getComputedStyle(b).backgroundImage }; });
 check(saved.color === 'blue' && saved.height === 100 && band.h === 100 && /120, 185, 255/.test(band.bg), `colour and height are saved and the guide follows at once (${JSON.stringify({ c: saved.color, h: saved.height, band })})`);
-await pp.click('#g-style [data-style="focus"]'); await wait(pp, 400);
-const focusUi = await pp.evaluate(() => ({ colourHidden: document.getElementById('g-colour-row').hidden, amount: document.getElementById('g-amount-lb').textContent }));
-const focusSaved = (await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler)).style;
-check(focusUi.colourHidden && focusUi.amount === 'Dimness' && focusSaved === 'focus', `Focus: no colour, Dimness instead of Opacity, saved (${JSON.stringify({ focusUi, focusSaved })})`);
+// Same rows, labels and order as Reader View's Reading guide panel.
+const rows = () => pp.evaluate(() => [...document.querySelectorAll('#c-guide [data-row]')].filter((r) => !r.hidden).map((r) => r.dataset.row === 'kind' ? [...r.querySelectorAll('button')].map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('|') : r.querySelector('label, .lbl').textContent + (r.querySelector('output') ? ' ' + r.querySelector('output').textContent : '')).join(' / '));
+let r0 = await rows();
+check(r0 === 'Line*|Focus / Height 100px / Dim everything else / Color / Opacity 55% / Follows cursor', `guide rows match Reader View's panel (${r0})`);
+await pp.click('#g-span [data-span="words"]'); await wait(pp, 300);
+await pp.click('label[for="g-dim"]'); await wait(pp, 400);
+r0 = await rows();
+const fs = (await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler));
+check(r0 === 'Line|Focus* / Width 260px / Height 100px / Dim everything else / Opacity 70% / Follows cursor' && fs.span === 'words' && fs.style === 'focus', `Focus adds Width; Dim everything else hides Color and Opacity sets the dimming; saved (${r0})`);
 await shot(pp, '10-popup-guide-focus.png');
-await pp.click('#g-style [data-style="ruler"]'); await wait(pp, 200);
+await pp.click('label[for="g-follow"]'); await wait(pp, 300);
+r0 = await rows();
+check(/Follows cursor \/ Position 40%$/.test(r0), `Follows cursor off shows Position (${r0})`);
+await pp.click('label[for="g-follow"]'); await pp.click('label[for="g-dim"]'); await pp.click('#g-span [data-span="line"]'); await wait(pp, 300);
 await pp.click('label[for="guide"]'); await wait(pg, 500);
 v = await view(pp); s = await onPage(pg);
 check(!v.guide && !v.guideTray && !s.guide, 'switching the guide off folds its settings and removes it');

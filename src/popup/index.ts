@@ -1,13 +1,14 @@
 import { sendToTab } from '../shared/inject';
 import type { LucidRequest, LucidResponse, PanelTab } from '../shared/messages';
+import { guideRows, opacityKey, type GuideRow } from '../shared/guidespec';
 import { loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
 import { originPattern } from '../shared/autoopen';
 import { ph } from '../shared/hugeicons';
 
 // What you see when you click the Lucid icon (user's pick, 2026-12-15): a Reader View
 // card with one button, then one card per tool. Each tool has a switch; while it's on,
-// its settings show inside its card (Read aloud has none: its player bar on the page has them; Reading guide: style,
-// colour, height, strength, follows cursor; Side panel: which tab). "Floating toolbar" (header button)
+// its settings show inside its card (Read aloud has none: its player bar on the page has them; Reading guide: the same rows as
+// Reader View's guide panel, from shared/guidespec.ts; Side panel: which tab). "Floating toolbar" (header button)
 // puts the same tools in Lucid's dock on the page. "AI tools" turns Explain, Simplify,
 // Ask, Translate and Summary on or off everywhere (also in Settings).
 
@@ -24,6 +25,9 @@ const toolbar = $<HTMLButtonElement>('toolbar');
 const ai = $<HTMLInputElement>('ai');
 const gHeight = $<HTMLInputElement>('g-height');
 const gAmount = $<HTMLInputElement>('g-amount');
+const gWidth = $<HTMLInputElement>('g-width');
+const gPosition = $<HTMLInputElement>('g-position');
+const gDim = $<HTMLInputElement>('g-dim');
 const gFollow = $<HTMLInputElement>('g-follow');
 const statusEl = $<HTMLDivElement>('status');
 const inTest = new URLSearchParams(location.search).has('tab');
@@ -130,16 +134,23 @@ function render(): void {
 }
 
 function renderGuide(r: RulerSettings): void {
-  for (const b of $('g-style').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.style === r.style));
-  $('g-colour-row').hidden = r.style !== 'ruler';
+  // The rows Reader View's panel shows for these settings, in its order (shared/guidespec.ts).
+  const rows = new Set(guideRows(r));
+  for (const el of document.querySelectorAll<HTMLElement>('#c-guide [data-row]')) el.hidden = !rows.has(el.dataset.row as GuideRow);
+  for (const b of $('g-span').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.span === r.span));
   for (const b of $('g-colours').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.tint === r.color));
   const L = RULER_LIMITS;
-  Object.assign(gHeight, { min: L.height.min, max: L.height.max, step: L.height.step });
-  gHeight.value = String(r.height);
-  const k = r.style === 'focus' ? 'dimness' : 'opacity';
-  Object.assign(gAmount, { min: L[k].min, max: L[k].max, step: L[k].step });
-  gAmount.value = String(r[k]);
-  $('g-amount-lb').textContent = r.style === 'focus' ? 'Dimness' : 'Opacity';
+  const range = (el: HTMLInputElement, lim: { min: number; max: number; step: number }, v: number, unit: string) => {
+    Object.assign(el, { min: lim.min, max: lim.max, step: lim.step });
+    el.value = String(v);
+    $(el.id + '-v').textContent = `${v}${unit}`;
+  };
+  range(gWidth, L.width, r.width, 'px');
+  range(gHeight, L.height, r.height, 'px');
+  const k = opacityKey(r);
+  range(gAmount, L[k], r[k], '%');
+  range(gPosition, L.position, r.position, '%');
+  gDim.checked = r.style === 'focus';
   gFollow.checked = r.mode === 'follow';
 }
 
@@ -211,16 +222,19 @@ function setGuide(patch: Partial<RulerSettings>, now = false): void {
   const flush = () => { const p = pending; pending = {}; void updateSettings((s) => { Object.assign(s.ruler, p); }); };
   if (now) flush(); else timer = window.setTimeout(flush, 60);
 }
-$('g-style').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-style]');
-  if (b) setGuide({ style: b.dataset.style as RulerSettings['style'] }, true);
+$('g-span').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-span]');
+  if (b) setGuide({ span: b.dataset.span as RulerSettings['span'] }, true);
 });
 $('g-colours').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tint]');
   if (b) setGuide({ color: b.dataset.tint as RulerSettings['color'] }, true);
 });
+gWidth.addEventListener('input', () => setGuide({ width: Number(gWidth.value) }));
 gHeight.addEventListener('input', () => setGuide({ height: Number(gHeight.value) }));
-gAmount.addEventListener('input', () => setGuide(settings.ruler.style === 'focus' ? { dimness: Number(gAmount.value) } : { opacity: Number(gAmount.value) }));
+gDim.addEventListener('change', () => setGuide({ style: gDim.checked ? 'focus' : 'ruler' }, true));
+gAmount.addEventListener('input', () => setGuide({ [opacityKey(settings.ruler)]: Number(gAmount.value) }));
+gPosition.addEventListener('input', () => setGuide({ position: Number(gPosition.value) }));
 gFollow.addEventListener('change', () => setGuide({ mode: gFollow.checked ? 'follow' : 'fixed' }, true));
 
 // Side panel: the switch opens it on the tab you used last; the tabs switch it.
