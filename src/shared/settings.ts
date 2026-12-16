@@ -107,6 +107,7 @@ export interface Settings {
   dock: DockTools;
   motion: MotionChoice;   // 'system' follows the system's reduce-motion setting; 'reduce' or 'full' is the reader's own choice
   underlineLinks: boolean; // links in reading view are underlined, not shown by colour alone
+  bigCursor: boolean;     // Reader View shows a larger pointer (Accessibility; off by default)
   rememberPlace: boolean; // remember the paragraph you were reading in each article (this device only)
   aiTools: boolean;       // popup + Settings "AI tools": Explain, Simplify, Ask, Translate and Summary (on by default)
   pageToolbar: boolean;   // the popup's Floating toolbar button: Lucid's dock on pages where Lucid runs (off by default)
@@ -210,6 +211,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dock: DEFAULT_DOCK,
   motion: 'system',
   underlineLinks: true,
+  bigCursor: false,
   rememberPlace: true,
   aiTools: true,
   pageToolbar: false,
@@ -277,6 +279,7 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
     // Earlier versions had one switch: on forced reduced motion, off followed the system.
     motion: (['system', 'reduce', 'full'] as const).find((m) => m === stored?.motion) ?? ((stored as { reduceMotion?: boolean } | undefined)?.reduceMotion ? 'reduce' : 'system'),
     underlineLinks: stored?.underlineLinks !== false,
+    bigCursor: stored?.bigCursor === true,
     rememberPlace: stored?.rememberPlace !== false,
     aiTools: stored?.aiTools !== false,
     pageToolbar: stored?.pageToolbar === true,

@@ -134,6 +134,18 @@ await shot('23-reader-appearance-font');
 await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await wait(page);
 await rail('settings'); await wait(page, 400); await shot('24-reader-settings');
 const rsClick = (k) => page.evaluate((k) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(`[data-k="${k}"]`).click(), k);
+// Big cursor: the switch puts a larger pointer on the article and Lucid's header; off restores it.
+await rsClick('cursor'); await wait(page, 400);
+const cur = await page.evaluate(() => {
+  const r = document.getElementById('lucid-reader-host').shadowRoot;
+  const d = document.getElementById('lucid-dock-host').shadowRoot;
+  const c = (el) => el ? getComputedStyle(el).cursor.slice(0, 30) : 'none';
+  return { html: document.documentElement.classList.contains('lucid-big-cursor'), p: c(r.querySelector('.lucid-body p')), link: c(r.querySelector('.lucid-body a[href]')), btn: c(d.querySelector('button')) };
+});
+console.log((cur.html && /url/.test(cur.p) && /url/.test(cur.btn) ? 'PASS' : 'FAIL') + ` Big cursor on: ${JSON.stringify(cur)}`);
+await shot('24f-reader-settings-big-cursor');
+await rsClick('cursor'); await wait(page, 300);
+console.log((await page.evaluate(() => !document.documentElement.classList.contains('lucid-big-cursor')) ? 'PASS' : 'FAIL') + ' Big cursor off restores the pointer');
 await rsClick('highlight'); await wait(page, 300); await shot('24b-reader-settings-highlighting');
 await rsClick('voice'); await wait(page, 900); await shot('24c-reader-settings-voice');
 await page.keyboard.press('Escape'); await wait(page);

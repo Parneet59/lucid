@@ -34,6 +34,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   let content: ReadingContent = { images: true, videos: true, links: true };
   let motion: MotionChoice = 'system';
   let underline = true;
+  let bigCursor = false;
   let voice = '';
   let highlight: VoiceHighlight = 'word';
   let voices: VoiceChoice[] | null = null;
@@ -42,10 +43,10 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   let later = 0;
 
   void Promise.all([loadContent(), loadSettings(), loadVoiceSettings()]).then(([c, s, v]) => {
-    content = c; motion = s.motion; underline = s.underlineLinks; voice = v.voice; highlight = v.highlight;
+    content = c; motion = s.motion; underline = s.underlineLinks; bigCursor = s.bigCursor; voice = v.voice; highlight = v.highlight;
     refresh();
   });
-  onSettingsChanged((s) => { if (s.motion !== motion || s.underlineLinks !== underline) { motion = s.motion; underline = s.underlineLinks; soon(); } });
+  onSettingsChanged((s) => { if (s.motion !== motion || s.underlineLinks !== underline || s.bigCursor !== bigCursor) { motion = s.motion; underline = s.underlineLinks; bigCursor = s.bigCursor; soon(); } });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== 'local' || !c.voice) return;
     void loadVoiceSettings().then((v) => { if (v.voice !== voice || v.highlight !== highlight) { voice = v.voice; highlight = v.highlight; refresh(); } });
@@ -185,14 +186,18 @@ export function buildReadingSettings(hooks: ReadingHooks): {
         toggleRow('outline', ICONS.outline, 'Show outline', '', hooks.outlineOn(), (on) => hooks.setOutline(on)),
         toggleRow('images', ICONS.image, 'Show images', '', content.images, (on) => setContent({ images: on })),
         toggleRow('videos', ICONS.video, 'Show videos', '', content.videos, (on) => setContent({ videos: on })),
-        toggleRow('links', ICONS.link, 'Show links', '', content.links, (on) => setContent({ links: on })),
+        toggleRow('links', ICONS.link, 'Show links', 'Off shows links as plain text', content.links, (on) => setContent({ links: on })),
       ),
       section('lucid-rs-listen', 'Listening', '',
         menuRow('voice', ICONS.audioLines, 'Voice', voiceName()),
         menuRow('highlight', ICONS.highlighter, 'Voice highlighting', HIGHLIGHTS.find(([id]) => id === highlight)?.[1] ?? 'Word'),
       ),
       section('lucid-rs-a11y', 'Accessibility', '',
-        toggleRow('motion', ICONS.motion, 'Reduce motion', '', reduced, (on) => {
+        toggleRow('cursor', ICONS.cursor, 'Big cursor', 'Larger pointer, easier to follow', bigCursor, (on) => {
+          bigCursor = on;
+          void updateSettings((s) => { s.bigCursor = on; });
+        }),
+        toggleRow('motion', ICONS.motion, 'Reduce motion', 'Turns off sliding and moving animations', reduced, (on) => {
           motion = on ? 'reduce' : 'full';
           void updateSettings((s) => { s.motion = motion; });
           soon();

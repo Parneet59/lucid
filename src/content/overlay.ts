@@ -1,3 +1,4 @@
+import { BIG_CURSOR_CSS, setBigCursor } from './bigcursor';
 import type { Article } from './extract';
 import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
 import { READER_CSS } from './styles';
@@ -76,7 +77,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   // Everything lives in a shadow root so page CSS can't leak in and ours can't leak out.
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
   const root = host.attachShadow({ mode: 'open' });
-  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + RESUME_BAR_CSS + HL_LIST_CSS + MOTION_CSS }));
+  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + RESUME_BAR_CSS + HL_LIST_CSS + MOTION_CSS + BIG_CURSOR_CSS }));
   watchMotion(host);
 
   const scroller = document.createElement('div');
@@ -115,6 +116,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   };
   void loadContent().then(applyContent);
   scroller.classList.toggle('lucid-plain-links', !settings.underlineLinks);
+  setBigCursor(settings.bigCursor);
   offContent = onContentChanged(applyContent);
   const rs = buildReadingSettings({
     outlineOn: () => !!side?.isOpen() && side.currentTab === 'contents',
@@ -225,6 +227,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
       if (!state || !isOpen()) return;
       state.settings = s;
       host?.shadowRoot?.querySelector('.lucid-scroller')?.classList.toggle('lucid-plain-links', !s.underlineLinks);
+      setBigCursor(s.bigCursor);
       refreshControls?.();
     });
   }
@@ -430,6 +433,7 @@ export function currentPresetId(): string | undefined {
 
 export function closeOverlay(): void {
   if (!host) return;
+  setBigCursor(false);
   persistTypography?.(true);
   resume?.saveNow();
   resume = null;

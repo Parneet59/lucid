@@ -43,7 +43,8 @@ export const ICONS = {
   audioLines: ph('waveform'),
   highlighter: ph('highlighter'),
   accessibility: ph('person-arms-spread'),
-  motion: ph('wind'),
+  motion: ph('prohibit'), // user's reference: a circle with a slash
+  cursor: ph('cursor'),
   chevronRight: chevron('right'),
   back: chevron('left'),
   copy: ph('copy'),

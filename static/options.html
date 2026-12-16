@@ -341,7 +341,7 @@
         <div id="tts-status" role="status"></div>
         <div class="setting" id="voice-row"><div class="text"><label for="voice">Voice</label></div><select id="voice"></select></div>
         <div class="setting"><div class="text"><label for="rate">Speed</label></div><select id="rate"></select></div>
-        <div class="setting"><div class="text"><label for="v-highlight">Highlight while reading</label></div><select id="v-highlight"></select></div>
+        <div class="setting"><div class="text"><label for="v-highlight">Highlight while reading</label><span>Marks the text as it's read aloud</span></div><select id="v-highlight"></select></div>
         <div class="setting preview"><div class="ctl"><button id="preview" type="button">Play sample</button></div></div>
         <div id="voice-status" role="status"></div>
       </div>
@@ -390,10 +390,10 @@
       <div class="card">
         <h3>API keys</h3>
         <p class="note">Kept on this device, never synced, and sent only to the provider you choose. Websites and Lucid's on-page tools can't read them.</p>
-        <div class="setting"><div class="text"><label for="p-forget">Forget keys when Chrome closes</label></div><input type="checkbox" class="switch" id="p-forget" /></div>
+        <div class="setting"><div class="text"><label for="p-forget">Forget keys when Chrome closes</label><span>You'll enter them again next time</span></div><input type="checkbox" class="switch" id="p-forget" /></div>
       </div>
       <div class="card">
-        <div class="setting"><div class="text"><label for="p-remember">Remember my place in articles</label></div><input type="checkbox" class="switch" id="p-remember" /></div>
+        <div class="setting"><div class="text"><label for="p-remember">Remember my place in articles</label><span>Offers to pick up where you left off</span></div><input type="checkbox" class="switch" id="p-remember" /></div>
         <details class="more"><summary>Clear data</summary><div class="body">
           <div class="setting"><div class="text"><b>Highlights and notes</b></div><div class="ctl"><button type="button" class="danger" data-clear="highlights">Clear</button></div></div>
           <div class="setting"><div class="text"><b>Reading places</b></div><div class="ctl"><button type="button" class="danger" data-clear="positions">Clear</button></div></div>

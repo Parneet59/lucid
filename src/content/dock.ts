@@ -1,3 +1,4 @@
+import { BIG_CURSOR_CSS } from './bigcursor';
 import { GUIDE_LABELS } from '../shared/guidespec';
 import { ph } from '../shared/hugeicons';
 import { h, iconNode } from './dom';
@@ -435,7 +436,7 @@ async function build(asRail: boolean): Promise<void> {
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
   root = host.attachShadow({ mode: 'open' });
   watchMotion(host);
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + SOFT_POP_CSS + SLATE_GUIDE_CSS + MOTION_CSS }));
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + SOFT_POP_CSS + SLATE_GUIDE_CSS + MOTION_CSS + BIG_CURSOR_CSS }));
 
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
   dot.innerHTML = markSvg(22, 'mark'); // Lucid's mark
