@@ -2287,7 +2287,7 @@ try {
   await page.waitForTimeout(800);
   const evil = page.frames().find((f) => f.url().includes('#forged'));
   const evilBody = evil && await evil.evaluate(() => ({ text: document.body.textContent.trim(), key: !!document.getElementById('key') }));
-  check(evilBody && !evilBody.key && /Open Lucid settings from Lucid's pinned tools/.test(evilBody.text), `settings framed by a site without a token shows nothing (${evilBody?.text})`);
+  check(evilBody && !evilBody.key && /Open Lucid settings from Lucid's floating toolbar/.test(evilBody.text), `settings framed by a site without a token shows nothing (${evilBody?.text})`);
   await page.evaluate(() => document.getElementById('evil').remove());
 
   // The dock stays fully visible: not when idle, not while scrolling.
@@ -2482,7 +2482,7 @@ try {
       return p;
     };
     let cc = await openPopup();
-    const pv = await cc.evaluate(() => ({ reader: document.getElementById('reader').getAttribute('aria-pressed') === 'true', toolbar: document.getElementById('toolbar').checked, desc: document.getElementById('reader-desc').textContent }));
+    const pv = await cc.evaluate(() => ({ reader: document.getElementById('reader').getAttribute('aria-pressed') === 'true', toolbar: document.getElementById('toolbar').getAttribute('aria-pressed') === 'true', desc: document.getElementById('reader-desc').textContent }));
     check(!pv.reader && pv.toolbar && /Just the article/.test(pv.desc), `popup: Reader View card with its description; toolbar on (as this run set it) (${JSON.stringify(pv)})`);
     await cc.click('#reader');
     for (let k = 0; k < 6 && !(await pc.evaluate(() => !!document.getElementById('lucid-reader-host'))); k++) await pc.waitForTimeout(300);

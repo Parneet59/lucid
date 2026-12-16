@@ -7,7 +7,7 @@ import { ph } from '../shared/hugeicons';
 // What you see when you click the Lucid icon (user's pick, 2026-12-15): a Reader View
 // card with one button, then one card per tool. Each tool has a switch; while it's on,
 // its settings show inside its card (Read aloud has none: its player bar on the page has them; Reading guide: style,
-// colour, height, strength, follows cursor; Side panel: which tab). "Pin tools to page"
+// colour, height, strength, follows cursor; Side panel: which tab). "Floating toolbar" (header button)
 // puts the same tools in Lucid's dock on the page. "AI tools" turns Explain, Simplify,
 // Ask, Translate and Summary on or off everywhere (also in Settings).
 
@@ -20,7 +20,7 @@ const always = $<HTMLInputElement>('always');
 const listen = $<HTMLInputElement>('listen');
 const guide = $<HTMLInputElement>('guide');
 const panel = $<HTMLInputElement>('panel');
-const toolbar = $<HTMLInputElement>('toolbar');
+const toolbar = $<HTMLButtonElement>('toolbar');
 const ai = $<HTMLInputElement>('ai');
 const gHeight = $<HTMLInputElement>('g-height');
 const gAmount = $<HTMLInputElement>('g-amount');
@@ -125,8 +125,8 @@ function render(): void {
 
   ai.checked = settings.aiTools;
   setCard('c-ai', ai.checked, false);
-  toolbar.checked = settings.pageToolbar;
-  setCard('c-pin', toolbar.checked, false);
+  const pinned = settings.pageToolbar;
+  toolbar.setAttribute('aria-pressed', String(pinned));
 }
 
 function renderGuide(r: RulerSettings): void {
@@ -246,8 +246,8 @@ $('p-tabs').addEventListener('click', (e) => {
 });
 
 // One setting for every page; the page you're on follows straight away.
-toolbar.addEventListener('change', async () => {
-  const on = toolbar.checked;
+toolbar.addEventListener('click', async () => {
+  const on = toolbar.getAttribute('aria-pressed') !== 'true';
   settings = await updateSettings((s) => { s.pageToolbar = on; });
   await send({ type: 'lucid:dock', on });
   render();

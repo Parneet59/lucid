@@ -109,7 +109,7 @@ export interface Settings {
   underlineLinks: boolean; // links in reading view are underlined, not shown by colour alone
   rememberPlace: boolean; // remember the paragraph you were reading in each article (this device only)
   aiTools: boolean;       // popup + Settings "AI tools": Explain, Simplify, Ask, Translate and Summary (on by default)
-  pageToolbar: boolean;   // the popup's "Pin tools to page": Lucid's dock on pages where Lucid runs (off by default)
+  pageToolbar: boolean;   // the popup's Floating toolbar button: Lucid's dock on pages where Lucid runs (off by default)
   defaultTypography?: Typography;            // "Save these preferences" → Everywhere
   pageTypography: Record<string, Typography>; // "Save these preferences" → This page (by article URL)
 }

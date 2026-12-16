@@ -1,4 +1,4 @@
-// The popup (Reader View switch, tools, Pin tools to page) and what each control does
+// The popup (Reader View card, tools, the tools-on-page button by the gear) and what each control does
 // on the page, walked state by state, with screenshots.
 // AI tools on/off and the one-time hint too.
 // Usage: node tests/popup-shots.mjs <outDir> [distDir]   Env: SCHEME=dark
@@ -57,6 +57,12 @@ const openPopup = async (tabId) => {
   await wait(p, 600);
   return p;
 };
+const tipShot = async (p, sel, name) => {
+  await p.hover(sel); await p.waitForTimeout(700);
+  const tip = await p.evaluate((q) => getComputedStyle(document.querySelector(q), '::after').opacity, sel);
+  await p.screenshot({ path: path.join(out, name), clip: { x: 0, y: 0, width: 360, height: 260 } });
+  return tip;
+};
 const shot = async (p, name) => {
   await p.mouse.move(359, 1); await p.waitForTimeout(150);
   const hgt = await p.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height));
@@ -73,7 +79,7 @@ const view = (p) => p.evaluate(() => {
     guide: document.getElementById('guide').checked, guideOff: off('c-guide'), guideTray: open('c-guide'),
     panel: document.getElementById('panel').checked, panelOff: off('c-panel'), panelTray: open('c-panel'),
     tabs: [...document.querySelectorAll('#p-tabs button')].filter((b) => !b.hidden).map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('|'),
-    toolbar: document.getElementById('toolbar').checked, ai: document.getElementById('ai').checked,
+    toolbar: document.getElementById('toolbar').getAttribute('aria-pressed') === 'true', toolbarTip: document.getElementById('toolbar').dataset.tip, ai: document.getElementById('ai').checked,
   };
 });
 const onPage = (pg) => pg.evaluate(() => ({
@@ -94,7 +100,9 @@ check(!v.reader && !v.readerOff && v.button === 'Start reading' && /Just the art
 let s = await onPage(pg);
 check(!s.dock && !s.reader, `opening the popup puts nothing on the page (${JSON.stringify(s)})`);
 const subs = await pp.evaluate(() => [...document.querySelectorAll('.fc')].map((t) => [t.querySelector('.lb').textContent, t.querySelector('.sd')?.textContent ?? '']));
-check(subs.length === 5 && subs.every(([, d]) => d.length > 0 && (d.split(' ').length <= 9 || /^Keep Lucid's toolbar/.test(d))), `every tool card has a subtext (toolbar copy is the user's own) (${JSON.stringify(subs)})`);
+check(subs.length === 4 && subs.every(([, d]) => d.length > 0 && d.split(' ').length <= 9) && !subs.some(([l]) => /Pin/.test(l)), `four tool cards, each with a subtext, no Pin card (${JSON.stringify(subs)})`);
+check(v.toolbarTip === 'Floating toolbar' && await pp.evaluate(() => { const h = document.querySelector('header'); return [...h.querySelectorAll('button')].map((b) => b.id).join(',') === 'toolbar,options'; }), `header: tools-on-page button sits before the gear (${v.toolbarTip})`);
+check(await tipShot(pp, '#toolbar', '01b-popup-tools-tip.png') === '1', 'hovering the button shows its tooltip');
 check(v.ai, 'AI tools is on by default');
 const look = await pp.evaluate(() => { const c = document.getElementById('c-guide'); const r = getComputedStyle(c); return { border: r.borderTopColor, radius: r.borderTopLeftRadius }; });
 await shot(pp, '01-popup-article.png');
@@ -193,13 +201,15 @@ check(lookOn === look.border && look.radius === '12px', `cards keep the same bor
 await pp.click('label[for="guide"]'); await wait(pg, 300);
 await pp.close();
 
-// 8. Pin tools to page: the dock appears here and on other pages; collapse; × turns it off everywhere.
+// 8. Tools on page (header button): the dock appears here and on other pages; × turns it off everywhere.
 pp = await openPopup(tab);
-await pp.click('label[for="toolbar"]'); await wait(pg, 700);
+await pp.click('#toolbar'); await wait(pg, 700);
 s = await onPage(pg);
 const setting = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.pageToolbar);
-check(s.dock && setting === true, `Pin tools to page shows the dock and is saved (${JSON.stringify({ s, setting })})`);
+const tb = await view(pp);
+check(s.dock && setting === true && tb.toolbar && tb.toolbarTip === 'Floating toolbar', `the Floating toolbar button shows the dock, is saved, and keeps its label (${JSON.stringify({ s, setting, tip: tb.toolbarTip })})`);
 await shot(pp, '04-popup-toolbar-on.png');
+await tipShot(pp, '#toolbar', '04b-popup-tools-on-tip.png');
 await pp.close();
 const items = await pg.evaluate(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.items [data-dock]')].map((b) => b.dataset.dock).join(','));
 check(items === 'read,listen,ruler,panel,settings,hide', `dock has every tool (${items})`);
@@ -215,7 +225,7 @@ const after = await sw.evaluate(async () => (await chrome.storage.local.get('set
 check(!(await onPage(pg)).dock && !(await onPage(pg2)).dock && after === false, 'the toolbar × hides it on every page and turns the switch off');
 pp = await openPopup(tab);
 v = await view(pp);
-check(!v.toolbar, 'the popup shows Pin tools to page off after ×');
+check(!v.toolbar, 'the popup shows the tools-on-page button off after ×');
 await pp.close();
 
 // No article: Reader View and Read aloud greyed; the guide works; the panel has only highlights.
@@ -302,7 +312,7 @@ const pc = await ctx.newPage();
 await pc.goto('chrome://version');
 pp = await openPopup(await sw.evaluate(async () => (await chrome.tabs.query({})).find((t) => t.url.startsWith('chrome://version')).id));
 v = await view(pp);
-check(v.readerOff && /can't run/.test(v.desc) && v.listenOff && v.guideOff && v.panelOff, `browser pages: everything but the toolbar switch is off (${v.desc})`);
+check(v.readerOff && /can't run/.test(v.desc) && v.listenOff && v.guideOff && v.panelOff, `browser pages: everything but the tools-on-page button is off (${v.desc})`);
 await shot(pp, '06-popup-cant-run.png');
 
 check(errors.length === 0, `no errors (${errors.join(' | ')})`);
