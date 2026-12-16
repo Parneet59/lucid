@@ -121,12 +121,20 @@ button {
 }
 button:hover { background: #eef2ff; }
 button:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+@media (prefers-color-scheme: dark) { /* Lucid's UI follows the system's dark setting */
+  button { background: #1e293b; color: #e2e8f0; border-color: #475569; box-shadow: 0 4px 8px -1px rgba(0,0,0,.4), 0 2px 4px -2px rgba(0,0,0,.4); }
+  button:hover { background: #273449; }
+  button:focus-visible { outline-color: #818cf8; }
+}
 svg { width: 16px; height: 16px; flex: none; }
 svg.g { display: none; }
 /* Narrow windows: just the guide's icon, shown as on (beside the header's own × it must not read as Close). */
 @media (max-width: 640px) {
   button { width: 36px; padding: 0; justify-content: center; background: #e0e7ff; color: #4338ca; border-color: #a5b4fc; }
   .t, svg.x { display: none; } svg.g { display: block; width: 18px; height: 18px; }
+}
+@media (max-width: 640px) and (prefers-color-scheme: dark) {
+  button { background: #334155; color: #c7d2fe; border-color: #818cf8; }
 }
 `;
 

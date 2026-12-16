@@ -220,7 +220,7 @@ export const SOFT_POP_CSS = `
 // Soft Pop tokens above so the shadcn-style component styles stay the same. WCAG AA fixes:
 // indigo #4f46e5 for fills and text (theme's #6366f1 is 4.47:1 with white), input and off-switch
 // outlines >= 3:1, selected Line/Focus filled, solid 2px focus ring.
-// Dark values only behind html[data-lucid-ui-dark] (samples; panel dark mode is undecided).
+// Dark values follow the system's dark setting (user, 2026-12-16).
 export const SLATE_GUIDE_CSS = `
 .menu.sp.slate {
   --sp-bg: oklch(0.9842 0.0034 247.8575); --sp-fg: oklch(0.2795 0.0368 260.0310); --sp-popover: oklch(1 0 0);
@@ -247,7 +247,7 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp.slate .z-slider .z-thumb:hover, .menu.sp.slate .z-slider .z-thumb[data-dragging] { box-shadow: 0 0 0 4px color-mix(in oklch, var(--sp-ring) 25%, transparent); }
 .menu.sp.slate .z-slider .z-thumb:focus-visible { box-shadow: var(--sp-focus); }
 .menu.sp.slate .z-slider-wrap output { color: var(--sp-muted-fg); }
-:host-context(html[data-lucid-ui-dark]) .menu.sp.slate {
+@media (prefers-color-scheme: dark) { .menu.sp.slate {
   --sp-bg: oklch(0.2077 0.0398 265.7549); --sp-fg: oklch(0.9288 0.0126 255.5078); --sp-popover: oklch(0.2795 0.0368 260.0310);
   --sp-primary: oklch(0.6801 0.1583 276.9349); --sp-primary-fg: oklch(0.2077 0.0398 265.7549);
   --sp-muted: oklch(0.2427 0.0381 259.9437); --sp-muted-fg: oklch(0.7137 0.0192 261.3246);
@@ -255,6 +255,6 @@ export const SLATE_GUIDE_CSS = `
   --sp-border: oklch(0.4461 0.0263 256.8018); --sp-input: oklch(0.60 0.025 257); --sp-ring: oklch(0.6801 0.1583 276.9349);
   --sp-shadow-md: 0 4px 8px -1px hsl(0 0% 0% / .35), 0 2px 4px -2px hsl(0 0% 0% / .35);
   color-scheme: dark;
-}
-:host-context(html[data-lucid-ui-dark]) .menu.sp.slate .z-slider .z-thumb { background: var(--sp-fg); }
+} }
+@media (prefers-color-scheme: dark) { .menu.sp.slate .z-slider .z-thumb { background: var(--sp-fg); } }
 `;

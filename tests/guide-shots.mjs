@@ -35,8 +35,8 @@ const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(url);
-// UI_DARK=1: sample Lucid's panels in their dark colours (not wired to anything in the product yet).
-if (process.env.UI_DARK) await page.evaluate(() => { document.documentElement.dataset.lucidUiDark = ''; });
+// UI_DARK=1: system dark mode (Lucid's panels follow it).
+if (process.env.UI_DARK) await page.emulateMedia({ colorScheme: 'dark' });
 const send = (msg) => sw.evaluate(async ([pageUrl, msg]) => {
   const tab = (await chrome.tabs.query({})).find((t) => t.url === pageUrl);
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });

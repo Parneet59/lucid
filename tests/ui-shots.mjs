@@ -1,7 +1,7 @@
 // Screenshots of every Lucid surface (popup, Settings, dock and its panels, page tools,
 // reading view header, panels, side panel, selection toolbar and cards), for side-by-side review.
 // Usage: node tests/ui-shots.mjs <outDir> [distDir]
-// Env: SCHEME=dark (system dark mode), UI_DARK=1 (dark panel samples), W/H (window size).
+// Env: SCHEME=dark (system dark mode: all of Lucid's UI follows it), W/H (window size).
 import { chromium } from 'playwright';
 import http from 'node:http';
 import { readFileSync, writeFileSync, mkdtempSync, cpSync, mkdirSync } from 'node:fs';
@@ -60,7 +60,6 @@ await opt.close();
 // --- Original page: dock, its panels, page tools ---
 const page = await ctx.newPage(); watch(page);
 await page.goto(url);
-if (process.env.UI_DARK) await page.evaluate(() => { document.documentElement.dataset.lucidUiDark = ''; });
 const send = (msg) => sw.evaluate(async ([pageUrl, msg]) => {
   const tab = (await chrome.tabs.query({})).find((t) => t.url === pageUrl);
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });

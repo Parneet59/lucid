@@ -176,10 +176,16 @@
       details.more > summary .sub { display: none; }
     }
 
-    /* Lucid's own window (inside the page): Lucid's light look, no nav, sections split by one hairline. */
+    /* Lucid's own window (inside the page): Lucid's look, no nav, sections split by one hairline. */
     .embed { --bg: #fff; --card: #fff; --fg: #1e293b; --muted: #5d6573; --border: #d1d5db; --line: #e5e7eb; --outline: #7f8793;
       --accent: #4f46e5; --accent-fg: #fff; --accent-soft: #e0e7ff; --hover: #f1f5f9; --soft: #f3f4f6; color-scheme: light;
       --ok: #15803d; --info: #1d4ed8; --warn: #b45309; --err: #b91c1c; }
+    /* ...and dark with the system, like the rest of Lucid's UI (user, 2026-12-16). */
+    @media (prefers-color-scheme: dark) {
+      .embed { --bg: #1e293b; --card: #1e293b; --fg: #e2e8f0; --muted: #9ca3af; --border: #4b5563; --line: #334155; --outline: #77818f;
+        --accent: #818cf8; --accent-fg: #0f172a; --accent-soft: #312e81; --hover: #273449; --soft: #334155; color-scheme: dark;
+        --ok: #4ade80; --info: #93c5fd; --warn: #fbbf24; --err: #fca5a5; }
+    }
     .embed body { padding: 0; max-width: none; background: var(--card); }
     .embed h1, .embed nav.side { display: none; }
     .embed .layout { display: block; }
@@ -200,7 +206,7 @@
     select { appearance: none; -webkit-appearance: none; height: 36px; padding: 0 36px 0 12px; border-radius: 6px; cursor: pointer;
       background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%235d6573' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 12px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
     select:hover { border-color: var(--fg); }
-    @media (prefers-color-scheme: dark) { html:not(.embed) select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%239ca3af' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
+    @media (prefers-color-scheme: dark) { select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%239ca3af' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
     .setting select { width: 360px; }
     /* Voice & audio: the sample button sits under the choices, lined up with them. */
     .card > .tts-key { padding: 4px 0 12px; }
