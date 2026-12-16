@@ -77,7 +77,7 @@ await send({ type: 'lucid:dock', on: true }); await wait(page, 900);
 await D((r) => r.querySelector('.dot').click()); await wait(page, 300);
 const openMini = (k) => D((r, k) => r.querySelector(`[data-dock="${k}"]`).closest('.tool').querySelector('[data-more]').click(), k).then(() => wait(page, 400));
 const menuOpen = () => D((r) => !r.querySelector('.menu').hidden);
-for (const k of ['listen', 'ruler']) {
+for (const k of ['ruler']) { // Read aloud has no menu: its player bar holds the controls
   await openMini(k);
   const x = await D((r) => !!r.querySelector('.menu .m-close, .menu .g-close'));
   await D((r) => r.querySelector('.menu .m-close, .menu .g-close').click()); await wait(page, 400);
