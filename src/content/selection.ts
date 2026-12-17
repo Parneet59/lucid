@@ -13,6 +13,7 @@ import { ICONS } from './icons';
 import { TINTS } from '../shared/settings';
 import { aiOn, onAiChange, markAiHintSeen } from './aiswitch';
 import { popupOpened, uiChanged } from './events';
+import { pauseGuide } from './ruler';
 
 const MAX_SELECTION = 6000;
 const MAX_CONTEXT = 1500; // less to read = a quicker first word
@@ -242,6 +243,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.card = chat.el;
     chat.el.dataset.text = text;
     popupOpened('card');
+    this.syncGuide();
     this.ui.append(chat.el);
     this.anchorCard(chat.el, range);
     setActive(range);
@@ -288,6 +290,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     card.dataset.action = 'note';
     this.card = card;
     popupOpened('card');
+    this.syncGuide();
     this.ui.append(card);
     this.anchorCard(card, mark);
     area.focus();
@@ -609,6 +612,12 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.cardObserver?.disconnect();
     this.cardObserver = null;
     setActive(null);
+    this.syncGuide();
+  }
+
+  // The reading guide fades out while the toolbar or a card is open (see ruler.ts pauseGuide).
+  private syncGuide(): void {
+    pauseGuide(this, !this.bar.hidden || !!this.card);
   }
 
   destroy(): void {
@@ -617,6 +626,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     for (const fn of this.cleanup) fn();
     this.cleanup = [];
     this.bar.remove();
+    pauseGuide(this, false);
   }
 
   private selection(): Selection | null {
@@ -635,6 +645,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   private hideBar(): void {
     this.bar.hidden = true;
     this.barRange = null;
+    this.syncGuide();
   }
 
   // The selection, trimmed to the article text. A triple-click or a drag
@@ -718,6 +729,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     );
     if (aiOn()) warmAi();
     this.bar.hidden = false;
+    this.syncGuide();
     this.placeBar();
   }
 
@@ -751,6 +763,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.bar.dataset.mode = 'mark';
     this.bar.dataset.hl = id;
     this.bar.hidden = false;
+    this.syncGuide();
     this.placeBar(whole);
   }
 

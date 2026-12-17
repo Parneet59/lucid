@@ -9,6 +9,18 @@ import { DEFAULT_RULER, isTint, loadSettings, onSettingsChanged, tintRgb, type R
 // view) and ignores the mouse, so it never gets in the way of clicks or selection.
 
 let host: HTMLElement | null = null;
+// While the selection toolbar or an AI card is open the guide steps aside (fades out), so
+// neither the dimming nor the tint sits over them; it comes back when they close.
+const pausedBy = new Set<object>();
+function applyPause(): void {
+  if (!host) return;
+  host.style.transition = reducedMotion() ? 'none' : 'opacity .18s cubic-bezier(.22,.61,.36,1)';
+  host.style.opacity = pausedBy.size ? '0' : '';
+}
+export function pauseGuide(owner: object, on: boolean): void {
+  if (on) pausedBy.add(owner); else pausedBy.delete(owner);
+  applyPause();
+}
 // A small "Turn off reading guide" button, top left, in its own host: the
 // guide's host ignores the mouse and blends with the page.
 let offHost: HTMLElement | null = null;
@@ -84,6 +96,7 @@ export async function setRuler(on: boolean): Promise<void> {
   root.append(band);
   // Last in <html> so it stacks above the reading view (same z-index).
   document.documentElement.appendChild(host);
+  applyPause();
   mountOffButton();
   raiseRuler();
   window.addEventListener('mousemove', onMove, { capture: true, passive: true });

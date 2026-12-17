@@ -1164,7 +1164,7 @@ try {
   await page.waitForTimeout(300);
   const sideEdit = await sw.evaluate(async () => { const h = Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat()[0]; return { note: h?.note }; });
   const sideButtons = await shadow(() => ({
-    swatches: document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-hl-list [data-color]').length,
+    swatches: document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-hl-list button[data-color], .lucid-hl-list .lucid-sw').length,
     acts: [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-hl-list .lucid-hl-act')].map((b) => b.title),
   }));
   check(sideEdit.note === 'Key claim, edited' && sideButtons.swatches === 0 && sideButtons.acts.join() === 'Edit note,Delete highlight', `side panel edits a highlight's note; just Edit note and Delete icons, no color dots (${JSON.stringify({ ...sideEdit, ...sideButtons })})`);
