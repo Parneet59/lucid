@@ -92,6 +92,8 @@
     .setting .text span { display: block; color: var(--muted); font-size: 13px; line-height: 18px; margin-top: 2px; }
     .setting select, .setting .ctl { width: 200px; flex: none; }
     .setting .ctl { display: flex; gap: 6px; justify-content: flex-end; }
+    .field .setting.forget { padding: 14px 0 2px; min-height: 0; }
+    .field .setting.forget label { font-size: inherit; color: var(--fg); }
     .switch { appearance: none; -webkit-appearance: none; width: 36px !important; height: 20px; padding: 0 !important; flex: none; border-radius: 999px; cursor: pointer;
       background: var(--outline) !important; position: relative; border: 0 !important; transition: background-color .22s cubic-bezier(.22,.61,.36,1); }
     .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
@@ -303,6 +305,7 @@
             <input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-get key-kept" />
             <p class="note" id="key-get">Get your key at <a id="key-link" target="_blank" rel="noopener"></a></p>
             <p class="note" id="key-kept">Kept on this device and sent only to the provider you choose.</p>
+            <div class="setting forget"><div class="text"><label for="p-forget">Forget keys when Chrome closes</label><span>You'll enter them again next time</span></div><input type="checkbox" class="switch" id="p-forget" /></div>
           </div>
           <div class="field">
             <label for="model" id="model-label">Model</label>
@@ -392,11 +395,6 @@
       <div class="card">
         <h3>AI and your text</h3>
         <p class="note" id="p-ai">Text goes only to the AI provider you chose. Built-in AI keeps it on this device.</p>
-      </div>
-      <div class="card">
-        <h3>API keys</h3>
-        <p class="note">Kept on this device, never synced, and sent only to the provider you choose. Websites and Lucid's on-page tools can't read them.</p>
-        <div class="setting"><div class="text"><label for="p-forget">Forget keys when Chrome closes</label><span>You'll enter them again next time</span></div><input type="checkbox" class="switch" id="p-forget" /></div>
       </div>
       <div class="card">
         <div class="setting"><div class="text"><label for="p-remember">Remember my place in articles</label><span>Offers to pick up where you left off</span></div><input type="checkbox" class="switch" id="p-remember" /></div>

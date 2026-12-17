@@ -121,18 +121,28 @@ check(await opts.getAttribute('#key-openai', 'placeholder') === 'Saved key â€¢â€
 await opts.locator('#pane-voice').screenshot({ path: path.join(out, '05-settings-voice-key.png') });
 
 // 7. Forget keys when Chrome closes: keys move to memory, answers still work, and back.
-await opts.evaluate(() => document.getElementById('pane-privacy').scrollIntoView());
+await opts.evaluate(() => document.getElementById('pane-ai').scrollIntoView());
+check(!(await opts.locator('#pane-privacy #p-forget').count()) && await opts.isVisible('#key-row #p-forget'), 'the forget switch sits in the AI provider card, under the key');
 await opts.click('label[for="p-forget"]').catch(() => opts.check('#p-forget'));
 await opts.waitForTimeout(500);
 const sess = await sessionAll();
 check(await idbKey('ai') === null && sess['secret:ai'] === 'sk-ant-new-key-4321' && sess['secret:tts:openai'] === 'sk-voice-9876', 'forget-on-close keeps keys only in session memory');
-await opts.locator('#pane-privacy').screenshot({ path: path.join(out, '06-privacy-forget-on.png') });
+await opts.locator('#pane-ai').screenshot({ path: path.join(out, '06-ai-forget-on.png') });
 const ok2 = await explain();
 check(/calm answer from Claude/.test(ok2), 'answers still work with keys in memory');
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 await opts.click('label[for="p-forget"]').catch(() => opts.uncheck('#p-forget'));
 await opts.waitForTimeout(500);
 check(await idbKey('ai') === 'sk-ant-new-key-4321' && !(await sessionAll())['secret:ai'], 'turning it off saves keys on this device again');
+{ // Built-in AI takes no key, so the switch goes with the key field.
+  const prev = await opts.inputValue('#provider');
+  await opts.evaluate(() => { const s = document.getElementById('provider'); s.value = 'chrome'; s.dispatchEvent(new Event('change')); });
+  await opts.waitForTimeout(200);
+  check(!(await opts.isVisible('#p-forget')), 'the forget switch is hidden for the built-in AI (no key)');
+  await opts.locator('#pane-ai').screenshot({ path: path.join(out, '06b-ai-builtin-no-switch.png') });
+  await opts.evaluate((v) => { const s = document.getElementById('provider'); s.value = v; s.dispatchEvent(new Event('change')); }, prev);
+  await opts.waitForTimeout(200);
+}
 
 // 8. Settings in the dock: framed, masked, and the token used up.
 await send({ type: 'lucid:close' }); await page.waitForTimeout(600);

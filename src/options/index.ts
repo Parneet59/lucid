@@ -2,7 +2,7 @@ import { initVoices } from './voices';
 import { initReading } from './reading';
 import { initInstructions } from './instructions';
 import { initSites } from './sites';
-import { initPrivacy } from './privacy';
+import { initPrivacy, initForgetKeys } from './privacy';
 import { initAiTools } from './aitools';
 import { enhanceSelect } from './listbox';
 import { LANGUAGES, PROVIDERS, baseUrlOf, insecureUrl, builtInAiName, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
@@ -290,6 +290,7 @@ async function main(): Promise<void> {
   }
   const firstJump = initNav();
   initPrivacy();
+  initForgetKeys();
   // Fill every section first, so a jump to one (?pane=) lands where it ends up.
   // (Voices can be slow to load: don't hold the page for more than a moment.)
   await Promise.race([Promise.allSettled([init(), initAiTools(), initLang(), initVoices(), initReading(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);

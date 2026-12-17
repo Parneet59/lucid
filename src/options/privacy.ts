@@ -37,15 +37,20 @@ const WHAT: Record<string, { label: string; run: () => Promise<void> }> = {
   },
 };
 
-export function initPrivacy(): void {
-  const st = document.getElementById('p-status') as HTMLDivElement;
-  // Forget keys when Chrome closes: keys then live only in memory for this session.
-  const forget = document.getElementById('p-forget') as HTMLInputElement;
+// Forget keys when Chrome closes (AI provider card, beside the key field): keys then live only in memory for this session.
+export function initForgetKeys(): void {
+  const forget = document.getElementById('p-forget') as HTMLInputElement | null;
+  const st = document.getElementById('status') as HTMLDivElement | null;
+  if (!forget) return;
   void forgetOnClose().then((on) => { forget.checked = on; });
   forget.addEventListener('change', async () => {
     await setForgetOnClose(forget.checked);
-    setStatus(st, forget.checked ? 'Keys will be forgotten when Chrome closes.' : 'Keys will be remembered on this device.', 'ok');
+    if (st) setStatus(st, forget.checked ? 'Keys will be forgotten when Chrome closes.' : 'Keys will be remembered on this device.', 'ok');
   });
+}
+
+export function initPrivacy(): void {
+  const st = document.getElementById('p-status') as HTMLDivElement;
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-clear]')) {
     const original = b.textContent ?? 'Clear';
     let armed = 0;
