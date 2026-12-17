@@ -152,7 +152,7 @@ check(saved.color === 'blue' && saved.height === 100 && band.h === 100 && /120, 
 // Same rows, labels and order as Reader View's Reading guide panel.
 const rows = () => pp.evaluate(() => [...document.querySelectorAll('#c-guide [data-row]')].filter((r) => !r.hidden).map((r) => r.dataset.row === 'kind' ? [...r.querySelectorAll('button')].map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('|') : r.querySelector('label, .lbl').textContent + (r.querySelector('output') ? ' ' + r.querySelector('output').textContent : '')).join(' / '));
 let r0 = await rows();
-check(r0 === 'Line*|Focus / Height 100px / Dim everything else / Color / Opacity 55% / Follows cursor', `guide rows match Reader View's panel (${r0})`);
+check(r0 === 'Line*|Focus / Height 100px / Dim everything else / Colour / Opacity 55% / Follows cursor', `guide rows match Reader View's panel (${r0})`);
 await pp.click('#g-span [data-span="words"]'); await wait(pp, 300);
 await pp.click('label[for="g-dim"]'); await wait(pp, 400);
 r0 = await rows();
