@@ -711,7 +711,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.bar.dataset.mode = 'selection';
     delete this.bar.dataset.hl;
     markAiHintSeen();
-    const listen = this.button('Listen', 'l', 'Read aloud from here', () => this.readAloud(), 'listen', TOOL_ICONS.listen);
+    const listen = this.button('Read aloud', 'l', 'Read aloud from here', () => this.readAloud(), 'listen', TOOL_ICONS.listen);
     const mark = this.button('Highlight', 'h', 'Highlight; add a note if you like', () => void this.highlight(), 'highlight', TOOL_ICONS.highlight);
     // AI tools off: only the two actions that don't need AI.
     if (!aiOn()) this.bar.replaceChildren(listen, mark);
@@ -758,7 +758,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       ...(selected && this.pending && aiOn() ? [word
         ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
         : this.button('Explain', 'e', 'Explain in context', () => this.explain(), 'explain', TOOL_ICONS.explain)] : []),
-      this.button('Listen', '', 'Read aloud from here', () => this.readAloud(range), 'listen', TOOL_ICONS.listen),
+      this.button('Read aloud', '', 'Read aloud from here', () => this.readAloud(range), 'listen', TOOL_ICONS.listen),
       this.button('Remove highlight', '', 'Remove this highlight', () => { void this.highlights.remove(id); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight'),
     );
     this.bar.dataset.mode = 'mark';

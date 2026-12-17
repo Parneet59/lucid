@@ -188,7 +188,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
         toggleRow('videos', ICONS.video, 'Show videos', '', content.videos, (on) => setContent({ videos: on })),
         toggleRow('links', ICONS.link, 'Show links', 'Off shows links as plain text', content.links, (on) => setContent({ links: on })),
       ),
-      section('lucid-rs-listen', 'Listening', '',
+      section('lucid-rs-listen', 'Read aloud', '',
         menuRow('voice', ICONS.audioLines, 'Voice', voiceName()),
         menuRow('highlight', ICONS.highlighter, 'Voice highlighting', HIGHLIGHTS.find(([id]) => id === highlight)?.[1] ?? 'Word'),
       ),

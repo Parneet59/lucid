@@ -318,7 +318,7 @@ export class AiChat {
         window.setTimeout(() => { b.innerHTML = ICONS.copy; b.title = 'Copy'; b.setAttribute('aria-label', 'Copy'); b.classList.remove('done'); }, 1500);
       });
     });
-    const listen = iconBtn(ICONS.sound, 'Listen', 'listen', (b) => {
+    const listen = iconBtn(ICONS.sound, 'Read aloud', 'listen', (b) => {
       if (this.listening?.button === b) { this.stopListening(); return; }
       void this.listen(text, b);
     });
@@ -377,7 +377,7 @@ export class AiChat {
 
   private setListenButton(b: HTMLButtonElement, on: boolean): void {
     b.innerHTML = on ? ICONS.stopSq : ICONS.sound;
-    b.title = on ? 'Stop' : 'Listen';
+    b.title = on ? 'Stop reading aloud' : 'Read aloud';
     b.setAttribute('aria-label', b.title);
     b.setAttribute('aria-pressed', String(on));
     b.classList.toggle('on', on);

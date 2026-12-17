@@ -161,7 +161,7 @@ export class KeyPoints {
         window.setTimeout(() => { b.innerHTML = ICONS.copy; b.title = 'Copy'; b.setAttribute('aria-label', 'Copy'); b.classList.remove('done'); }, 1500);
       });
     });
-    const listen = btn(ICONS.sound, 'Listen', 'listen', (b) => {
+    const listen = btn(ICONS.sound, 'Read aloud', 'listen', (b) => {
       if (this.speaking) { this.stopListening(); return; }
       void this.listen([s.brief, ...s.points.map((p) => p.text)].filter(Boolean).join('. '), b);
     });
@@ -174,7 +174,7 @@ export class KeyPoints {
 
   private setListen(b: HTMLButtonElement, on: boolean): void {
     b.innerHTML = on ? ICONS.stopSq : ICONS.sound;
-    b.title = on ? 'Stop' : 'Listen';
+    b.title = on ? 'Stop reading aloud' : 'Read aloud';
     b.setAttribute('aria-label', b.title);
     b.setAttribute('aria-pressed', String(on));
     b.classList.toggle('on', on);

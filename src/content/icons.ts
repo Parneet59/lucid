@@ -50,7 +50,7 @@ export const ICONS = {
   copy: ph('copy'),
   sound: ph('speaker-high'),
   stopSq: ph('stop'),
-  listen: ph('headphones'),
+  listen: ph('speaker-high'),
   chevron: chevron('down'),
   play: ph('play'),
   pause: ph('pause'),

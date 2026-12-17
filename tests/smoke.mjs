@@ -655,7 +655,7 @@ try {
       const bar = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar');
       const main = [...bar.querySelectorAll(':scope > button')].map((b) => b.textContent).join('|');
       const icons = bar.querySelectorAll(':scope > button svg').length;
-      return !bar.hidden && main === 'Explain|Simplify|Ask|Listen|Highlight|Translate' && icons === 6;
+      return !bar.hidden && main === 'Explain|Simplify|Ask|Read aloud|Highlight|Translate' && icons === 6;
     });
     await page.keyboard.press('e');
     await page.waitForTimeout(800);
@@ -935,7 +935,7 @@ try {
   });
   await page.waitForTimeout(100);
   const oneWord = await barLabels();
-  check(oneWord === 'Define|Simplify|Ask|Listen|Highlight|Translate', `one word: Define takes Explain's place, the rest stay put (${oneWord})`);
+  check(oneWord === 'Define|Simplify|Ask|Read aloud|Highlight|Translate', `one word: Define takes Explain's place, the rest stay put (${oneWord})`);
   await page.keyboard.press('d');
   await page.waitForTimeout(800);
   const defCard = await cardState();
@@ -951,7 +951,7 @@ try {
   });
   await page.waitForTimeout(100);
   const longBar = await barLabels();
-  check(longBar === 'Explain|Summarise|Ask|Listen|Highlight|Translate', `a long passage: Summarize takes Simplify's place, still six buttons (${longBar})`);
+  check(longBar === 'Explain|Summarise|Ask|Read aloud|Highlight|Translate', `a long passage: Summarize takes Simplify's place, still six buttons (${longBar})`);
   await page.screenshot({ path: 'test-results/selbar-long.png' });
   await page.keyboard.press('u');
   await page.waitForTimeout(800);
@@ -1013,8 +1013,8 @@ try {
   check(rg.answers === 2 && rg.tools === 2 && rg.regen === 1 && rg.send === 'send' && apiRequest.body.messages.length === beforeRegen,
     `Regenerate asks again with the same conversation and replaces the newest answer; the button is Send again after (${JSON.stringify(rg)})`);
   await page.screenshot({ path: 'test-results/reader-explain-chat.png' });
-  check(t0.length === 2 && t0[0] === 'copy:Copy:,listen:Listen:' && t0[1] === 'copy:Copy:,listen:Listen:,regenerate:Regenerate:' && /^copy:(Copied|Couldn't copy)/.test(t1[0]) && /Copied/.test(t1[0])
-    && /listen:Stop:true/.test(t2[1]) && /listen:Listen:false/.test(t3[1]),
+  check(t0.length === 2 && t0[0] === 'copy:Copy:,listen:Read aloud:' && t0[1] === 'copy:Copy:,listen:Read aloud:,regenerate:Regenerate:' && /^copy:(Copied|Couldn't copy)/.test(t1[0]) && /Copied/.test(t1[0])
+    && /listen:Stop reading aloud:true/.test(t2[1]) && /listen:Read aloud:false/.test(t3[1]),
     `every answer, follow-ups too, has Copy and Listen (the newest also Regenerate); Copy confirms, Listen turns into Stop and back (${JSON.stringify({ t0, t1, t2, t3 })})`);
   await page.keyboard.press('Escape');
   // A repeat of the same question is answered from memory; Regenerate asks again.
@@ -1079,7 +1079,7 @@ try {
   check(/^Original/.test(trCard.original) && trCard.lang === 'French' && trCard.text.length > 0 && /into German/.test(apiRequest.body.messages[0].content) && savedLang === 'German',
     `Translate shows the original with the translation; changing the language re-translates and is remembered (${JSON.stringify({ ...trCard, savedLang })})`);
   const trTools = await tools();
-  check(trTools.length === 1 && trTools[0] === 'copy:Copy:,listen:Listen:,regenerate:Regenerate:', `a translation has Copy and Listen too, once, after changing the language (${JSON.stringify(trTools)})`);
+  check(trTools.length === 1 && trTools[0] === 'copy:Copy:,listen:Read aloud:,regenerate:Regenerate:', `a translation has Copy and Listen too, once, after changing the language (${JSON.stringify(trTools)})`);
   await page.screenshot({ path: 'test-results/reader-translate.png' });
   await page.keyboard.press('Escape');
   await sw.evaluate(() => chrome.storage.local.set({ translateTo: 'French' }));
@@ -1367,7 +1367,7 @@ try {
     });
     const pclick = (act) => page.evaluate((act) => document.getElementById('lucid-dock-host').shadowRoot.querySelector(`.player [data-dock="listen-${act}"]`).click(), act);
     const l0 = await player();
-    check(l0.controls === 'listen-restart,listen-prev-off,listen-toggle,listen-next-off,rate' && /^[\d.]+x$/.test(l0.speed) && l0.btn === 'Listen to the article',
+    check(l0.controls === 'listen-restart,listen-prev-off,listen-toggle,listen-next-off,rate' && /^[\d.]+x$/.test(l0.speed) && l0.btn === 'Read aloud',
       `the header has a read-aloud pill: start over, previous, play, next, speed (skips off until it plays) (${JSON.stringify(l0)})`);
     await shadow(() => {
       const root = document.getElementById('lucid-reader-host').shadowRoot;
@@ -1409,7 +1409,7 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(100);
     const l6 = await player();
-    check(!l6.shown && l6.btn === 'Listen to the article', 'Esc stops listening');
+    check(!l6.shown && l6.btn === 'Read aloud', 'Esc stops listening');
   }
 
   // A rejected key says so in the toast.
@@ -1681,9 +1681,9 @@ try {
   await page.waitForTimeout(300); // the panel redraws once the switch's glide has finished
   const rs2 = await rsState();
   d1 = await dockState();
-  check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Listening|Accessibility'
+  check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Read aloud|Accessibility'
     && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Show links:on|Voice=Automatic|Voice highlighting=Word|Big cursor:off|Reduce motion:off|Underline links:on',
-    `the gear opens Reading settings under the header: Content, Listening, Accessibility (${JSON.stringify(rs0)})`);
+    `the gear opens Reading settings under the header: Content, Read aloud, Accessibility (${JSON.stringify(rs0)})`);
   check(sideOpen && rs1.rows[0] === 'Show outline:on' && rs2.rows[0] === 'Show outline:off' && !d1.items.includes('panel'), `Show outline shows the outline; hiding it from the outline itself updates the switch (${rs2.rows[0]})`);
   await page.screenshot({ path: 'test-results/reading-settings.png' });
   // Images, videos, links: hidden at once, and kept.

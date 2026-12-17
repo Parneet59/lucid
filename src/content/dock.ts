@@ -625,7 +625,7 @@ function allItems(): Item[] {
     { key: 'aa', name: 'Text settings & presets', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
       run: () => toggleTypography() },
     // In reading view the gear opens Reading settings; elsewhere, Lucid's Settings.
-    { key: 'settings', name: rail ? 'Reading settings' : 'Settings', hint: rail ? 'Content, listening, motion' : 'AI, voices, translate', icon: ICONS.settings,
+    { key: 'settings', name: rail ? 'Reading settings' : 'Settings', hint: rail ? 'Content, read aloud, motion' : 'AI, voices, translate', icon: ICONS.settings,
       on: () => (rail ? isReadingSettingsOpen() : !settingsBox.hidden), run: () => (rail ? toggleReadingSettings() : toggleSettings()) },
   ];
 }
@@ -677,7 +677,7 @@ function playerPill(): HTMLElement {
     b.addEventListener('mouseleave', () => hideTip());
     return b;
   };
-  const toggleLabel = st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Listen to the article';
+  const toggleLabel = st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Read aloud';
   const rate = h('button', { type: 'button', class: 'rate', 'data-dock': 'rate', 'aria-label': `Reading speed ${railRate}×` }, `${railRate}x`) as HTMLButtonElement;
   rate.addEventListener('click', () => {
     const i = RATES.indexOf(railRate);
