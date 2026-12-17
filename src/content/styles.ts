@@ -45,7 +45,7 @@ export const READER_CSS = `
 
 /* Reading themes restyle the page only. Lucid's own panels, menus, cards and
    toolbars keep Lucid's colours whatever theme is picked (user rule). */
-.lucid-panel, .lucid-ap-fly, .lucid-rs-fly, .lucid-side, .lucid-side-handle, .lucid-player,
+.lucid-panel, .lucid-ap-fly, .lucid-rs-fly, .lucid-side-handle, .lucid-player,
 .lucid-selbar, .lucid-explain-card, .lucid-toast {
   /* Clean Slate: slate text, indigo #4f46e5 (AA with white), outline grey #7f8793 (3:1) */
   --ui-surface: #ffffff; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
@@ -60,7 +60,7 @@ export const READER_CSS = `
 /* Lucid's own UI follows the system's light or dark setting, everywhere (user, 2026-12-16).
    Same dark palette as the popup, Settings, the floating toolbar and the page panel. */
 @media (prefers-color-scheme: dark) {
-  .lucid-panel, .lucid-ap-fly, .lucid-rs-fly, .lucid-side, .lucid-side-handle, .lucid-player,
+  .lucid-panel, .lucid-ap-fly, .lucid-rs-fly, .lucid-side-handle, .lucid-player,
   .lucid-selbar, .lucid-explain-card, .lucid-toast {
     --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #475569; --ui-outline: #77818f;
     --ui-hover: #273449; --ui-soft: #0f172a; --accent: #818cf8; --accent-soft: #334155;
@@ -382,16 +382,14 @@ export const READER_CSS = `
    It floats over the article (user, 2026-12-14); the text doesn't move. Fixed Lucid
    colours: reading themes never restyle it. */
 .lucid-side {
-  --ui-surface: #f4f5f7; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
-  --ui-hover: #e7e9ee; --ui-soft: #e7e9ee; --accent: #4f46e5; --accent-soft: #e0e7ff;
+  /* Takes the reading theme's colours, custom themes too (user, 2026-12-17; colors.ts sidePanel). */
+  --ui-surface: var(--side-surface, #f4f5f7); --ui-fg: var(--side-fg, #1e293b); --ui-muted: var(--side-muted, #5d6573);
+  --ui-border: var(--side-border, #d1d5db); --ui-outline: var(--side-border, #7f8793);
+  --ui-hover: var(--side-hover, #e7e9ee); --ui-soft: var(--side-hover, #e7e9ee); --accent: var(--side-accent, #4f46e5);
   position: fixed; top: 0; left: 0; bottom: 0; z-index: 4; width: min(300px, 100vw); box-sizing: border-box;
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--ui-surface); color: var(--ui-fg); border: 0; border-right: 1px solid var(--ui-border); box-shadow: 4px 0 12px -4px rgba(15,23,42,.12), 1px 0 3px rgba(15,23,42,.05); /* soft, low shadow on the article side (user) */ border-radius: 0;
   font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased; animation: lucid-slide .22s cubic-bezier(.22,.61,.36,1);
-}
-@media (prefers-color-scheme: dark) {
-  .lucid-side { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #475569; --ui-outline: #77818f;
-    --ui-hover: #273449; --ui-soft: #0f172a; --accent: #818cf8; --accent-soft: #334155; }
 }
 .lucid-side.lucid-side-quiet { animation: none; }
 @keyframes lucid-slide { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
@@ -426,7 +424,7 @@ export const READER_CSS = `
 .lucid-side-close { all: unset; align-self: center; width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
 .lucid-side-close:hover { background: var(--ui-hover); color: var(--ui-fg); }
 .lucid-side-close svg { width: 18px; height: 18px; }
-.lucid-side-content { flex: 1; overflow-y: auto; padding: 16px 20px 24px; scrollbar-width: thin; scrollbar-color: #c4c9d2 transparent; }
+.lucid-side-content { flex: 1; overflow-y: auto; padding: 16px 20px 24px; scrollbar-width: thin; scrollbar-color: var(--side-border, #c4c9d2) transparent; }
 /* Outline: plain rows; the section you're in gets the accent and a square bar. */
 .lucid-side .lucid-map { font: 13.5px/1.45 var(--ui-font); }
 .lucid-side .lucid-map-head { display: none; }
@@ -475,8 +473,11 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 .lucid-selbar button:hover, .lucid-selbar button:focus-visible { background: var(--bar-hover); outline: none; }
 .lucid-selbar button { display: inline-flex; align-items: center; gap: 6px; }
 .lucid-selbar button svg { flex: none; opacity: .85; }
-mark.lucid-hl { --hl: 255, 226, 90; background: rgba(var(--hl), .55); color: inherit; cursor: pointer; border-radius: 2px; }
-.lucid-scroller[data-tone="dark"] mark.lucid-hl { background: rgba(var(--hl), .32); }
+mark.lucid-hl { --hl: 255, 226, 90; background: var(--hl-c, rgba(var(--hl), var(--hl-a, .55))); color: inherit; cursor: pointer; border-radius: 2px; }
+.lucid-scroller[data-tone="dark"] mark.lucid-hl { background: var(--hl-c, rgba(var(--hl), var(--hl-a, .32))); }
+/* Each highlighter colour as tuned for the current theme (colors.ts highlightTints). */
+[data-color="yellow"] { --hl-c: var(--hl-yellow); } [data-color="green"] { --hl-c: var(--hl-green); }
+[data-color="blue"] { --hl-c: var(--hl-blue); } [data-color="pink"] { --hl-c: var(--hl-pink); } [data-color="purple"] { --hl-c: var(--hl-purple); }
 .lucid-swatches { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 6px; margin-right: 2px; border-right: 1px solid rgba(255,255,255,.16); }
 .lucid-selbar .lucid-sw { width: 18px; height: 18px; padding: 0; border-radius: 50%; background: rgb(var(--c)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
 .lucid-selbar .lucid-sw:hover { background: rgb(var(--c)); }

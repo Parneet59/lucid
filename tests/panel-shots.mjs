@@ -105,13 +105,14 @@ const g = await P((r) => {
   const p = r.querySelector('.panel').getBoundingClientRect(); const cs = getComputedStyle(r.querySelector('.panel'));
   const li = r.querySelector('.lucid-hl-list > li'); const lcs = getComputedStyle(li);
   return { top: p.top, bottom: Math.round(innerHeight - p.bottom), left: p.left, shadow: cs.boxShadow, radius: cs.borderRadius,
-    liBg: lcs.backgroundColor, liRadius: lcs.borderRadius, bar: lcs.borderLeftWidth,
+    liBg: lcs.backgroundImage, liRadius: lcs.borderRadius, bar: lcs.backgroundSize || lcs.backgroundImage,
     icons: [...li.querySelectorAll('.lucid-hl-actions button')].map((b) => `${b.title}:${!!b.querySelector('svg')}`),
     tabs: [...r.querySelectorAll('.tabs button')].map((b) => [b.textContent, b.getBoundingClientRect().height]),
     note: li.querySelector('.lucid-hl-note-text')?.textContent };
 });
 check(g.top === 0 && g.bottom === 0 && g.left === 0 && g.shadow !== 'none' && g.radius === '0px', `panel is flush with the window, soft shadow, no corners (${JSON.stringify(g)})`);
-check(g.liBg === 'rgba(0, 0, 0, 0)' && g.liRadius === '0px' && g.bar === '3px' && g.icons.join() === 'Edit note:true,Delete highlight:true' && g.note === 'Key claim for the essay', 'highlights: plain square bar, no box, icon actions with tooltips');
+// The colour bar is a 4px stripe painted in the highlight's own tint (same as the article).
+check(/linear-gradient/.test(g.liBg) && g.liRadius === '0px' && g.icons.join() === 'Edit note:true,Delete highlight:true' && g.note === 'Key claim for the essay', 'highlights: plain square bar, no box, icon actions with tooltips');
 check(g.tabs.every(([, hgt]) => hgt <= 48) && g.tabs.map(([t]) => t).join('|') === 'Outline|Highlights2', `tabs are one line each (${JSON.stringify(g.tabs)})`);
 const bullets = await P((r) => [...r.querySelectorAll('.lucid-keypoints li')].length);
 const margin = await pg.evaluate(() => document.documentElement.style.marginLeft);
@@ -132,11 +133,11 @@ const colLeft = () => R((r) => Math.round(r.querySelector('.lucid-article').getB
 const before = await colLeft();
 await send({ type: 'lucid:panel', tab: 'contents' }); await wait(pg, 600);
 const box = await R((r) => { const s = r.querySelector('.lucid-side'), b = s.getBoundingClientRect(), cs = getComputedStyle(s);
-  return { open: !s.hidden, left: b.left, top: b.top, bottom: innerHeight - b.bottom, w: b.width, radius: cs.borderTopRightRadius, shadow: cs.boxShadow, bg: cs.backgroundColor,
+  return { open: !s.hidden, left: b.left, top: b.top, bottom: innerHeight - b.bottom, w: b.width, radius: cs.borderTopRightRadius, shadow: cs.boxShadow, bg: cs.backgroundColor, page: getComputedStyle(r.querySelector('.lucid-scroller')).backgroundColor,
     tab: s.querySelector('[role=tab].on')?.dataset.tab, ind: s.querySelector('.lucid-side-ind').style.width }; });
 check(box.open && box.tab === 'contents', 'popup Outline opens the reader panel on Outline');
 check(box.left === 0 && box.top === 0 && box.bottom === 0 && box.w === 300, `flush from the top, full height, 300 wide (${JSON.stringify(box)})`);
-check(box.radius === '0px' && box.shadow !== 'none' && box.bg === 'rgb(244, 245, 247)', 'no radius, soft shadow, tinted surface like the page panel');
+check(box.radius === '0px' && box.shadow !== 'none' && box.bg !== 'rgba(0, 0, 0, 0)' && box.bg !== box.page, `no radius, soft shadow, a surface a shade off the reading theme (${box.bg} on ${box.page})`);
 check(box.ind && box.ind !== '0px', 'underline sits under the open tab');
 const bar = await pg.evaluate(() => { const d = document.getElementById('lucid-dock-host')?.shadowRoot?.querySelector('.dock.rail'); return d ? Math.round(d.getBoundingClientRect().left) : -1; });
 check(bar === 300, `the header bar starts beside the panel (${bar})`);

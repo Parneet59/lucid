@@ -2,6 +2,7 @@
 // everything else (secondary text, links, borders, code, Lucid's own panels)
 // is worked out from them, so built-in and custom themes behave the same.
 // Themes are colours only: fonts and spacing live in Typography.
+import { TINTS } from './settings';
 
 export interface ThemeColors { bg: string; fg: string; accent: string }
 export interface ColorTheme extends ThemeColors { id: string; name: string }
@@ -121,6 +122,70 @@ function selectionBar(bg: string, fg: string, dark: boolean): Record<string, str
   };
 }
 
+// ---------- highlight colours per theme ----------
+// The same five highlighter colours on every theme, each tuned so it (1) keeps the text on it
+// readable, (2) stands out from the page, and (3) stays apart from the other four (user, 2026-12-17).
+// Solid colours, so the article and the Highlights tab show exactly the same thing.
+const DEEP: Record<string, string> = { yellow: '#facc15', green: '#4abe5a', blue: '#3b8cf0', pink: '#f05aa0', purple: '#966ef0' };
+
+function oklab(hex: string): [number, number, number] {
+  const [r, g, b] = rgb(hex).map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+export function colorDistance(a: string, b: string): number {
+  const x = oklab(a), y = oklab(b);
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+}
+export const HL_TEXT = 4.5, HL_FROM_PAGE = 0.07, HL_APART = 0.045;
+
+export function highlightTints(bg: string, fg: string): Record<string, string> {
+  const dark = isDarkBg(bg);
+  // Text on a highlight stays at 4.5:1 (or, on a low-contrast theme, close to the theme's own contrast).
+  const minText = Math.min(HL_TEXT, contrast(fg, bg) * 0.92);
+  const picked: string[] = [];
+  const out: Record<string, string> = {};
+  for (const t of TINTS) {
+    const soft = hexOf(t.rgb.split(',').map(Number) as RGB);
+    const tries: string[] = [];
+    const steps = dark ? [0.32, 0.4, 0.48, 0.56, 0.24, 0.18, 0.7, 0.85] : [0.55, 0.65, 0.75, 0.85, 1, 0.45, 0.35];
+    // On dark pages, shaded versions of the hue too, so light text keeps its contrast on low-contrast themes.
+    const deep = DEEP[t.id];
+    // Shaded (dark pages) or lightened (light pages) versions of the hue too, so the text keeps
+    // its contrast on low-contrast themes while the colour still shows.
+    const bases = dark
+      ? [soft, deep, mix(deep, '#000000', 0.35), mix(deep, '#000000', 0.55), mix(deep, '#000000', 0.7)]
+      : [soft, deep, mix(deep, '#ffffff', 0.35), mix(deep, '#ffffff', 0.55)];
+    for (const base of bases) for (const a of steps) tries.push(mix(bg, base, a));
+    const apart = (c: string) => picked.every((p) => colorDistance(c, p) >= HL_APART);
+    const score = (c: string) => (contrast(fg, c) >= minText ? 0 : 4) + (colorDistance(c, bg) >= HL_FROM_PAGE ? 0 : 2) + (apart(c) ? 0 : 1);
+    let best = tries[0];
+    for (const c of tries) { if (score(c) < score(best)) best = c; if (score(best) === 0) break; }
+    if (score(best) > 0) {
+      // Nothing meets every rule (low-contrast themes): keep the text readable and make the colour as
+      // visible and as distinct as the theme allows.
+      const ok = tries.filter((c) => contrast(fg, c) >= minText);
+      const worth = (c: string) => Math.min(colorDistance(c, bg), HL_FROM_PAGE) + Math.min(...picked.map((p) => colorDistance(c, p)), HL_APART);
+      if (ok.length) best = ok.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+    }
+    picked.push(best);
+    out[`--hl-${t.id}`] = best;
+  }
+  return out;
+}
+
+function sidePanel(bg: string, fg: string, accent: string, dark: boolean): Record<string, string> {
+  const surface = dark ? mix(bg, '#ffffff', 0.04) : mix(bg, fg, 0.035);
+  return {
+    '--side-surface': surface, '--side-fg': readable(fg, surface, dark ? '#ffffff' : '#000000', 4.5),
+    '--side-muted': readable(mix(fg, surface, 0.32), surface, fg, 4.5),
+    '--side-accent': readable(accent, surface, fg, 4.5),
+    '--side-border': alpha(fg, dark ? 0.16 : 0.14), '--side-hover': alpha(fg, dark ? 0.08 : 0.06),
+  };
+}
+
 // Every colour the reading view and its panels use, from the three a theme sets.
 export function themeVars(t: ThemeColors): Record<string, string> {
   const { bg, fg, accent } = t;
@@ -139,6 +204,12 @@ export function themeVars(t: ThemeColors): Record<string, string> {
     // it's drawn in the page's own text colour; on a dark one it's a lifted surface of the
     // page with a fine edge, so it never sinks into the background. Text stays at 4.5:1.
     ...selectionBar(bg, fg, dark),
+    // Reader View's side panel (Outline, Highlights) takes the theme too (user, 2026-12-17): a
+    // surface a shade off the page, the page's text, and greys and accent kept at 4.5:1 on it.
+    ...sidePanel(bg, fg, accent, dark),
+    // Highlights: each colour tuned to this theme (same in the article and the Highlights tab).
+    '--hl-a': dark ? '.32' : '.55',
+    ...highlightTints(bg, fg),
     ...(dark
       ? { '--ok': '#4ade80', '--info': '#93c5fd', '--warn': '#fbbf24', '--err': '#fca5a5' }
       : { '--ok': '#15803d', '--info': '#1d4ed8', '--warn': '#b45309', '--err': '#b91c1c' }),

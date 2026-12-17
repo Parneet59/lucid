@@ -14,6 +14,7 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
     const quote = item.quote.replace(/\s+/g, ' ').trim();
     const li = h('li', { 'data-hl-item': item.id });
     li.style.setProperty('--hl', tintRgb(item.color));
+    li.dataset.color = item.color ?? 'yellow'; // the theme's tuned colour, same as in the article
     const body = h('button', { type: 'button', class: 'lucid-hl-jump', 'data-hl-jump': item.id, title: 'Go to this highlight', onclick: () => jump(item.id) },
       h('span', { class: 'lucid-hl-quote' }, quote.length > 160 ? quote.slice(0, 160) + '…' : quote),
       item.note ? h('span', { class: 'lucid-hl-note-text' }, item.note) : null,
@@ -51,7 +52,11 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
 export const HL_LIST_CSS = `
 .lucid-hl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .lucid-hl-list > li { position: relative; display: block;
-  padding: 0 0 0 12px; border-left: 3px solid rgb(var(--hl)); border-radius: 0; background: none; }
+  padding: 0 0 0 14px; border: 0; border-radius: 0;
+  /* The marker is the article's own highlight: the same tint at the same strength over the page colour,
+     so on every theme it looks exactly like the marked text. */
+  background: linear-gradient(to right, var(--hl-c, rgba(var(--hl), var(--hl-a, .55))) 0 4px, transparent 4px) no-repeat,
+    linear-gradient(to right, var(--hl-bg, var(--bg, #fff)) 0 4px, transparent 4px) no-repeat; }
 .lucid-hl-list > li + li { margin-top: 12px; }
 .lucid-hl-jump { all: unset; box-sizing: border-box; display: block; min-width: 0; padding: 2px 0; cursor: pointer; line-height: 1.5; font-size: 13.5px; color: var(--ui-fg); }
 .lucid-hl-jump:hover .lucid-hl-quote { text-decoration: underline; text-decoration-color: var(--ui-outline, var(--ui-border)); text-underline-offset: 3px; }

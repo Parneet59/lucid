@@ -113,6 +113,9 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
   host = document.createElement('div');
   host.id = HOST_ID;
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483646; pointer-events: none;';
+  // Highlight markers match the page's own highlights: the same tint (pagehl.ts, 50%) over the page's colour.
+  host.style.setProperty('--hl-a', '.5');
+  host.style.setProperty('--hl-bg', pageBg());
   const root = host.attachShadow({ mode: 'open' });
   watchMotion(host);
   root.append(Object.assign(document.createElement('style'), { textContent: READER_CSS + CSS + MOTION_CSS }));
@@ -136,6 +139,14 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
   render();
   window.addEventListener('scroll', onScroll, { passive: true });
   uiChanged();
+}
+
+function pageBg(): string {
+  for (const el of [document.body, document.documentElement]) {
+    const c = el ? getComputedStyle(el).backgroundColor : '';
+    if (c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c)) return c;
+  }
+  return '#ffffff';
 }
 
 export function closePagePanel(): void {
