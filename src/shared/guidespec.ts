@@ -6,7 +6,7 @@ import type { RulerSettings } from './settings';
 export const GUIDE_LABELS = {
   show: 'Show guide',
   kind: 'Guide type', line: 'Line', focus: 'Focus',
-  width: 'Width', height: 'Height', dim: 'Dim everything else', color: 'Color',
+  width: 'Width', height: 'Height', dim: 'Dim everything else', color: 'Colour',
   opacity: 'Opacity', follow: 'Follows cursor', position: 'Position',
 } as const;
 

@@ -77,6 +77,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   // Settings: what the built-in AI can do where answers actually run (here).
+  // Popup: is an AI ready to answer now? (A chosen built-in AI still has to be downloaded.)
+  if (msg?.type === 'lucid:aiReady' && fromExtensionPage(sender)) {
+    (async () => {
+      const state = await builtInState();
+      const cfg = await activeConfig(state);
+      return !!cfg && (cfg.provider !== 'chrome' || state === 'available');
+    })().then((ready) => sendResponse({ ready }), () => sendResponse({ ready: false }));
+    return true;
+  }
   if (msg?.type === 'lucid:builtInState' && fromExtensionPage(sender)) {
     builtInState().then((state) => sendResponse({ state }), () => sendResponse({ state: 'error' }));
     return true;

@@ -118,10 +118,10 @@ const bullets = await P((r) => [...r.querySelectorAll('.lucid-keypoints li')].le
 const margin = await pg.evaluate(() => document.documentElement.style.marginLeft);
 check(margin === '300px', `docked: the page moves over by exactly the panel's width (${margin}, ${bullets} points)`);
 // Float.
-await P((r) => r.querySelector('.foot button').click()); await wait(pg, 500);
+await P((r) => r.querySelector('[data-act=mode]').click()); await wait(pg, 500);
 await shotAll('2-float');
 check(await pg.evaluate(() => !document.documentElement.style.marginLeft), 'float: the page stays put');
-await P((r) => r.querySelector('.foot button').click()); await wait(pg, 300);
+await P((r) => r.querySelector('[data-act=mode]').click()); await wait(pg, 300);
 // Delete via the trash icon.
 await send({ type: 'lucid:panel', tab: 'highlights' }); await wait(pg, 300);
 await P((r) => r.querySelectorAll('[data-act="remove"]')[1].click()); await wait(pg, 400);

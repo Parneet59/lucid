@@ -111,6 +111,12 @@
     .kv.col { flex-direction: column; align-items: stretch; gap: 6px; }
     .lbl { font-size: 12px; font-weight: 600; color: var(--faint); }
     /* Reading guide rows: same labels, order and controls as Reader View's Reading guide panel (user, 2026-12-16). */
+    /* AI tools on, but no AI ready to answer yet: one line that goes to Settings. */
+    .setup { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; cursor: pointer;
+      font-size: 13px; font-weight: 500; color: var(--accent); }
+    .setup svg { width: 16px; height: 16px; flex: none; }
+    .setup:hover span { text-decoration: underline; text-underline-offset: 3px; }
+    .setup:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
     .tray .kv { font-size: 13px; font-weight: 500; color: var(--fg); }
     .tray .kv .lbl { font: inherit; color: inherit; }
     .kv.rng > label { flex: none; width: 56px; }
@@ -175,7 +181,7 @@
       <div class="kv rng" data-row="width"><label for="g-width">Width</label><input type="range" id="g-width" /><output for="g-width" id="g-width-v"></output></div>
       <div class="kv rng" data-row="height"><label for="g-height">Height</label><input type="range" id="g-height" /><output for="g-height" id="g-height-v"></output></div>
       <div class="kv" data-row="dim"><label for="g-dim">Dim everything else</label><input type="checkbox" role="switch" class="switch" id="g-dim" /></div>
-      <div class="kv" data-row="color"><span class="lbl">Color</span><div class="dots" id="g-colours" role="group" aria-label="Guide color"></div></div>
+      <div class="kv" data-row="color"><span class="lbl">Colour</span><div class="dots" id="g-colours" role="group" aria-label="Guide colour"></div></div>
       <div class="kv rng" data-row="opacity"><label for="g-amount">Opacity</label><input type="range" id="g-amount" /><output for="g-amount" id="g-amount-v"></output></div>
       <div class="kv" data-row="follow"><label for="g-follow">Follows cursor</label><input type="checkbox" role="switch" class="switch" id="g-follow" /></div>
       <div class="kv rng" data-row="position"><label for="g-position">Position</label><input type="range" id="g-position" /><output for="g-position" id="g-position-v"></output></div>
@@ -186,6 +192,9 @@
   </section>
   <section class="fc" id="c-ai">
     <label class="head" for="ai"><span class="tile"><svg data-ph="sparkle"></svg></span><span class="txt"><span class="lb">AI tools</span><span class="sd" id="sd-ai">Select text to explain, simplify or translate</span></span><input type="checkbox" role="switch" class="switch" id="ai" aria-describedby="sd-ai" /></label>
+    <div class="more" id="ai-more"><div><div class="tray">
+      <button type="button" class="setup" id="ai-setup"><span>Set up an AI in Settings</span><svg data-ph="caret-right"></svg></button>
+    </div></div></div>
   </section>
 
   <div id="status" role="status"></div>

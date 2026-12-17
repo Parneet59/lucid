@@ -160,9 +160,9 @@ try {
   await dockClick('aa');
   await page.waitForTimeout(150);
   let s0 = await apState();
-  check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Color theme'
+  check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Colour theme'
     && s0.themes.join('|') === 'Default|Light|Dark|Yellow|Blue|High contrast|Low contrast light|Low contrast dark|Sepia' && s0.active === 'default'
-    && s0.rows.join('|') === 'Customize colours|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
+    && s0.rows.join('|') === 'Customise colours|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
     `the sun opens Appearance: nine colour themes (Default on), Customize colours, then text size, font, line height and letter spacing (${JSON.stringify(s0)})`);
   await page.screenshot({ path: 'test-results/appearance.png' });
   // A theme changes colours only.
@@ -219,7 +219,7 @@ try {
     `Font opens a list beside the panel, level with its row; the panel stays as it is (${JSON.stringify(fontFly)})`);
   check(lhFly.beside && lhFly.items.join('|') === 'Standard*|Loose|Very loose' && lhFly.icons === 3 && lsFly.items.join('|') === 'Standard*|Wide|Very wide' && lsFly.icons === 3 && lsFly.row === 'letterSpacing',
     `line height and letter spacing: names and icons only, a tick on the one in use (${JSON.stringify({ lh: lhFly.items, ls: lsFly.items })})`);
-  check(s4.rows.join('|') === 'Customize colours|Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide'
+  check(s4.rows.join('|') === 'Customise colours|Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide'
     && /Hyperlegible/.test(s4.style) && s4.style.includes('--lucid-lh: 1.9') && s4.style.includes('--lucid-ls: 0.05em'),
     `font, line height and letter spacing apply at once (${JSON.stringify(s4.rows)})`);
   // Keyboard: Esc steps back from a list, then closes.
@@ -239,7 +239,7 @@ try {
     const fr = f.getBoundingClientRect(), pr = p.getBoundingClientRect();
     return { open: !f.hidden, beside: fr.right <= pr.left, title: f.querySelector('h3')?.textContent, themesStay: p.querySelectorAll('[data-theme-choice]').length, panelTitle: p.querySelector('.lucid-ap-head strong')?.textContent };
   });
-  check(custFly.open && custFly.beside && custFly.title === 'Customize colours' && custFly.themesStay >= 9 && custFly.panelTitle === 'Appearance',
+  check(custFly.open && custFly.beside && custFly.title === 'Customise colours' && custFly.themesStay >= 9 && custFly.panelTitle === 'Appearance',
     `Customize colours opens beside the panel; the themes stay in view (${JSON.stringify(custFly)})`);
   // One row per colour (swatch, name, code, button). The button opens suggested colours with a picker below.
   const rows0 = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); return { rows: [...f.querySelectorAll('.lucid-crow label')].map((l) => l.textContent), hex: f.querySelectorAll('.lucid-crow input.lucid-hex').length, trig: f.querySelectorAll('.lucid-ctrig').length, pops: f.querySelectorAll('.lucid-cpop').length, sw: f.querySelectorAll('.lucid-cs').length }; });
@@ -419,7 +419,7 @@ try {
   await dockClick('aa');
   await page.waitForTimeout(100);
   const aidRows = await shadow(() => { const p = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance'); return { more: !!p.querySelector('[data-k="more"]'), sliders: p.querySelectorAll('input[type=range]').length, h3: [...p.querySelectorAll('h3')].map((x) => x.textContent) }; });
-  check(!aidRows.more && !aidRows.sliders && aidRows.h3.join() === 'Color theme', `Appearance has no More text options and no Typography label (${JSON.stringify(aidRows)})`);
+  check(!aidRows.more && !aidRows.sliders && aidRows.h3.join() === 'Colour theme', `Appearance has no More text options and no Typography label (${JSON.stringify(aidRows)})`);
   await dockClick('aa');
   await page.screenshot({ path: 'test-results/reader-aids.png' });
 
@@ -951,7 +951,7 @@ try {
   });
   await page.waitForTimeout(100);
   const longBar = await barLabels();
-  check(longBar === 'Explain|Summarize|Ask|Listen|Highlight|Translate', `a long passage: Summarize takes Simplify's place, still six buttons (${longBar})`);
+  check(longBar === 'Explain|Summarise|Ask|Listen|Highlight|Translate', `a long passage: Summarize takes Simplify's place, still six buttons (${longBar})`);
   await page.screenshot({ path: 'test-results/selbar-long.png' });
   await page.keyboard.press('u');
   await page.waitForTimeout(800);
@@ -1839,7 +1839,7 @@ try {
   check(off1 && off1.label === 'Turn off guide' && off1.text === 'Turn off guide' && off1.l <= 16 && off1.t <= 12 && !gd4.off && off2.reader && !off2.ruler && !off2.btn && !off2.on,
     `while the guide is on, a top-left button turns it off (${JSON.stringify({ off1, off2 })})`);
   check(appear.open && appear.top >= 52 && appear.on, `Appearance opens under the header and shows as on (${JSON.stringify(appear)})`);
-  check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.filter((r) => r !== 'Position' && r !== 'Color' && r !== 'Width').join('|') === 'Show guide|Height|Dim everything else|Opacity|Follows cursor' && gd1.styles.join('|') === 'Line|Focus' && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),
+  check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.filter((r) => r !== 'Position' && r !== 'Colour' && r !== 'Width').join('|') === 'Show guide|Height|Dim everything else|Opacity|Follows cursor' && gd1.styles.join('|') === 'Line|Focus' && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),
     `the Reading guide button turns the guide on and opens its settings under the header, above the guide (${JSON.stringify(gd1)})`);
   check(!(await page.evaluate(() => !!document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .guide-more, .menu .preview'))), `every option is upfront: no preview, no More options (${gd2.rows.join(', ')})`);
   check(!gd3.open && gd3.reader && /lucid-ruler-host,lucid-dock-host$/.test(gd3.order), `Esc closes the guide's panel, not reading view, and the header stays above the guide (${JSON.stringify(gd3)})`);
@@ -2655,7 +2655,7 @@ try {
     await pc.waitForTimeout(300);
     const r2 = await savedRuler();
     const b2 = await bandNow();
-    check(r2.style === 'ruler' && r2.color === 'pink' && r2.opacity === 30 && /255, 150, 200, 0\.3/.test(b2?.bg ?? '') && !b2.dim && rulerMore.rows.includes('Color') && rulerMore.rows.includes('Opacity'),
+    check(r2.style === 'ruler' && r2.color === 'pink' && r2.opacity === 30 && /255, 150, 200, 0\.3/.test(b2?.bg ?? '') && !b2.dim && rulerMore.rows.includes('Colour') && rulerMore.rows.includes('Opacity'),
       `picking a colour makes a tinted band; Opacity sets its strength (${r2.color}, ${r2.opacity}%, ${b2?.bg})`);
     // A few words: a short window with its own width, still able to dim the rest.
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg input[value="words"]').click());

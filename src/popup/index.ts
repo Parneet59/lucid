@@ -43,6 +43,7 @@ let page: Extract<LucidResponse, { ok: true }> | null = null;
 let host = '';
 let canRun = true;
 let cantRunWhy = '';
+let aiReady = true; // false: AI tools are on but no AI can answer yet
 
 const hasArticle = () => !!page?.article || !!page?.open;
 const ruleOn = () => !!settings.siteRules[host]?.autoOpen;
@@ -57,6 +58,7 @@ async function init(): Promise<void> {
     if (res.ok) { page = res; host = res.host ?? ''; }
     else { canRun = false; cantRunWhy = res.error; }
   } else canRun = false;
+  aiReady = (await chrome.runtime.sendMessage({ type: 'lucid:aiReady' }).catch(() => null) as { ready?: boolean } | null)?.ready ?? true;
   buildColours();
   render();
   // No transitions on the first paint: open trays are simply open.
@@ -111,6 +113,7 @@ function render(): void {
   setCard('c-panel', panel.checked, !article);
 
   ai.checked = settings.aiTools;
+  $('ai-more').dataset.empty = String(aiReady);
   setCard('c-ai', ai.checked, false);
   const pinned = settings.pageToolbar;
   toolbar.setAttribute('aria-pressed', String(pinned));
@@ -238,6 +241,11 @@ ai.addEventListener('change', async () => {
   const on = ai.checked;
   settings = await updateSettings((s) => { s.aiTools = on; });
   render();
+});
+
+$('ai-setup').addEventListener('click', () => {
+  void chrome.tabs.create({ url: chrome.runtime.getURL('options.html?pane=ai') });
+  if (!inTest) window.close();
 });
 
 $('options').addEventListener('click', () => { chrome.runtime.openOptionsPage(); if (!inTest) window.close(); });

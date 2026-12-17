@@ -10,6 +10,7 @@ import { MOTION_CSS, reducedMotion, scrollBehavior, watchMotion } from './motion
 import { highlightList, HL_LIST_CSS } from './hllist';
 import { articleRoot, pageHighlights, type PageHighlights } from './pagehl';
 import { ICONS } from './icons';
+import { ph } from '../shared/hugeicons';
 import { uiChanged } from './events';
 import { READER_CSS } from './styles';
 
@@ -65,11 +66,9 @@ const CSS = `
 .outline .l3 button { padding-left: 32px; color: var(--ui-muted); }
 .outline .l4 button { padding-left: 44px; font-size: 12.5px; color: var(--ui-muted); }
 .outline li.on.l3 > button, .outline li.on.l4 > button { color: var(--accent-strong, var(--accent)); }
-.tabs button:focus-visible, .icon:focus-visible, .outline button:focus-visible, .foot button:focus-visible, .panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tabs button:focus-visible, .icon:focus-visible, .outline button:focus-visible, .panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .lucid-note, .empty { color: var(--ui-muted); padding: 0; margin: 0; font-size: 13.5px; }
-.foot { flex: none; padding: 12px 20px 14px; color: var(--ui-muted); font-size: 12.5px; line-height: 1.5; border-top: 1px solid var(--ui-border); }
-.foot button { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; }
-.foot button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.icon[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 ${HL_LIST_CSS}
 `;
 
@@ -79,7 +78,7 @@ let tabsEl: HTMLElement;
 let tabBtns: HTMLElement;
 let tabInd: HTMLElement;
 let shownTab: Tab | null = null;
-let footEl: HTMLElement;
+let floatBtn: HTMLButtonElement;
 let tab: Tab = 'contents';
 let mode: Mode = 'push';
 let saved: { margin: string; width: string; transition: string } | null = null;
@@ -124,11 +123,14 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
   tabsEl = h('div', { class: 'tabs', role: 'tablist' }, tabBtns, tabInd);
   shownTab = null;
   content = h('div', { class: 'content' });
-  footEl = h('div', { class: 'foot' });
+  // Push the page over (default) or float over it: one icon toggle, same label in both states.
+  floatBtn = h('button', { type: 'button', class: 'icon', 'data-act': 'mode', 'aria-label': 'Float over the page', title: 'Float over the page', 'aria-pressed': 'false' }) as HTMLButtonElement;
+  floatBtn.innerHTML = ph('sidebar-simple', 18);
+  floatBtn.addEventListener('click', () => void setMode(mode === 'push' ? 'overlay' : 'push'));
   const close = h('button', { type: 'button', class: 'icon', 'aria-label': 'Close', title: 'Close' });
   close.innerHTML = ICONS.close;
   close.addEventListener('click', () => closePagePanel());
-  root.append(h('aside', { class: 'panel', 'aria-label': 'Outline and highlights' }, h('div', { class: 'head' }, tabsEl, close), content, footEl));
+  root.append(h('aside', { class: 'panel', 'aria-label': 'Outline and highlights' }, h('div', { class: 'head' }, tabsEl, floatBtn, close), content));
   for (const type of ['keydown', 'keyup', 'mousedown', 'mouseup', 'click']) host.addEventListener(type, (e) => e.stopPropagation());
   document.documentElement.appendChild(host);
 
@@ -164,11 +166,7 @@ export function closePagePanel(): void {
 
 function applyMode(): void {
   if (mode === 'push') push(); else unpush();
-  footEl.replaceChildren(
-    mode === 'push' ? 'The page moves over to make room. ' : 'Floating over the page. ',
-    h('button', { type: 'button', 'data-act': 'mode', onclick: () => void setMode(mode === 'push' ? 'overlay' : 'push') },
-      mode === 'push' ? 'Float over it instead' : 'Move the page over'),
-  );
+  floatBtn.setAttribute('aria-pressed', String(mode === 'overlay'));
 }
 
 async function setMode(m: Mode): Promise<void> {

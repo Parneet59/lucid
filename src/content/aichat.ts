@@ -17,7 +17,7 @@ const CARD_ICON: Partial<Record<AiAction, string>> = {
 };
 
 export const AI_LABEL: Record<AiAction, string> = {
-  explain: 'Explain', define: 'Define', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarize', keypoints: 'Summary',
+  explain: 'Explain', define: 'Define', simplify: 'Simplify', ask: 'Ask', translate: 'Translate', summarize: 'Summarise', keypoints: 'Summary',
 };
 
 // A few next steps after the first answer, for when the reader wants more.

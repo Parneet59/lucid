@@ -110,7 +110,7 @@ export class KeyPoints {
         port.disconnect();
         this.port = null;
         const p = parse(raw);
-        if (!p.points.length) { this.list.replaceChildren(this.failMsg("Couldn't summarize this article.")); return; }
+        if (!p.points.length) { this.list.replaceChildren(this.failMsg("Couldn't summarise this article.")); return; }
         const entry = { ...p, at: Date.now() };
         this.render(entry, true);
         void save(entry);

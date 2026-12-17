@@ -921,7 +921,7 @@ function renderRulerMini(): void {
     ...(r.span === 'words' ? [range('lg-width', L.width, RULER_LIMITS.width, r.width, 'px', (width) => void set({ width }))] : []),
     range('lg-height', L.height, RULER_LIMITS.height, r.height, 'px', (height) => void set({ height })),
     toggle('lg-dim', L.dim, focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true)),
-    ...(focus ? [] : [row(L.color, use(radioGroup<string>('lg-color', 'Guide color', TINTS.map((t) => ({ value: t.id, title: t.name, css: { '--c': t.rgb } })), r.color, rootNode, (color) => void set({ color: color as RulerSettings['color'] }, true), 'swatches', 'sw')))]),
+    ...(focus ? [] : [row(L.color, use(radioGroup<string>('lg-color', 'Guide colour', TINTS.map((t) => ({ value: t.id, title: t.name, css: { '--c': t.rgb } })), r.color, rootNode, (color) => void set({ color: color as RulerSettings['color'] }, true), 'swatches', 'sw')))]),
     focus
       ? range('lg-dimness', 'Dimming opacity', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness }))
       : range('lg-opacity', L.opacity, RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity })),
