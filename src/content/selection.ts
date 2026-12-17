@@ -389,7 +389,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       label,
       voice,
       speed,
-      h('button', { type: 'button', class: 'lucid-pstop', 'data-act': 'stop', 'aria-label': 'Stop', title: 'Stop', onclick: () => this.stopReading() }, 'Stop'),
+      // × stops reading and closes the bar (user, 2026-12-17: replaces the "Stop" text button).
+      icon(ICONS.close, 'Stop and close', 'stop', () => this.stopReading()),
     );
     toast.dataset.queue = String(queue.length);
     this.speaking = toast;
