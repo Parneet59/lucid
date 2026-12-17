@@ -81,7 +81,7 @@ function render(): void {
   const article = canRun && hasArticle();
   const open = !!page?.open;
   reader.setAttribute('aria-pressed', String(open));
-  reader.textContent = open ? 'Back to the original page' : 'Start reading';
+  reader.setAttribute('aria-label', open ? 'Back to the original page' : 'Start reading'); // the labels cross-fade in CSS
   reader.disabled = !article;
   readerCard.classList.toggle('off', !article);
   desc.textContent = !canRun ? cantRunWhy : article ? DESC : 'No article on this page';

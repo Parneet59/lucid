@@ -73,7 +73,7 @@ const view = (p) => p.evaluate(() => {
   const off = (id) => document.getElementById(id).classList.contains('off');
   return {
     reader: document.getElementById('reader').getAttribute('aria-pressed') === 'true', readerOff: document.getElementById('reader').disabled,
-    button: document.getElementById('reader').textContent, desc: document.getElementById('reader-desc').textContent,
+    button: document.getElementById('reader').getAttribute('aria-label'), desc: document.getElementById('reader-desc').textContent,
     always: !document.getElementById('always-row').hidden, alwaysOn: document.getElementById('always').checked,
     listen: document.getElementById('listen').checked, listenOff: off('c-listen'), listenTray: open('c-listen'),
     guide: document.getElementById('guide').checked, guideOff: off('c-guide'), guideTray: open('c-guide'),
