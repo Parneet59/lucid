@@ -45,7 +45,7 @@
     nav.side button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     .panes { display: flex; flex-direction: column; gap: 24px; padding-bottom: 40vh; }
     .pane { scroll-margin-top: 24px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 24px; }
-    .pane > h2 { font-size: 18px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; }
+    .pane > h2, .pane-head h2 { font-size: 18px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; }
     .pane > .desc { color: var(--muted); margin-top: 4px; }
     .pane-head { display: flex; align-items: center; gap: 24px; }
     .pane-head > div { flex: 1; }
@@ -198,7 +198,7 @@
     .embed .panes { gap: 0; padding-bottom: 24px; }
     .embed .pane { border: 0; border-radius: 0; padding: 16px; scroll-margin-top: 0; }
     .embed .pane + .pane { border-top: 1px solid var(--line); }
-    .embed .pane > h2 { font-size: 16px; line-height: 24px; }
+    .embed .pane > h2, .embed .pane-head h2 { font-size: 16px; line-height: 24px; }
     .embed .pane > .desc + *, .embed .pane > h2 + :not(.desc) { margin-top: 16px; }
     .embed .card + .card { margin-top: 24px; }
     .embed .setting { gap: 12px; }
