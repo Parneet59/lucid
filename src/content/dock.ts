@@ -15,7 +15,7 @@ import { pageListenState, toggleListenOnPage } from './pagetools';
 import { COMFY_LINE, DEFAULT_DOCK, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
-import { radioGroup, slider, switchRow, SLATE_GUIDE_CSS, SOFT_POP_CSS, ZAG_CSS, type Control } from './zag';
+import { radioGroup, slider, switchRow, SLATE_GUIDE_CSS, ZAG_CSS, type Control } from './zag';
 import { ensureFonts } from './fonts';
 
 // The floating dock: a dot you can put anywhere in the window. It stays fully
@@ -436,7 +436,7 @@ async function build(asRail: boolean): Promise<void> {
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
   root = host.attachShadow({ mode: 'open' });
   watchMotion(host);
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + SOFT_POP_CSS + SLATE_GUIDE_CSS + MOTION_CSS + BIG_CURSOR_CSS }));
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + SLATE_GUIDE_CSS + MOTION_CSS + BIG_CURSOR_CSS }));
 
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
   dot.innerHTML = markSvg(22, 'mark'); // Lucid's mark

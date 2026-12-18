@@ -4,6 +4,9 @@ import * as esbuild from 'esbuild';
 import { cpSync, mkdirSync, rmSync } from 'node:fs';
 
 const watch = process.argv.includes('--watch');
+// Release builds are minified with no source maps. `npm run watch` and
+// `npm run build:dev` keep readable output and source maps for debugging.
+const dev = watch || process.argv.includes('--dev');
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist', { recursive: true });
@@ -36,7 +39,9 @@ const options = {
   bundle: true,
   format: 'iife',
   target: 'chrome114',
-  sourcemap: 'linked',
+  minify: !dev,
+  sourcemap: dev ? 'linked' : false,
+  legalComments: dev ? 'inline' : 'eof',
   logLevel: 'info',
 };
 
