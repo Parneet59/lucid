@@ -137,6 +137,10 @@
     table.keys td { padding: 6px 0; vertical-align: top; }
     table.keys td:last-child { text-align: right; white-space: nowrap; padding-left: 16px; }
     .pane > table.keys + .row, .card + .row { margin-top: 16px; }
+    .credits-h { font-size: inherit; font-weight: 600; margin-top: 28px; }
+    .credits { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+    .credits li + li { margin-top: 4px; }
+    .credits-more { margin-top: 8px; }
 
     /* Status and message blocks: green done, blue info, amber needs you, red failed. Icon + words. */
     #status, #voice-status, #tts-status, #rd-status, #s-status, #p-status, #i-status { font-size: 13px; }
@@ -421,6 +425,14 @@
         <tr><td>Close a panel or reading view</td><td><kbd>Esc</kbd></td></tr>
       </table>
       <div class="row" style="margin-top:16px"><button type="button" id="shortcut-edit">Change shortcuts in Chrome</button></div>
+      <h3 class="credits-h">Credits</h3>
+      <ul class="credits">
+        <li>Fonts: Inter, Atkinson Hyperlegible and OpenDyslexic, under the SIL Open Font Licence 1.1</li>
+        <li>Icons: Hugeicons, under the MIT Licence</li>
+        <li>Article extraction: Mozilla Readability, under the Apache Licence 2.0</li>
+        <li>Controls: Zag and Floating UI, under the MIT Licence</li>
+      </ul>
+      <p class="credits-more"><a href="licences.txt" target="_blank" rel="noopener">All licences</a></p>
     </section>
     </main>
   </div>
