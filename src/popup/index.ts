@@ -248,6 +248,11 @@ $('ai-setup').addEventListener('click', () => {
   if (!inTest) window.close();
 });
 
-$('options').addEventListener('click', () => { chrome.runtime.openOptionsPage(); if (!inTest) window.close(); });
+// The gear opens Settings as a window on the page, like the floating toolbar's gear (user, 2026-12-18).
+// Where Lucid can't run (browser pages, the Web Store, PDFs) it opens in a tab instead.
+$('options').addEventListener('click', async () => {
+  if (!(await send({ type: 'lucid:settings' }))) chrome.runtime.openOptionsPage();
+  if (!inTest) window.close();
+});
 
 void init();

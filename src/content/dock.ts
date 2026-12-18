@@ -365,7 +365,7 @@ function isUp(): boolean {
 }
 
 export function isDockShown(): boolean {
-  return isUp() && !rail;
+  return isUp() && !rail && !solo;
 }
 
 export function isRailShown(): boolean {
@@ -375,6 +375,7 @@ export function isRailShown(): boolean {
 // announce: the user just asked for Lucid (toolbar icon, shortcut), so the dock
 // pops in with a glow, and says hello the first time on a page.
 export async function showDock(announce = false): Promise<void> {
+  if (solo && isUp()) { endSolo(); if (isOpen()) { setRail(true); return; } render(); place(); if (announce) announceDock(); return; }
   // In reading view the header holds the tools; the dock comes back on close.
   if (isOpen()) { dockAfterReader = true; if (!isUp()) await showRail(); return; }
   if (isUp() && rail) { setRail(false); if (announce) announceDock(); return; }
@@ -392,6 +393,7 @@ export async function showDock(announce = false): Promise<void> {
 let dockAfterReader = false;
 
 export async function showRail(): Promise<void> {
+  if (solo && isUp()) { endSolo(); setRail(true); return; }
   if (isUp() && !rail) { dockAfterReader = true; setRail(true); return; }
   if (isUp() || showing || document.getElementById(HOST_ID)) return;
   await build(true);
@@ -519,6 +521,7 @@ export function hideDock(): void {
 }
 
 function removeHost(): void {
+  solo = false;
   if (rail) setHeaderSpace(false);
   rail = false;
   host?.remove();
@@ -1104,6 +1107,34 @@ function onOutside(e: Event): void {
 
 // ---------- settings (an extension page in a frame, so keys never touch the page) ----------
 
+// The popup's gear (user, 2026-12-18): the same Settings window, on the page. Without the
+// floating toolbar or Reader View it opens on its own ("solo"), top right under the toolbar icon,
+// and the host goes away again when it closes.
+let solo = false;
+export async function openSettingsWindow(): Promise<void> {
+  if (isOpen() && !isUp()) await showRail();
+  if (!isUp()) {
+    if (showing || document.getElementById(HOST_ID)) return;
+    solo = true;
+    await build(false);
+    dock.style.display = 'none';
+  }
+  closeHeaderPopup();
+  if (settingsBox.hidden) await toggleSettings();
+}
+
+function placeSettings(): void {
+  if (!solo) { placeBeside(settingsBox, anchorEl()); return; }
+  const x = Math.max(8, window.innerWidth - settingsBox.offsetWidth - 16);
+  settingsBox.style.transform = `translate3d(${x}px, 16px, 0)`;
+}
+
+function endSolo(): void {
+  if (!solo) return;
+  solo = false;
+  if (dock) dock.style.display = '';
+}
+
 async function toggleSettings(fromReading = false): Promise<void> {
   if (!settingsBox.hidden) { closeSettings(); return; }
   closeMenu();
@@ -1124,7 +1155,7 @@ async function toggleSettings(fromReading = false): Promise<void> {
   settingsBox.replaceChildren(h('header', { class: fromReading ? 'has-back' : '' }, ...back, h('strong', {}, fromReading ? 'All settings' : 'Settings'), tab, close), settingsFrame);
   closeOthers();
   settingsBox.hidden = false;
-  placeBeside(settingsBox, anchorEl());
+  placeSettings();
   dock.classList.remove('faded');
 }
 
@@ -1147,6 +1178,8 @@ function closeSettings(): void {
   settingsFrame = null;
   // Empty it once it has faded out.
   window.setTimeout(() => { if (settingsBox.hidden) settingsBox.replaceChildren(); }, 220);
+  // Opened on its own from the popup: nothing else to keep on the page.
+  if (solo) { const wasSolo = host; window.setTimeout(() => { if (solo && host === wasSolo && settingsBox.hidden) { endSolo(); removeHost(); } }, 220); }
 }
 
 async function openWith(presetId?: string): Promise<void> {
@@ -1283,7 +1316,7 @@ function place(): void {
   }
   if (!msg.hidden) placeBeside(msg, anchorEl());
   if (!menu.hidden && miniFor === 'ruler') floatUpdate?.();
-  if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, anchorEl());
+  if (settingsBox && !settingsBox.hidden) placeSettings();
 }
 
 // The header spans the window; its contents line up with the text column.
@@ -1303,7 +1336,7 @@ function placeRail(W: number, _H: number): void {
   dock.classList.toggle('blend-pill', !!bg && colorDistance(bg, [0xe0, 0xe7, 0xff]) < 30);
   dock.classList.toggle('blend-btn', !!bg && colorDistance(bg, [0xff, 0xff, 0xff]) < 24);
   if (!msg.hidden) placeBeside(msg, anchorEl());
-  if (settingsBox && !settingsBox.hidden) placeBeside(settingsBox, anchorEl());
+  if (settingsBox && !settingsBox.hidden) placeSettings();
 }
 
 function rgbOf(c: string): [number, number, number] | null {

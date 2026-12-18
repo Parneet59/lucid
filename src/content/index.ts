@@ -2,7 +2,7 @@ import type { LucidRequest, LucidResponse } from '../shared/messages';
 import { extractArticle, looksReadable } from './extract';
 import { applyPreset, closeOverlay, currentPresetId, isOpen, listenRestart, listenSkip, listenState, listenStop, openOverlay, openReaderPanel, readerPanelTab, readingMinutes, toggleListen, closeReaderSide } from './overlay';
 import { isRulerOn, setRuler } from './ruler';
-import { hideDock, isDockShown, showDock } from './dock';
+import { hideDock, isDockShown, openSettingsWindow, showDock } from './dock';
 import { closePagePanel, openPagePanel, pagePanelTab } from './pagepanel';
 import { loadSettings, onSettingsChanged, updateSettings } from '../shared/settings';
 import { startPageResume } from './pause';
@@ -79,6 +79,9 @@ async function handle(req: LucidRequest): Promise<LucidResponse> {
         return open(req.presetId);
       case 'lucid:ruler':
         await setRuler(req.on ?? !isRulerOn());
+        return status();
+      case 'lucid:settings':
+        await openSettingsWindow();
         return status();
       case 'lucid:dock':
         toolbar = req.on;
