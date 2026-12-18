@@ -31,7 +31,7 @@ const gDim = $<HTMLInputElement>('g-dim');
 const gFollow = $<HTMLInputElement>('g-follow');
 const statusEl = $<HTMLDivElement>('status');
 const inTest = new URLSearchParams(location.search).has('tab');
-const DESC = 'Just the article, in your own font, size and colours';
+const DESC = 'A clean, distraction free reading space, customised to your preferences';
 
 for (const el of document.querySelectorAll<SVGElement>('svg[data-ph]')) {
   el.outerHTML = ph(el.dataset.ph!, 20, el.getAttribute('class') ?? '');
@@ -115,6 +115,7 @@ function render(): void {
   ai.checked = settings.aiTools;
   $('ai-more').dataset.empty = String(aiReady);
   setCard('c-ai', ai.checked, false);
+  document.documentElement.classList.toggle('reduce-motion', settings.motion === 'reduce' || (settings.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches));
   const pinned = settings.pageToolbar;
   toolbar.setAttribute('aria-pressed', String(pinned));
 }

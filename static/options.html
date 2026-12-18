@@ -157,7 +157,7 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .msg .ico .spin { animation: none; } }
     /* Work in progress: bouncing dots + shimmer, as in the AI card (content/styles.ts). */
-    .msg .ico.lucid-dots { align-self: center; margin-top: 0; gap: 3px; color: var(--muted); }
+    .msg .ico.lucid-dots { align-self: center; margin-top: 0; gap: 3px; color: color-mix(in srgb, var(--accent) 70%, transparent); }
     .lucid-dots i { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: lucid-bounce 500ms ease-in-out infinite alternate; }
     .lucid-dots i:nth-child(1) { animation-delay: -500ms; } .lucid-dots i:nth-child(2) { animation-delay: -333ms; } .lucid-dots i:nth-child(3) { animation-delay: -167ms; }
     .lucid-shimmer { --sh-base: color-mix(in srgb, var(--muted) 45%, var(--card)); font-weight: 500; color: transparent; -webkit-background-clip: text; background-clip: text;
@@ -270,6 +270,10 @@
     .embed .lb { width: 100%; }
     .field > .lb, .fields .lb { width: 100%; }
     @media (max-width: 520px) { .lb { width: 100%; } }
+  
+    /* Lucid's own Reduce motion (Settings → Accessibility, or the system's): no slides or glides, only quick fades. Switches still glide. */
+    html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation: none !important; translate: none !important; transition-property: opacity !important; transition-duration: .15s !important; transition-delay: 0s !important; }
+    html.reduce-motion .switch, html.reduce-motion .switch::before, html.reduce-motion .switch::after { transition-property: all !important; transition-duration: .22s !important; }
   </style>
 </head>
 <body>
@@ -282,6 +286,7 @@
       <div class="group">Reading</div>
       <button type="button" data-pane="voice">Voice &amp; audio</button>
       <button type="button" data-pane="lang">Language</button>
+      <button type="button" data-pane="a11y">Accessibility</button>
       <div class="group">General</div>
       <button type="button" data-pane="sites">Site access</button>
       <button type="button" data-pane="privacy">Privacy &amp; data</button>
@@ -369,6 +374,16 @@
       <div class="card">
         <div class="setting"><div class="text"><label for="lang">Translate into</label></div><select id="lang"></select></div>
         <div class="setting"><div class="text"><label for="ai-lang">AI answers in</label></div><select id="ai-lang"></select></div>
+      </div>
+    </section>
+
+    <!-- Accessibility (user, 2026-12-18): the same three settings as Reader View's Reading settings, same stored values. -->
+    <section class="pane" id="pane-a11y" aria-labelledby="h-a11y">
+      <h2 id="h-a11y">Accessibility</h2>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="a-cursor">Big cursor</label><span>Larger pointer in Reader View, easier to follow</span></div><input type="checkbox" class="switch" id="a-cursor" /></div>
+        <div class="setting"><div class="text"><label for="a-motion">Reduce motion</label><span>Turns off sliding and moving animations</span></div><input type="checkbox" class="switch" id="a-motion" /></div>
+        <div class="setting"><div class="text"><label for="a-underline">Underline links</label><span>Makes links in Reader View easy to spot without colour</span></div><input type="checkbox" class="switch" id="a-underline" /></div>
       </div>
     </section>
 

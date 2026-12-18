@@ -583,7 +583,8 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 :host([data-reduce-motion]) .lucid-shimmer { color: var(--ui-muted); background: none; }
 /* Bouncing dots before "Thinking": loading.dev Bouncing dots (Jakub Krehel, MIT), as published:
    500ms ease-in-out alternate, staggered by a third. User's pick (2026-12-13), an exception to the no-bounce rule. */
-.lucid-dots { display: inline-flex; align-items: center; gap: 3px; color: var(--ui-muted); }
+/* Dots in Lucid's indigo at 70% (user, 2026-12-18), light and dark. */
+.lucid-dots { display: inline-flex; align-items: center; gap: 3px; color: color-mix(in srgb, var(--accent, #4f46e5) 70%, transparent); }
 .lucid-dots i { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: lucid-bounce 500ms ease-in-out infinite alternate; }
 .lucid-dots i:nth-child(1) { animation-delay: -500ms; }
 .lucid-dots i:nth-child(2) { animation-delay: -333ms; }

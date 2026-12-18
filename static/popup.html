@@ -148,6 +148,10 @@
     @media (prefers-color-scheme: dark) { #status { color: #fca5a5; } }
     #status:empty { display: none; }
     @media (prefers-reduced-motion: reduce) { .sub.show { animation: none; } .more, .cta, .tile { transition: none; } .cta > span { transition: opacity .2s ease !important; transition-delay: 0s !important; translate: none !important; } .cta .chev { transition: none; translate: none !important; } }
+  
+    /* Lucid's own Reduce motion (Settings → Accessibility, or the system's): no slides or glides, only quick fades. Switches still glide. */
+    html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation: none !important; translate: none !important; transition-property: opacity !important; transition-duration: .15s !important; transition-delay: 0s !important; }
+    html.reduce-motion .switch, html.reduce-motion .switch::before, html.reduce-motion .switch::after { transition-property: all !important; transition-duration: .22s !important; }
   </style>
 </head>
 <body>
@@ -164,7 +168,7 @@
   <section class="rv" id="reader-card">
     <div class="top">
       <span class="tile"><svg data-ph="book-open"></svg></span>
-      <span class="t"><b>Reader View</b><span id="reader-desc">Just the article, in your own font, size and colours</span></span>
+      <span class="t"><b>Reader View</b><span id="reader-desc">A clean, distraction free reading space, customised to your preferences</span></span>
     </div>
     <button type="button" class="cta" id="reader" aria-pressed="false" aria-label="Start reading"><span class="lbl-go" aria-hidden="true">Start reading<svg data-ph="caret-right" class="chev"></svg></span><span class="lbl-back" aria-hidden="true"><svg data-ph="caret-left" class="chev"></svg>Back to the original page</span></button>
     <label class="sub" id="always-row" hidden><input type="checkbox" class="check" id="always" /><span>Always on this site</span></label>
