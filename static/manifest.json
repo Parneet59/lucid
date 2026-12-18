@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Lucid",
   "version": "0.1.0",
-  "description": "A calmer way to read the web.",
+  "description": "Clear pages. Clearer thinking.",
   "action": {
     "default_title": "Lucid",
     "default_popup": "popup.html",

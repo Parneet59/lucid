@@ -1,6 +1,6 @@
 # Lucid
 
-A calmer way to read the web. Lucid is a Chrome extension (Manifest V3) that turns cluttered pages into a clean article, helps you keep your place, and explains anything you select.
+Clear pages. Clearer thinking. Lucid is a Chrome extension (Manifest V3) that turns cluttered pages into a clean article, helps you keep your place, and explains anything you select.
 
 Lucid leaves pages alone until you turn something on.
 
