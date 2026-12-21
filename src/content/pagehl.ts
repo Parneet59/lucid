@@ -134,7 +134,7 @@ export class PageHighlights implements MarkStore {
       sheet = new CSSStyleSheet();
       sheet.replaceSync([
         ...TINTS.map((t) => `::highlight(lucid-${t.id}) { background-color: rgba(${t.rgb}, .5); }`),
-        // The word being read aloud (above the highlight colours).
+        // The word being read aloud (above the highlight colors).
         // The text a Lucid card is about, while the card is open.
         '::highlight(lucid-active) { background-color: rgba(79,70,229,.18); }',
         '::highlight(lucid-sentence) { background-color: rgba(79,70,229,.16); }',

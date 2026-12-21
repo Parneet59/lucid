@@ -83,7 +83,7 @@ const e = await D((r) => {
   return { inside: chev.every((x) => x.right <= items.right + 0.5 && x.bottom <= items.bottom + 0.5 && x.right <= d.right - 1), n: chev.length, colors: [...new Set(icons)], read };
 });
 check(e.n === 1 && e.inside, `expanded: the guide's arrow sits inside the dock (Read aloud has none) (${JSON.stringify(e)})`);
-check(e.colors.length === 1 && e.read === 'rgba(0, 0, 0, 0)', `one icon colour; Reader View not filled (${JSON.stringify(e.colors)}, ${e.read})`);
+check(e.colors.length === 1 && e.read === 'rgba(0, 0, 0, 0)', `one icon color; Reader View not filled (${JSON.stringify(e.colors)}, ${e.read})`);
 await clip('2-expanded.png');
 await send({ type: 'lucid:panel', tab: 'contents' }); await wait(pg, 700);
 await clip('3-expanded-panel-open.png');

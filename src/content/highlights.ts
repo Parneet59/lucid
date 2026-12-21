@@ -13,7 +13,7 @@ export interface SavedHighlight {
   color?: TintColor;
 }
 
-// The colour new highlights get: the last one picked.
+// The color new highlights get: the last one picked.
 const COLOR_KEY = 'hlColor';
 export async function loadHlColor(): Promise<TintColor> {
   return ((await chrome.storage.local.get(COLOR_KEY))[COLOR_KEY] as TintColor | undefined) ?? 'yellow';

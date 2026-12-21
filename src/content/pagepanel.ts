@@ -112,7 +112,7 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
   host = document.createElement('div');
   host.id = HOST_ID;
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483646; pointer-events: none;';
-  // Highlight markers match the page's own highlights: the same tint (pagehl.ts, 50%) over the page's colour.
+  // Highlight markers match the page's own highlights: the same tint (pagehl.ts, 50%) over the page's color.
   host.style.setProperty('--hl-a', '.5');
   host.style.setProperty('--hl-bg', pageBg());
   const root = host.attachShadow({ mode: 'open' });

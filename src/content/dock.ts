@@ -12,7 +12,7 @@ import { highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeO
 import { isRulerOn, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
-import { COMFY_LINE, DEFAULT_DOCK, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
+import { COMFY_LINE, DEFAULT_DOCK, LIMITS, PAGE_WIDTHS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
 import { radioGroup, slider, switchRow, SLATE_GUIDE_CSS, ZAG_CSS, type Control } from './zag';
@@ -39,7 +39,7 @@ const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
 .dock {
-  /* Style A, "Clean white" (user's pick, 2026-12-13): white, hairline border, the faintest lift; one icon colour. */
+  /* Style A, "Clean white" (user's pick, 2026-12-13): white, hairline border, the faintest lift; one icon color. */
   --surface: #ffffff; --border: #d1d5db; --fg: #334155; --muted: #6b7280;
   --hover: #f1f5f9; --accent: #4f46e5; --accent-fg: #fff; --accent-soft: #eef2ff;
   --shadow: 0 1px 3px rgba(15,23,42,.08);
@@ -56,7 +56,7 @@ const CSS = `
 .dock.h { flex-direction: row; }
 .dock.h.left { flex-direction: row-reverse; }
 
-/* Reading view: a fixed header across the top, in the reader's own colours.
+/* Reading view: a fixed header across the top, in the reader's own colors.
    No logo; the tools sit on the right. Seamless with the page at the top;
    a soft fade under it once the article scrolls beneath. */
 .brand { display: none; }
@@ -64,7 +64,7 @@ const CSS = `
   left: 0 !important; right: 0 !important; top: 0 !important; bottom: auto !important; height: ${HEADER}px;
   padding: 0 16px; gap: 8px; align-items: center; justify-content: flex-end; border-radius: 0;
   border: 0; box-shadow: none; transform: none !important;
-  /* The tools keep Lucid's own colours whatever the reading theme; only the bar behind them matches the page. */
+  /* The tools keep Lucid's own colors whatever the reading theme; only the bar behind them matches the page. */
   --fg: #1e293b; --border: #d1d5db; --ring: #7f8793; --accent: #4f46e5; --accent-soft: #e0e7ff;
   --hover: #eef2ff; --btn-bg: #ffffff;
   background: var(--bar-bg, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -388,7 +388,7 @@ export async function showDock(announce = false): Promise<void> {
 }
 
 // Reading view: no floating dock. A header bar across the top holds every
-// tool, in the reader's colours. It slides away while you scroll down and comes
+// tool, in the reader's colors. It slides away while you scroll down and comes
 // back when you scroll up or move the mouse. The dock returns when you leave.
 let dockAfterReader = false;
 
@@ -591,7 +591,7 @@ function list(): Item[] {
     // Highlights & notes shows once this article has one, so marked text is always one click away.
     const n = highlightCount();
     const notes: Item[] = n ? [{ key: 'notes', name: `Highlights & notes (${n})`, icon: ICONS.highlighter, badge: n, on: () => isHighlightsOpen(), run: () => toggleHighlights() }] : [];
-    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!];
+    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.swatch }, byKey.get('settings')!];
   }
   // Dock settings were removed from Settings: every tool shows, in the standard order.
   void cfg;
@@ -901,7 +901,7 @@ function renderRulerMini(): void {
   const toggle = (id: string, label: string, on: boolean, change: (on: boolean) => void) => use(switchRow(id, label, on, rootNode, (v) => { switchAt = performance.now(); change(v); }));
   // Everything upfront: the guide itself is the preview. "Dim everything else"
   // is the Focus guide (a clear band, the rest of the page dimmed): it has no
-  // colour, and Opacity then sets how dark the dimming is.
+  // color, and Opacity then sets how dark the dimming is.
   const focus = r.style === 'focus';
   const L = GUIDE_LABELS; // one spec with the popup's Reading guide card
   const close = h('button', { type: 'button', class: 'g-close', 'aria-label': 'Close', title: 'Close (Esc)' }, iconNode(ICONS.close));
@@ -924,7 +924,7 @@ function renderRulerMini(): void {
     ...(r.span === 'words' ? [range('lg-width', L.width, RULER_LIMITS.width, r.width, 'px', (width) => void set({ width }))] : []),
     range('lg-height', L.height, RULER_LIMITS.height, r.height, 'px', (height) => void set({ height })),
     toggle('lg-dim', L.dim, focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true)),
-    ...(focus ? [] : [row(L.color, use(radioGroup<string>('lg-color', 'Guide colour', TINTS.map((t) => ({ value: t.id, title: t.name, css: { '--c': t.rgb } })), r.color, rootNode, (color) => void set({ color: color as RulerSettings['color'] }, true), 'swatches', 'sw')))]),
+    ...(focus ? [] : [row(L.color, use(radioGroup<string>('lg-color', 'Guide color', TINTS.map((t) => ({ value: t.id, title: t.name, css: { '--c': t.rgb } })), r.color, rootNode, (color) => void set({ color: color as RulerSettings['color'] }, true), 'swatches', 'sw')))]),
     focus
       ? range('lg-dimness', 'Dimming opacity', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness }))
       : range('lg-opacity', L.opacity, RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity })),
@@ -1073,6 +1073,8 @@ function renderTextMini(): void {
     plus.addEventListener('click', inc);
     return h('div', { class: 'step' }, minus, h('output', {}, value), plus);
   };
+  // Narrow, Standard, Wide, Full in order (Full is 0, so it sorts last here).
+  const widthStep = (w: number, by: number) => { const i = PAGE_WIDTHS.findIndex(([, x]) => x === w); return PAGE_WIDTHS[Math.max(0, Math.min(PAGE_WIDTHS.length - 1, (i < 0 ? 1 : i) + by))][1]; };
   const clamp = (v: number, l: { min: number; max: number }) => Math.max(l.min, Math.min(l.max, Math.round(v * 100) / 100));
   const tweak = (patch: Parameters<typeof tweakTypography>[0]) => { tweakTypography(patch); renderTextMini(); };
   const all = h('button', { type: 'button', class: 'link' }, 'All text settings');
@@ -1083,7 +1085,7 @@ function renderTextMini(): void {
     row('Preset', presetSelect()),
     row('Size', step('size', `${t.fontSize}px`, () => tweak({ fontSize: clamp(t.fontSize - 1, LIMITS.fontSize) }), () => tweak({ fontSize: clamp(t.fontSize + 1, LIMITS.fontSize) }))),
     row('Line spacing', step('spacing', t.lineHeight.toFixed(1), () => tweak({ lineHeight: clamp(t.lineHeight - 0.1, LIMITS.lineHeight) }), () => tweak({ lineHeight: clamp(t.lineHeight + 0.1, LIMITS.lineHeight) }))),
-    row('Line length', step('width', `${lineLength()} ch`, () => tweak({ width: clamp(t.width - 40, LIMITS.width) }), () => tweak({ width: clamp(t.width + 40, LIMITS.width) }))),
+    row('Page width', step('width', PAGE_WIDTHS.find(([, x]) => x === t.width)?.[0] ?? `${lineLength()} ch`, () => tweak({ width: widthStep(t.width, -1) }), () => tweak({ width: widthStep(t.width, 1) }))),
     ...(lineLength() > COMFY_LINE ? [h('div', { class: 'note' }, 'Long lines can be harder to follow.')] : []),
     row('Theme', themeSelect(t.theme, (theme) => tweak({ theme }))),
     all,
@@ -1330,7 +1332,7 @@ function placeRail(W: number, _H: number): void {
   if (c) dock.style.setProperty('--bar-bg', c.bg); // the bar matches the page; the tools keep their own look
   // The Outline & highlights panel runs from the very top (user): the bar starts beside it.
   dock.style.setProperty('left', isSideOpen() ? `${SIDE_W}px` : '0px', 'important');
-  // When the page is close to the tools' own colours (Blue vs the lavender pill, white pages vs the
+  // When the page is close to the tools' own colors (Blue vs the lavender pill, white pages vs the
   // white buttons), they take a border and a soft shadow so they stay distinct (user, 2026-12-12).
   const bg = c ? rgbOf(c.bg) : null;
   dock.classList.toggle('blend-pill', !!bg && colorDistance(bg, [0xe0, 0xe7, 0xff]) < 30);

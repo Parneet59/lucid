@@ -1,4 +1,4 @@
-// A status line in Settings: icon + text, coloured by type (see shared/tone.ts).
+// A status line in Settings: icon + text, colored by type (see shared/tone.ts).
 import { DEFAULT_ICON, TONE_ICONS, toneOf, type Tone, type ToneIcon } from '../shared/tone';
 
 export function setStatus(el: HTMLElement, text: string, ok: boolean | Tone = true, icon?: ToneIcon): void {

@@ -44,7 +44,7 @@ export const READER_CSS = `
 }
 
 /* Reading themes restyle the page only. Lucid's own panels, menus, cards and
-   toolbars keep Lucid's colours whatever theme is picked (user rule). */
+   toolbars keep Lucid's colors whatever theme is picked (user rule). */
 .lucid-panel, .lucid-ap-fly, .lucid-rs-fly, .lucid-side-handle, .lucid-player,
 .lucid-selbar, .lucid-explain-card, .lucid-toast {
   /* Clean Slate: slate text, indigo #4f46e5 (AA with white), outline grey #7f8793 (3:1) */
@@ -72,7 +72,7 @@ export const READER_CSS = `
   }
 }
 
-/* Selected text, images and code follow the colour theme. */
+/* Selected text, images and code follow the color theme. */
 .lucid-scroller ::selection { background: var(--sel, rgba(79,70,229,.26)); }
 .lucid-scroller[data-tone="dark"] .lucid-body img { filter: brightness(.9); }
 .lucid-scroller[data-theme="contrast"] .lucid-body img { filter: none; }
@@ -314,7 +314,7 @@ export const READER_CSS = `
 
 /* ---------- article ---------- */
 .lucid-article {
-  max-width: var(--lucid-width, 680px); margin: 0 auto; padding: 32px 20px 45vh;
+  max-width: var(--lucid-width, 70ch); margin: 0 auto; padding: 32px 20px 45vh;
   font-family: var(--lucid-font); font-size: var(--lucid-size, 20px); line-height: var(--lucid-lh, 1.6);
   letter-spacing: var(--lucid-ls, 0); word-spacing: var(--lucid-ws, 0);
 }
@@ -373,16 +373,16 @@ export const READER_CSS = `
 .lucid-map-l3 button { padding-left: 22px; }
 .lucid-map-l4 button { padding-left: 34px; font-size: 12px; }
 
-/* Switching reading theme: every colour changes at once, with no transition smearing. */
+/* Switching reading theme: every color changes at once, with no transition smearing. */
 .lucid-scroller.lucid-swap, .lucid-scroller.lucid-swap *, .lucid-scroller.lucid-swap *::before, .lucid-scroller.lucid-swap *::after { transition: none !important; }
 
 /* ---------- side panel: outline & notes ----------
    Same look as the original page's panel (pagepanel.ts): full height, flush with the
    left edge, no radius or shadow, tinted surface and a clear line on the article side.
    It floats over the article (user, 2026-12-14); the text doesn't move. Fixed Lucid
-   colours: reading themes never restyle it. */
+   colors: reading themes never restyle it. */
 .lucid-side {
-  /* Takes the reading theme's colours, custom themes too (user, 2026-12-17; colors.ts sidePanel). */
+  /* Takes the reading theme's colors, custom themes too (user, 2026-12-17; colors.ts sidePanel). */
   --ui-surface: var(--side-surface, #f4f5f7); --ui-fg: var(--side-fg, #1e293b); --ui-muted: var(--side-muted, #5d6573);
   --ui-border: var(--side-border, #d1d5db); --ui-outline: var(--side-border, #7f8793);
   --ui-hover: var(--side-hover, #e7e9ee); --ui-soft: var(--side-hover, #e7e9ee); --accent: var(--side-accent, #4f46e5);
@@ -475,7 +475,7 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 .lucid-selbar button svg { flex: none; opacity: .85; }
 mark.lucid-hl { --hl: 255, 226, 90; background: var(--hl-c, rgba(var(--hl), var(--hl-a, .55))); color: inherit; cursor: pointer; border-radius: 2px; }
 .lucid-scroller[data-tone="dark"] mark.lucid-hl { background: var(--hl-c, rgba(var(--hl), var(--hl-a, .32))); }
-/* Each highlighter colour as tuned for the current theme (colors.ts highlightTints). */
+/* Each highlighter color as tuned for the current theme (colors.ts highlightTints). */
 [data-color="yellow"] { --hl-c: var(--hl-yellow); } [data-color="green"] { --hl-c: var(--hl-green); }
 [data-color="blue"] { --hl-c: var(--hl-blue); } [data-color="pink"] { --hl-c: var(--hl-pink); } [data-color="purple"] { --hl-c: var(--hl-purple); }
 .lucid-swatches { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 6px; margin-right: 2px; border-right: 1px solid rgba(255,255,255,.16); }
@@ -521,7 +521,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-kp-redo { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; }
 .lucid-keypoints .lucid-muted { color: var(--ui-muted); margin: 0; }
 .lucid-toast.lucid-player { gap: 4px; padding: 5px; border-radius: 12px; border: 1px solid var(--bar-edge, rgba(255,255,255,.12)); box-shadow: 0 10px 28px rgba(0,0,0,.24); }
-/* Same look as the selection toolbar (user, 2026-12-16): hairline edge, soft corners, the reading theme's bar colours in Reader View. */
+/* Same look as the selection toolbar (user, 2026-12-16): hairline edge, soft corners, the reading theme's bar colors in Reader View. */
 .lucid-scroller .lucid-player { --bar: var(--sel-bar, #1e293b); --bar-fg: var(--sel-bar-fg, #f8fafc); --bar-hover: var(--sel-bar-hover, rgba(255,255,255,.12));
   --bar-edge: var(--sel-bar-edge, rgba(255,255,255,.12)); box-shadow: var(--sel-bar-shadow, 0 10px 28px rgba(0,0,0,.24)); }
 .lucid-player > button:not(.lucid-pbtn), .lucid-player > select { border-radius: 8px; }
@@ -571,7 +571,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-explain-card .lucid-chip { padding: 5px 10px; border-radius: 999px; font-size: 12.5px; background: var(--ui-soft); border: 1px solid var(--ui-border); }
 .lucid-loading { display: inline-flex; align-items: center; gap: 8px; color: var(--ui-muted); }
 /* Thinking shimmer (after beUI's): pale text with a darker band sweeping across it, 1.6s a pass.
-   (User: the first version, muted to text colour, was barely noticeable.) */
+   (User: the first version, muted to text color, was barely noticeable.) */
 .lucid-shimmer {
   --sh-base: color-mix(in srgb, var(--ui-muted) 45%, var(--ui-surface));
   font-weight: 500; color: transparent; -webkit-background-clip: text; background-clip: text;
@@ -620,7 +620,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-muted { color: var(--ui-muted); }
 .lucid-error { color: var(--err); }
 /* Message types: green done, blue in progress or info, amber needs you, red failed.
-   Always an icon and words too, never colour alone. */
+   Always an icon and words too, never color alone. */
 .lucid-tone-ok { --tone: var(--ok); } .lucid-tone-info { --tone: var(--info); }
 .lucid-tone-warn { --tone: var(--warn); } .lucid-tone-err { --tone: var(--err); }
 .lucid-ico { display: inline-flex; flex: none; color: var(--tone, var(--ui-muted)); }
@@ -739,7 +739,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-ap-fly.lucid-t2 button.lucid-ap-choice { min-height: 36px; padding: 6px 8px; border-radius: var(--t2-radius-sm); font-size: 14px; }
 .lucid-ap-fly.lucid-t2 button.lucid-ap-choice:hover, .lucid-ap-fly.lucid-t2 button.lucid-ap-choice:focus-visible { background: var(--t2-accent); color: var(--t2-accent-fg); box-shadow: none !important; }
 .lucid-ap-fly.lucid-t2 button.lucid-ap-choice:focus-visible { outline: 2px solid color-mix(in oklch, var(--t2-ring) 50%, transparent) !important; outline-offset: -2px; }
-/* Customize colours: swatches, Pick (outline button), Input, Save (default button), link buttons */
+/* Customize colors: swatches, Pick (outline button), Input, Save (default button), link buttons */
 .lucid-t2 .lucid-ap-cfield { border-bottom-color: var(--t2-border); }
 .lucid-t2 .lucid-cs { border-radius: var(--t2-radius-sm); border-color: var(--t2-border); }
 .lucid-t2 .lucid-cs.on { outline: 2px solid var(--t2-primary); outline-offset: 2px; }
@@ -797,7 +797,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 } }
 @media (prefers-color-scheme: dark) { .lucid-slate .lucid-ap-icon, .lucid-slate .lucid-ap-fly-icon { color: var(--t2-fg); } }
 
-/* ---------- Customize colours: label, then a Figma-style field (square preview + colour code) ---------- */
+/* ---------- Customize colors: label, then a Figma-style field (square preview + color code) ---------- */
 .lucid-ap-cust .lucid-ap-colors { display: grid; gap: 8px; padding: 0; }
 .lucid-crow { display: grid; grid-template-columns: 1fr 132px; align-items: center; gap: 12px; }
 .lucid-crow > label { font: 500 14px/1.3 var(--ui-font); color: var(--ui-fg); }
@@ -849,13 +849,17 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-send svg, .lucid-resume-x svg { width: 16px; height: 16px; }
 /* ---------- Spacing system: one scale (4 / 8 / 12 / 16 / 24) for every Lucid panel ----------
    Head 52px (16px left inset, 32px ×, hairline under). Body insets 16px on both sides.
-   Sections 12px above, 8px below; section titles 4px above their rows. Rows 44px in panels,
-   36px in lists. 12px between an icon and its label. Every panel ends with at least 12px. */
+   Sections 16px above, 8px below; section titles 4px above their rows, 12px above a grid of swatches
+   (user, 2026-12-21: the color theme title sat on top of its swatches). Rows 44px in panels,
+   36px in lists. 12px between an icon and its label, 8px between buttons in a row. Every panel ends with at least 12px. */
 .lucid-panel .lucid-ap-head, .lucid-ap-head { min-height: 52px; box-sizing: border-box; gap: 8px; padding: 10px 10px 10px 16px; }
-.lucid-ap-section { padding: 12px 16px 8px; }
+.lucid-ap-section { padding: 16px 16px 8px; }
 .lucid-ap-section.lucid-ap-type { padding-top: 8px; }
 .lucid-panel.lucid-appearance, .lucid-panel.lucid-reading-settings { padding: 0 0 8px; }
 .lucid-ap-section h3 { margin: 0 0 4px; }
+.lucid-ap-section h3 + .lucid-themes-grid { margin: 12px 0 8px; row-gap: 12px; }
+.lucid-panel.lucid-t2 .lucid-stepper { gap: 8px; }
+.lucid-panel.lucid-appearance .lucid-ap-size button.lucid-reset { margin-left: -4px; }
 .lucid-panel.lucid-appearance .lucid-ap-row { min-height: 44px; padding-top: 4px; padding-bottom: 4px; gap: 12px; }
 /* Rows with a subtext (user, 2026-12-16: they looked cramped): the same 12px above and below the text as a
    one-line row has, and the icon lines up with the title, not the middle of both lines. The switch stays centred. */
@@ -867,7 +871,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 /* Short lists beside a panel (font, line height, voices): 4px frame, 36px items. */
 .lucid-ap-fly.lucid-t2:not(.wide), .lucid-ap-fly:not(.wide) { padding: 4px; }
 .lucid-ap-fly.lucid-t2 button.lucid-ap-choice { min-height: 36px; padding: 8px; gap: 12px; }
-/* Customize colours: 16px all round, labels in one column, fields filling the rest. */
+/* Customize colors: 16px all round, labels in one column, fields filling the rest. */
 .lucid-ap-fly.wide { width: 320px; padding: 16px; }
 .lucid-ap-cust-head { min-height: 32px; margin: -4px -4px 12px 0; }
 .lucid-ap-cust .lucid-ap-colors { gap: 8px; }
@@ -890,7 +894,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-chat-card > .lucid-ask-form, .lucid-explain-card .lucid-ask-form { margin-top: 12px; }
 /* Outline & highlights panel: 12px frame, 8px under the tabs. */
 /* Scrolling panels keep their width, so nothing inside them resizes when they start to scroll
-   (opening the colour picker, a long answer). Flyouts, lists and card bodies reserve a thin
+   (opening the color picker, a long answer). Flyouts, lists and card bodies reserve a thin
    scrollbar's gutter on both sides from the start, keeping left and right insets equal (their own
    side padding is trimmed to match). Panels whose dividers run edge to edge (Appearance, Reading
    settings) scroll with the wheel, keys or touch and show no scrollbar. */

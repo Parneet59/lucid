@@ -144,15 +144,15 @@ await pp.click('label[for="guide"]'); await wait(pg, 600);
 v = await view(pp); s = await onPage(pg);
 check(v.guide && v.guideTray && s.guide, `Reading guide switch turns the guide on and shows its settings (${JSON.stringify({ g: v.guide, tray: v.guideTray, s })})`);
 await shot(pp, '09-popup-guide-line.png');
-await pp.click('#g-colours [data-tint="blue"]'); await wait(pg, 300);
+await pp.click('#g-colors [data-tint="blue"]'); await wait(pg, 300);
 await pp.$eval('#g-height', (el) => { el.value = '100'; el.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(pg, 400);
 const saved = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler);
 const band = await pg.evaluate(() => { const b = document.getElementById('lucid-ruler-host').shadowRoot.querySelector('.band'); return { h: parseInt(b.style.height), bg: getComputedStyle(b).backgroundImage }; });
-check(saved.color === 'blue' && saved.height === 100 && band.h === 100 && /120, 185, 255/.test(band.bg), `colour and height are saved and the guide follows at once (${JSON.stringify({ c: saved.color, h: saved.height, band })})`);
+check(saved.color === 'blue' && saved.height === 100 && band.h === 100 && /120, 185, 255/.test(band.bg), `color and height are saved and the guide follows at once (${JSON.stringify({ c: saved.color, h: saved.height, band })})`);
 // Same rows, labels and order as Reader View's Reading guide panel.
 const rows = () => pp.evaluate(() => [...document.querySelectorAll('#c-guide [data-row]')].filter((r) => !r.hidden).map((r) => r.dataset.row === 'kind' ? [...r.querySelectorAll('button')].map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('|') : r.querySelector('label, .lbl').textContent + (r.querySelector('output') ? ' ' + r.querySelector('output').textContent : '')).join(' / '));
 let r0 = await rows();
-check(r0 === 'Line*|Focus / Height 100px / Dim everything else / Colour / Opacity 55% / Follows cursor', `guide rows match Reader View's panel (${r0})`);
+check(r0 === 'Line*|Focus / Height 100px / Dim everything else / Color / Opacity 55% / Follows cursor', `guide rows match Reader View's panel (${r0})`);
 await pp.click('#g-span [data-span="words"]'); await wait(pp, 300);
 await pp.click('label[for="g-dim"]'); await wait(pp, 400);
 r0 = await rows();
@@ -195,7 +195,7 @@ const gone = await pg.evaluate(() => { const p = document.getElementById('lucid-
 check(!v.listen && gone, `Read aloud off stops it (${JSON.stringify({ l: v.listen, gone })})`);
 await pp.close();
 
-// Card look: one border colour whether a tool is on or off (user: no blue border).
+// Card look: one border color whether a tool is on or off (user: no blue border).
 pp = await openPopup(tab);
 await pp.click('label[for="guide"]'); await wait(pp, 400);
 const lookOn = await pp.evaluate(() => getComputedStyle(document.getElementById('c-guide')).borderTopColor);
