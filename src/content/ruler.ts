@@ -1,4 +1,4 @@
-import { uiChanged } from './events';
+import { onUiChange, uiChanged } from './events';
 import { ICONS } from './icons';
 import { MOTION_CSS, reducedMotion, watchMotion } from './motion';
 import { DEFAULT_RULER, isTint, loadSettings, onSettingsChanged, tintRgb, type RulerSettings } from '../shared/settings';
@@ -79,6 +79,7 @@ export async function setRuler(on: boolean): Promise<void> {
     currentY = null;
     window.removeEventListener('mousemove', onMove, true);
     window.removeEventListener('resize', place);
+    window.removeEventListener('resize', placeOffButton);
     uiChanged();
     return;
   }
@@ -101,9 +102,11 @@ export async function setRuler(on: boolean): Promise<void> {
   raiseRuler();
   window.addEventListener('mousemove', onMove, { capture: true, passive: true });
   window.addEventListener('resize', place);
+  window.addEventListener('resize', placeOffButton);
   if (!listening) {
     listening = true;
     onSettingsChanged((s) => { opts = s.ruler; place(); });
+    onUiChange(placeOffButton); // a side panel opened or closed
   }
   place();
   uiChanged();
@@ -164,6 +167,24 @@ function mountOffButton(): void {
   b.addEventListener('click', () => void setRuler(false));
   root.append(Object.assign(document.createElement('style'), { textContent: OFF_CSS }), b);
   document.documentElement.appendChild(offHost);
+}
+
+// Top left, or beside the Outline & Highlights panel while that's open, so it never covers
+// the panel's tabs. With no room between the panel and the header's tools it steps aside:
+// the header's Reading guide button still turns the guide off.
+let offFrame = 0;
+function placeOffButton(): void {
+  cancelAnimationFrame(offFrame);
+  offFrame = requestAnimationFrame(() => { // once the panel and the header are in place
+    const b = offHost?.shadowRoot?.querySelector('button');
+    if (!b) return;
+    const inside = (id: string, sel: string) => document.getElementById(id)?.shadowRoot?.querySelector<HTMLElement>(sel);
+    const panel = inside('lucid-reader-host', '.lucid-side:not([hidden])') ?? inside('lucid-page-panel-host', '.panel');
+    const left = 12 + (panel?.offsetWidth ?? 0);
+    b.style.left = `${left}px`;
+    const tools = inside('lucid-dock-host', '.dock.rail [data-dock]')?.getBoundingClientRect().left ?? window.innerWidth;
+    b.style.visibility = panel && left + b.offsetWidth + 8 > tools ? 'hidden' : '';
+  });
 }
 
 const follows = () => opts.mode === 'follow';

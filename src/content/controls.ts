@@ -10,6 +10,7 @@ import { h, hasTypedText, iconNode } from './dom';
 import { msg } from './msg';
 import { ICONS } from './icons';
 import { reducedMotion } from './motion';
+import { showUndo } from './undo';
 
 export interface ControlsState {
   settings: Settings;
@@ -429,10 +430,20 @@ export function buildControls(
       nameInput.addEventListener('change', rename);
       footer = [
         h('div', { class: 'lucid-ap-save' }, nameInput),
-        h('button', { type: 'button', class: 'lucid-link lucid-danger', 'data-k': 'delete-theme', onclick: () => {
+        h('button', { type: 'button', class: 'lucid-link lucid-danger', 'data-k': 'delete-theme', onclick: (e: Event) => {
+          const byKey = (e.currentTarget as Element).matches(':focus-visible');
           const now = appearance();
+          const at = now.custom.findIndex((c) => c.id === mine.id);
+          const gone = now.custom[at];
           setLook({ ...now, theme: 'default', custom: now.custom.filter((c) => c.id !== mine.id) });
           refresh();
+          showUndo(`Theme “${gone.name}” deleted`, () => {
+            const cur = appearance();
+            // Back in its place, and in use again unless another theme was picked meanwhile.
+            setLook({ ...cur, theme: cur.theme === 'default' ? gone.id : cur.theme, custom: [...cur.custom.slice(0, at), gone, ...cur.custom.slice(at)] });
+            refresh();
+            if (byKey) panel.querySelector<HTMLElement>('[data-k="colors"]')?.focus({ preventScroll: true });
+          }, byKey);
         } }, 'Delete this theme'),
       ];
     } else if (a.theme === 'draft') {

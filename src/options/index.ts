@@ -8,7 +8,7 @@ import { enhanceSelect } from './listbox';
 import { LANGUAGES, PROVIDERS, baseUrlOf, insecureUrl, builtInAiName, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 import { maskKey } from '../shared/secrets';
 import { requestOrigins } from './permissions';
-import { setStatus, setStatusParts } from './status';
+import { setStatus, setStatusParts, setStatusUndo } from './status';
 import type { Tone } from '../shared/tone';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -218,10 +218,18 @@ $('test').addEventListener('click', async () => {
 });
 
 $('clear').addEventListener('click', async () => {
+  const byKey = $('clear').matches(':focus-visible');
+  const was = await loadExplainConfig();
   await saveExplainConfig(null);
   keyInput.value = '';
-  status('AI settings removed.');
   await init();
+  if (!was) return status('AI settings removed.');
+  setStatusUndo(statusEl, 'AI settings removed.', async () => {
+    await saveExplainConfig(was);
+    await init();
+    status('AI settings restored.');
+    if (byKey) $('clear').focus();
+  }, byKey);
 });
 
 async function initLang(): Promise<void> {

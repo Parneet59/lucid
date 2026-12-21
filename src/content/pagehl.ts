@@ -100,10 +100,18 @@ export class PageHighlights implements MarkStore {
     await this.save();
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string): Promise<(() => Promise<void>) | null> {
+    const gone = this.list.find((y) => y.id === id);
+    const key = this.key; // undo goes back to this article, even if the page has moved on
     this.list = this.list.filter((y) => y.id !== id);
     this.ranges.delete(id);
     await this.save();
+    if (!gone) return null;
+    return async () => {
+      const list = await loadHighlightsFor(key);
+      if (!list.some((y) => y.id === id)) await saveHighlightsFor(key, [...list, gone]);
+      await this.load();
+    };
   }
 
   // The highlight a selection sits inside.

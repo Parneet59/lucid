@@ -2,6 +2,7 @@ import { h } from './dom';
 import type { HighlightStore } from './highlights';
 import { tintRgb } from '../shared/settings';
 import { ICONS } from './icons';
+import { removeHighlight } from './undo';
 
 // The highlights list in "Outline & notes": each quote jumps to its place,
 // with its note, and buttons to add or edit the note, or remove it.
@@ -19,14 +20,20 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
       h('span', { class: 'lucid-hl-quote' }, quote.length > 160 ? quote.slice(0, 160) + '…' : quote),
       item.note ? h('span', { class: 'lucid-hl-note-text' }, item.note) : null,
     );
-    const iconBtn = (act: string, label: string, svg: string, fn: () => void) => {
+    const iconBtn = (act: string, label: string, svg: string, fn: (e: Event) => void) => {
       const b = h('button', { type: 'button', class: 'lucid-hl-act lucid-hl-icon', 'data-act': act, 'aria-label': label, title: label, onclick: fn });
       b.innerHTML = svg;
       return b;
     };
     const actions = h('div', { class: 'lucid-hl-actions' },
       iconBtn('note', item.note ? 'Edit note' : 'Add note', ICONS.notePencil, () => editNote()),
-      iconBtn('remove', 'Delete highlight', ICONS.trash, () => void store.remove(item.id)),
+      iconBtn('remove', 'Delete highlight', ICONS.trash, (e) => {
+        const root = ol.getRootNode() as ShadowRoot;
+        void removeHighlight(store, item.id, {
+          focus: (e.currentTarget as Element).matches(':focus-visible'),
+          undone: () => root.querySelector<HTMLElement>(`[data-hl-item="${CSS.escape(item.id)}"] [data-act="remove"]`)?.focus({ preventScroll: true }),
+        });
+      }),
     );
     const editNote = () => {
       const area = h('textarea', { class: 'lucid-note-input', rows: 3, placeholder: 'Add a note…', 'aria-label': 'Note' }) as HTMLTextAreaElement;

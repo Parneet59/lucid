@@ -945,6 +945,13 @@ function destroyGuideControls(): void {
   guideControls = [];
 }
 
+// Puts the keyboard on one of the header's buttons (a panel it opened has just closed).
+export function focusHeaderTool(key: string): void {
+  if (!isUp()) return;
+  (items.querySelector<HTMLElement>(`[data-dock="${key}"]`) ?? items.querySelector<HTMLElement>('[data-dock="more"]'))?.focus({ preventScroll: true });
+  hideTip(); // it would cover what's under the button
+}
+
 // The button that opens the guide panel: the header's Reading guide button, or the dock arrow.
 function guideTrigger(): HTMLElement | null {
   if (!items) return null;

@@ -78,6 +78,15 @@
     button.primary:hover { background: #4338ca; }
     @media (prefers-color-scheme: dark) { button.primary:hover { background: #a5b4fc; } }
     button.danger { color: var(--err); }
+    button.danger.solid { background: #b91c1c; border-color: transparent; color: #fff; }
+    button.danger.solid:hover { background: #991b1b; }
+    /* "Clear everything?" and the other questions before a delete. */
+    dialog.confirm { width: min(400px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+    dialog.confirm::backdrop { background: rgba(15,23,42,.5); }
+    dialog.confirm h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
+    dialog.confirm p { margin-top: 8px; color: var(--muted); }
+    dialog.confirm .row { justify-content: flex-end; margin-top: 20px; }
+    .msg .undo { margin-left: auto; flex: none; font-size: 13px !important; line-height: 20px; }
     button.link { all: unset; color: var(--accent); cursor: pointer; font-size: 14px; font-weight: 500; }
     button.link:hover { text-decoration: underline; text-underline-offset: 2px; }
     button.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -269,7 +278,8 @@
     .embed .setting:has(> .lb) { flex-direction: column; align-items: stretch; gap: 8px; padding: 0; min-height: 0; }
     .embed .lb { width: 100%; }
     .field > .lb, .fields .lb { width: 100%; }
-    @media (max-width: 520px) { .lb { width: 100%; } }
+    /* Narrow windows and high zoom: every control fills the row under its label (after the 360px widths above, so it wins). */
+    @media (max-width: 520px) { .lb, .setting select, .setting.preview .ctl { width: 100%; } }
   
     /* Lucid's own Reduce motion (Settings → Accessibility, or the system's): no slides or glides, only quick fades. Switches still glide. */
     html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation: none !important; translate: none !important; transition-property: opacity !important; transition-duration: .15s !important; transition-delay: 0s !important; }

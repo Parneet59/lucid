@@ -24,6 +24,19 @@ export function setStatus(el: HTMLElement, text: string, ok: boolean | Tone = tr
   el.replaceChildren(ico, t);
 }
 
+// Something was just removed: say so, with a way back. Gone once another message shows.
+export function setStatusUndo(el: HTMLElement, text: string, undo: () => void | Promise<void>, focus = false): void {
+  setStatus(el, text, 'ok');
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'link undo';
+  b.textContent = 'Undo';
+  b.setAttribute('aria-label', `Undo: ${text}`);
+  b.addEventListener('click', () => { b.disabled = true; void undo(); });
+  el.append(b);
+  if (focus) b.focus();
+}
+
 // Same look for a line built from parts (bold names and so on).
 export function setStatusParts(el: HTMLElement, tone: Tone, icon: ToneIcon, parts: (string | Node)[]): void {
   el.dataset.tone = tone;

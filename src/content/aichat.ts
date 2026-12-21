@@ -402,7 +402,7 @@ export async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* page may block the clipboard API */ }
   const ta = h('textarea', { style: 'position:fixed;opacity:0;top:0;left:0' }) as HTMLTextAreaElement;
   ta.value = text;
-  document.body.append(ta);
+  document.documentElement.append(ta); // not in <body>: it's inert while Reader View is open
   ta.select();
   let ok = false;
   try { ok = document.execCommand('copy'); } catch { ok = false; }
