@@ -8,7 +8,7 @@ const svg = (body: string) =>
   `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 export const ICONS = {
-  read: ph('book-open'),
+  read: ph('file-text'), // Reader View: the page as just its text (user's pick, 2026-12-21)
   presets: ph('stack'),
   guide: ph('guide-line'),
   text: ph('text-t'),

@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import * as H from '@hugeicons/core-free-icons';
 
 const MAP = {
-  'book-open': 'BookOpen01Icon', 'stack': 'Layers01Icon', 'guide-line': 'ScanIcon', 'text-t': 'TextIcon',
+  'file-text': 'FileTextIcon', 'stack': 'Layers01Icon', 'guide-line': 'ScanIcon', 'text-t': 'TextIcon',
   'list-bullets': 'LeftToRightListBulletIcon', 'gear-six': 'Settings01Icon', 'arrow-square-out': 'LinkSquare02Icon',
   'x': 'Cancel01Icon', 'check': 'Tick02Icon', 'play-circle': 'PlayCircleIcon', 'pause-circle': 'PauseCircleIcon',
   'skip-back': 'PreviousIcon', 'skip-forward': 'NextIcon', 'sun': 'Sun03Icon', 'swatch': 'SwatchIcon', 'palette': 'ColorPickerIcon',
