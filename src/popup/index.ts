@@ -6,7 +6,8 @@ import { originPattern } from '../shared/autoopen';
 import { ph } from '../shared/hugeicons';
 
 // What you see when you click the Lucid icon (user's pick, 2026-12-15): a Reader View
-// card with one button, then one card per tool. Each tool has a switch; while it's on,
+// card with one button, then one card per tool (folded away while Reader View is open: its
+// toolbar has them). Each tool has a switch; while it's on,
 // its settings show inside its card (Read aloud has none: its player bar on the page has them; Reading guide: the same rows as
 // Reader View's guide panel, from shared/guidespec.ts; Outline: a plain switch). "Floating toolbar" (header button)
 // puts the same tools in Lucid's dock on the page. "AI tools" turns Explain, Simplify,
@@ -18,6 +19,7 @@ const reader = $<HTMLButtonElement>('reader');
 const desc = $<HTMLSpanElement>('reader-desc');
 const alwaysRow = $<HTMLLabelElement>('always-row');
 const always = $<HTMLInputElement>('always');
+const tools = $<HTMLDivElement>('tools');
 const listen = $<HTMLInputElement>('listen');
 const guide = $<HTMLInputElement>('guide');
 const panel = $<HTMLInputElement>('panel');
@@ -87,6 +89,10 @@ function render(): void {
   reader.disabled = !article;
   readerCard.classList.toggle('off', !article);
   desc.textContent = !canRun ? cantRunWhy : article ? DESC : 'No article on this page';
+
+  // The tools are in Reader View's own toolbar, so the popup shows only the card while it's open.
+  tools.classList.toggle('shut', open);
+  tools.inert = open;
 
   // "Always on this site" shows while Reader View is on, or while the rule is set.
   const showAlways = canRun && !!host && (open || ruleOn());
