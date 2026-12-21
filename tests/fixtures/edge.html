@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Edge cases for reading view</title><meta name="author" content="Test Writer"></head><body>
+<main><article>
+<h1>Edge cases for reading view</h1>
+<p>Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. </p>
+<h2 id="alt">Alt text</h2>
+<p>An image with alt text and no caption follows.</p>
+<img src="diagram1.svg" alt="A bar chart showing reading time falling from 9 to 4 minutes" width="600" height="300">
+<p>A decorative image with empty alt follows.</p>
+<img src="pic.svg" alt="" width="600" height="300">
+<figure><img src="diagram2.svg" alt="Flow from page to reader" width="600" height="300"><figcaption>Figure 2. The flow, with its own caption.</figcaption></figure>
+<p><a href="https://example.com/big"><img src="hero.svg" alt="Linked image" width="600" height="300"></a></p>
+<picture><source srcset="pic.svg" type="image/svg+xml"><img src="pic.svg" alt="Picture element image" width="600" height="300"></picture>
+<p>Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. </p>
+<h2 id="tables">Tables</h2>
+<table><caption>Table 1. Reading speed by layout</caption><thead><tr><th>Layout</th><th>Words per minute</th><th>Comprehension</th><th>Notes on the method used in this study</th><th>Year</th><th>Sample</th><th>Source</th></tr></thead>
+<tbody><tr><td>Layout 1</td><td>210</td><td>61%</td><td>A longer cell of notes about the method used, which makes this table wide</td><td>2021</td><td>100</td><td>Study 1</td></tr><tr><td>Layout 2</td><td>220</td><td>62%</td><td>A longer cell of notes about the method used, which makes this table wide</td><td>2022</td><td>200</td><td>Study 2</td></tr><tr><td>Layout 3</td><td>230</td><td>63%</td><td>A longer cell of notes about the method used, which makes this table wide</td><td>2023</td><td>300</td><td>Study 3</td></tr><tr><td>Layout 4</td><td>240</td><td>64%</td><td>A longer cell of notes about the method used, which makes this table wide</td><td>2024</td><td>400</td><td>Study 4</td></tr><tr><td>Layout 5</td><td>250</td><td>65%</td><td>A longer cell of notes about the method used, which makes this table wide</td><td>2025</td><td>500</td><td>Study 5</td></tr></tbody></table>
+<p>Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. </p>
+<h2 id="diagrams">Complex diagrams</h2>
+<p>An inline SVG diagram with labels follows.</p>
+<svg viewBox="0 0 600 200" width="600" height="200" role="img" aria-label="Three boxes connected by arrows"><rect x="10" y="60" width="150" height="80" fill="#e0e7ff" stroke="#4f46e5"/><text x="85" y="105" text-anchor="middle" font-size="16">Page</text><line x1="160" y1="100" x2="220" y2="100" stroke="#000" stroke-width="2"/><rect x="220" y="60" width="150" height="80" fill="#e0e7ff" stroke="#4f46e5"/><text x="295" y="105" text-anchor="middle" font-size="16">Readability</text><line x1="370" y1="100" x2="430" y2="100" stroke="#000" stroke-width="2"/><rect x="430" y="60" width="150" height="80" fill="#e0e7ff" stroke="#4f46e5"/><text x="505" y="105" text-anchor="middle" font-size="16">Reader</text></svg>
+<p>Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. </p>
+<h2 id="charts">Embedded charts</h2>
+<p>A canvas chart drawn by script follows.</p>
+<div class="chart"><canvas id="c" width="600" height="200"></canvas></div>
+<script>const g=document.getElementById('c').getContext('2d');g.fillStyle='#4f46e5';[50,120,80,160,100].forEach((h,i)=>g.fillRect(40+i*110,200-h,60,h));</script>
+<p>An iframe chart (like Datawrapper) follows.</p>
+<iframe title="Reading speed chart" src="chart.html" width="600" height="300" style="border:0"></iframe>
+<p>Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. </p>
+<h2 id="code">Code blocks</h2>
+<pre class="language-js"><code class="language-js"><span class="token keyword">const</span> reader <span class="token operator">=</span> <span class="token keyword">new</span> <span class="token class-name">Readability</span>(document.cloneNode(true)).parse(); // a very long line that should scroll sideways instead of wrapping or overflowing the column of text
+<span class="token keyword">if</span> (reader) console.log(reader.title);
+    indented(line);</code></pre>
+<p>Inline <code>text-wrap: balance</code> code and a key <kbd>Esc</kbd>.</p>
+<p>Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. </p>
+<h2 id="math">Mathematical notation</h2>
+<p>MathML: <math><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></math> inline.</p>
+<math display="block"><mfrac><mrow><mo>-</mo><mi>b</mi><mo>±</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>-</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math>
+<p>KaTeX: <span class="katex"><span class="katex-mathml"><math><semantics><mrow><msup><mi>a</mi><mn>2</mn></msup><mo>+</mo><msup><mi>b</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">a^2+b^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="mord mathnormal">a</span><span class="msupsub"><span class="mord">2</span></span><span class="mbin">+</span><span class="mord mathnormal">b</span><span class="msupsub"><span class="mord">2</span></span></span></span></span> rendered.</p>
+<p>MathJax 3: <mjx-container class="MathJax CtxtMenu_Attached_0" jax="CHTML"><mjx-math class="MJX-TEX"><mjx-mi><mjx-c class="mjx-c1D465"></mjx-c></mjx-mi><mjx-msup><mjx-mn><mjx-c>2</mjx-c></mjx-mn></mjx-msup></mjx-math><mjx-assistive-mml display="inline"><math><msup><mi>x</mi><mn>2</mn></msup></math></mjx-assistive-mml></mjx-container> drawn.</p>
+<p>MathJax 2: <span class="MathJax" id="MathJax-Element-1-Frame"><nobr><span class="math">garbled-xy</span></nobr><span class="MJX_Assistive_MathML"><math><mi>x</mi><mo>+</mo><mi>y</mi></math></span></span><script type="math/tex" id="MathJax-Element-1">x+y</script> drawn.</p>
+<p>LaTeX source left in text: \(x^2 + y^2 = z^2\) and $$\sum_{i=1}^n i$$.</p>
+<p>Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. </p>
+<h2 id="interactive">Interactive examples</h2>
+<p>A CodePen-style embed follows.</p>
+<iframe title="Interactive demo" src="demo.html" width="600" height="300" style="border:0"></iframe>
+<p>A live widget made of controls follows.</p>
+<div class="demo"><label>Speed <input type="range" min="0" max="10"></label><button type="button">Play demo</button></div>
+<details><summary>Show the answer</summary><p>The hidden answer text inside details.</p></details>
+<iframe id="google_ads_iframe_1" src="https://ads.example.com/ad" width="600" height="250"></iframe>
+<p>A YouTube video follows.</p>
+<iframe title="Video" width="560" height="315" src="https://www.youtube.com/embed/xyz" allowfullscreen></iframe>
+<video src="clip.mp4" controls width="600"></video>
+<p>Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. </p>
+<h2 id="other">Other</h2>
+<blockquote class="twitter-tweet"><p>A tweet that was embedded.</p>— Someone (@someone)</blockquote>
+<p>A claim with a footnote.<sup id="r1"><a href="#fn1">1</a></sup></p>
+<dl><dt>Term</dt><dd>Its definition.</dd></dl>
+<p>Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. Reading on the web is full of small details that compound into a great experience, and this sentence pads the article so reading view has enough text to work with. </p>
+<ol class="footnotes"><li id="fn1">The footnote text. <a href="#r1">↩</a></li></ol>
+</article></main></body></html>

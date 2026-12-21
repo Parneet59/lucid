@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Lucid</title>
+  <style>
+    /* Clean Slate theme (tweakcn) with WCAG AA fixes: indigo #4f46e5, slate text, Inter, 8px corners. */
+    @font-face { font-family: 'Lucid Inter'; font-weight: 400; font-style: normal; font-display: swap; src: url(fonts/inter-latin-400-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Lucid Inter'; font-weight: 500; font-style: normal; font-display: swap; src: url(fonts/inter-latin-500-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Lucid Inter'; font-weight: 600; font-style: normal; font-display: swap; src: url(fonts/inter-latin-600-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Lucid Inter'; font-weight: 700; font-style: normal; font-display: swap; src: url(fonts/inter-latin-700-normal.woff2) format('woff2'); }
+    :root {
+      --bg: #fff; --fg: #1e293b; --muted: #4b5563; --faint: #6b7280; --border: #d1d5db; --card: #fff;
+      --accent: #4f46e5; --accent-hover: #4338ca; --accent-fg: #fff; --accent-soft: #eef2ff; --chip: #e0e7ff; --chip-fg: #4338ca;
+      --soft: #f8fafc; --tray: #f8fafc; --rv-line: #dfe3fb; --border-soft: #e5e7eb; --accent-line: #c7d2fe; --hover: #f3f4f6; --outline: #7f8793;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f172a; --fg: #e2e8f0; --muted: #cbd5e1; --faint: #9ca3af; --border: #4b5563; --card: #1e293b;
+        --accent: #818cf8; --accent-hover: #a5b4fc; --accent-fg: #0f172a; --accent-soft: #272f4f; --chip: #312e81; --chip-fg: #c7d2fe;
+        --soft: #273449; --tray: #0f172a; --rv-line: #3b437a; --border-soft: #334155; --accent-line: #4f46e5; --hover: #1e293b; --outline: #77818f; color-scheme: dark; }
+    }
+    * { box-sizing: border-box; }
+    body { font: 14px/1.45 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; width: 360px; margin: 0; padding: 18px 18px 18px;
+      background: var(--bg); color: var(--fg); }
+    [hidden] { display: none !important; }
+    header { display: flex; align-items: center; gap: 10px; }
+    /* Logo lockup (user's reference, 2026-12-13): the mark is as tall as the wordmark's capitals (0.93em of Inter Bold),
+       sits on the text baseline, and is a quarter of its width away from the text. */
+    .lockup { display: inline-flex; align-items: baseline; gap: .22em; font-weight: 700; letter-spacing: -.035em; line-height: 1; }
+    .lockup svg { display: block; height: .932em; width: auto; flex: none; }
+    header .lockup { font-size: 18px; flex: 1; }
+    .icon { all: unset; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); cursor: pointer; }
+    .icon:hover { background: var(--accent-soft); color: var(--fg); }
+    .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .icon svg { width: 20px; height: 20px; }
+    /* Tools on page (user, 2026-12-16): an icon toggle beside the gear instead of a card. On = indigo tint. */
+    .icon[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+    .icon[aria-pressed="true"]:hover { color: var(--accent-hover); }
+    /* Header tooltips: under the button, right edge lined up, calm fade after a short wait. */
+    header .icon { position: relative; }
+    header .icon[data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: 0; z-index: 5;
+      white-space: nowrap; font: 500 12px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; padding: 7px 8px; border-radius: 6px;
+      background: #1e293b; color: #fff; opacity: 0; translate: 0 -2px; pointer-events: none;
+      transition: opacity 150ms cubic-bezier(.22,.61,.36,1), translate 150ms cubic-bezier(.22,.61,.36,1); }
+    header .icon[data-tip]:hover::after, header .icon[data-tip]:focus-visible::after { opacity: 1; translate: 0 0; transition-delay: 400ms; }
+    /* Reader View card (user's reference, 2026-12-15): icon tile, title and subtext, then one full-width button. */
+    .rv { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--rv-line); }
+    .rv.off { background: var(--soft); border-color: var(--border-soft); }
+    .rv .top { display: flex; align-items: center; gap: 12px; }
+    .tile { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--card); color: var(--accent); flex: none;
+      transition: background-color .22s cubic-bezier(.22,.61,.36,1), color .22s cubic-bezier(.22,.61,.36,1); }
+    .tile svg { width: 22px; height: 22px; }
+    .rv.off .tile { color: var(--faint); }
+    .rv .t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .rv .t b { font-size: 15px; font-weight: 600; }
+    .rv .t span { color: var(--muted); font-size: 13px; line-height: 1.4; text-wrap: balance; }
+    .cta { all: unset; box-sizing: border-box; display: block; width: 100%; margin-top: 14px; text-align: center; height: 42px; line-height: 42px; border-radius: 10px;
+      background: var(--accent); color: var(--accent-fg); font-weight: 600; cursor: pointer;
+      transition: background-color .22s cubic-bezier(.22,.61,.36,1), color .22s cubic-bezier(.22,.61,.36,1), box-shadow .22s cubic-bezier(.22,.61,.36,1); }
+    .cta:hover { background: var(--accent-hover); }
+    .cta:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    /* Start reading > / < Back to the original page (user, 2026-12-16): one indigo button. The two labels share
+       one spot; turning Reader View on, the first glides out to the right, then the second glides in from the left,
+       and back again. Fade plus an 8px glide, no scale. Reduce motion: fade only. */
+    .cta { display: grid; place-items: center; overflow: hidden; }
+    .cta > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; line-height: 1;
+      transition: opacity .26s cubic-bezier(.22,.61,.36,1), translate .26s cubic-bezier(.22,.61,.36,1); }
+    .cta .chev { width: 16px; height: 16px; flex: none; transition: translate .2s cubic-bezier(.22,.61,.36,1); }
+    /* The outgoing label leaves first (140ms); the incoming one follows after 100ms, so they never sit on top of each other. */
+    .cta .lbl-go { transition-delay: .1s; }
+    .cta .lbl-back { opacity: 0; translate: -8px 0; transition-duration: .14s; transition-delay: 0s; }
+    .cta[aria-pressed="true"] .lbl-go { opacity: 0; translate: 8px 0; transition-duration: .14s; transition-delay: 0s; }
+    .cta[aria-pressed="true"] .lbl-back { opacity: 1; translate: 0 0; transition-duration: .26s; transition-delay: .1s; }
+    .cta:not([aria-pressed="true"]):hover .lbl-go .chev { translate: 2px 0; }
+    .cta[aria-pressed="true"]:hover .lbl-back .chev { translate: -2px 0; }
+    .cta:disabled .chev { display: none; }
+    body:not(.ready) .cta > span { transition: none; }
+    .cta:disabled { background: var(--border-soft); color: var(--faint); cursor: default; box-shadow: none; }
+    /* "Always on this site": a checkbox under the button, while Reader View is on or the rule is set. */
+    .sub { display: flex; align-items: center; gap: 8px; margin: 12px 0 0 2px; font-size: 13px; font-weight: 500; cursor: pointer; width: fit-content; }
+    .check { appearance: none; -webkit-appearance: none; width: 16px; height: 16px; margin: 0; flex: none; border-radius: 4px; cursor: pointer;
+      border: 1.5px solid var(--outline); background: var(--card) center / 12px 12px no-repeat;
+      transition: background-color .18s cubic-bezier(.22,.61,.36,1), border-color .18s cubic-bezier(.22,.61,.36,1); }
+    .check:checked { background-color: var(--accent); border-color: var(--accent);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='2.5,6.25 5,8.5 9.5,3.5'/%3E%3C/svg%3E"); }
+    .check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .sub.show { animation: glide .22s cubic-bezier(.22,.61,.36,1); }
+    @keyframes glide { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+
+    /* One card per tool (user's pick, 2026-12-15). The border never changes colour; a tool that's on tints its icon tile. */
+    .sec { font-size: 12px; font-weight: 600; color: var(--faint); margin: 16px 0 0 2px; }
+    .fc { margin-top: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--border-soft); background: var(--card); box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+    .fc .head { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+    .fc .tile { width: 36px; height: 36px; border-radius: 9px; background: var(--soft); color: var(--muted); }
+    .fc .tile svg { width: 20px; height: 20px; }
+    .fc.on .tile { background: var(--accent-soft); color: var(--accent); }
+    .fc .txt { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .fc .lb { font-weight: 500; line-height: 1.35; }
+    .fc .sd { color: var(--muted); font-size: 12.5px; line-height: 1.35; text-wrap: balance; }
+    .fc.off { opacity: .5; }
+    .fc.off .head { cursor: default; }
+    /* A tool's settings: inside its card, under the title, only while it's on. */
+    .more { display: grid; grid-template-rows: 0fr; opacity: 0;
+      transition: grid-template-rows .22s cubic-bezier(.22,.61,.36,1), opacity .22s cubic-bezier(.22,.61,.36,1); }
+    .more.open { grid-template-rows: 1fr; opacity: 1; }
+    body:not(.ready) .more, body:not(.ready) .switch, body:not(.ready) .switch::after, body:not(.ready) .tile { transition: none; }
+    .more > div { overflow: hidden; min-height: 0; }
+    .tray { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--tray); display: flex; flex-direction: column; gap: 10px; }
+    .kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; min-height: 28px; }
+    .kv.col { flex-direction: column; align-items: stretch; gap: 6px; }
+    .lbl { font-size: 12px; font-weight: 600; color: var(--faint); }
+    /* Reading guide rows: same labels, order and controls as Reader View's Reading guide panel (user, 2026-12-16). */
+    /* AI tools on, but no AI ready to answer yet: one line that goes to Settings. */
+    .setup { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; cursor: pointer;
+      font-size: 13px; font-weight: 500; color: var(--accent); }
+    .setup svg { width: 16px; height: 16px; flex: none; }
+    .setup:hover span { text-decoration: underline; text-underline-offset: 3px; }
+    .setup:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+    .tray .kv { font-size: 13px; font-weight: 500; color: var(--fg); }
+    .tray .kv .lbl { font: inherit; color: inherit; }
+    .kv.rng > label { flex: none; width: 56px; }
+    .kv.rng input[type=range] { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); }
+    .kv.rng output { flex: none; width: 40px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .seg.solid { gap: 0; padding: 0; overflow: hidden; }
+    .seg.solid button { border-radius: 0; height: 32px; line-height: 32px; }
+    .seg.solid button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+    .seg { display: flex; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); }
+    .seg button { all: unset; flex: 1; text-align: center; font-size: 13px; font-weight: 500; height: 28px; line-height: 28px; border-radius: 6px; color: var(--muted); cursor: pointer;
+      transition: background-color .18s cubic-bezier(.22,.61,.36,1), color .18s cubic-bezier(.22,.61,.36,1); }
+    .seg button:hover { color: var(--fg); }
+    .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--chip-fg); }
+    .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .dots { display: flex; gap: 8px; }
+    .dots button { all: unset; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); cursor: pointer; }
+    .dots button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .dots button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    input[type="range"] { width: 140px; margin: 0; accent-color: var(--accent); }
+    .switch { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; margin: 0; flex: none; border-radius: 999px; cursor: pointer;
+      background: var(--outline); position: relative; transition: background-color .22s cubic-bezier(.22,.61,.36,1); }
+    .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.22,.61,.36,1); }
+    .switch:checked { background: var(--accent); }
+    .switch:checked::after { transform: translateX(16px); }
+    .switch:disabled { cursor: default; }
+    .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #status { color: #b91c1c; font-size: 12.5px; margin-top: 10px; }
+    @media (prefers-color-scheme: dark) { #status { color: #fca5a5; } }
+    #status:empty { display: none; }
+    @media (prefers-reduced-motion: reduce) { .sub.show { animation: none; } .more, .cta, .tile { transition: none; } .cta > span { transition: opacity .2s ease !important; transition-delay: 0s !important; translate: none !important; } .cta .chev { transition: none; translate: none !important; } }
+  
+    /* Lucid's own Reduce motion (Settings → Accessibility, or the system's): no slides or glides, only quick fades. Switches still glide. */
+    html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation: none !important; translate: none !important; transition-property: opacity !important; transition-duration: .15s !important; transition-delay: 0s !important; }
+    html.reduce-motion .switch, html.reduce-motion .switch::before, html.reduce-motion .switch::after { transition-property: all !important; transition-duration: .22s !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="lockup"><svg viewBox="87 77 317 336" width="16" height="17" aria-hidden="true" focusable="false"><path d="M141.381 409.945C134.006 410.348 126.813 410.76 119.545 409.185C108.857 406.765 99.5807 400.223 93.765 391.005C85.6261 378.368 87.0986 365.413 87.1122 351.148L87.1321 317.198L87.1286 208.762L87.1266 132.702L87.092 112.97C87.0757 107.53 86.7326 99.7554 88.0179 94.5789C91.0408 83.3579 104.518 75.8614 115.802 78.5471C125.378 80.8266 128.519 85.9271 133.581 93.3534C136.211 97.1496 138.822 100.959 141.413 104.781L166.523 141.143C169.487 145.381 172.98 149.128 175.958 153.327C178.212 156.504 180.295 159.878 182.515 163.088L210.068 202.855C217.704 213.927 225.309 225.047 233.001 236.085C234.941 238.871 236.681 242.376 238.634 245.264C241.008 248.775 243.506 252.131 245.742 255.73C249.014 251.358 253.279 243.789 255.484 238.732C268.77 208.293 311.814 203.89 330.411 231.755C333.113 235.802 335.331 240.836 337.844 245.057C342.782 253.392 347.684 261.82 352.68 270.113L383.724 322.148C389.002 331.123 394.348 339.688 399.245 348.958C403.654 357.298 402.898 359.405 403.45 368.123C404.458 384.03 395.815 396.925 382.345 405.06C378.569 407.34 373.031 408.79 368.628 409.738C367.572 410.765 361.258 411.615 359.619 411.608L203.309 411.54C194.732 411.495 185.817 411.415 177.257 411.66C166.878 411.958 158.082 413.78 147.841 410.04C145.789 409.945 143.456 409.97 141.381 409.945Z" fill="#4F46E5"/><path d="M245.742 255.73C249.013 251.359 253.278 243.789 255.484 238.732C268.77 208.294 311.814 203.891 330.41 231.755C333.113 235.802 335.331 240.836 337.844 245.057C342.781 253.392 347.684 261.82 352.68 270.113L383.723 322.148C389.001 331.123 394.347 339.688 399.245 348.958C403.653 357.298 402.897 359.405 403.449 368.123C404.457 384.03 395.814 396.925 382.344 405.06C378.569 407.34 373.031 408.79 368.627 409.738C367.571 410.765 361.257 411.615 359.619 411.608L203.309 411.54C194.732 411.495 185.817 411.415 177.256 411.66C166.878 411.958 158.081 413.78 147.84 410.04C145.789 409.945 143.455 409.97 141.381 409.945C142.311 409.758 144.475 409.675 145.527 409.61C147.55 407.08 150.426 406.07 153.052 404.143C156.611 401.388 161.461 397.995 164.095 394.325C169.892 386.25 175.777 377.73 180.727 369.13C184.885 362.328 188.318 354.305 192.563 347.63C197.954 339.15 202.838 330.783 207.54 321.893C209.456 318.648 211.762 315.583 213.66 312.333C222.123 297.843 229.818 282.958 238.883 268.828C241.285 265.085 243.589 259.79 245.742 255.73Z" fill="#818CF8"/></svg><strong>Lucid</strong></span>
+    <button type="button" class="icon" id="toolbar" aria-pressed="false" aria-label="Floating toolbar" data-tip="Floating toolbar">
+      <svg data-ph="tools-strip"></svg>
+    </button>
+    <button type="button" class="icon" id="options" aria-label="Settings" data-tip="Settings">
+      <svg data-ph="gear-six"></svg>
+    </button>
+  </header>
+
+  <section class="rv" id="reader-card">
+    <div class="top">
+      <span class="tile"><svg data-ph="book-open"></svg></span>
+      <span class="t"><b>Reader View</b><span id="reader-desc">A clean, distraction free reading space, customised to your preferences</span></span>
+    </div>
+    <button type="button" class="cta" id="reader" aria-pressed="false" aria-label="Start reading"><span class="lbl-go" aria-hidden="true">Start reading<svg data-ph="caret-right" class="chev"></svg></span><span class="lbl-back" aria-hidden="true"><svg data-ph="caret-left" class="chev"></svg>Back to the original page</span></button>
+    <label class="sub" id="always-row" hidden><input type="checkbox" class="check" id="always" /><span>Always on this site</span></label>
+  </section>
+
+  <div class="sec">Tools</div>
+  <section class="fc" id="c-listen">
+    <label class="head" for="listen"><span class="tile"><svg data-ph="speaker-high"></svg></span><span class="txt"><span class="lb">Read aloud</span><span class="sd" id="sd-listen">Hear the article out loud</span></span><input type="checkbox" role="switch" class="switch" id="listen" aria-describedby="sd-listen" /></label>
+  </section>
+  <section class="fc" id="c-guide">
+    <label class="head" for="guide"><span class="tile"><svg data-ph="guide-line"></svg></span><span class="txt"><span class="lb">Reading guide</span><span class="sd" id="sd-guide">Keeps your place as you read</span></span><input type="checkbox" role="switch" class="switch" id="guide" aria-describedby="sd-guide" /></label>
+    <div class="more"><div><div class="tray">
+      <div class="seg solid" role="group" aria-label="Guide type" id="g-span" data-row="kind"><button type="button" data-span="line">Line</button><button type="button" data-span="words">Focus</button></div>
+      <div class="kv rng" data-row="width"><label for="g-width">Width</label><input type="range" id="g-width" /><output for="g-width" id="g-width-v"></output></div>
+      <div class="kv rng" data-row="height"><label for="g-height">Height</label><input type="range" id="g-height" /><output for="g-height" id="g-height-v"></output></div>
+      <div class="kv" data-row="dim"><label for="g-dim">Dim everything else</label><input type="checkbox" role="switch" class="switch" id="g-dim" /></div>
+      <div class="kv" data-row="color"><span class="lbl">Colour</span><div class="dots" id="g-colours" role="group" aria-label="Guide colour"></div></div>
+      <div class="kv rng" data-row="opacity"><label for="g-amount">Opacity</label><input type="range" id="g-amount" /><output for="g-amount" id="g-amount-v"></output></div>
+      <div class="kv" data-row="follow"><label for="g-follow">Follows cursor</label><input type="checkbox" role="switch" class="switch" id="g-follow" /></div>
+      <div class="kv rng" data-row="position"><label for="g-position">Position</label><input type="range" id="g-position" /><output for="g-position" id="g-position-v"></output></div>
+    </div></div></div>
+  </section>
+  <section class="fc" id="c-panel">
+    <label class="head" for="panel"><span class="tile"><svg data-ph="list-bullets"></svg></span><span class="txt"><span class="lb">Outline</span><span class="sd" id="sd-panel">Jump to any section</span></span><input type="checkbox" role="switch" class="switch" id="panel" aria-describedby="sd-panel" /></label>
+  </section>
+  <section class="fc" id="c-ai">
+    <label class="head" for="ai"><span class="tile"><svg data-ph="sparkle"></svg></span><span class="txt"><span class="lb">AI tools</span><span class="sd" id="sd-ai">Select text to explain, simplify or translate</span></span><input type="checkbox" role="switch" class="switch" id="ai" aria-describedby="sd-ai" /></label>
+    <div class="more" id="ai-more"><div><div class="tray">
+      <button type="button" class="setup" id="ai-setup"><span>Set up an AI in Settings</span><svg data-ph="caret-right"></svg></button>
+    </div></div></div>
+  </section>
+
+  <div id="status" role="status"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

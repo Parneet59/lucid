@@ -1,0 +1,462 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Lucid options</title>
+  <style>
+    /* Clean Slate (tweakcn) with WCAG AA fixes: indigo accent, slate text, Inter, 8px cards, 6px controls.
+       Type scale: page title 24/600, section 18/600, group 14/600, row 14/500, help 13/400 muted.
+       One divider rule: none inside a section; sections are separate cards (a hairline in Lucid's window). */
+    @font-face { font-family: 'Lucid Inter'; font-weight: 400; font-style: normal; font-display: swap; src: url(fonts/inter-latin-400-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Lucid Inter'; font-weight: 500; font-style: normal; font-display: swap; src: url(fonts/inter-latin-500-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Lucid Inter'; font-weight: 600; font-style: normal; font-display: swap; src: url(fonts/inter-latin-600-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Lucid Inter'; font-weight: 700; font-style: normal; font-display: swap; src: url(fonts/inter-latin-700-normal.woff2) format('woff2'); }
+    :root { --bg: #f8fafc; --card: #fff; --fg: #1e293b; --muted: #5d6573; --border: #d1d5db; --line: #e5e7eb; --outline: #7f8793;
+      --accent: #4f46e5; --accent-fg: #fff; --accent-soft: #e0e7ff; --hover: #f1f5f9; --soft: #f3f4f6; --nav-hover: #eef0f4; --nav-on: #e4e7ec; color-scheme: light;
+      --ok: #15803d; --info: #1d4ed8; --warn: #b45309; --err: #b91c1c; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f172a; --card: #1e293b; --fg: #e2e8f0; --muted: #9ca3af; --border: #4b5563; --line: #334155; --outline: #77818f;
+        --accent: #818cf8; --accent-fg: #0f172a; --accent-soft: #312e81; --hover: #273449; --soft: #334155; --nav-hover: #1e293b; --nav-on: #334155; color-scheme: dark;
+        --ok: #4ade80; --info: #93c5fd; --warn: #fbbf24; --err: #fca5a5; }
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { font: 14px/20px 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; margin: 0 auto; max-width: 1000px;
+      padding: 40px 32px 64px; background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
+    h1 { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.015em; margin: 0 0 32px; display: flex; align-items: center; gap: 12px; }
+    /* Logo lockup (user's reference, 2026-12-13): the mark is as tall as the wordmark's capitals (0.93em of Inter Bold),
+       sits on the text baseline, and is a quarter of its width away from the text. */
+    .lockup { display: inline-flex; align-items: baseline; gap: .22em; font-weight: 700; letter-spacing: -.035em; line-height: 1; }
+    .lockup svg { display: block; height: .932em; width: auto; flex: none; }
+    h1 .lockup { font-size: 20px; }
+    h2, h3, p { margin: 0; }
+    a { color: var(--accent); text-underline-offset: 2px; }
+    code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    kbd { font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--soft); }
+
+    /* Layout: side nav + one column of section cards. */
+    .layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; align-items: start; }
+    nav.side { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 2px; }
+    nav.side .group { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted); padding: 0 10px 6px; }
+    nav.side .group:not(:first-child) { margin-top: 20px; }
+    nav.side button { all: unset; cursor: pointer; padding: 6px 10px; border-radius: 6px; color: var(--fg); font-size: 14px; line-height: 20px; font-weight: 400; white-space: nowrap; }
+    nav.side button:hover { background: var(--nav-hover); }
+    nav.side button.on { background: var(--nav-on); font-weight: 500; }
+    nav.side button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .panes { display: flex; flex-direction: column; gap: 24px; padding-bottom: 40vh; }
+    .pane { scroll-margin-top: 24px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 24px; }
+    .pane > h2, .pane-head h2 { font-size: 18px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; }
+    .pane > .desc { color: var(--muted); margin-top: 4px; }
+    .pane-head { display: flex; align-items: center; gap: 24px; }
+    .pane-head > div { flex: 1; }
+    .pane-head .desc { color: var(--muted); margin-top: 4px; }
+    #ai-body { margin-top: 20px; }
+    .embed #ai-body { margin-top: 16px; }
+    .pane > .desc + *, .pane > h2 + :not(.desc) { margin-top: 20px; }
+    .card + .card { margin-top: 24px; }
+    .card > h3 { font-size: 14px; line-height: 20px; font-weight: 600; margin-bottom: 4px; }
+    .card > h3 + .note { margin-bottom: 8px; }
+
+    /* Fields: label above the control. */
+    .field + .field, .field + .row, .fields > * + * { margin-top: 16px; }
+    label, .label { display: block; font-weight: 500; margin-bottom: 6px; }
+    input, select, textarea { font: inherit; width: 100%; height: 36px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--outline);
+      background: var(--card); color: var(--fg); outline: none; }
+    textarea { height: auto; padding: 8px 12px; }
+    input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .note { color: var(--muted); font-size: 13px; line-height: 18px; }
+    .field > .note, .help { margin-top: 6px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .fields + .row { margin-top: 20px; }
+
+    /* Buttons */
+    button { font: 500 14px/20px inherit; font-family: inherit; height: 36px; padding: 0 14px; border-radius: 6px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--card); color: var(--fg); }
+    button:hover { background: var(--hover); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button.primary { background: var(--accent); border-color: transparent; color: var(--accent-fg); }
+    button.primary:hover { background: #4338ca; }
+    @media (prefers-color-scheme: dark) { button.primary:hover { background: #a5b4fc; } }
+    button.danger { color: var(--err); }
+    button.link { all: unset; color: var(--accent); cursor: pointer; font-size: 14px; font-weight: 500; }
+    button.link:hover { text-decoration: underline; text-underline-offset: 2px; }
+    button.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    .pane > .row.links { margin-top: 16px; }
+
+    /* One setting: name and short help on the left, its control on the right. No lines between rows. */
+    .setting { display: flex; align-items: center; gap: 24px; padding: 10px 0; min-height: 52px; }
+    .card > .setting:first-child { padding-top: 0; min-height: 42px; }
+    .card > h3 + .setting { padding-top: 6px; }
+    .setting .text { flex: 1; min-width: 0; }
+    .setting .text b, .setting .text label { display: block; margin: 0; font-weight: 500; }
+    .setting .text span { display: block; color: var(--muted); font-size: 13px; line-height: 18px; margin-top: 2px; }
+    .setting select, .setting .ctl { width: 200px; flex: none; }
+    .setting .ctl { display: flex; gap: 6px; justify-content: flex-end; }
+    .field .setting.forget { padding: 14px 0 2px; min-height: 0; }
+    .field .setting.forget label { font-size: inherit; color: var(--fg); }
+    .switch { appearance: none; -webkit-appearance: none; width: 36px !important; height: 20px; padding: 0 !important; flex: none; border-radius: 999px; cursor: pointer;
+      background: var(--outline) !important; position: relative; border: 0 !important; transition: background-color .22s cubic-bezier(.22,.61,.36,1); }
+    .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.22,.61,.36,1); }
+    .switch:checked { background: var(--accent) !important; }
+    .switch:checked::after { transform: translateX(16px); }
+    .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
+    /* Switches glide even with reduced motion: the thumb's short move is the answer to the click. */
+    input[type=range] { padding: 0; accent-color: var(--accent); border: 0; box-shadow: none !important; }
+    output { color: var(--muted); font-weight: 400; margin-left: 6px; }
+
+    /* Folded extras: a quiet row with a chevron, no rules around it. */
+    details.more > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 0; font-weight: 500; border-radius: 6px; }
+    details.more > summary::-webkit-details-marker { display: none; }
+    /* Fold chevron: Lucid's one chevron (Hugeicons Stroke Rounded ArrowRight01, shared/chevron.ts), turned down when open. */
+    details.more > summary::before { content: ""; flex: none; width: 14px; height: 14px; background: var(--muted); margin: 0 4px 0 0;
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M9 6c0 0 6 4.42 6 6s-6 6-6 6' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M9 6c0 0 6 4.42 6 6s-6 6-6 6' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+      transition: transform .2s cubic-bezier(.22,.61,.36,1); }
+    details.more[open] > summary::before { transform: rotate(90deg); }
+    details.more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    details.more > summary .sub { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: auto; }
+    details.more > .body { padding: 4px 0 12px 20px; }
+    .card > details.more:first-child > summary { padding-top: 0; }
+    @media (prefers-reduced-motion: reduce) { details.more > summary::before { transition: none; } }
+
+    /* AI instructions: one folded row per action. */
+    .instr textarea { min-height: 80px; resize: vertical; }
+    .instr .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+    .instr .badge { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--accent); background: var(--accent-soft); padding: 1px 8px; border-radius: 999px; }
+    .instr .foot button.link { font-size: 13px; }
+
+    /* Premium voice keys */
+    .tts-key + .tts-key { margin-top: 20px; }
+    .tts-key .row { margin-top: 12px; }
+
+    /* Lists and tables */
+    ul.sites { list-style: none; margin: 0; padding: 0; }
+    ul.sites li { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+    ul.sites li .host { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+    ul.sites li .what { color: var(--muted); font-size: 13px; }
+    ul.sites#s-text { max-height: 320px; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; }
+    ul.sites:empty::before { content: attr(data-empty); color: var(--muted); font-size: 13px; display: block; padding: 4px 0; }
+    table.keys { width: 100%; border-collapse: collapse; }
+    table.keys td { padding: 6px 0; vertical-align: top; }
+    table.keys td:last-child { text-align: right; white-space: nowrap; padding-left: 16px; }
+    .pane > table.keys + .row, .card + .row { margin-top: 16px; }
+    .credits-h { font-size: inherit; font-weight: 600; margin-top: 28px; }
+    .credits { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+    .credits li + li { margin-top: 4px; }
+    .credits-more { margin-top: 8px; }
+
+    /* Status and message blocks: green done, blue info, amber needs you, red failed. Icon + words. */
+    #status, #voice-status, #tts-status, #rd-status, #s-status, #p-status, #i-status { font-size: 13px; }
+    #status:not(:empty), #voice-status:not(:empty), #tts-status:not(:empty), #rd-status:not(:empty), #s-status:not(:empty), #p-status:not(:empty), #i-status:not(:empty) { margin-top: 12px; }
+    .tone-ok { --tone: var(--ok); } .tone-info { --tone: var(--info); } .tone-warn { --tone: var(--warn); } .tone-err { --tone: var(--err); }
+    .msg { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border));
+      background: color-mix(in srgb, var(--tone) 7%, var(--card)); color: var(--fg); }
+    .msg .ico { display: inline-flex; flex: none; margin-top: 2px; color: var(--tone); }
+    .msg .ico .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .msg .ico .spin { animation: none; } }
+    /* Work in progress: bouncing dots + shimmer, as in the AI card (content/styles.ts). */
+    .msg .ico.lucid-dots { align-self: center; margin-top: 0; gap: 3px; color: color-mix(in srgb, var(--accent) 70%, transparent); }
+    .lucid-dots i { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: lucid-bounce 500ms ease-in-out infinite alternate; }
+    .lucid-dots i:nth-child(1) { animation-delay: -500ms; } .lucid-dots i:nth-child(2) { animation-delay: -333ms; } .lucid-dots i:nth-child(3) { animation-delay: -167ms; }
+    .lucid-shimmer { --sh-base: color-mix(in srgb, var(--muted) 45%, var(--card)); font-weight: 500; color: transparent; -webkit-background-clip: text; background-clip: text;
+      background-image: linear-gradient(90deg, var(--sh-base) 0%, var(--sh-base) 35%, var(--fg) 50%, var(--sh-base) 65%, var(--sh-base) 100%);
+      background-size: 250% 100%; animation: lucid-shimmer 1.6s linear infinite; }
+    @keyframes lucid-shimmer { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+    @keyframes lucid-bounce { from { transform: translateY(28%); } to { transform: translateY(-72%); } }
+    @media (prefers-reduced-motion: reduce) { .lucid-dots i { animation: none; } .lucid-shimmer { animation: none; color: var(--muted); background: none; } }
+    .current { padding: 10px 12px; }
+    .current:empty { display: none; }
+    .pane > .current + .card, #ai-body > .current + .card { margin-top: 16px; }
+
+    /* Narrow tabs: no side nav, controls under their label when tight. */
+    @media (max-width: 760px) {
+      body { padding: 24px 16px 48px; }
+      h1 { margin-bottom: 20px; }
+      nav.side { display: none; }
+      .layout { display: block; }
+      .panes { gap: 16px; }
+      .pane { padding: 20px; }
+    }
+    @media (max-width: 520px) {
+      .setting { flex-wrap: wrap; gap: 8px; }
+      .setting select, .setting .ctl { width: 100%; }
+      .setting:has(> .switch) { flex-wrap: nowrap; }
+      details.more > summary .sub { display: none; }
+    }
+
+    /* Lucid's own window (inside the page): Lucid's look, no nav, sections split by one hairline. */
+    .embed { --bg: #fff; --card: #fff; --fg: #1e293b; --muted: #5d6573; --border: #d1d5db; --line: #e5e7eb; --outline: #7f8793;
+      --accent: #4f46e5; --accent-fg: #fff; --accent-soft: #e0e7ff; --hover: #f1f5f9; --soft: #f3f4f6; color-scheme: light;
+      --ok: #15803d; --info: #1d4ed8; --warn: #b45309; --err: #b91c1c; }
+    /* ...and dark with the system, like the rest of Lucid's UI (user, 2026-12-16). */
+    @media (prefers-color-scheme: dark) {
+      .embed { --bg: #1e293b; --card: #1e293b; --fg: #e2e8f0; --muted: #9ca3af; --border: #4b5563; --line: #334155; --outline: #77818f;
+        --accent: #818cf8; --accent-fg: #0f172a; --accent-soft: #312e81; --hover: #273449; --soft: #334155; color-scheme: dark;
+        --ok: #4ade80; --info: #93c5fd; --warn: #fbbf24; --err: #fca5a5; }
+    }
+    .embed body { padding: 0; max-width: none; background: var(--card); }
+    .embed h1, .embed nav.side { display: none; }
+    .embed .layout { display: block; }
+    .embed .panes { gap: 0; padding-bottom: 24px; }
+    .embed .pane { border: 0; border-radius: 0; padding: 16px; scroll-margin-top: 0; }
+    .embed .pane + .pane { border-top: 1px solid var(--line); }
+    .embed .pane > h2, .embed .pane-head h2 { font-size: 16px; line-height: 24px; }
+    .embed .pane > .desc + *, .embed .pane > h2 + :not(.desc) { margin-top: 16px; }
+    .embed .card + .card { margin-top: 24px; }
+    .embed .setting { gap: 12px; }
+    .embed .setting select, .embed .setting .ctl { width: 140px; }
+    .embed details.more > summary .sub { display: none; }
+    .embed button.primary { color: #fff; }
+    .embed button.primary:hover { background: #4338ca; }
+
+    /* Dropdowns: one shadcn-style select everywhere. 12px text inset, a Lucid chevron (shared/chevron.ts) 12px from the
+       right edge, Clean Slate outline and 6px radius. Wide enough for their longest option. */
+    select { appearance: none; -webkit-appearance: none; height: 36px; padding: 0 36px 0 12px; border-radius: 6px; cursor: pointer;
+      background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%235d6573' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 12px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+    select:hover { border-color: var(--fg); }
+    @media (prefers-color-scheme: dark) { select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%239ca3af' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
+    .setting select { width: 360px; }
+    /* Voice & audio: the sample button sits under the choices, lined up with them. */
+    .card > .tts-key { padding: 4px 0 12px; }
+    .card > .tts-key + #tts-status:not(:empty) { margin-bottom: 12px; }
+    .embed .card > .setting + .tts-key, .embed .card > .tts-key + .setting { margin-top: 16px; }
+    .embed .card > .tts-key { padding: 0; }
+    .embed .card > #tts-status + .setting { margin-top: 16px; }
+    .setting.preview { justify-content: flex-end; }
+    .setting.preview .ctl { justify-content: flex-start; width: 360px; }
+    #voice-status:empty, #tts-status:empty, #i-status:empty { display: none; }
+    /* Lucid's window is narrow: each dropdown goes under its name and fills the width, so nothing is cut off.
+       Every row is 16px from the next. */
+    .embed .setting:has(> select), .embed .setting.preview { flex-direction: column; align-items: stretch; gap: 8px; padding: 0; min-height: 0; }
+    .embed .setting:has(> select) .text span { margin-top: 2px; }
+    .embed .setting:has(> select) > select { width: 100%; }
+    .embed .card > .setting + .setting { margin-top: 16px; }
+    .embed .card > .setting:has(> .switch) { padding: 0; min-height: 36px; }
+    .embed .card > .setting + :not(.setting) { margin-top: 16px; }
+    .embed .setting.preview .ctl { width: auto; }
+
+    /* Dropdowns that show a tag (Text-to-speech provider, AI provider): same look as a select,
+       drawn as a button + list so an option can carry a "Free" tag at its right end. */
+    .lb { position: relative; width: 360px; flex: none; }
+    .lb-native { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; opacity: 0; pointer-events: none; }
+    .lb-button { all: unset; box-sizing: border-box; width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+      border: 1px solid var(--outline); border-radius: 6px; background: var(--card); color: var(--fg); cursor: pointer; font: inherit; }
+    .lb-button:hover { border-color: var(--fg); }
+    .lb-button:focus-visible, .lb.open .lb-button { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .lb-button:disabled { opacity: .55; cursor: default; }
+    .lb-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+    .lb-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lb-caret { flex: none; display: grid; color: var(--muted); }
+    .lb-caret svg { width: 12px; height: 12px; transition: transform .18s cubic-bezier(.22,.61,.36,1); }
+    .lb.open .lb-caret svg { transform: rotate(180deg); }
+    .lb-tag { flex: none; padding: 0 6px; border-radius: 999px; font-size: 11px; line-height: 16px; font-weight: 500;
+      color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--card)); }
+    .lb-tag.muted { color: var(--muted); background: var(--soft); border-color: var(--border); }
+    .lb-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
+      max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--card);
+      box-shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10); outline: none;
+      transition: opacity .2s cubic-bezier(.22,.61,.36,1), translate .2s cubic-bezier(.22,.61,.36,1), display .2s allow-discrete; }
+    .lb-list[hidden] { display: none !important; opacity: 0; transition-duration: .15s; }
+    @starting-style { .lb-list:not([hidden]) { opacity: 0; translate: 0 -3px; } }
+    .lb-option { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px; border-radius: 6px; cursor: pointer; }
+    .lb-option.active { background: var(--hover); }
+    .lb-option[aria-selected=true] { font-weight: 600; color: var(--accent); }
+    .lb-option[aria-disabled=true] { color: var(--muted); cursor: default; }
+    .lb-option[aria-disabled=true].active { background: transparent; }
+    @media (prefers-reduced-motion: reduce) { .lb-list, .lb-caret svg { transition: none; } }
+    .embed .setting:has(> .lb) { flex-direction: column; align-items: stretch; gap: 8px; padding: 0; min-height: 0; }
+    .embed .lb { width: 100%; }
+    .field > .lb, .fields .lb { width: 100%; }
+    @media (max-width: 520px) { .lb { width: 100%; } }
+  
+    /* Lucid's own Reduce motion (Settings → Accessibility, or the system's): no slides or glides, only quick fades. Switches still glide. */
+    html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation: none !important; translate: none !important; transition-property: opacity !important; transition-duration: .15s !important; transition-delay: 0s !important; }
+    html.reduce-motion .switch, html.reduce-motion .switch::before, html.reduce-motion .switch::after { transition-property: all !important; transition-duration: .22s !important; }
+  </style>
+</head>
+<body>
+  <h1><span class="lockup"><svg viewBox="87 77 317 336" width="18" height="19" aria-hidden="true" focusable="false"><path d="M141.381 409.945C134.006 410.348 126.813 410.76 119.545 409.185C108.857 406.765 99.5807 400.223 93.765 391.005C85.6261 378.368 87.0986 365.413 87.1122 351.148L87.1321 317.198L87.1286 208.762L87.1266 132.702L87.092 112.97C87.0757 107.53 86.7326 99.7554 88.0179 94.5789C91.0408 83.3579 104.518 75.8614 115.802 78.5471C125.378 80.8266 128.519 85.9271 133.581 93.3534C136.211 97.1496 138.822 100.959 141.413 104.781L166.523 141.143C169.487 145.381 172.98 149.128 175.958 153.327C178.212 156.504 180.295 159.878 182.515 163.088L210.068 202.855C217.704 213.927 225.309 225.047 233.001 236.085C234.941 238.871 236.681 242.376 238.634 245.264C241.008 248.775 243.506 252.131 245.742 255.73C249.014 251.358 253.279 243.789 255.484 238.732C268.77 208.293 311.814 203.89 330.411 231.755C333.113 235.802 335.331 240.836 337.844 245.057C342.782 253.392 347.684 261.82 352.68 270.113L383.724 322.148C389.002 331.123 394.348 339.688 399.245 348.958C403.654 357.298 402.898 359.405 403.45 368.123C404.458 384.03 395.815 396.925 382.345 405.06C378.569 407.34 373.031 408.79 368.628 409.738C367.572 410.765 361.258 411.615 359.619 411.608L203.309 411.54C194.732 411.495 185.817 411.415 177.257 411.66C166.878 411.958 158.082 413.78 147.841 410.04C145.789 409.945 143.456 409.97 141.381 409.945Z" fill="#4F46E5"/><path d="M245.742 255.73C249.013 251.359 253.278 243.789 255.484 238.732C268.77 208.294 311.814 203.891 330.41 231.755C333.113 235.802 335.331 240.836 337.844 245.057C342.781 253.392 347.684 261.82 352.68 270.113L383.723 322.148C389.001 331.123 394.347 339.688 399.245 348.958C403.653 357.298 402.897 359.405 403.449 368.123C404.457 384.03 395.814 396.925 382.344 405.06C378.569 407.34 373.031 408.79 368.627 409.738C367.571 410.765 361.257 411.615 359.619 411.608L203.309 411.54C194.732 411.495 185.817 411.415 177.256 411.66C166.878 411.958 158.081 413.78 147.84 410.04C145.789 409.945 143.455 409.97 141.381 409.945C142.311 409.758 144.475 409.675 145.527 409.61C147.55 407.08 150.426 406.07 153.052 404.143C156.611 401.388 161.461 397.995 164.095 394.325C169.892 386.25 175.777 377.73 180.727 369.13C184.885 362.328 188.318 354.305 192.563 347.63C197.954 339.15 202.838 330.783 207.54 321.893C209.456 318.648 211.762 315.583 213.66 312.333C222.123 297.843 229.818 282.958 238.883 268.828C241.285 265.085 243.589 259.79 245.742 255.73Z" fill="#818CF8"/></svg><span>Lucid settings</span></span></h1>
+  <div class="layout">
+    <nav class="side" aria-label="Settings sections">
+      <div class="group" id="g-ai">AI</div>
+      <button type="button" data-pane="ai">AI tools</button>
+      <button type="button" data-pane="instructions">AI instructions</button>
+      <div class="group">Reading</div>
+      <button type="button" data-pane="voice">Voice &amp; audio</button>
+      <button type="button" data-pane="lang">Language</button>
+      <button type="button" data-pane="a11y">Accessibility</button>
+      <div class="group">General</div>
+      <button type="button" data-pane="sites">Site access</button>
+      <button type="button" data-pane="privacy">Privacy &amp; data</button>
+      <button type="button" data-pane="about">Shortcuts &amp; about</button>
+    </nav>
+    <main class="panes">
+
+    <section class="pane" id="pane-ai" aria-labelledby="h-ai">
+      <div class="pane-head">
+        <div><h2 id="h-ai">AI tools</h2><p class="desc" id="ai-desc">Explain, Simplify, Ask, Translate and Summary</p></div>
+        <input type="checkbox" role="switch" class="switch" id="ai-on" aria-labelledby="h-ai" aria-describedby="ai-desc" />
+      </div>
+      <div id="ai-body">
+      <div id="ai-current" class="current" role="status"></div>
+      <div class="card">
+        <div class="fields">
+          <div class="field">
+            <label for="provider">Provider</label>
+            <select id="provider" aria-describedby="provider-note"></select>
+            <p class="note" id="provider-note"></p>
+          </div>
+          <div class="field" id="base-row" hidden>
+            <label for="base-url">Server address</label>
+            <input id="base-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://openrouter.ai/api/v1" aria-describedby="base-note" />
+            <p class="note" id="base-note">The service's OpenAI-compatible endpoint, such as <code>https://api.groq.com/openai/v1</code> or <code>http://localhost:11434/v1</code> for Ollama.</p>
+          </div>
+          <div class="field" id="key-row">
+            <label for="key">API key</label>
+            <input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-get key-kept" />
+            <p class="note" id="key-get">Get your key at <a id="key-link" target="_blank" rel="noopener"></a></p>
+            <p class="note" id="key-kept">Kept on this device and sent only to the provider you choose.</p>
+            <div class="setting forget"><div class="text"><label for="p-forget">Forget keys when Chrome closes</label><span>You'll enter them again next time</span></div><input type="checkbox" class="switch" id="p-forget" /></div>
+          </div>
+          <div class="field">
+            <label for="model" id="model-label">Model</label>
+            <select id="model"></select>
+            <input id="model-name" type="text" autocomplete="off" spellcheck="false" placeholder="Model name, e.g. mistral-small-latest" hidden />
+          </div>
+        </div>
+        <div class="row">
+          <button id="save" type="button" class="primary">Save</button>
+          <button id="test" type="button">Test connection</button>
+          <button id="clear" type="button">Remove</button>
+        </div>
+        <div id="status" role="status"></div>
+      </div>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-instructions" aria-labelledby="h-instructions">
+      <h2 id="h-instructions">AI instructions</h2>
+      <p class="desc">Optional. Tell Lucid how you like each kind of answer.</p>
+      <div class="card instr" id="instr-list"></div>
+      <div id="i-status" role="status"></div>
+    </section>
+
+    <section class="pane" id="pane-voice" aria-labelledby="h-voice">
+      <h2 id="h-voice">Voice &amp; audio</h2>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="voice-provider">Voice provider</label></div>
+          <select id="voice-provider"><option value="browser" data-tag="Free">Browser Built-in (Web Speech API)</option><option value="openai">OpenAI TTS</option><option value="elevenlabs">ElevenLabs</option></select></div>
+        <div class="tts-key field" data-provider="openai" hidden>
+          <label for="key-openai">OpenAI API key</label>
+          <input id="key-openai" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-describedby="get-openai" />
+          <p class="note" id="get-openai">Get your key at <a target="_blank" rel="noopener" href="https://platform.openai.com/api-keys">platform.openai.com/api-keys</a></p>
+          <div class="row"><button type="button" class="tts-save primary">Save</button><button type="button" class="tts-remove">Remove</button></div>
+        </div>
+        <div class="tts-key field" data-provider="elevenlabs" hidden>
+          <label for="key-elevenlabs">ElevenLabs API key</label>
+          <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…" aria-describedby="get-elevenlabs" />
+          <p class="note" id="get-elevenlabs">Get your key at <a target="_blank" rel="noopener" href="https://elevenlabs.io/app/settings/api-keys">elevenlabs.io/app/settings/api-keys</a></p>
+          <div class="row"><button type="button" class="tts-save primary">Save</button><button type="button" class="tts-remove">Remove</button></div>
+        </div>
+        <div id="tts-status" role="status"></div>
+        <div class="setting" id="voice-row"><div class="text"><label for="voice">Voice</label></div><select id="voice"></select></div>
+        <div class="setting"><div class="text"><label for="rate">Speed</label></div><select id="rate"></select></div>
+        <div class="setting"><div class="text"><label for="v-highlight">Highlight while reading</label><span>Marks the text as it's read aloud</span></div><select id="v-highlight"></select></div>
+        <div class="setting preview"><div class="ctl"><button id="preview" type="button">Play sample</button></div></div>
+        <div id="voice-status" role="status"></div>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-lang" aria-labelledby="h-lang">
+      <h2 id="h-lang">Language</h2>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="lang">Translate into</label></div><select id="lang"></select></div>
+        <div class="setting"><div class="text"><label for="ai-lang">AI answers in</label></div><select id="ai-lang"></select></div>
+      </div>
+    </section>
+
+    <!-- Accessibility (user, 2026-12-18): the same three settings as Reader View's Reading settings, same stored values. -->
+    <section class="pane" id="pane-a11y" aria-labelledby="h-a11y">
+      <h2 id="h-a11y">Accessibility</h2>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="a-cursor">Big cursor</label><span>Larger pointer in Reader View, easier to follow</span></div><input type="checkbox" class="switch" id="a-cursor" /></div>
+        <div class="setting"><div class="text"><label for="a-motion">Reduce motion</label><span>Turns off sliding and moving animations</span></div><input type="checkbox" class="switch" id="a-motion" /></div>
+        <div class="setting"><div class="text"><label for="a-underline">Underline links</label><span>Makes links in Reader View easy to spot without colour</span></div><input type="checkbox" class="switch" id="a-underline" /></div>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-sites" aria-labelledby="h-sites">
+      <h2 id="h-sites">Site access</h2>
+      <p class="desc">Where Lucid runs and opens by itself.</p>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="s-everywhere">Lucid on every site</label><span>Off: Lucid runs only after you click its icon.</span></div><input type="checkbox" class="switch" id="s-everywhere" /></div>
+      </div>
+      <div class="card">
+        <h3>Always open in reading view</h3>
+        <p class="note">Add a site from the Lucid icon's menu.</p>
+        <ul class="sites" id="s-auto" data-empty="No sites yet."></ul>
+      </div>
+      <div class="card">
+        <h3>Saved text settings</h3>
+        <p class="note">Text size, font and spacing you set in reading view. The most specific one applies.</p>
+        <ul class="sites" id="s-text" data-empty="Nothing saved yet."></ul>
+      </div>
+      <div class="card">
+        <details class="more" id="s-perms-box"><summary>Website permissions<span class="sub">What Lucid can reach</span></summary><div class="body">
+          <p class="note">Lucid asks before reaching a site or AI service. Removing access turns off what needs it.</p>
+          <ul class="sites" id="s-perms" data-empty="No extra access granted."></ul>
+        </div></details>
+      </div>
+      <div id="s-status" role="status"></div>
+    </section>
+
+    <section class="pane" id="pane-privacy" aria-labelledby="h-privacy">
+      <h2 id="h-privacy">Privacy &amp; data</h2>
+      <p class="desc">Everything Lucid saves stays in this browser and isn't synced.</p>
+      <div class="card">
+        <h3>AI and your text</h3>
+        <p class="note" id="p-ai">Text goes only to the AI provider you chose. Built-in AI keeps it on this device.</p>
+      </div>
+      <div class="card">
+        <div class="setting"><div class="text"><label for="p-remember">Remember my place in articles</label><span>Offers to pick up where you left off</span></div><input type="checkbox" class="switch" id="p-remember" /></div>
+        <details class="more"><summary>Clear data</summary><div class="body">
+          <div class="setting"><div class="text"><b>Highlights and notes</b></div><div class="ctl"><button type="button" class="danger" data-clear="highlights">Clear</button></div></div>
+          <div class="setting"><div class="text"><b>Reading places</b></div><div class="ctl"><button type="button" class="danger" data-clear="positions">Clear</button></div></div>
+          <div class="setting"><div class="text"><b>Text settings saved for pages and sites</b></div><div class="ctl"><button type="button" class="danger" data-clear="prefs">Clear</button></div></div>
+          <div class="setting"><div class="text"><b>API keys</b></div><div class="ctl"><button type="button" class="danger" data-clear="keys">Clear</button></div></div>
+          <div class="setting"><div class="text"><b>Everything</b><span>Resets Lucid as if just installed.</span></div><div class="ctl"><button type="button" class="danger" data-clear="all">Clear all</button></div></div>
+        </div></details>
+      </div>
+      <div id="p-status" role="status"></div>
+    </section>
+
+    <section class="pane" id="pane-about" aria-labelledby="h-about">
+      <h2 id="h-about">Shortcuts &amp; about</h2>
+      <p class="desc">Lucid <span id="version"></span> · Clear pages. Clearer thinking.</p>
+      <table class="keys">
+        <tr><td>Open or close reading view</td><td><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd></td></tr>
+        <tr><td>Reading guide on or off</td><td><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>L</kbd></td></tr>
+        <tr><td>Outline and highlights (reading view)</td><td><kbd>M</kbd></td></tr>
+        <tr><td>On selected text: Explain (Define), Simplify, Summarise, Ask</td><td><kbd>E</kbd> (<kbd>D</kbd>) <kbd>S</kbd> <kbd>U</kbd> <kbd>A</kbd></td></tr>
+        <tr><td>On selected text: Read aloud, Highlight, Translate</td><td><kbd>L</kbd> <kbd>H</kbd> <kbd>T</kbd></td></tr>
+        <tr><td>Close a panel or reading view</td><td><kbd>Esc</kbd></td></tr>
+      </table>
+      <div class="row" style="margin-top:16px"><button type="button" id="shortcut-edit">Change shortcuts in Chrome</button></div>
+      <h3 class="credits-h">Credits</h3>
+      <ul class="credits">
+        <li>Fonts: Inter, Atkinson Hyperlegible and OpenDyslexic, under the SIL Open Font Licence 1.1</li>
+        <li>Icons: Hugeicons, under the MIT Licence</li>
+        <li>Article extraction: Mozilla Readability, under the Apache Licence 2.0</li>
+        <li>Controls: Zag and Floating UI, under the MIT Licence</li>
+      </ul>
+      <p class="credits-more"><a href="licences.txt" target="_blank" rel="noopener">All licences</a></p>
+    </section>
+    </main>
+  </div>
+
+  <script src="options.js"></script>
+
+</body>
+</html>
