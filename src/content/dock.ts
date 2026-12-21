@@ -23,7 +23,7 @@ import { ensureFonts } from './fonts';
 // expand or collapse the toolbar. It stands up near the sides and lies flat near
 // the top or bottom edge, unfolding away from the edge; it remembers which. It remembers its spot.
 
-interface DockPos { x: number; y: number } // centre of the dot, in px
+interface DockPos { x: number; y: number } // center of the dot, in px
 
 const KEY = 'dock';
 const EXPANDED_KEY = 'dockExpanded';
@@ -464,7 +464,7 @@ async function build(asRail: boolean): Promise<void> {
   menu.addEventListener('mouseleave', leave);
   dot.addEventListener('mouseenter', () => { if (!dragging) dotTip(); });
   dot.addEventListener('mouseleave', () => hideTip());
-  dragBehaviour();
+  dragBehavior();
 
   document.documentElement.appendChild(host);
   pos = await loadPos();
@@ -1271,7 +1271,7 @@ export function dockAnchor(key: string): DOMRect | null {
 // ---------- position ----------
 
 const DOT = SIZE - 2 * PAD;       // dot diameter
-const HALF = DOT / 2 + PAD + 1;   // dot centre to the dock's outer edge (incl. border)
+const HALF = DOT / 2 + PAD + 1;   // dot center to the dock's outer edge (incl. border)
 
 function defaultPos(): DockPos {
   return { x: window.innerWidth - GAP - HALF, y: window.innerHeight / 2 };
@@ -1381,7 +1381,7 @@ async function loadPos(): Promise<DockPos> {
 }
 
 // Click the dot = lock open / unlock. Drag it = move the dock anywhere; it stays where you drop it.
-function dragBehaviour(): void {
+function dragBehavior(): void {
   let start: { px: number; py: number; x: number; y: number } | null = null;
   let moved = false;
   let frame = 0;

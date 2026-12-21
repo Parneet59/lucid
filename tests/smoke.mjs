@@ -162,7 +162,7 @@ try {
   let s0 = await apState();
   check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Color theme'
     && s0.themes.join('|') === 'Auto|Light|Dark|Sepia|Yellow|Blue|High contrast|Soft light|Soft dark' && s0.active === 'default'
-    && s0.rows.join('|') === 'Customise colors|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard|Page width=Standard' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
+    && s0.rows.join('|') === 'Customize colors|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard|Page width=Standard' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
     `the sun opens Appearance: nine color themes (Auto on), Customize colors, then text size, font, line height, letter spacing and page width (${JSON.stringify(s0)})`);
   await page.screenshot({ path: 'test-results/appearance.png' });
   // A theme changes colors only.
@@ -227,7 +227,7 @@ try {
     `Font opens a list beside the panel, level with its row; the panel stays as it is (${JSON.stringify(fontFly)})`);
   check(lhFly.beside && lhFly.items.join('|') === 'Standard*|Loose|Very loose' && lhFly.icons === 3 && lsFly.items.join('|') === 'Standard*|Wide|Very wide' && lsFly.icons === 3 && lsFly.row === 'letterSpacing',
     `line height and letter spacing: names and icons only, a tick on the one in use (${JSON.stringify({ lh: lhFly.items, ls: lsFly.items })})`);
-  check(s4.rows.join('|') === 'Customise colors|Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide|Page width=Wide'
+  check(s4.rows.join('|') === 'Customize colors|Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide|Page width=Wide'
     && /Hyperlegible/.test(s4.style) && s4.style.includes('--lucid-width: 85ch') && s4.style.includes('--lucid-lh: 1.9') && s4.style.includes('--lucid-ls: 0.05em'),
     `font, line height, letter spacing and page width apply at once (${JSON.stringify(s4.rows)})`);
   // Keyboard: Esc steps back from a list, then closes.
@@ -247,7 +247,7 @@ try {
     const fr = f.getBoundingClientRect(), pr = p.getBoundingClientRect();
     return { open: !f.hidden, beside: fr.right <= pr.left, title: f.querySelector('h3')?.textContent, themesStay: p.querySelectorAll('[data-theme-choice]').length, panelTitle: p.querySelector('.lucid-ap-head strong')?.textContent };
   });
-  check(custFly.open && custFly.beside && custFly.title === 'Customise colors' && custFly.themesStay >= 9 && custFly.panelTitle === 'Appearance',
+  check(custFly.open && custFly.beside && custFly.title === 'Customize colors' && custFly.themesStay >= 9 && custFly.panelTitle === 'Appearance',
     `Customize colors opens beside the panel; the themes stay in view (${JSON.stringify(custFly)})`);
   // One row per color (swatch, name, code, button). The button opens suggested colors with a picker below.
   const rows0 = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); return { rows: [...f.querySelectorAll('.lucid-crow label')].map((l) => l.textContent), hex: f.querySelectorAll('.lucid-crow input.lucid-hex').length, trig: f.querySelectorAll('.lucid-ctrig').length, pops: f.querySelectorAll('.lucid-cpop').length, sw: f.querySelectorAll('.lucid-cs').length }; });
@@ -959,7 +959,7 @@ try {
   });
   await page.waitForTimeout(100);
   const longBar = await barLabels();
-  check(longBar === 'Explain|Summarise|Ask|Read aloud|Highlight|Translate', `a long passage: Summarize takes Simplify's place, still six buttons (${longBar})`);
+  check(longBar === 'Explain|Summarize|Ask|Read aloud|Highlight|Translate', `a long passage: Summarize takes Simplify's place, still six buttons (${longBar})`);
   await page.screenshot({ path: 'test-results/selbar-long.png' });
   await page.keyboard.press('u');
   await page.waitForTimeout(800);
@@ -1779,7 +1779,7 @@ try {
     return {
       rail: d.classList.contains('rail'), faded: d.classList.contains('faded'), w: Math.round(r.width),
       flat: d.classList.contains('h'), ht: Math.round(r.height), top: Math.round(r.top), menuTop: Math.round(host.shadowRoot.querySelector('.menu').getBoundingClientRect().top), bottom: Math.round(r.bottom),
-      centre: Math.round(r.left + r.width / 2), colCentre: Math.round(col.left + col.width / 2), vw: innerWidth,
+      center: Math.round(r.left + r.width / 2), colCenter: Math.round(col.left + col.width / 2), vw: innerWidth,
       brand: d.querySelector('.brand') && getComputedStyle(d.querySelector('.brand')).display !== 'none' ? d.querySelector('.brand').textContent : null,
       bg: getComputedStyle(d).backgroundColor, readerBg: getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller')).backgroundColor,
       buttonBorder: getComputedStyle(d.querySelector('.items [data-dock="ruler"]')).borderTopWidth,
@@ -2116,7 +2116,7 @@ try {
   check(!(await cardGeo()), 'its × closes it');
   await page.setViewportSize(vp);
   await page.evaluate(() => { delete window.__lucidGeoP; });
-  // The toolbar: above the selection's first line, centred on it, inside the window.
+  // The toolbar: above the selection's first line, centered on it, inside the window.
   const barGeo = () => page.evaluate(() => {
     const bar = document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-selbar');
     const sel = getSelection(); const range = sel.rangeCount ? sel.getRangeAt(0) : null;
@@ -2126,13 +2126,13 @@ try {
       first: lines[0] && { top: lines[0].top, mid: lines[0].left + lines[0].width / 2 }, last: lines.at(-1) && { bottom: lines.at(-1).bottom } };
   });
   const inside = (b) => b.left >= 8 && b.right <= b.vw - 8 && b.top >= 8 && b.bottom <= b.vh - 8;
-  // Centred on the line, unless that would push it past the window's edge.
-  const centred = (b) => Math.abs((b.left + b.right) / 2 - b.first.mid) < 2 || Math.abs(b.left - 8) < 1 || Math.abs(b.right - (b.vw - 8)) < 1;
+  // Centered on the line, unless that would push it past the window's edge.
+  const centered = (b) => Math.abs((b.left + b.right) / 2 - b.first.mid) < 2 || Math.abs(b.left - 8) < 1 || Math.abs(b.right - (b.vw - 8)) < 1;
   await selectOnPage();
   await page.waitForTimeout(150);
   const tb0 = await barGeo();
-  check(!tb0.hidden && tb0.bottom <= tb0.first.top && tb0.first.top - tb0.bottom < 16 && centred(tb0) && inside(tb0),
-    `the toolbar sits just above the selection, centred on it (${JSON.stringify(tb0)})`);
+  check(!tb0.hidden && tb0.bottom <= tb0.first.top && tb0.first.top - tb0.bottom < 16 && centered(tb0) && inside(tb0),
+    `the toolbar sits just above the selection, centered on it (${JSON.stringify(tb0)})`);
   // Several lines: it goes above the first line.
   await page.evaluate(() => {
     const ps = [...document.querySelectorAll('p')];
@@ -2144,7 +2144,7 @@ try {
   });
   await page.waitForTimeout(150);
   const tb1 = await barGeo();
-  check(!tb1.hidden && tb1.bottom <= tb1.first.top && centred(tb1) && inside(tb1), `a selection over several lines: the toolbar sits above its first line (${JSON.stringify(tb1)})`);
+  check(!tb1.hidden && tb1.bottom <= tb1.first.top && centered(tb1) && inside(tb1), `a selection over several lines: the toolbar sits above its first line (${JSON.stringify(tb1)})`);
   // Scrolling the page dismisses it.
   await page.mouse.move(640, 300);
   await page.mouse.wheel(0, 150);

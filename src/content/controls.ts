@@ -50,7 +50,7 @@ export function buildControls(
   let onHide: (() => void) | undefined;
   let colorPop: 'bg' | 'fg' | 'accent' | null = null; // Customize colors: the color whose suggestions are open
   let colorsInline = false; // no room beside the panel: Customize colors opens inside it
-  let draftFrom = 'default'; // the theme a customisation started from (Discard goes back to it)
+  let draftFrom = 'default'; // the theme a customization started from (Discard goes back to it)
 
   const close = () => { panel.hidden = true; view = 'main'; closeFly(false); onHide?.(); };
 
@@ -233,7 +233,7 @@ export function buildControls(
       h('section', { class: 'lucid-ap-section', 'aria-labelledby': 'lucid-ap-colors' },
         h('h3', { id: 'lucid-ap-colors', class: 'lucid-ap-h-icon' }, h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' }, iconNode(ICONS.swatch)), 'Color theme'),
         h('div', { class: 'lucid-themes-grid', role: 'radiogroup', 'aria-label': 'Color theme' }, ...builtIn, ...mine, ...draft),
-        row('colors', ICONS.palette, 'Customise colors', '', (e) => toggleFly('colors', e), true),
+        row('colors', ICONS.palette, 'Customize colors', '', (e) => toggleFly('colors', e), true),
         ...(fly === 'colors' && colorsInline ? [h('div', { class: 'lucid-ap-cust inline' }, ...colorsBody())] : []),
       ),
       h('section', { class: 'lucid-ap-section lucid-ap-type', 'aria-label': 'Typography' },
@@ -252,7 +252,7 @@ export function buildControls(
 
   // Font, Line height, Letter spacing: names (fonts in their own face) and icons, a tick on the one in use.
   function flyView(f: Fly): Node[] {
-    if (f === 'colors') return [h('div', { class: 'lucid-ap-cust', role: 'group', 'aria-label': 'Customise colors' }, h('div', { class: 'lucid-ap-cust-head' }, h('h3', {}, 'Customise colors'), h('button', { type: 'button', class: 'lucid-x', 'data-k': 'colors-close', 'aria-label': 'Close Customise colors', title: 'Close (Esc)', onclick: () => closeFly() }, iconNode(ICONS.close))), ...colorsBody())];
+    if (f === 'colors') return [h('div', { class: 'lucid-ap-cust', role: 'group', 'aria-label': 'Customize colors' }, h('div', { class: 'lucid-ap-cust-head' }, h('h3', {}, 'Customize colors'), h('button', { type: 'button', class: 'lucid-x', 'data-k': 'colors-close', 'aria-label': 'Close Customize colors', title: 'Close (Esc)', onclick: () => closeFly() }, iconNode(ICONS.close))), ...colorsBody())];
     const t = state.typography;
     const item = (k: string, label: string, on: boolean, pick: () => void, icon?: string, style?: string) => {
       const tick = h('span', { class: 'lucid-ap-tick', 'aria-hidden': 'true' });
@@ -316,7 +316,7 @@ export function buildControls(
     // suggested colors with an exact color picker underneath.
     const SUGGESTED: Record<keyof ThemeColors, [string, string][]> = {
       bg: [['#ffffff', 'White'], ['#f5f5f4', 'Off-white'], ['#fef3c7', 'Soft yellow'], ['#fee2e2', 'Soft pink'], ['#dcfce7', 'Soft green'], ['#dbeafe', 'Soft blue'], ['#ede9fe', 'Soft lavender'], ['#111827', 'Night']],
-      fg: [['#111111', 'Black'], ['#1f2937', 'Charcoal'], ['#374151', 'Dark grey'], ['#1e3a8a', 'Navy'], ['#14532d', 'Dark green'], ['#7c2d12', 'Brown'], ['#4c1d95', 'Purple'], ['#e5e7eb', 'Light grey']],
+      fg: [['#111111', 'Black'], ['#1f2937', 'Charcoal'], ['#374151', 'Dark gray'], ['#1e3a8a', 'Navy'], ['#14532d', 'Dark green'], ['#7c2d12', 'Brown'], ['#4c1d95', 'Purple'], ['#e5e7eb', 'Light gray']],
       accent: [['#4f46e5', 'Indigo'], ['#2563eb', 'Blue'], ['#0f766e', 'Teal'], ['#15803d', 'Green'], ['#c2410c', 'Orange'], ['#b91c1c', 'Red'], ['#be185d', 'Pink'], ['#7c3aed', 'Violet']],
     };
     const closePop = (key: keyof ThemeColors, focus = true) => closeColorPop(key, focus);

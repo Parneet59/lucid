@@ -36,7 +36,7 @@ export const THEME_ORDER: { id: BuiltInThemeId; name: string }[] = [
 export interface Appearance {
   theme: string;              // a built-in id, a custom theme's id, or 'draft'
   custom: ColorTheme[];       // the reader's own themes (built-ins are never changed)
-  draft?: ThemeColors;        // colors being customised, not saved as a theme yet
+  draft?: ThemeColors;        // colors being customized, not saved as a theme yet
 }
 
 const KEY = 'appearance';
@@ -216,7 +216,7 @@ export function themeVars(t: ThemeColors): Record<string, string> {
     // page with a fine edge, so it never sinks into the background. Text stays at 4.5:1.
     ...selectionBar(bg, fg, dark),
     // Reader View's side panel (Outline, Highlights) takes the theme too (user, 2026-12-17): a
-    // surface a shade off the page, the page's text, and greys and accent kept at 4.5:1 on it.
+    // surface a shade off the page, the page's text, and grays and accent kept at 4.5:1 on it.
     ...sidePanel(bg, fg, accent, dark),
     // Highlights: each color tuned to this theme (same in the article and the Highlights tab).
     '--hl-a': dark ? '.32' : '.55',

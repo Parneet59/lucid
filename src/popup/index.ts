@@ -31,7 +31,7 @@ const gDim = $<HTMLInputElement>('g-dim');
 const gFollow = $<HTMLInputElement>('g-follow');
 const statusEl = $<HTMLDivElement>('status');
 const inTest = new URLSearchParams(location.search).has('tab');
-const DESC = 'A clean, distraction free reading space, customised to your preferences';
+const DESC = 'A clean, distraction free reading space, customized to your preferences';
 
 for (const el of document.querySelectorAll<SVGElement>('svg[data-ph]')) {
   el.outerHTML = ph(el.dataset.ph!, 20, el.getAttribute('class') ?? '');

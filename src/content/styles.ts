@@ -47,7 +47,7 @@ export const READER_CSS = `
    toolbars keep Lucid's colors whatever theme is picked (user rule). */
 .lucid-panel, .lucid-ap-fly, .lucid-rs-fly, .lucid-side-handle, .lucid-player,
 .lucid-selbar, .lucid-explain-card, .lucid-toast {
-  /* Clean Slate: slate text, indigo #4f46e5 (AA with white), outline grey #7f8793 (3:1) */
+  /* Clean Slate: slate text, indigo #4f46e5 (AA with white), outline gray #7f8793 (3:1) */
   --ui-surface: #ffffff; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
   --ui-hover: #eef2ff; --ui-soft: #f3f4f6; --accent: #4f46e5; --accent-soft: #e0e7ff;
   --ui-shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10);
@@ -325,7 +325,7 @@ export const READER_CSS = `
 .lucid-info { margin: 0 0 32px; font: 400 14px/1.5 var(--ui-font); color: var(--muted); }
 .lucid-info p { margin: 0; }
 .lucid-stats, .lucid-time { white-space: nowrap; }
-/* The reading time is what the reader acts on, so it's the one emphasised part. */
+/* The reading time is what the reader acts on, so it's the one emphasized part. */
 .lucid-time { color: var(--fg); font-weight: 600; }
 .lucid-sep { margin: 0 .45em; opacity: .6; }
 .lucid-body figure { margin: 1.8em 0; text-align: center; }
@@ -650,7 +650,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 
 
 /* ---------- Clean Slate layer: shape, outlines and focus for all of Lucid's own UI ----------
-   8px popovers, 6px controls, Clean Slate shadow-md, outline grey for inputs and off switches (3:1),
+   8px popovers, 6px controls, Clean Slate shadow-md, outline gray for inputs and off switches (3:1),
    selected states filled, solid 2px indigo focus ring. */
 .lucid-panel, .lucid-ap-fly, .lucid-explain-card { border-radius: 8px; box-shadow: var(--ui-shadow); border: 1px solid var(--ui-border); font-family: var(--ui-font); }
 .lucid-side-handle { border-radius: 6px; }
@@ -757,7 +757,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-t2 .lucid-ap-cust.inline { border-radius: var(--t2-radius-md); background: var(--t2-muted); border: 1px solid var(--t2-border); }
 .lucid-t2 .lucid-msg { border-radius: var(--t2-radius-md); }
 
-/* ---------- Clean Slate (user's tweakcn theme: slate greys, indigo, Inter, 0.5rem radius) ----------
+/* ---------- Clean Slate (user's tweakcn theme: slate grays, indigo, Inter, 0.5rem radius) ----------
    On the shared component styles above (.lucid-t2). WCAG AA fixes: indigo #4f46e5 for text and fills
    (the theme's #6366f1 is 4.47:1 with white), input outlines >= 3:1, selected states filled,
    solid 2px focus ring. Dark values follow the system's dark setting (user, 2026-12-16). */
@@ -865,7 +865,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-panel.lucid-appearance .lucid-ap-size button.lucid-reset { margin-left: -4px; }
 .lucid-panel.lucid-appearance .lucid-ap-row { min-height: 44px; padding-top: 4px; padding-bottom: 4px; gap: 12px; }
 /* Rows with a subtext (user, 2026-12-16: they looked cramped): the same 12px above and below the text as a
-   one-line row has, and the icon lines up with the title, not the middle of both lines. The switch stays centred. */
+   one-line row has, and the icon lines up with the title, not the middle of both lines. The switch stays centered. */
 .lucid-panel.lucid-appearance .lucid-ap-row.lucid-rs-two { padding-top: 10px; padding-bottom: 10px; align-items: flex-start; }
 .lucid-panel.lucid-appearance .lucid-rs-two .lucid-ap-icon { height: 18px; }
 .lucid-panel.lucid-appearance .lucid-rs-two > input { align-self: center; }

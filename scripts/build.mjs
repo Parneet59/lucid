@@ -27,9 +27,9 @@ for (const [pkg, variants] of Object.entries(FONTS)) {
   }
 }
 
-// Licences for everything shipped in dist/: the fonts above, the icons, and the libraries esbuild bundles.
-// Written to dist/licences.txt, which Settings → Shortcuts & about links to. When a bundled package is
-// added, add it here (scripts/licences/ holds texts for packages that don't ship their own).
+// Licenses for everything shipped in dist/: the fonts above, the icons, and the libraries esbuild bundles.
+// Written to dist/licenses.txt, which Settings → Shortcuts & about links to. When a bundled package is
+// added, add it here (scripts/licenses/ holds texts for packages that don't ship their own).
 const CREDITS = [
   ['Inter', '@fontsource/inter'],
   ['Atkinson Hyperlegible', '@fontsource/atkinson-hyperlegible'],
@@ -40,25 +40,25 @@ const CREDITS = [
   ['Floating UI', '@floating-ui/dom'],
   ['Anthropic TypeScript SDK', '@anthropic-ai/sdk'],
   ['OpenTelemetry API', '@opentelemetry/api'],
-  ['Standard Webhooks', 'standardwebhooks', 'scripts/licences/standardwebhooks.txt'],
+  ['Standard Webhooks', 'standardwebhooks', 'scripts/licenses/standardwebhooks.txt'],
   ['StableLib base64', '@stablelib/base64'],
   ['fast-sha256', 'fast-sha256'],
   ['proxy-compare', 'proxy-compare'],
 ];
-const licenceFile = (pkg) => {
+const licenseFile = (pkg) => {
   for (const f of ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license']) {
     const path = `node_modules/${pkg}/${f}`;
     if (existsSync(path)) return path;
   }
-  throw new Error(`No licence file for ${pkg}: add one to scripts/licences/ and to CREDITS`);
+  throw new Error(`No license file for ${pkg}: add one to scripts/licenses/ and to CREDITS`);
 };
 const notices = CREDITS.map(([name, pkg, file]) => {
   const { version, license } = JSON.parse(readFileSync(`node_modules/${pkg}/package.json`, 'utf8'));
-  const text = readFileSync(file ?? licenceFile(pkg), 'utf8').trim();
+  const text = readFileSync(file ?? licenseFile(pkg), 'utf8').trim();
   return `${name} (${pkg} ${version}, ${license})\n${'='.repeat(72)}\n\n${text}\n`;
 });
-writeFileSync('dist/licences.txt',
-  `Lucid includes the following third-party fonts, icons and code. Their licences follow.\n\n${notices.join('\n\n')}`);
+writeFileSync('dist/licenses.txt',
+  `Lucid includes the following third-party fonts, icons and code. Their licenses follow.\n\n${notices.join('\n\n')}`);
 
 const options = {
   entryPoints: {
@@ -84,10 +84,10 @@ if (watch) {
   console.log('Watching for changes. Reload the extension in chrome://extensions after each rebuild.');
 } else {
   const { metafile } = await esbuild.build({ ...options, metafile: true });
-  // Every bundled package needs a licence in CREDITS (Zag and Floating UI are covered by one entry each).
+  // Every bundled package needs a license in CREDITS (Zag and Floating UI are covered by one entry each).
   const credited = (pkg) => CREDITS.some(([, p]) => p === pkg || p.split('/')[0] === pkg.split('/')[0] && /^@(zag-js|floating-ui)$/.test(p.split('/')[0]));
   const missing = new Set(Object.keys(metafile.inputs)
     .map((f) => f.match(/node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1])
     .filter((pkg) => pkg && !credited(pkg)));
-  if (missing.size) throw new Error(`Bundled without a licence in CREDITS: ${[...missing].join(', ')}`);
+  if (missing.size) throw new Error(`Bundled without a license in CREDITS: ${[...missing].join(', ')}`);
 }

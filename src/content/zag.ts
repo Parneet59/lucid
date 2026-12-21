@@ -1,5 +1,5 @@
 // Small bindings from Zag.js state machines to Lucid's own plain-DOM controls.
-// Zag supplies the behaviour (keyboard, focus, ARIA); Lucid keeps its own markup
+// Zag supplies the behavior (keyboard, focus, ARIA); Lucid keeps its own markup
 // and styles. Each control returns its element and a destroy() that stops the
 // machine, so a panel can redraw without leaking listeners.
 // Pilot: used by the Reading guide panel only (see dock.ts).
@@ -150,7 +150,7 @@ export const ZAG_CSS = `
 }
 `;
 
-// Clean Slate (user's tweakcn theme: slate greys, indigo, Inter, 0.5rem radius) for the
+// Clean Slate (user's tweakcn theme: slate grays, indigo, Inter, 0.5rem radius) for the
 // Reading guide panel (classes .sp.slate on the panel): shadcn-style component layout first,
 // then the Clean Slate tokens and colors. WCAG AA fixes:
 // indigo #4f46e5 for fills and text (theme's #6366f1 is 4.47:1 with white), input and off-switch
