@@ -4,7 +4,7 @@ import {
   parseVoice, rankVoices, saveTtsKey, saveVoiceSettings, voiceTier, TIER_LABEL, type TtsProvider,
 } from '../shared/voices';
 import { requestOrigins } from './permissions';
-import { setStatus } from './status';
+import { setStatus, setStatusUndo } from './status';
 
 // Options: voice provider (browser voices, or OpenAI / ElevenLabs with the reader's key),
 // the voice list for that provider, speed, highlighting and a sample.
@@ -182,13 +182,26 @@ export async function initVoices(): Promise<void> {
       await fillVoices();
     });
     box.querySelector('.tts-remove')!.addEventListener('click', async () => {
+      const remove = box.querySelector<HTMLElement>('.tts-remove')!;
+      const byKey = remove.matches(':focus-visible');
+      const key = (await loadTtsKeys())[p];
+      const s = await loadVoiceSettings();
       await saveTtsKey(p, null);
       showSaved();
-      const s = await loadVoiceSettings();
       if (parseVoice(s.voice).kind === p) await saveVoiceSettings({ voice: '' });
       provider = 'browser'; // no key: back to the free voices
-      status(ttsStatus, `${TTS_INFO[p].label} key removed. Using browser voices.`);
       await fillVoices();
+      const done = `${TTS_INFO[p].label} key removed. Using browser voices.`;
+      if (!key) return status(ttsStatus, done);
+      setStatusUndo(ttsStatus, done, async () => {
+        await saveTtsKey(p, key);
+        await saveVoiceSettings({ voice: s.voice });
+        showSaved(key);
+        provider = p;
+        status(ttsStatus, `${TTS_INFO[p].label} key restored.`);
+        await fillVoices();
+        if (byKey) remove.focus();
+      }, byKey);
     });
   }
   await fillVoices();

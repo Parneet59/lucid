@@ -29,7 +29,8 @@ export interface HighlightStore {
   noteFor(id: string): string;
   setNote(id: string, note: string): Promise<void>;
   setColor(id: string, color: TintColor): Promise<void>;
-  remove(id: string): Promise<void>;
+  // Gives back a way to undo it (null if there was nothing to remove).
+  remove(id: string): Promise<(() => Promise<void>) | null>;
   onChange: (() => void) | null;
 }
 
@@ -251,7 +252,8 @@ export class Highlights implements MarkStore {
     return [...this.body.querySelectorAll<HTMLElement>(`mark.lucid-hl[data-hl="${CSS.escape(id)}"]`)];
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string): Promise<(() => Promise<void>) | null> {
+    const gone = this.list.find((h) => h.id === id);
     for (const mark of this.marks(id)) {
       const parent = mark.parentNode;
       mark.replaceWith(...mark.childNodes);
@@ -260,6 +262,15 @@ export class Highlights implements MarkStore {
     this.list = this.list.filter((h) => h.id !== id);
     await saveFor(this.key, this.list);
     this.onChange?.();
+    if (!gone) return null;
+    return async () => {
+      if (this.list.some((h) => h.id === id)) return;
+      const r = findQuote(this.body, gone.quote, gone.prefix) ?? findLoose(this.body, gone.quote, gone.prefix);
+      if (r) wrapRange(r, gone.id, gone.note, gone.color);
+      this.list.push(gone);
+      await saveFor(this.key, this.list);
+      this.onChange?.();
+    };
   }
 
   count(): number { return this.list.length; }

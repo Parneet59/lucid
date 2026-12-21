@@ -13,6 +13,7 @@ import { hidePausePrompt, readerClosed } from './pause';
 import { closePagePanel } from './pagepanel';
 import { h, hasTypedText, iconNode } from './dom';
 import { raiseRuler } from './ruler';
+import { dismissUndo } from './undo';
 import { SelectionTools } from './selection';
 import type { Highlights } from './highlights';
 import { reloadPageHighlights } from './pagehl';
@@ -23,7 +24,7 @@ import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { aiHintSeen, aiOn, markAiHintSeen, onAiChange, onAiHintSeen } from './aiswitch';
 import { ICONS } from './icons';
-import { besideRect, closeHeaderPopup, dockAnchor, openFullSettings, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
+import { besideRect, closeHeaderPopup, dockAnchor, focusHeaderTool, openFullSettings, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
 import { isDarkBg, loadAppearance, onAppearanceChanged, resolveTheme, saveAppearance, themeVars, type Appearance } from '../shared/colors';
 
@@ -36,6 +37,10 @@ let persistTypography: ((now?: boolean) => void) | null = null;
 let panelBack: (() => boolean) | null = null;
 let savedOverflow = '';
 let savedScrollY = 0;
+// The page behind Reader View is switched off (inert), so Tab and screen readers stay
+// in Reader View. On close it comes back, with the keyboard where it was.
+let bodyWasInert = false;
+let focusBefore: Element | null = null;
 let listening = false;
 let map: ArticleMap | null = null;
 let resume: ResumeTracker | null = null;
@@ -102,7 +107,8 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
       saveLookTimer = window.setTimeout(() => void saveAppearance(appearance), 250);
     },
   });
-  setOnHide(() => uiChanged());
+  // Closed with its ×: the keyboard goes back to the button that opened it.
+  setOnHide(() => { uiChanged(); focusHeaderTool('aa'); });
   refreshControls = refresh;
   panelBack = back;
   persistTypography = persist;
@@ -126,8 +132,9 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     openAllSettings: () => openFullSettings(),
     lang: () => article.lang || document.documentElement.lang || navigator.language,
   });
-  rs.setOnHide(() => uiChanged());
+  rs.setOnHide(() => { uiChanged(); focusHeaderTool('settings'); });
   readingEl = rs.panel;
+  panel.tabIndex = rs.panel.tabIndex = -1; // focused when they open
   window.addEventListener('pointerdown', onOutsidePanels, true);
   readingRefresh = rs.refresh;
   readingBack = rs.back;
@@ -185,6 +192,10 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   scroller.append(side.el, side.handle);
   void side.restore();
 
+  focusBefore = document.activeElement;
+  bodyWasInert = document.body.inert;
+  document.body.inert = true;
+  dismissUndo();
   document.documentElement.appendChild(host);
   raiseDock();
   void showRail(); // reading view: the header replaces the dock
@@ -299,7 +310,7 @@ onPopupOpened((who) => {
 // and a theme name being typed keeps Appearance open.
 function onOutsidePanels(e: Event): void {
   const path = e.composedPath();
-  if (path.some((n) => n instanceof HTMLElement && (n.id === 'lucid-dock-host' || n.classList.contains('lucid-ap-fly')))) return;
+  if (path.some((n) => n instanceof HTMLElement && (n.id === 'lucid-dock-host' || n.id === 'lucid-undo-host' || n.classList.contains('lucid-ap-fly')))) return;
   if (panelEl && !panelEl.hidden && !path.includes(panelEl)) {
     const fly = host?.shadowRoot?.querySelector('.lucid-ap-fly:not(.lucid-rs-fly)');
     if (!hasTypedText(fly) && !hasTypedText(panelEl)) toggleTypography(false);
@@ -316,6 +327,7 @@ export function toggleReadingSettings(force?: boolean): void {
   else readingBack?.();
   readingRefresh?.();
   uiChanged();
+  if (!readingEl.hidden) readingEl.focus({ preventScroll: true });
 }
 
 export function toggleTypography(force?: boolean): void {
@@ -326,6 +338,7 @@ export function toggleTypography(force?: boolean): void {
   else panelBack?.(); // next time it opens on the main view
   refreshControls?.();
   uiChanged();
+  if (!panelEl.hidden) panelEl.focus({ preventScroll: true });
 }
 
 // The full text panel sits beside the dock's Text button, on the side away
@@ -453,6 +466,8 @@ export function closeOverlay(): void {
   window.removeEventListener('resize', onWinResize);
   host.remove();
   host = null;
+  document.body.inert = bodyWasInert;
+  dismissUndo();
   state = null;
   refreshControls = null;
   offContent?.();
@@ -471,6 +486,10 @@ export function closeOverlay(): void {
   columnWatch = null;
   window.scrollTo(0, savedScrollY);
   uiChanged();
+  const back = focusBefore;
+  focusBefore = null;
+  if (back?.id === 'lucid-dock-host') focusHeaderTool('read'); // opened from the floating toolbar
+  else if (back instanceof HTMLElement && back !== document.body && back.isConnected) back.focus({ preventScroll: true });
 }
 
 function renderArticle(article: Article): HTMLElement {
@@ -589,8 +608,8 @@ function onKeyDown(e: KeyboardEvent): void {
     if (tools?.hasCard()) tools.closeCard();
     else if (tools?.dismissBar()) return;
     else if (tools?.isSpeaking()) tools.stopReading();
-    else if (isTypographyOpen()) { if (!panelBack?.()) toggleTypography(false); }
-    else if (isReadingSettingsOpen()) { if (!readingBack?.()) toggleReadingSettings(false); }
+    else if (isTypographyOpen()) { if (!panelBack?.()) { toggleTypography(false); focusHeaderTool('aa'); } }
+    else if (isReadingSettingsOpen()) { if (!readingBack?.()) { toggleReadingSettings(false); focusHeaderTool('settings'); } }
     else if (closeHeaderPopup()) return;
     else if (side?.isOpen()) side.toggle(false, true); // like the panel's ×
     else closeOverlay();

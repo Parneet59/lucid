@@ -406,6 +406,7 @@ export const READER_CSS = `
 .lucid-has-header .lucid-side { top: 0; } /* from the very top, beside the header (user) */
 .lucid-has-header .lucid-panel:not(.lucid-panel-docked) { top: 64px; left: auto; right: 8px; max-height: calc(100vh - 72px); max-width: calc(100vw - 16px); }
 .lucid-panel.lucid-appearance { z-index: 5; }
+.lucid-panel.lucid-appearance:focus { outline: none; } /* focused only as it opens; its controls show their own ring */
 /* In reading view the header's pill is the player; the bar only shows to say what went wrong. */
 .lucid-has-header .lucid-player:not([data-error]) { display: none; }
 .lucid-side-handle[hidden] { display: none; }

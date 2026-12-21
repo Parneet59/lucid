@@ -3,6 +3,7 @@ import type { AiAction } from '../shared/explain';
 import { loadTranslateTo } from '../shared/explain';
 import { AiChat } from './aichat';
 import { scrollBehavior } from './motion';
+import { removeHighlight } from './undo';
 import { h, hasTypedText, iconNode } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
@@ -759,7 +760,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
         ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
         : this.button('Explain', 'e', 'Explain in context', () => this.explain(), 'explain', TOOL_ICONS.explain)] : []),
       this.button('Read aloud', '', 'Read aloud from here', () => this.readAloud(range), 'listen', TOOL_ICONS.listen),
-      this.button('Remove highlight', '', 'Remove this highlight', () => { void this.highlights.remove(id); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight'),
+      this.button('Remove highlight', '', 'Remove this highlight', () => { void removeHighlight(this.highlights, id, { focus: !!this.bar.querySelector(':focus-visible') }); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight'),
     );
     this.bar.dataset.mode = 'mark';
     this.bar.dataset.hl = id;
