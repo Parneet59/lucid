@@ -72,6 +72,8 @@ const view = (p) => p.evaluate(() => {
   const open = (id) => document.getElementById(id).querySelector('.more')?.classList.contains('open') ?? false;
   const off = (id) => document.getElementById(id).classList.contains('off');
   return {
+    tools: document.getElementById('tools').getBoundingClientRect().height > 1 && !document.getElementById('tools').inert,
+    descLines: Math.round(document.getElementById('reader-desc').getBoundingClientRect().height / parseFloat(getComputedStyle(document.getElementById('reader-desc')).lineHeight)),
     reader: document.getElementById('reader').getAttribute('aria-pressed') === 'true', readerOff: document.getElementById('reader').disabled,
     button: document.getElementById('reader').getAttribute('aria-label'), desc: document.getElementById('reader-desc').textContent,
     always: !document.getElementById('always-row').hidden, alwaysOn: document.getElementById('always').checked,
@@ -97,6 +99,7 @@ const tab = await tabIdOf(url + 'article.html');
 let pp = await openPopup(tab);
 let v = await view(pp);
 check(!v.reader && !v.readerOff && v.button === 'Start reading' && /A clean, distraction free reading space/.test(v.desc) && !v.always && !v.toolbar && !v.listenOff && !v.listenTray && !v.guideTray && !v.panelTray, `article page: Reader View card with Start reading, every tool off and folded (${JSON.stringify(v)})`);
+check(v.tools && v.descLines === 2, `article page: the tools show and the description takes two lines (${v.descLines})`);
 let s = await onPage(pg);
 check(!s.dock && !s.reader, `opening the popup puts nothing on the page (${JSON.stringify(s)})`);
 const subs = await pp.evaluate(() => [...document.querySelectorAll('.fc')].map((t) => [t.querySelector('.lb').textContent, t.querySelector('.sd')?.textContent ?? '']));
@@ -112,7 +115,11 @@ await pp.click('#reader');
 await wait(pp, 900);
 v = await view(pp); s = await onPage(pg);
 check(v.reader && v.button === 'Back to the original page' && v.always && !v.alwaysOn && s.reader && s.header && !s.dock, `Start reading opens Reader View now; Always on this site appears (${JSON.stringify({ v, s })})`);
+check(!v.tools && v.descLines === 2, `Reader View on: the tools fold away, the description stays on two lines (${v.descLines})`);
 await shot(pp, '02-popup-reader-on.png');
+await pp.focus('#always'); await pp.keyboard.press('Tab');
+check(await pp.evaluate(() => !document.getElementById('tools').contains(document.activeElement)), 'Tab skips the folded tools');
+{ const again = await openPopup(tab); const a = await view(again); check(a.reader && !a.tools, 'reopening the popup in Reader View: no tools'); await again.close(); }
 const hint0 = await pg.evaluate(() => { const el = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-aihint'); return el && !el.hidden ? el.textContent : null; });
 check(hint0 === 'Select any text to explain, simplify or translate', `first Reader View shows the one-time AI hint (${hint0})`);
 await pp.click('#always'); await wait(pp, 400);
@@ -120,20 +127,20 @@ const rule = await sw.evaluate(async () => (await chrome.storage.local.get('sett
 check(rule?.autoOpen === true, 'Always on this site saves the site rule');
 await shot(pp, '03-popup-reader-always.png');
 
-// 3. In Reader View the Outline switch opens the side panel on Outline (Summary sits under the headline).
-await pp.click('label[for="panel"]'); await wait(pg, 700);
-v = await view(pp);
+// 3. In Reader View "lucid:panel" opens the side panel on Outline (Summary sits under the headline).
+const toTab = (m) => sw.evaluate(([id, m]) => chrome.tabs.sendMessage(id, m), [tab, m]);
+await toTab({ type: 'lucid:panel', tab: 'contents' }); await wait(pg, 700);
 const side = await pg.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').classList.contains('lucid-side-open'));
 const sideTab = await pg.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [aria-selected="true"]')?.textContent ?? '');
-check(side && v.panel && !v.panelTray && v.outlineLabel === 'Outline' && /Outline/.test(sideTab), `Outline switch opens the reader side panel on Outline, no tab picker (${JSON.stringify({ side, sideTab })})`);
-await shot(pp, '08-popup-reader-panel.png');
-await pp.click('label[for="panel"]'); await wait(pg, 500);
+check(side && /Outline/.test(sideTab), `Outline opens the reader side panel on Outline, no tab picker (${JSON.stringify({ side, sideTab })})`);
+await toTab({ type: 'lucid:panelClose' }); await wait(pg, 500);
 const sideShut = await pg.evaluate(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').classList.contains('lucid-side-open'));
-check(sideShut && !(await view(pp)).panel, 'switching Outline off closes it');
+check(sideShut, 'switching Outline off closes it');
 
 // 4. Back to the original page: the site rule stays visible until you turn it off.
 await pp.click('#reader'); await wait(pp, 900);
 v = await view(pp); s = await onPage(pg);
+check(v.tools, 'back on the original page the tools return');
 check(!v.reader && v.button === 'Start reading' && v.always && v.alwaysOn && !s.reader && !s.dock, `Back to the original page closes Reader View; the site rule stays on show (${JSON.stringify({ v, s })})`);
 await pp.click('#always'); await wait(pp, 400);
 v = await view(pp);
@@ -259,8 +266,8 @@ const seen = await sw.evaluate(async () => (await chrome.storage.local.get('aiHi
 check(onActs === 'explain,simplify,ask,listen,highlight,translate' && hintGone && seen === true, `first selection: all six actions, the hint goes for good (${JSON.stringify({ onActs, hintGone, seen })})`);
 await pg.screenshot({ path: path.join(out, '16-reader-ai-on-selection.png') });
 await pg.keyboard.press('Escape'); await wait(pg, 200);
-// Turn AI tools off in the popup.
-pp = await openPopup(tab);
+// Turn AI tools off in the popup, opened on another tab (in Reader View the popup has no tools).
+pp = await openPopup(tab2);
 await pp.click('label[for="ai"]'); await wait(pp, 500);
 const aiOff = await pp.evaluate(() => ({ ai: document.getElementById('ai').checked, summaryRow: /Summary/.test(document.body.textContent.replace(/AI tools[\s\S]*$/, '')) }));
 const savedOff = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.aiTools);

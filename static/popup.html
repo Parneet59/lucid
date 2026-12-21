@@ -54,7 +54,7 @@
     .rv.off .tile { color: var(--faint); }
     .rv .t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
     .rv .t b { font-size: 15px; font-weight: 600; }
-    .rv .t span { color: var(--muted); font-size: 13px; line-height: 1.4; text-wrap: balance; }
+    .rv .t span { color: var(--muted); font-size: 12.5px; line-height: 1.4; text-wrap: balance; } /* 12.5px, like the tool cards: the description fits on two lines */
     .cta { all: unset; box-sizing: border-box; display: block; width: 100%; margin-top: 14px; text-align: center; height: 42px; line-height: 42px; border-radius: 10px;
       background: var(--accent); color: var(--accent-fg); font-weight: 600; cursor: pointer;
       transition: background-color .22s cubic-bezier(.22,.61,.36,1), color .22s cubic-bezier(.22,.61,.36,1), box-shadow .22s cubic-bezier(.22,.61,.36,1); }
@@ -88,6 +88,14 @@
     .sub.show { animation: glide .22s cubic-bezier(.22,.61,.36,1); }
     @keyframes glide { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 
+    /* The tools fold away while Reader View is open: its toolbar has them (user, 2026-12-21). The 4px keeps card shadows from being cut off. */
+    .tools { display: grid; grid-template-rows: 1fr; margin: 0 -4px -4px;
+      transition: grid-template-rows .26s cubic-bezier(.22,.61,.36,1), opacity .26s cubic-bezier(.22,.61,.36,1); }
+    .tools.shut { grid-template-rows: 0fr; opacity: 0; }
+    .tools > div { overflow: hidden; min-height: 0; padding: 0 4px; }
+    .tools > div::after { content: ""; display: block; height: 4px; }
+    .tools.shut { margin-bottom: 0; }
+    body:not(.ready) .tools { transition: none; }
     /* One card per tool (user's pick, 2026-12-15). The border never changes color; a tool that's on tints its icon tile. */
     .sec { font-size: 12px; font-weight: 600; color: var(--faint); margin: 16px 0 0 2px; }
     .fc { margin-top: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--border-soft); background: var(--card); box-shadow: 0 1px 2px rgba(15,23,42,.04); }
@@ -147,7 +155,7 @@
     #status { color: #b91c1c; font-size: 12.5px; margin-top: 10px; }
     @media (prefers-color-scheme: dark) { #status { color: #fca5a5; } }
     #status:empty { display: none; }
-    @media (prefers-reduced-motion: reduce) { .sub.show { animation: none; } .more, .cta, .tile { transition: none; } .cta > span { transition: opacity .2s ease !important; transition-delay: 0s !important; translate: none !important; } .cta .chev { transition: none; translate: none !important; } }
+    @media (prefers-reduced-motion: reduce) { .sub.show { animation: none; } .more, .tools, .cta, .tile { transition: none; } .cta > span { transition: opacity .2s ease !important; transition-delay: 0s !important; translate: none !important; } .cta .chev { transition: none; translate: none !important; } }
   
     /* Lucid's own Reduce motion (Settings → Accessibility, or the system's): no slides or glides, only quick fades. Switches still glide. */
     html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation: none !important; translate: none !important; transition-property: opacity !important; transition-duration: .15s !important; transition-delay: 0s !important; }
@@ -174,6 +182,7 @@
     <label class="sub" id="always-row" hidden><input type="checkbox" class="check" id="always" /><span>Always on this site</span></label>
   </section>
 
+  <div class="tools" id="tools"><div>
   <div class="sec">Tools</div>
   <section class="fc" id="c-listen">
     <label class="head" for="listen"><span class="tile"><svg data-ph="speaker-high"></svg></span><span class="txt"><span class="lb">Read aloud</span><span class="sd" id="sd-listen">Hear the article out loud</span></span><input type="checkbox" role="switch" class="switch" id="listen" aria-describedby="sd-listen" /></label>
@@ -200,6 +209,7 @@
       <button type="button" class="setup" id="ai-setup"><span>Set up an AI in Settings</span><svg data-ph="caret-right"></svg></button>
     </div></div></div>
   </section>
+  </div></div>
 
   <div id="status" role="status"></div>
 
