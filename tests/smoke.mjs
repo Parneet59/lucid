@@ -1769,7 +1769,7 @@ try {
     await page.waitForTimeout(100);
   }
   // Reading view: no dock, a header with every tool (the page's tools in the same order, then Text settings).
-  const dockTools = ['listen', 'listen-restart', 'listen-prev', 'listen-toggle', 'listen-next', 'rate', 'ruler', 'aa', 'settings', 'hide'];
+  const dockTools = ['listen', 'listen-restart', 'listen-prev', 'listen-toggle', 'listen-next', 'rate', 'ruler', 'aa', 'settings', 'fullscreen', 'hide'];
   const railInfo = () => page.evaluate(() => {
     const host = document.getElementById('lucid-dock-host');
     const d = host?.shadowRoot.querySelector('.dock');
@@ -1796,9 +1796,9 @@ try {
   });
   const rl = await railInfo();
   check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht === 52 && !rl.brand && !rl.dotShown && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
-    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close reading view' && rl.arrows === 0 && rl.labels.join('|') === 'Reading guide|Appearance|Reading settings|Close reading view' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
+    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close reading view' && rl.arrows === 0 && rl.labels.join('|') === 'Reading guide|Appearance|Reading settings|Full screen|Close reading view' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
     && !rl.scrolled && rl.fade === '0',
-    `reading view: a compact header with no logo; on the right exactly the player, Reading guide, Appearance, Settings and close, no option arrows; seamless at the top (${JSON.stringify(rl)})`);
+    `reading view: a compact header with no logo; on the right exactly the player, Reading guide, Appearance, Settings, Full screen and close, no option arrows; seamless at the top (${JSON.stringify(rl)})`);
   await page.screenshot({ path: 'test-results/reader-header.png' });
   // Appearance opens the themes, text and presets panel just under the header; the sun lights up.
   await dockClick('aa');

@@ -64,6 +64,22 @@ export function isOpen(): boolean {
   return host !== null && host.isConnected;
 }
 
+// Full screen, from the header's button. The whole page goes full screen (Reader View covers it),
+// so Lucid's header, menus and guide come along. Esc leaves it, as everywhere in the browser.
+let wentFull = false; // by our button: closing Reader View leaves it again
+export function isFullScreen(): boolean { return !!document.fullscreenElement; }
+export async function toggleFullScreen(): Promise<void> {
+  try {
+    if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    if (isOpen()) wentFull = true; else await document.exitFullscreen();
+  } catch { /* the browser or the site refused */ }
+}
+function onFullScreen(): void {
+  if (!document.fullscreenElement) wentFull = false;
+  uiChanged();
+}
+
 export async function openOverlay(article: Article, presetId?: string): Promise<void> {
   if (isOpen()) return;
   const settings = await loadSettings();
@@ -215,6 +231,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   scroller.focus({ preventScroll: true });
   window.addEventListener('pagehide', onPageHide);
   window.addEventListener('resize', onWinResize);
+  document.addEventListener('fullscreenchange', onFullScreen);
 
   void tools.highlights.restore();
   resume = new ResumeTracker(scroller, body);
@@ -464,6 +481,9 @@ export function closeOverlay(): void {
   void saveAppearance(appearance);
   window.removeEventListener('pagehide', onPageHide);
   window.removeEventListener('resize', onWinResize);
+  document.removeEventListener('fullscreenchange', onFullScreen);
+  if (wentFull && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  wentFull = false;
   host.remove();
   host = null;
   document.body.inert = bodyWasInert;

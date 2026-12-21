@@ -1,4 +1,4 @@
-// Page read-aloud player: same corners as the selection toolbar, × "Stop and close" stops and hides it.
+// Page read-aloud player: the Reader View header pill's look, × "Stop and close" stops and hides it.
 // Light and dark system settings. Usage: node tests/player-close.mjs [outDir]
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -37,9 +37,9 @@ for (const scheme of ['light', 'dark']) {
     const pl = root.querySelector('.lucid-player'), bar = root.querySelector('.lucid-selbar'), x = pl.querySelector('[data-act="stop"]');
     const cs = (e) => { const c = getComputedStyle(e); return { r: c.borderTopLeftRadius, shape: c.cornerShape || c.getPropertyValue('corner-shape') }; };
     const box = (e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; };
-    return { player: cs(pl), bar: cs(bar), btnP: cs(pl.querySelector('.lucid-pbtn')), btnB: cs(bar.querySelector('button')), x: { label: x.getAttribute('aria-label'), title: x.title, svg: !!x.querySelector('svg'), text: x.textContent.trim() }, pb: box(pl), bb: box(bar) };
+    return { player: cs(pl), bar: cs(bar), btnP: cs(pl.querySelector('.lucid-pbtn')), btnB: cs(bar.querySelector('button')), look: ((b) => `${getComputedStyle(pl).backgroundColor}|${getComputedStyle(b).color}|${b.offsetWidth}x${b.offsetHeight}`)(pl.querySelector('.lucid-pbtn')), x: { label: x.getAttribute('aria-label'), title: x.title, svg: !!x.querySelector('svg'), text: x.textContent.trim() }, pb: box(pl), bb: box(bar) };
   });
-  check(g.player.r === g.bar.r && g.player.shape === g.bar.shape && g.btnP.r === g.btnB.r, `${scheme}: player corners match the selection toolbar (${JSON.stringify([g.player, g.bar, g.btnP, g.btnB])})`);
+  check(g.player.r === '8px' && g.btnP.r === '6px' && g.look === 'rgb(224, 231, 255)|rgb(79, 70, 229)|28x28', `${scheme}: player has the header pill's colors, corners and sizes (${g.look} ${JSON.stringify([g.player, g.bar, g.btnP, g.btnB])})`);
   check(g.x.label === 'Stop and close' && g.x.title === 'Stop and close' && g.x.svg && !g.x.text, `${scheme}: × button labeled "Stop and close" (${JSON.stringify(g.x)})`);
   const pad = 16, x0 = Math.min(g.pb[0], g.bb[0]) - pad, y0 = Math.min(g.pb[1], g.bb[1]) - pad;
   const x1 = Math.max(g.pb[0] + g.pb[2], g.bb[0] + g.bb[2]) + pad, y1 = Math.max(g.pb[1] + g.pb[3], g.bb[1] + g.bb[3]) + pad;

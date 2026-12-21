@@ -177,7 +177,7 @@ check(!v.guide && !v.guideTray && !s.guide, 'switching the guide off folds its s
 // 6. Outline on the original page: the page panel has Outline and Highlights, like Reader View (no Summary).
 await pp.click('label[for="panel"]'); await wait(pg, 700);
 v = await view(pp); s = await onPage(pg);
-const pageTabs = await pg.evaluate(() => [...document.getElementById('lucid-page-panel-host').shadowRoot.querySelectorAll('.tabs [role=tab]')].map((b) => b.firstChild.textContent).join('|'));
+const pageTabs = await pg.evaluate(() => [...document.getElementById('lucid-page-panel-host').shadowRoot.querySelectorAll('.tabs [role=tab]')].map((b) => b.textContent).join('|'));
 check(v.panel && s.panel && s.panelTab === 'Outline' && pageTabs === 'Outline|Highlights', `on the page the Outline switch opens the panel on Outline; tabs Outline|Highlights (${JSON.stringify({ pageTabs, s })})`);
 await shot(pp, '11-popup-panel.png');
 await pg.screenshot({ path: path.join(out, '11-page-outline-panel.png') });
