@@ -49,7 +49,7 @@ export const READER_CSS = `
 .lucid-selbar, .lucid-explain-card, .lucid-toast {
   /* Clean Slate: slate text, indigo #4f46e5 (AA with white), outline gray #7f8793 (3:1) */
   --ui-surface: #ffffff; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
-  --ui-hover: #eef2ff; --ui-soft: #f3f4f6; --accent: #4f46e5; --accent-soft: #e0e7ff;
+  --ui-hover: #eef2ff; --ui-soft: #f3f4f6; --accent: #4f46e5; --accent-soft: #e0e7ff; --accent-fill: #4f46e5; /* behind white text, light and dark (6.3:1) */
   --ui-shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10);
   --bar: #1e293b; --bar-fg: #f8fafc; --bar-hover: rgba(255,255,255,.12);
   --ok: #15803d; --info: #1d4ed8; --warn: #b45309; --err: #b91c1c;
@@ -332,16 +332,18 @@ export const READER_CSS = `
 .lucid-body figure img, .lucid-body > div img, .lucid-body p > img { border-radius: 6px; }
 .lucid-body img { cursor: zoom-in; display: block; margin: 1.2em auto; }
 .lucid-body figure img { margin: 0 auto; }
+.lucid-body img:focus-visible, .lucid-body a:focus-visible > img { outline: 2px solid var(--accent); outline-offset: 3px; }
 .lucid-body figcaption { margin-top: .6em; font: 13px/1.45 var(--ui-font); color: var(--muted); text-align: center; }
 .lucid-lightbox {
   position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-  padding: 24px; background: rgba(10,10,14,.88); cursor: zoom-out; animation: lucid-fade .2s cubic-bezier(.22,.61,.36,1);
+  padding: 72px 24px 24px; background: rgba(10,10,14,.88); /* clear of Reader View's header, which stays on top */ cursor: zoom-out; animation: lucid-fade .2s cubic-bezier(.22,.61,.36,1);
 }
 .lucid-lightbox img { max-width: 100%; max-height: calc(100% - 60px); object-fit: contain; border-radius: 6px; background: #fff; }
 .lucid-lightbox p { margin: 0; max-width: 720px; color: #e5e7eb; font: 13px/1.45 var(--ui-font); text-align: center; }
 .lucid-lightbox a { color: #c7d2fe; }
-.lucid-lightbox .lucid-lightbox-x { all: unset; position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: #f9fafb; cursor: pointer; transition: background .15s ease; }
+.lucid-lightbox .lucid-lightbox-x { all: unset; position: absolute; top: 72px; right: 14px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: #f9fafb; cursor: pointer; transition: background .15s ease; }
 .lucid-lightbox .lucid-lightbox-x:hover, .lucid-lightbox .lucid-lightbox-x:focus-visible { background: rgba(255,255,255,.14); }
+.lucid-lightbox :focus-visible { outline: 2px solid #a5b4fc !important; outline-offset: 2px; }
 .lucid-lightbox .lucid-lightbox-x svg { width: 20px; height: 20px; }
 .lucid-body img, .lucid-body video, .lucid-body svg, .lucid-body iframe { max-width: 100%; height: auto; }
 .lucid-body figure { margin: 1.5em 0; }
@@ -649,7 +651,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-msg .lucid-retry:hover, .lucid-msg .lucid-link:hover { text-decoration: underline; }
 .lucid-ask-form { display: flex; gap: 8px; margin: 8px 0; }
 .lucid-ask-input { flex: 1; min-width: 0; }
-.lucid-ask-form button[type=submit], .lucid-note-save { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; }
+.lucid-ask-form button[type=submit], .lucid-note-save { background: var(--accent-fill, var(--accent)) !important; color: #fff !important; border-color: transparent !important; }
 .lucid-ask-q { font-weight: 600; margin: 8px 0 6px; }
 .lucid-answer-tools { display: flex; justify-content: flex-start; gap: 4px; margin: 4px 0 4px -6px; }
 .lucid-atool { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--ui-muted); cursor: pointer; transition: background .12s ease, color .12s ease; }
@@ -692,6 +694,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-explain-card .lucid-chip { border-radius: 6px; }
 .lucid-atool { border-radius: 6px; }
 .lucid-panel :focus-visible, .lucid-ap-fly :focus-visible, .lucid-side :focus-visible, .lucid-explain-card :focus-visible,
+.lucid-keypoints :focus-visible, .lucid-aihint :focus-visible,
 .lucid-side-handle:focus-visible, .lucid-player :focus-visible, .lucid-toast :focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
 .lucid-selbar :focus-visible { outline: 2px solid #a5b4fc !important; outline-offset: 1px; }
 
@@ -723,7 +726,8 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 /* Ghost icon buttons (close, back): size-8 rounded-md, hover bg-accent */
 .lucid-panel.lucid-t2 button.lucid-x, .lucid-panel.lucid-t2 button.lucid-ap-back { width: 32px; height: 32px; border-radius: var(--t2-radius-md); color: var(--t2-fg); }
 .lucid-panel.lucid-t2 button.lucid-x:hover, .lucid-panel.lucid-t2 button.lucid-ap-back:hover { background: var(--t2-accent); color: var(--t2-accent-fg); }
-.lucid-t2 button:focus-visible, .lucid-t2 input:focus-visible { outline: none !important; box-shadow: var(--t2-focus) !important; }
+/* Shadows vanish in Windows high contrast; it draws the see-through outline instead. */
+.lucid-t2 button:focus-visible, .lucid-t2 input:focus-visible { outline: 2px solid transparent !important; outline-offset: 2px; box-shadow: var(--t2-focus) !important; }
 /* Theme choices: the chosen one gets a primary ring and check */
 .lucid-t2 .lucid-sw-dot { border-color: var(--t2-border); }
 .lucid-t2 .lucid-theme-sw:hover .lucid-sw-dot { box-shadow: 0 0 0 3px var(--t2-accent); }
@@ -818,6 +822,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
   border-radius: 6px; background: color-mix(in srgb, var(--ui-fg) 6%, var(--ui-surface)); transition: box-shadow .15s ease, background .15s ease; }
 .lucid-cfield:hover { background: color-mix(in srgb, var(--ui-fg) 9%, var(--ui-surface)); }
 .lucid-cfield:focus-within, .lucid-crow.open .lucid-cfield { box-shadow: inset 0 0 0 1px var(--accent); background: var(--ui-surface); }
+.lucid-cfield:focus-within { outline: 2px solid transparent; }
 .lucid-panel .lucid-ap-cust button.lucid-cchip, .lucid-ap-cust button.lucid-cchip { all: unset; flex: none; box-sizing: border-box; width: 18px; height: 18px; border-radius: 4px; cursor: pointer;
   background: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 18%, transparent); transition: box-shadow .15s ease; }
 .lucid-ap-cust button.lucid-cchip:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-fg) 35%, transparent); }

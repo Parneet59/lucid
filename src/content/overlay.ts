@@ -172,12 +172,21 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   offScheme = () => scheme.removeEventListener('change', onScheme);
 
   tools = SelectionTools.forReader(root, scroller, body, article.title);
-  // Click an image or diagram to see it full size.
+  // Click an image or diagram to see it full size, or press Enter or Space on it.
+  makeImagesReachable(body);
   body.addEventListener('click', (e) => {
-    const img = (e.target as Element).closest?.('img');
+    const t = e.target as Element;
+    // Enter on a link around an image lands on the link, not the image.
+    const img = t.closest?.('img') ?? (e.detail === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey ? imageLink(t.closest?.('a')) : null);
     if (!img || !(img instanceof HTMLImageElement)) return;
     e.preventDefault();
     openLightbox(scroller, img);
+  });
+  body.addEventListener('keydown', (e) => {
+    const img = e.target as Element;
+    if ((e.key !== 'Enter' && e.key !== ' ') || e.ctrlKey || e.metaKey || e.altKey || !(img instanceof HTMLImageElement)) return;
+    e.preventDefault(); // Space would scroll
+    if (!e.repeat) openLightbox(scroller, img);
   });
   // Summary, under the headline. (Listen lives on the dock, next to the player.)
   keyPoints = new KeyPoints(scroller, body, article.title);
@@ -602,22 +611,65 @@ function onPageHide(): void {
   resume?.saveNow();
 }
 
+// The image in a link that holds nothing else.
+function imageLink(a: Element | null | undefined): HTMLImageElement | null {
+  return a && !(a.textContent ?? '').trim() ? a.querySelector('img') : null;
+}
+
+// Tab stops on each image, like a button. Images in a link already have the link's stop, and
+// tiny ones (icons, formulas drawn as pictures) gain nothing from a bigger view.
+const TINY = 48;
+function makeImagesReachable(body: HTMLElement): void {
+  for (const img of body.querySelectorAll('img')) {
+    if (img.closest('a, button')) continue;
+    const sync = () => {
+      const tiny = img.complete && img.naturalHeight > 0 && Math.min(img.naturalHeight, img.naturalWidth) < TINY;
+      if (tiny) { for (const a of ['tabindex', 'role', 'aria-label', 'aria-haspopup']) img.removeAttribute(a); return; }
+      img.tabIndex = 0;
+      img.setAttribute('role', 'button');
+      img.setAttribute('aria-haspopup', 'dialog');
+      img.setAttribute('aria-label', img.alt ? `View image: ${img.alt}` : 'View image');
+    };
+    sync();
+    img.addEventListener('load', sync);
+  }
+}
+
+let lightboxFrom: HTMLElement | null = null; // where the keyboard goes back to
+
 function openLightbox(scroller: HTMLElement, img: HTMLImageElement): void {
   closeLightbox();
+  const link = img.closest('a');
   const src = img.currentSrc || img.src;
   const caption = img.closest('figure')?.querySelector('figcaption')?.textContent?.trim() || img.alt;
-  const box = h('div', { class: 'lucid-lightbox', role: 'dialog', 'aria-label': 'Image', onclick: (e: Event) => { if ((e.target as Element).tagName !== 'A') closeLightbox(); } },
+  const x = h('button', { type: 'button', class: 'lucid-lightbox-x', 'aria-label': 'Close image', title: 'Close (Esc)' }, iconNode(ICONS.close));
+  const box = h('div', { class: 'lucid-lightbox', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Image', onclick: (e: Event) => { if ((e.target as Element).tagName !== 'A') closeLightbox(); } },
     h('img', { src, alt: img.alt }),
-    h('p', {}, ...(caption ? [caption, ' · '] : []), h('a', { href: src, target: '_blank', rel: 'noopener noreferrer' }, 'Open original')),
-    h('button', { type: 'button', class: 'lucid-lightbox-x', 'aria-label': 'Close image', title: 'Close (Esc)' }, iconNode(ICONS.close)),
+    h('p', {}, ...(caption ? [caption, ' · '] : []), h('a', { href: src, target: '_blank', rel: 'noopener noreferrer' }, 'Open original'),
+      // The image was a link, and opening it here took the link's place.
+      ...(link && link.target === '_blank' && link.href !== src ? [' · ', h('a', { href: link.href, target: '_blank', rel: 'noopener noreferrer' }, 'Open link')] : [])),
+    x,
   );
+  // Tab stays in the viewer: it covers everything else.
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const stops = [...box.querySelectorAll<HTMLElement>('a, button')];
+    const at = stops.indexOf((box.getRootNode() as ShadowRoot).activeElement as HTMLElement);
+    e.preventDefault();
+    stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+  });
   scroller.append(box);
+  lightboxFrom = link ?? img;
+  x.focus({ preventScroll: true });
 }
 
 function closeLightbox(): boolean {
   const box = host?.shadowRoot?.querySelector('.lucid-lightbox');
-  box?.remove();
-  return !!box;
+  if (!box) return false;
+  box.remove();
+  lightboxFrom?.focus({ preventScroll: true });
+  lightboxFrom = null;
+  return true;
 }
 
 function onKeyDown(e: KeyboardEvent): void {
