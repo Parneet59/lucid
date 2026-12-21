@@ -63,7 +63,8 @@
     input, select, textarea { font: inherit; width: 100%; height: 36px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--outline);
       background: var(--card); color: var(--fg); outline: none; }
     textarea { height: auto; padding: 8px 12px; }
-    input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    /* The see-through outline is what Windows high contrast draws; it removes shadows. */
+    input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: 2px solid transparent; }
     .note { color: var(--muted); font-size: 13px; line-height: 18px; }
     .field > .note, .help { margin-top: 6px; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -217,7 +218,7 @@
     .embed .setting { gap: 12px; }
     .embed .setting select, .embed .setting .ctl { width: 140px; }
     .embed details.more > summary .sub { display: none; }
-    .embed button.primary { color: #fff; }
+    .embed button.primary { background: #4f46e5; color: #fff; } /* 6.3:1, in dark too */
     .embed button.primary:hover { background: #4338ca; }
 
     /* Dropdowns: one shadcn-style select everywhere. 12px text inset, a Lucid chevron (shared/chevron.ts) 12px from the
@@ -253,7 +254,7 @@
     .lb-button { all: unset; box-sizing: border-box; width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
       border: 1px solid var(--outline); border-radius: 6px; background: var(--card); color: var(--fg); cursor: pointer; font: inherit; }
     .lb-button:hover { border-color: var(--fg); }
-    .lb-button:focus-visible, .lb.open .lb-button { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .lb-button:focus-visible, .lb.open .lb-button { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: 2px solid transparent; }
     .lb-button:disabled { opacity: .55; cursor: default; }
     .lb-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
     .lb-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

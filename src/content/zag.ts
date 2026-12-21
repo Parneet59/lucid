@@ -156,6 +156,7 @@ export const ZAG_CSS = `
 // indigo #4f46e5 for fills and text (theme's #6366f1 is 4.47:1 with white), input and off-switch
 // outlines >= 3:1, selected Line/Focus filled, solid 2px focus ring.
 // Dark values follow the system's dark setting (user, 2026-12-16).
+// The focus rings are shadows, which Windows high contrast removes; it draws the see-through outline instead.
 export const SLATE_GUIDE_CSS = `
 .menu.sp {
   /* shadcn Popover: bg-popover, border, rounded-md, shadow-md, p-4 */
@@ -170,7 +171,7 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp .g-icon svg { width: 18px; height: 18px; }
 .menu.sp button.g-close { width: 32px; height: 32px; border-radius: var(--sp-radius-md); color: var(--sp-fg); font-size: 20px; transition: background .15s, color .15s, box-shadow .15s; }
 .menu.sp button.g-close:hover { background: var(--sp-accent); color: var(--sp-accent-fg); }
-.menu.sp button.g-close:focus-visible { outline: none; box-shadow: var(--sp-focus); }
+.menu.sp button.g-close:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--sp-focus); }
 /* Rows: Label (text-sm font-medium) on the left, the control on the right; spacing instead of rules */
 .menu.sp .row { min-height: 44px; padding: 6px 0; gap: 12px; }
 .menu.sp .row + .row { border-top: 0; }
@@ -180,7 +181,7 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp .z-switch[data-state=checked] { background: var(--sp-primary); }
 .menu.sp .z-switch .z-thumb { top: 0; left: 0; width: 16px; height: 16px; transition: transform .22s cubic-bezier(.22,.61,.36,1); }
 .menu.sp .z-switch[data-state=checked] .z-thumb { transform: translateX(calc(100% - 2px)); }
-.menu.sp .z-switch[data-focus-visible] { outline: none; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
+.menu.sp .z-switch[data-focus-visible] { outline: 2px solid transparent; outline-offset: 2px; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
 /* Toggle group, outline variant: joined items, border-input */
 .menu.sp .g-kind { padding: 4px 0 6px; }
 .menu.sp .g-kind .seg { flex: 1; }
@@ -189,17 +190,17 @@ export const SLATE_GUIDE_CSS = `
   border: 1px solid var(--sp-input); border-left-width: 0; border-radius: 0; transition: background .15s, color .15s, box-shadow .15s; }
 .menu.sp .seg label:first-child { border-left-width: 1px; border-radius: var(--sp-radius-md) 0 0 var(--sp-radius-md); }
 .menu.sp .seg label:last-child { border-radius: 0 var(--sp-radius-md) var(--sp-radius-md) 0; }
-.menu.sp .seg label[data-focus-visible] { outline: none; position: relative; z-index: 1; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
+.menu.sp .seg label[data-focus-visible] { outline: 2px solid transparent; outline-offset: 2px; position: relative; z-index: 1; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
 /* Color swatches: radios */
 .menu.sp .swatches { gap: 8px; }
 .menu.sp .swatches .sw { width: 22px; height: 22px; }
-.menu.sp .swatches label.sw[data-focus-visible] { outline: none; }
+.menu.sp .swatches label.sw[data-focus-visible] { outline: 2px solid transparent; outline-offset: 2px; }
 /* Slider: track h-1.5, range bg-primary, thumb size-4 border-primary shadow-sm, ring on hover/focus */
 .menu.sp .z-track { height: 6px; border-radius: 999px; box-shadow: none; }
 .menu.sp .z-range { background: var(--sp-primary); }
 .menu.sp .z-slider .z-thumb { width: 16px; height: 16px; border: 1px solid var(--sp-primary); background: oklch(1 0 0); box-shadow: var(--sp-shadow-sm); transition: box-shadow .15s; }
 .menu.sp .z-slider .z-thumb:hover, .menu.sp .z-slider .z-thumb[data-dragging] { background: oklch(1 0 0); }
-.menu.sp .z-slider .z-thumb:focus-visible { outline: none; }
+.menu.sp .z-slider .z-thumb:focus-visible { outline: 2px solid transparent; outline-offset: 2px; }
 .menu.sp .z-slider-wrap output { font-size: 13px; font-weight: 400; min-width: 44px; }
 
 .menu.sp.slate {
