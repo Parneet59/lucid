@@ -591,7 +591,7 @@ function list(): Item[] {
     // Highlights & notes shows once this article has one, so marked text is always one click away.
     const n = highlightCount();
     const notes: Item[] = n ? [{ key: 'notes', name: `Highlights & notes (${n})`, icon: ICONS.highlighter, badge: n, on: () => isHighlightsOpen(), run: () => toggleHighlights() }] : [];
-    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.swatch }, byKey.get('settings')!];
+    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!];
   }
   // Dock settings were removed from Settings: every tool shows, in the standard order.
   void cfg;

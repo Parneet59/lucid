@@ -52,6 +52,7 @@ let offUi: (() => void) | null = null;
 // Colors are separate from text settings: one choice for every article.
 let appearance: Appearance = { theme: 'default', custom: [] };
 let offLook: (() => void) | null = null;
+let offScheme: (() => void) | null = null;
 let saveLookTimer = 0;
 
 export function isOpen(): boolean {
@@ -141,6 +142,11 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     applyColors();
     refreshControls?.();
   });
+  // Auto follows the system's light or dark setting, live.
+  const scheme = matchMedia('(prefers-color-scheme: dark)');
+  const onScheme = () => { if (appearance.theme === 'default') applyColors(); };
+  scheme.addEventListener('change', onScheme);
+  offScheme = () => scheme.removeEventListener('change', onScheme);
 
   tools = SelectionTools.forReader(root, scroller, body, article.title);
   // Click an image or diagram to see it full size.
@@ -439,6 +445,8 @@ export function closeOverlay(): void {
   offUi = null;
   offLook?.();
   offLook = null;
+  offScheme?.();
+  offScheme = null;
   window.clearTimeout(saveLookTimer);
   void saveAppearance(appearance);
   window.removeEventListener('pagehide', onPageHide);

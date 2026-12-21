@@ -8,7 +8,7 @@ const MAP = {
   'book-open': 'BookOpen01Icon', 'stack': 'Layers01Icon', 'guide-line': 'ScanIcon', 'text-t': 'TextIcon',
   'list-bullets': 'LeftToRightListBulletIcon', 'gear-six': 'Settings01Icon', 'arrow-square-out': 'LinkSquare02Icon',
   'x': 'Cancel01Icon', 'check': 'Tick02Icon', 'play-circle': 'PlayCircleIcon', 'pause-circle': 'PauseCircleIcon',
-  'skip-back': 'PreviousIcon', 'skip-forward': 'NextIcon', 'swatch': 'SwatchIcon', 'palette': 'PaintBoardIcon',
+  'skip-back': 'PreviousIcon', 'skip-forward': 'NextIcon', 'sun': 'Sun03Icon', 'swatch': 'SwatchIcon', 'palette': 'PaintBoardIcon',
   'text-aa': 'TextFontIcon', 'text-a-underline': 'TextColorIcon', 'tree-view': 'HierarchySquare02Icon',
   'image': 'Image01Icon', 'video-camera': 'Video01Icon', 'link': 'Link01Icon', 'waveform': 'AudioWave01Icon',
   'text-underline': 'TextUnderlineIcon', 'highlighter': 'HighlighterIcon', 'person-arms-spread': 'AccessibilityIcon',
