@@ -177,8 +177,8 @@ function onMove(e: MouseEvent): void {
 function place(): void {
   if (!band) return;
   const ht = opts.height;
-  const centre = follows() ? mouseY : (window.innerHeight * opts.position) / 100;
-  // Few words: a short window centred on the cursor (or the middle of the window when it stays put).
+  const center = follows() ? mouseY : (window.innerHeight * opts.position) / 100;
+  // Few words: a short window centered on the cursor (or the middle of the window when it stays put).
   const words = opts.span === 'words';
   const w = words ? Math.min(opts.width, window.innerWidth - 16) : 0;
   band.classList.toggle('words', words);
@@ -192,7 +192,7 @@ function place(): void {
   band.style.height = `${ht}px`;
   band.style.background = look.background;
   if (look.dim) band.style.setProperty('--dim', look.dim);
-  targetY = centre - ht / 2;
+  targetY = center - ht / 2;
   // First show, or a fixed band: jump straight there.
   if (currentY === null || !follows() || reducedMotion()) {
     currentY = targetY;

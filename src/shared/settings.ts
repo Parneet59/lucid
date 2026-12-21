@@ -41,7 +41,7 @@ export interface RulerSettings {
   style: GuideStyle;
   mode: 'follow' | 'fixed'; // follow the pointer, or stay put while you scroll
   height: number;           // band height, px
-  position: number;         // fixed band centre, % of window height
+  position: number;         // fixed band center, % of window height
   color: TintColor;         // Line ruler tint
   opacity: number;          // Line ruler: tint strength, %
   dimness: number;          // Focus guide: how dark the rest gets, %

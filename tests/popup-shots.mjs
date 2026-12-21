@@ -230,12 +230,12 @@ v = await view(pp);
 check(!v.toolbar, 'the popup shows the tools-on-page button off after ×');
 await pp.close();
 
-// No article: Reader View and Read aloud greyed; the guide works; the panel has only highlights.
+// No article: Reader View and Read aloud grayed; the guide works; the panel has only highlights.
 const pn = await ctx.newPage(); watch(pn);
 await pn.goto(url + 'nonarticle.html');
 pp = await openPopup(await tabIdOf(url + 'nonarticle.html'));
 v = await view(pp);
-check(v.readerOff && v.desc === 'No article on this page' && v.listenOff && !v.guideOff && v.panelOff, `no article: Reader View, Read aloud and Outline greyed out (${JSON.stringify(v)})`);
+check(v.readerOff && v.desc === 'No article on this page' && v.listenOff && !v.guideOff && v.panelOff, `no article: Reader View, Read aloud and Outline grayed out (${JSON.stringify(v)})`);
 await shot(pp, '05-popup-no-article.png');
 await pp.close();
 

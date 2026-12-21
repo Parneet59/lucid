@@ -59,7 +59,7 @@ Select text and a toolbar appears above it:
 | Action | Key | What it does |
 | --- | --- | --- |
 | Explain (Define for one word) | `e` (`d`) | Explains it in plain words, in context |
-| Simplify (Summarise for a long passage) | `s` (`u`) | Rewrites it in shorter, clearer sentences |
+| Simplify (Summarize for a long passage) | `s` (`u`) | Rewrites it in shorter, clearer sentences |
 | Ask | `a` | Answers your own question about it |
 | Read aloud | `l` | Reads from here on |
 | Highlight | `h` | Saves a highlight, with an optional note |
@@ -116,8 +116,8 @@ Change them at `chrome://extensions/shortcuts`.
 - `static/`: manifest, HTML pages and icons, copied as they are
 - `tests/`: the checks, and `tests/SITES.md` for testing on real sites
 
-When you add a package that ends up in the build, add its licence to `CREDITS` in `scripts/build.mjs`. The build stops if one is missing.
+When you add a package that ends up in the build, add its license to `CREDITS` in `scripts/build.mjs`. The build stops if one is missing.
 
 ## Credits
 
-Lucid uses the fonts Inter, Atkinson Hyperlegible and OpenDyslexic (SIL Open Font Licence 1.1), Hugeicons (MIT), Mozilla Readability (Apache 2.0), and Zag and Floating UI (MIT). The build writes every licence to `dist/licences.txt`, and **Settings → Shortcuts & about** links to it.
+Lucid uses the fonts Inter, Atkinson Hyperlegible and OpenDyslexic (SIL Open Font License 1.1), Hugeicons (MIT), Mozilla Readability (Apache 2.0), and Zag and Floating UI (MIT). The build writes every license to `dist/licenses.txt`, and **Settings → Shortcuts & about** links to it.

@@ -721,7 +721,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
         : this.button('Explain', 'e', 'Explain in context, with follow-up questions', () => this.explain(), 'explain', TOOL_ICONS.explain),
       // A long passage: Summarize takes Simplify's place, so the row keeps six buttons (S still simplifies).
       long
-        ? this.button('Summarise', 'u', 'The main idea of this passage', () => this.ask('summarize'), 'summarize', TOOL_ICONS.summarize)
+        ? this.button('Summarize', 'u', 'The main idea of this passage', () => this.ask('summarize'), 'summarize', TOOL_ICONS.summarize)
         : this.button('Simplify', 's', 'Rewrite in shorter, clearer sentences', () => this.ask('simplify'), 'simplify', TOOL_ICONS.simplify),
       this.button('Ask', 'a', 'Ask your own question about this text', () => this.openAsk(), 'ask', TOOL_ICONS.ask),
       listen,
@@ -768,7 +768,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.placeBar(whole);
   }
 
-  // The toolbar sits above the selection's first line, centred on it; below
+  // The toolbar sits above the selection's first line, centered on it; below
   // the last line when there's no room above; always inside the window.
   private barRange: Range | null = null;
   private barTop = 0;
