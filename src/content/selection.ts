@@ -375,7 +375,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       if (this.playing && this.speaking === toast) { this.runToken++; this.speaker?.stop(); this.speaker = null; this.runPlayer(); }
     });
     const speed = h('select', { class: 'lucid-speed', 'aria-label': 'Speed', title: 'Speed' }) as HTMLSelectElement;
-    for (const r of RATES) speed.append(h('option', { value: String(r) }, `${r}×`));
+    for (const r of RATES) speed.append(h('option', { value: String(r) }, `${r}x`));
     speed.addEventListener('change', () => {
       const rate = Number(speed.value);
       this.speaker?.setRate(rate);

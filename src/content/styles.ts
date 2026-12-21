@@ -356,8 +356,10 @@ export const READER_CSS = `
 
 
 /* ---------- progress + outline ---------- */
-.lucid-progress { position: sticky; top: 0; z-index: 2; height: 3px; background: transparent; }
-.lucid-progress-fill { height: 100%; width: 0; background: var(--accent); border-radius: 0 3px 3px 0; transition: width .2s ease; }
+/* Clear but calm (user, 2026-12-21): 4px in the theme's accent on a faint track. The header's fade starts below it (dock.ts). */
+.lucid-progress { position: sticky; top: 0; z-index: 2; height: 4px; background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+.lucid-progress-fill { height: 100%; width: 0; background: var(--accent); opacity: .85; border-radius: 0 4px 4px 0; transition: width .2s ease; }
+.lucid-side-beside .lucid-progress { margin-left: 300px; } /* all of it shows beside the panel */
 .lucid-map { font: 13px/1.4 var(--ui-font); }
 .lucid-map-head { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 4px 8px; }
 .lucid-map-head strong { font-weight: 600; }
@@ -392,6 +394,12 @@ export const READER_CSS = `
   font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased; animation: lucid-slide .22s cubic-bezier(.22,.61,.36,1);
 }
 .lucid-side.lucid-side-quiet { animation: none; }
+.lucid-side.lucid-side-folded { bottom: auto; }
+.lucid-side-folded .lucid-side-content { display: none; }
+.lucid-side.lucid-side-folded .lucid-side-head { border-bottom: 0; height: 52px; } /* as tall as the header beside it */
+/* Pushed aside: the article centers in the room beside the panel. Too narrow for that, the panel floats. */
+@media (min-width: 1000px) { .lucid-side-push .lucid-main { margin-left: 300px; } }
+@media (max-width: 999.98px) { .lucid-side-head .lucid-side-mode { display: none; } }
 @keyframes lucid-slide { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
 .lucid-side-handle {
   position: fixed; left: 12px; top: 50%; z-index: 4; width: 36px; height: 44px; margin-top: -22px; padding: 0; cursor: pointer;
@@ -411,32 +419,36 @@ export const READER_CSS = `
 .lucid-has-header .lucid-player:not([data-error]) { display: none; }
 .lucid-side-handle[hidden] { display: none; }
 .lucid-side[hidden] { display: none; }
-/* Text tabs with a 2px underline on the open one (slides between tabs). */
-.lucid-side-head { display: flex; align-items: stretch; gap: 4px; height: 48px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--ui-border); flex: none; box-sizing: border-box; }
-.lucid-side-tabs { position: relative; display: flex; flex: 1; padding: 0 8px; }
-.lucid-side-btns { display: flex; gap: 20px; }
+/* Compact header, the same as the page panel's: small capitals with an icon, a 2px underline on the open tab (slides between tabs). */
+.lucid-side-head { display: flex; align-items: stretch; gap: 2px; height: 44px; padding: 0 6px 0 16px; border-bottom: 1px solid var(--ui-border); flex: none; box-sizing: border-box; }
+.lucid-side-tabs { position: relative; display: flex; flex: 1; }
+.lucid-side-btns { display: flex; gap: 14px; }
+.lucid-side-btns svg { width: 14px; height: 14px; flex: none; }
 .lucid-side-ind { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; background: var(--accent); opacity: 0; pointer-events: none; }
 .lucid-side-ind.glide { transition: transform .26s cubic-bezier(.22,.61,.36,1), width .26s cubic-bezier(.22,.61,.36,1); }
-.lucid-side-tabs button { all: unset; position: relative; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap;
-  color: var(--ui-muted); font-size: 13.5px; font-weight: 500; transition: color .18s cubic-bezier(.22,.61,.36,1); }
+.lucid-side-tabs button { all: unset; position: relative; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap;
+  color: var(--ui-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; transition: color .18s cubic-bezier(.22,.61,.36,1); }
 .lucid-side-tabs button:hover { color: var(--ui-fg); }
-.lucid-side-tabs button.on { color: var(--ui-fg); font-weight: 600; }
-.lucid-side-tabs .n { font-size: 12px; font-weight: 500; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
-.lucid-side-close { all: unset; align-self: center; width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
-.lucid-side-close:hover { background: var(--ui-hover); color: var(--ui-fg); }
-.lucid-side-close svg { width: 18px; height: 18px; }
-.lucid-side-content { flex: 1; overflow-y: auto; padding: 16px 20px 24px; scrollbar-width: thin; scrollbar-color: var(--side-border, #c4c9d2) transparent; }
-/* Outline: plain rows; the section you're in gets the accent and a square bar. */
-.lucid-side .lucid-map { font: 13.5px/1.45 var(--ui-font); }
+.lucid-side-tabs button.on { color: var(--ui-fg); }
+.lucid-side-tabs .n { font-size: 11px; font-weight: 500; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.lucid-side-btn { all: unset; align-self: center; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
+.lucid-side-btn:hover { background: var(--ui-hover); color: var(--ui-fg); }
+.lucid-side-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.lucid-side-btn svg { width: 16px; height: 16px; }
+.lucid-side-fold svg { transition: transform .18s cubic-bezier(.22,.61,.36,1); }
+.lucid-side-fold[aria-expanded="false"] svg { transform: rotate(180deg); }
+.lucid-side-content { flex: 1; overflow-y: auto; padding: 12px 16px 20px; scrollbar-width: thin; scrollbar-color: var(--side-border, #c4c9d2) transparent; }
+/* Outline: small, close rows, indented by level; the section you're in gets the accent and a square bar. */
+.lucid-side .lucid-map { font: 12.5px/1.4 var(--ui-font); }
 .lucid-side .lucid-map-head { display: none; }
-.lucid-side .lucid-map ol { margin: 0 -20px; }
-.lucid-side .lucid-map button { padding: 7px 20px; border-radius: 0; color: var(--ui-fg); box-shadow: inset 2px 0 0 transparent;
+.lucid-side .lucid-map ol { margin: 0 -16px; }
+.lucid-side .lucid-map button { padding: 5px 16px; border-radius: 0; color: var(--ui-fg); box-shadow: inset 2px 0 0 transparent;
   transition: background-color .18s cubic-bezier(.22,.61,.36,1), color .18s cubic-bezier(.22,.61,.36,1); }
 .lucid-side .lucid-map button:hover { background: var(--ui-hover); }
-.lucid-side .lucid-map li.on > button:first-child { background: none; color: var(--accent); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+.lucid-side .lucid-map li.on > button:first-child { background: none; color: var(--accent); font-weight: 500; box-shadow: inset 2px 0 0 var(--accent); }
 .lucid-side .lucid-map li.on > button:first-child:hover { background: var(--ui-hover); }
-.lucid-side .lucid-map-l3 button { padding-left: 32px; color: var(--ui-muted); }
-.lucid-side .lucid-map-l4 button { padding-left: 44px; font-size: 12.5px; color: var(--ui-muted); }
+.lucid-side .lucid-map-l3 button { padding-left: 28px; }
+.lucid-side .lucid-map-l4 button { padding-left: 38px; font-size: 12.5px; }
 .lucid-side .lucid-map .lucid-note { margin: 0; color: var(--ui-muted); }
 .lucid-side :focus-visible { outline-offset: -2px !important; }
 mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -521,20 +533,22 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-kp-foot { margin: 10px 0 0; font-size: 12px; color: var(--ui-muted); }
 .lucid-kp-redo { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; }
 .lucid-keypoints .lucid-muted { color: var(--ui-muted); margin: 0; }
-.lucid-toast.lucid-player { gap: 4px; padding: 5px; border-radius: 12px; border: 1px solid var(--bar-edge, rgba(255,255,255,.12)); box-shadow: 0 10px 28px rgba(0,0,0,.24); }
-/* Same look as the selection toolbar (user, 2026-12-16): hairline edge, soft corners, the reading theme's bar colors in Reader View. */
-.lucid-scroller .lucid-player { --bar: var(--sel-bar, #1e293b); --bar-fg: var(--sel-bar-fg, #f8fafc); --bar-hover: var(--sel-bar-hover, rgba(255,255,255,.12));
-  --bar-edge: var(--sel-bar-edge, rgba(255,255,255,.12)); box-shadow: var(--sel-bar-shadow, 0 10px 28px rgba(0,0,0,.24)); }
-.lucid-player > button:not(.lucid-pbtn), .lucid-player > select { border-radius: 8px; }
-/* Same controls as the reading view's header pill: one icon family at 18px, 32px buttons, 4px apart. */
+/* The Reader View header's pill (dock.ts .dock.rail .player), floating (user, 2026-12-21): the same lavender,
+   indigo icons, sizes and corners, whatever the system or reading theme. An edge and a soft shadow lift it off the page. */
+.lucid-toast.lucid-player { --accent: #4f46e5; --ui-fg: #1e293b; color-scheme: light; color: var(--ui-fg); background: #e0e7ff;
+  gap: 4px; height: 38px; padding: 4px; box-sizing: border-box; border-radius: 8px; border: 1px solid #c7d2fe; box-shadow: 0 4px 14px rgba(15,23,42,.16), 0 1px 3px rgba(15,23,42,.10); }
 .lucid-player .lucid-pbtn {
-  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px;
-  background: transparent; color: var(--bar-fg); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--accent); cursor: pointer;
 }
 .lucid-player .lucid-pbtn svg { width: 18px; height: 18px; }
 .lucid-player .lucid-pbtn[data-act="toggle"] svg { width: 22px; height: 22px; }
-.lucid-player .lucid-pbtn:hover { background: var(--bar-hover); }
-.lucid-player > button:not(.lucid-pbtn), .lucid-player > select { height: 32px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; }
+.lucid-player .lucid-pbtn:hover { background: rgba(79,70,229,.12); }
+.lucid-player > button:not(.lucid-pbtn), .lucid-player > select { height: 28px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; border-radius: 6px; color: var(--accent); }
+.lucid-toast.lucid-player > select { font: 600 13px/1 var(--ui-font); background-color: transparent; }
+.lucid-toast.lucid-player > select:hover { background-color: rgba(79,70,229,.12); }
+/* Speed looks like the header's: just "1x". */
+.lucid-toast.lucid-player > .lucid-speed { width: 44px; padding: 0; background-image: none; text-align: center; text-align-last: center; font-variant-numeric: tabular-nums; }
 .lucid-player .lucid-ptext { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
 .lucid-player .lucid-ptext[hidden] { display: none; }
 .lucid-player .lucid-pvoice { max-width: 220px; margin-left: 4px; text-overflow: ellipsis; }
@@ -661,8 +675,6 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 @supports (corner-shape: squircle) {
   .lucid-selbar { border-radius: 18px; corner-shape: squircle; }
   .lucid-selbar button { border-radius: 12px; corner-shape: squircle; }
-  .lucid-toast.lucid-player { border-radius: 18px; corner-shape: squircle; }
-  .lucid-player .lucid-pbtn, .lucid-player > button:not(.lucid-pbtn), .lucid-player > select { border-radius: 12px; corner-shape: squircle; }
 }
 .lucid-toast { border-radius: 8px; font-family: var(--ui-font); }
 .lucid-toast button, .lucid-toast select { border-radius: 6px; }
@@ -914,7 +926,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-explain-head .lucid-lang { appearance: none; -webkit-appearance: none; height: 28px; box-sizing: border-box; padding: 0 28px 0 8px; border-radius: 6px;
   font: 500 12px/1 var(--ui-font); cursor: pointer; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
   background: var(--ui-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%235d6573' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center / 12px 12px; }
-.lucid-toast select { appearance: none; -webkit-appearance: none; padding-right: 28px; background: var(--bar-hover) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%23e5e7eb' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center / 12px 12px; }
+.lucid-toast select { appearance: none; -webkit-appearance: none; padding-right: 26px; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%234f46e5' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center / 12px 12px; }
 /* One chevron everywhere (shared/chevron.ts): drawn at 12px so its 1.5px stroke matches Settings' fold arrow. */
 svg.lucid-chev-svg { width: 12px !important; height: 12px !important; }
 /* ---------- AI answer card polish (2026-12-11, user: "less like AI slop") ----------

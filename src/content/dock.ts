@@ -8,7 +8,7 @@ import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
-import { highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { isRulerOn, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
@@ -70,7 +70,7 @@ const CSS = `
   background: var(--bar-bg, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .dock.rail::after {
-  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none;
+  content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 4px); height: 18px; /* below the progress band, so it doesn't wash it out */ pointer-events: none;
   background: linear-gradient(var(--bar-bg, var(--surface)), transparent); opacity: 0; transition: opacity .2s ease;
 }
 .dock.rail.scrolled::after { opacity: 1; }
@@ -584,14 +584,16 @@ function list(): Item[] {
   const cfg = settings!.dock;
   const byKey = new Map(all.map((it) => [it.key, it]));
   // Reading view's header always has the same four, as designed: the read-aloud
-  // player, Reading guide, Appearance, Settings (then ×). Outline & notes has its own handle.
+  // player, Reading guide, Appearance, Settings, Full screen (then ×). Outline & notes has its own handle.
   if (rail) {
     const guide = byKey.get('ruler')!;
     const aa = byKey.get('aa')!;
     // Highlights & notes shows once this article has one, so marked text is always one click away.
     const n = highlightCount();
     const notes: Item[] = n ? [{ key: 'notes', name: `Highlights & notes (${n})`, icon: ICONS.highlighter, badge: n, on: () => isHighlightsOpen(), run: () => toggleHighlights() }] : [];
-    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!];
+    const full: Item[] = document.fullscreenEnabled ? [{ key: 'fullscreen', name: isFullScreen() ? 'Exit full screen' : 'Full screen',
+      icon: isFullScreen() ? ICONS.exitFullScreen : ICONS.fullScreen, on: () => isFullScreen(), run: () => toggleFullScreen() }] : [];
+    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!, ...full];
   }
   // Dock settings were removed from Settings: every tool shows, in the standard order.
   void cfg;
@@ -641,6 +643,9 @@ function foldForHeader(all: Item[]): { shown: Item[]; folded: Item[] } {
   const need = (xs: Item[]) => xs.reduce((n, x) => n + (x.key === 'listen' ? 4 : 1), 0);
   const slots = Math.floor((window.innerWidth - 32) / 44) - 1; // minus close
   if (need(all) <= slots) return { shown: all, folded: [] };
+  // Full screen is the first to go: a window just too narrow for it keeps every other tool in view.
+  const rest = all.filter((x) => x.key !== 'fullscreen');
+  if (need(rest) <= slots) return { shown: rest, folded: [] };
   const tools = all.filter((x) => x.key !== 'settings');
   let room = Math.max(0, slots - 2); // room for Settings and More
   let keep = 0;
