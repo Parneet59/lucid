@@ -743,7 +743,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const range = whole.cloneRange();
     range.collapse(true);
     const current = this.highlights.colorOf(id);
-    const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight colour' }, ...TINTS.map((t) => {
+    const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight color' }, ...TINTS.map((t) => {
       const b = h('button', {
         type: 'button', role: 'radio', class: `lucid-sw${t.id === current ? ' on' : ''}`, 'data-color': t.id, title: t.name, 'aria-label': t.name, 'aria-checked': String(t.id === current),
         onclick: () => { void this.highlights.setColor(id, t.id).then(() => this.showMarkBar(id, selected)); },

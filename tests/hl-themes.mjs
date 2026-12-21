@@ -1,5 +1,5 @@
-// Highlight colours on every reading theme (+ custom ones): readable text, visible on the page, the five
-// apart from each other, and the Highlights tab marker exactly the article's colour. Saves a grid.
+// Highlight colors on every reading theme (+ custom ones): readable text, visible on the page, the five
+// apart from each other, and the Highlights tab marker exactly the article's color. Saves a grid.
 // Usage: node tests/hl-themes.mjs [outDir]
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -14,7 +14,7 @@ const url = `http://localhost:${server.address().port}/`;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, deviceScaleFactor: 1, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
 await sw.evaluate(() => chrome.storage.local.set({ aiHintSeen: true }));
-// Five saved highlights, one per colour, before Reader View opens.
+// Five saved highlights, one per color, before Reader View opens.
 const COLORS = ['yellow', 'green', 'blue', 'pink', 'purple'];
 await sw.evaluate(async ([u, cs]) => chrome.storage.local.set({ highlights: { [u]: cs.map((c, i) => ({ id: 'h' + i, quote: `Paragraph ${i + 1}. Reading on the web`, prefix: '', at: i, color: c })) } }), [url, COLORS]);
 const page = await ctx.newPage(); await page.goto(url);
@@ -47,10 +47,10 @@ for (const [t, bg, fg] of themes) {
   const fromPage = c.marks.map((b) => cdist(b, c.page)), apart = Math.min(...c.marks.flatMap((a, i) => c.marks.slice(i + 1).map((b) => cdist(a, b))));
   // Low-contrast themes leave little room: the text has to stay readable first.
   const low = t.startsWith('low'), see = low ? 0.03 : 0.06, gap = low ? 0.035 : 0.04;
-  check(fromPage.every((x) => x >= see) && apart >= gap, `${t}: each colour stands out from the page (min ${Math.min(...fromPage).toFixed(3)}) and the five stay apart (min ${apart.toFixed(3)})`);
+  check(fromPage.every((x) => x >= see) && apart >= gap, `${t}: each color stands out from the page (min ${Math.min(...fromPage).toFixed(3)}) and the five stay apart (min ${apart.toFixed(3)})`);
   rows.push({ t, ...c });
 }
-// The Highlights tab markers on the last few themes: same colour as in the article.
+// The Highlights tab markers on the last few themes: same color as in the article.
 await page.keyboard.press('m'); await page.waitForTimeout(400);
 await R((r) => r.querySelector('.lucid-side [data-tab="highlights"], .lucid-side-btns button:last-child')?.click()); await page.waitForTimeout(400);
 for (const t of ['default', 'dark', 'yellow', 'custom-forest']) {
@@ -65,7 +65,7 @@ for (const t of ['default', 'dark', 'yellow', 'custom-forest']) {
   await page.screenshot({ path: path.join(out, `side-${t}.png`) });
 }
 writeFileSync(path.join(out, 'tints.json'), JSON.stringify(rows, null, 1));
-// Grid: each theme, the five colours under a line of its text.
+// Grid: each theme, the five colors under a line of its text.
 const html = `<body style="margin:0;font:14px/1.4 Inter,system-ui;background:#e5e7eb;padding:16px"><div style="display:grid;grid-template-columns:140px repeat(5,1fr);gap:6px">
 <b></b>${COLORS.map((c) => `<b style="text-transform:capitalize">${c}</b>`).join('')}
 ${rows.map((r) => `<div style="align-self:center">${r.t}</div>${r.tints.map((h) => `<div style="background:${r.page};color:${r.text};padding:10px 8px;font:15px Georgia,serif"><span style="background:${h};padding:1px 0">Reading on the web</span></div>`).join('')}`).join('')}

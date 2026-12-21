@@ -28,14 +28,14 @@ export interface AppearanceHooks {
 // Text size: 100% is the standard size; − and + move 10% at a time.
 const BASE_SIZE = 20;
 const SIZE_STEP = 10;
-import { LINE_HEIGHTS, LETTER_SPACINGS } from '../shared/settings';
-export { LINE_HEIGHTS, LETTER_SPACINGS };
+import { LINE_HEIGHTS, LETTER_SPACINGS, PAGE_WIDTHS } from '../shared/settings';
+export { LINE_HEIGHTS, LETTER_SPACINGS, PAGE_WIDTHS };
 
 type View = 'main' | 'colors';
-type Fly = 'font' | 'lineHeight' | 'letterSpacing' | 'colors';
+type Fly = 'font' | 'lineHeight' | 'letterSpacing' | 'pageWidth' | 'colors';
 
-// The Appearance panel, opened from the sun in reading view's header.
-// Two parts that don't touch each other: Color theme (colours only) and
+// The Appearance panel, opened from the swatches in reading view's header.
+// Two parts that don't touch each other: Color theme (colors only) and
 // Typography (font, size, spacing). Everything applies at once and is kept.
 export function buildControls(
   state: ControlsState,
@@ -43,13 +43,13 @@ export function buildControls(
   look: AppearanceHooks,
 ): { panel: HTMLElement; flyout: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void; back: () => boolean; persist: (now?: boolean) => void } {
   const panel = h('div', { class: 'lucid-panel lucid-appearance lucid-t2 lucid-slate', hidden: true, role: 'dialog', 'aria-label': 'Appearance' });
-  // Font, Line height, Letter spacing and Customize colours open beside the panel.
+  // Font, Line height, Letter spacing and Customize colors open beside the panel.
   const flyout = h('div', { class: 'lucid-ap-fly lucid-t2 lucid-slate', hidden: true }); // .lucid-t2 shadcn-style component styles, .lucid-slate Clean Slate tokens
   let view: View = 'main';
   let fly: Fly | null = null;
   let onHide: (() => void) | undefined;
-  let colorPop: 'bg' | 'fg' | 'accent' | null = null; // Customize colours: the colour whose suggestions are open
-  let colorsInline = false; // no room beside the panel: Customize colours opens inside it
+  let colorPop: 'bg' | 'fg' | 'accent' | null = null; // Customize colors: the color whose suggestions are open
+  let colorsInline = false; // no room beside the panel: Customize colors opens inside it
   let draftFrom = 'default'; // the theme a customisation started from (Discard goes back to it)
 
   const close = () => { panel.hidden = true; view = 'main'; closeFly(false); onHide?.(); };
@@ -69,7 +69,7 @@ export function buildControls(
     if (!fly) panel.getRootNode().addEventListener('pointerdown', outside, true);
     if (fly !== f) flyPlaced = false;
     fly = f;
-    // Customize colours needs ~320px beside the panel; without it, it opens inline.
+    // Customize colors needs ~320px beside the panel; without it, it opens inline.
     colorsInline = f === 'colors' && panel.getBoundingClientRect().left < 334;
     refresh();
     if (keyboard) flyout.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
@@ -108,10 +108,10 @@ export function buildControls(
     const w = flyout.offsetWidth, hgt = flyout.offsetHeight;
     let left = pr.left - w - 6, top = rr.top - 6;
     if (left < 8) { left = Math.max(8, pr.right - w - 12); top = rr.bottom + 2; }
-    // Customize colours keeps its place while the picker opens and closes inside it
+    // Customize colors keeps its place while the picker opens and closes inside it
     // (it scrolls instead of jumping up and down).
     if (fly === 'colors' && flyPlaced) top = parseFloat(flyout.style.top) || top;
-    // Customize colours leaves room for its picker (about 272px) from the start, so opening
+    // Customize colors leaves room for its picker (about 272px) from the start, so opening
     // one never pushes the panel past the window's bottom edge.
     // Never above the panel's own top (the reading view's header sits above it).
     else top = Math.max(Math.max(8, pr.top), Math.min(top, window.innerHeight - hgt - (fly === 'colors' && !colorPop ? PICKER_ROOM : 0) - 8));
@@ -169,7 +169,7 @@ export function buildControls(
   const sizeTo = (p: number) => Math.max(LIMITS.fontSize.min, Math.min(LIMITS.fontSize.max, Math.round((BASE_SIZE * p) / 100)));
   const nameOf = (list: [string, number][], v: number) => list.find(([, x]) => Math.abs(x - v) < 0.005)?.[0] ?? 'Custom';
 
-  // ---------- colours ----------
+  // ---------- colors ----------
 
   const appearance = () => look.get();
   const setLook = (a: Appearance) => { look.set(a); };
@@ -227,11 +227,11 @@ export function buildControls(
     const sizeIcon = h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' });
     sizeIcon.innerHTML = ICONS.textSize;
     return [
-      head('Appearance', ICONS.sun, false),
+      head('Appearance', ICONS.swatch, false),
       h('section', { class: 'lucid-ap-section', 'aria-labelledby': 'lucid-ap-colors' },
-        h('h3', { id: 'lucid-ap-colors' }, 'Colour theme'),
-        h('div', { class: 'lucid-themes-grid', role: 'radiogroup', 'aria-label': 'Colour theme' }, ...builtIn, ...mine, ...draft),
-        row('colors', ICONS.palette, 'Customise colours', '', (e) => toggleFly('colors', e), true),
+        h('h3', { id: 'lucid-ap-colors' }, 'Color theme'),
+        h('div', { class: 'lucid-themes-grid', role: 'radiogroup', 'aria-label': 'Color theme' }, ...builtIn, ...mine, ...draft),
+        row('colors', ICONS.palette, 'Customise colors', '', (e) => toggleFly('colors', e), true),
         ...(fly === 'colors' && colorsInline ? [h('div', { class: 'lucid-ap-cust inline' }, ...colorsBody())] : []),
       ),
       h('section', { class: 'lucid-ap-section lucid-ap-type', 'aria-label': 'Typography' },
@@ -243,13 +243,14 @@ export function buildControls(
         row('font', ICONS.fontBox, 'Font', FONTS.find(([f]) => f === t.font)?.[1] ?? 'Serif', (e) => toggleFly('font', e), true),
         row('lineHeight', ICONS.lineHeight, 'Line height', nameOf(LINE_HEIGHTS, t.lineHeight), (e) => toggleFly('lineHeight', e), true),
         row('letterSpacing', ICONS.letterSpacing, 'Letter spacing', nameOf(LETTER_SPACINGS, t.letterSpacing), (e) => toggleFly('letterSpacing', e), true),
+        row('pageWidth', ICONS.pageWidth, 'Page width', nameOf(PAGE_WIDTHS, t.width), (e) => toggleFly('pageWidth', e), true),
       ),
     ];
   }
 
   // Font, Line height, Letter spacing: names (fonts in their own face) and icons, a tick on the one in use.
   function flyView(f: Fly): Node[] {
-    if (f === 'colors') return [h('div', { class: 'lucid-ap-cust', role: 'group', 'aria-label': 'Customise colours' }, h('div', { class: 'lucid-ap-cust-head' }, h('h3', {}, 'Customise colours'), h('button', { type: 'button', class: 'lucid-x', 'data-k': 'colors-close', 'aria-label': 'Close Customise colours', title: 'Close (Esc)', onclick: () => closeFly() }, iconNode(ICONS.close))), ...colorsBody())];
+    if (f === 'colors') return [h('div', { class: 'lucid-ap-cust', role: 'group', 'aria-label': 'Customise colors' }, h('div', { class: 'lucid-ap-cust-head' }, h('h3', {}, 'Customise colors'), h('button', { type: 'button', class: 'lucid-x', 'data-k': 'colors-close', 'aria-label': 'Close Customise colors', title: 'Close (Esc)', onclick: () => closeFly() }, iconNode(ICONS.close))), ...colorsBody())];
     const t = state.typography;
     const item = (k: string, label: string, on: boolean, pick: () => void, icon?: string, style?: string) => {
       const tick = h('span', { class: 'lucid-ap-tick', 'aria-hidden': 'true' });
@@ -261,6 +262,7 @@ export function buildControls(
     };
     const LH_ICONS = [ICONS.lh1, ICONS.lh2, ICONS.lh3];
     const LS_ICONS = [ICONS.ls1, ICONS.ls2, ICONS.ls3];
+    const PW_ICONS = [ICONS.pw1, ICONS.pw2, ICONS.pw3, ICONS.pw4];
     let title = '', items: HTMLElement[] = [];
     if (f === 'font') {
       title = 'Font';
@@ -268,6 +270,9 @@ export function buildControls(
     } else if (f === 'lineHeight') {
       title = 'Line height';
       items = LINE_HEIGHTS.map(([label, x], i) => item(`lh-${x}`, label, Math.abs(t.lineHeight - x) < 0.005, () => setTypo({ lineHeight: x }), LH_ICONS[i]));
+    } else if (f === 'pageWidth') {
+      title = 'Page width';
+      items = PAGE_WIDTHS.map(([label, x], i) => item(`pw-${x}`, label, t.width === x, () => setTypo({ width: x }), PW_ICONS[i]));
     } else {
       title = 'Letter spacing';
       items = LETTER_SPACINGS.map(([label, x], i) => item(`ls-${x}`, label, Math.abs(t.letterSpacing - x) < 0.005, () => setTypo({ letterSpacing: x }), LS_ICONS[i]));
@@ -305,8 +310,8 @@ export function buildControls(
       if (rebuild) pending = window.setTimeout(() => refresh(), 0);
     };
 
-    // One compact row per colour: swatch, name, colour code, and a button that opens
-    // suggested colours with an exact colour picker underneath.
+    // One compact row per color: swatch, name, color code, and a button that opens
+    // suggested colors with an exact color picker underneath.
     const SUGGESTED: Record<keyof ThemeColors, [string, string][]> = {
       bg: [['#ffffff', 'White'], ['#f5f5f4', 'Off-white'], ['#fef3c7', 'Soft yellow'], ['#fee2e2', 'Soft pink'], ['#dcfce7', 'Soft green'], ['#dbeafe', 'Soft blue'], ['#ede9fe', 'Soft lavender'], ['#111827', 'Night']],
       fg: [['#111111', 'Black'], ['#1f2937', 'Charcoal'], ['#374151', 'Dark grey'], ['#1e3a8a', 'Navy'], ['#14532d', 'Dark green'], ['#7c2d12', 'Brown'], ['#4c1d95', 'Purple'], ['#e5e7eb', 'Light grey']],
@@ -316,9 +321,9 @@ export function buildControls(
     const colorRow = (key: keyof ThemeColors, label: string): Node[] => {
       const id = `lucid-c-${key}`;
       const open = colorPop === key;
-      // Figma-style field: a square preview (opens the picker) in front of the colour code.
+      // Figma-style field: a square preview (opens the picker) in front of the color code.
       const chip = h('button', { type: 'button', class: `lucid-cchip${open ? ' open' : ''}`, 'data-k': `cpop-${key}`, 'aria-expanded': String(open), 'aria-controls': `lucid-cpop-${key}`,
-        'aria-label': `${label} colour, ${colors[key]}. Open picker`, title: 'Open colour picker', onclick: () => {
+        'aria-label': `${label} color, ${colors[key]}. Open picker`, title: 'Open color picker', onclick: () => {
           if (open) { closePop(key); return; }
           colorPop = key; refresh();
           const pop = findEl(`#lucid-cpop-${key}`);
@@ -326,7 +331,7 @@ export function buildControls(
           pop?.querySelector<HTMLElement>('.lucid-sv')?.focus({ preventScroll: true });
         } });
       chip.style.setProperty('--c', colors[key]);
-      const hex = h('input', { type: 'text', id, class: 'lucid-hex', value: colors[key].replace('#', ''), 'data-k': `hex-${key}`, maxlength: 7, spellcheck: false, autocomplete: 'off', 'aria-label': `${label} colour code` }) as HTMLInputElement;
+      const hex = h('input', { type: 'text', id, class: 'lucid-hex', value: colors[key].replace('#', ''), 'data-k': `hex-${key}`, maxlength: 7, spellcheck: false, autocomplete: 'off', 'aria-label': `${label} color code` }) as HTMLInputElement;
       let sync: (v: string) => void = () => {};
       const set = (v: string) => { chip.style.setProperty('--c', v); hex.value = v.replace('#', ''); change(key, v, false); sync(v); };
       hex.addEventListener('input', () => {
@@ -340,7 +345,7 @@ export function buildControls(
       const row = h('div', { class: `lucid-crow${open ? ' open' : ''}` }, h('label', { for: id }, label), h('div', { class: 'lucid-cfield', 'data-cfield': key }, chip, hex));
       if (!open) return [row];
 
-      // Picker: saturation/brightness area and a hue slider, then suggested colours.
+      // Picker: saturation/brightness area and a hue slider, then suggested colors.
       let [hh, ss, vv] = hexToHsv(colors[key]);
       const sv = h('div', { class: 'lucid-sv', tabindex: '0', role: 'slider', 'aria-label': `${label}: saturation and brightness`, 'aria-valuetext': colors[key] });
       const svThumb = h('span', { class: 'lucid-sv-thumb' });
@@ -391,7 +396,7 @@ export function buildControls(
         if (!any) sw[0].tabIndex = 0;
       }
       markSuggested(colors[key]);
-      const group = h('div', { class: 'lucid-cs-row', role: 'radiogroup', 'aria-label': `Suggested ${label.toLowerCase()} colours` }, ...sw);
+      const group = h('div', { class: 'lucid-cs-row', role: 'radiogroup', 'aria-label': `Suggested ${label.toLowerCase()} colors` }, ...sw);
       group.addEventListener('keydown', (e) => {
         const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
         if (!step) return;
@@ -399,9 +404,9 @@ export function buildControls(
         const i = sw.indexOf((group.getRootNode() as ShadowRoot).activeElement as HTMLElement);
         sw[(i + step + sw.length) % sw.length].focus();
       });
-      const x = h('button', { type: 'button', class: 'lucid-cpop-x', 'data-k': `cpop-x-${key}`, 'aria-label': 'Close colour picker', title: 'Close', onclick: () => closePop(key) });
+      const x = h('button', { type: 'button', class: 'lucid-cpop-x', 'data-k': `cpop-x-${key}`, 'aria-label': 'Close color picker', title: 'Close', onclick: () => closePop(key) });
       x.append(iconNode(ICONS.close));
-      const pop = h('div', { class: 'lucid-cpop', id: `lucid-cpop-${key}`, role: 'group', 'aria-label': `${label} colour picker` },
+      const pop = h('div', { class: 'lucid-cpop', id: `lucid-cpop-${key}`, role: 'group', 'aria-label': `${label} color picker` },
         h('div', { class: 'lucid-cpop-head' }, x), sv, hue,
         h('div', { class: 'lucid-cpop-sugg' }, group));
       pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePop(key); } });
@@ -457,8 +462,8 @@ export function buildControls(
     ];
   }
 
-  // Customize colours: the picker slides open and closed. It closes from its swatch,
-  // Esc, picking a suggested colour, or a click anywhere outside it.
+  // Customize colors: the picker slides open and closed. It closes from its swatch,
+  // Esc, picking a suggested color, or a click anywhere outside it.
   function findEl(sel: string): HTMLElement | null {
     return panel.querySelector<HTMLElement>(sel) ?? flyout.querySelector<HTMLElement>(sel);
   }
@@ -521,14 +526,14 @@ export function typographyVars(t: Typography): string {
     `--lucid-font: ${FONT_STACKS[t.font] ?? FONT_STACKS.serif}`,
     `--lucid-size: ${t.fontSize}px`,
     `--lucid-lh: ${t.lineHeight}`,
-    `--lucid-width: ${t.width}px`,
+    `--lucid-width: ${t.width > 0 ? `${t.width}ch` : 'none'}`,
     `--lucid-ls: ${t.letterSpacing}em`,
     `--lucid-ws: ${t.wordSpacing}em`,
     `--lucid-ps: ${t.paraSpacing ?? 1}em`,
   ].join('; ');
 }
 
-// Colour picker maths (hue 0-360, saturation and value 0-1).
+// Color picker maths (hue 0-360, saturation and value 0-1).
 function hexToHsv(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
   const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;

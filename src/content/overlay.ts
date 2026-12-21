@@ -49,7 +49,7 @@ let offContent: (() => void) | null = null;
 let columnWatch: ResizeObserver | null = null;
 let keyPoints: KeyPoints | null = null;
 let offUi: (() => void) | null = null;
-// Colours are separate from text settings: one choice for every article.
+// Colors are separate from text settings: one choice for every article.
 let appearance: Appearance = { theme: 'default', custom: [] };
 let offLook: (() => void) | null = null;
 let saveLookTimer = 0;
@@ -96,7 +96,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     set: (a) => {
       appearance = a;
       applyColors();
-      // Saved a moment later, so dragging a colour picker doesn't write on every step.
+      // Saved a moment later, so dragging a color picker doesn't write on every step.
       window.clearTimeout(saveLookTimer);
       saveLookTimer = window.setTimeout(() => void saveAppearance(appearance), 250);
     },
@@ -134,7 +134,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   scroller.append(map.progress, panel, flyout, rs.panel, rs.flyout, h('main', { class: 'lucid-main' }, articleEl));
   root.appendChild(scroller);
   applyStyle(scroller, body, state.typography);
-  // Another tab (or Settings) changed the colours.
+  // Another tab (or Settings) changed the colors.
   offLook = onAppearanceChanged((a) => {
     if (JSON.stringify(a) === JSON.stringify(appearance)) return;
     appearance = a;
@@ -357,7 +357,7 @@ export function setHeaderSpace(on: boolean): void {
   host?.shadowRoot?.querySelector('.lucid-scroller')?.classList.toggle('lucid-has-header', on);
 }
 
-// The reader's colours for the header bar, so it matches the theme.
+// The reader's colors for the header bar, so it matches the theme.
 export function readerPalette(): { bg: string; fg: string; line: string; ring: string; accent: string; accentSoft: string } | null {
   const sc = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller');
   if (!sc) return null;
@@ -523,7 +523,7 @@ function applyStyle(scroller: HTMLElement, body: HTMLElement, t: Typography): vo
   scroller.classList.toggle('lucid-anchors-on', t.anchors);
 }
 
-// The colour theme's variables on the reader (everything else reads them).
+// The color theme's variables on the reader (everything else reads them).
 function setColors(scroller: HTMLElement): void {
   const theme = resolveTheme(appearance);
   for (const [k, v] of Object.entries(themeVars(theme))) scroller.style.setProperty(k, v);
@@ -534,12 +534,12 @@ function setColors(scroller: HTMLElement): void {
 function applyColors(): void {
   const scroller = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller');
   if (!scroller) return;
-  // Swap every colour at once: transitions off, apply, flush, back on after the next paint.
+  // Swap every color at once: transitions off, apply, flush, back on after the next paint.
   scroller.classList.add('lucid-swap');
   setColors(scroller);
   void scroller.offsetHeight;
   requestAnimationFrame(() => requestAnimationFrame(() => scroller.classList.remove('lucid-swap')));
-  uiChanged(); // the header takes the new colours
+  uiChanged(); // the header takes the new colors
 }
 
 export function currentAppearance(): Appearance { return appearance; }

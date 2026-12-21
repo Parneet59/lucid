@@ -1,6 +1,6 @@
 // The "Lucid is active" cue (user, 2026-12-14): a small green dot on the toolbar icon,
 // on tabs where Lucid is running (after a click on the icon, or everywhere when
-// "Lucid on every site" is on). Drawn into the icon per tab; the L keeps its colours.
+// "Lucid on every site" is on). Drawn into the icon per tab; the L keeps its colors.
 const GREEN = '#16a34a';
 let cache: Record<number, ImageData> | null = null;
 

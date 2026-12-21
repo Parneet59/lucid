@@ -62,7 +62,7 @@ const shot = (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
 const log = [];
 const note = (s) => { log.push(s); console.log(s); };
 
-// Reading view, wide (THEME=dark etc. to check Lucid's panel keeps its own colours)
+// Reading view, wide (THEME=dark etc. to check Lucid's panel keeps its own colors)
 if (process.env.THEME) await sw.evaluate(async (theme) => { const { appearance } = await chrome.storage.local.get('appearance'); await chrome.storage.local.set({ appearance: { ...(appearance ?? {}), theme } }); }, process.env.THEME);
 await send({ type: 'lucid:open' });
 await wait(400);

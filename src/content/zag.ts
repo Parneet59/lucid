@@ -46,7 +46,7 @@ export function switchRow(id: string, label: string, checked: boolean, root: Roo
   return { el: row, destroy };
 }
 
-// A segmented choice (Line | Focus) or a row of colour swatches: one tab stop,
+// A segmented choice (Line | Focus) or a row of color swatches: one tab stop,
 // arrow keys move between options, like native radio buttons.
 export function radioGroup<T extends string>(
   id: string, label: string, options: { value: T; text?: string; title?: string; css?: Record<string, string> }[],
@@ -152,7 +152,7 @@ export const ZAG_CSS = `
 
 // Clean Slate (user's tweakcn theme: slate greys, indigo, Inter, 0.5rem radius) for the
 // Reading guide panel (classes .sp.slate on the panel): shadcn-style component layout first,
-// then the Clean Slate tokens and colours. WCAG AA fixes:
+// then the Clean Slate tokens and colors. WCAG AA fixes:
 // indigo #4f46e5 for fills and text (theme's #6366f1 is 4.47:1 with white), input and off-switch
 // outlines >= 3:1, selected Line/Focus filled, solid 2px focus ring.
 // Dark values follow the system's dark setting (user, 2026-12-16).
@@ -190,7 +190,7 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp .seg label:first-child { border-left-width: 1px; border-radius: var(--sp-radius-md) 0 0 var(--sp-radius-md); }
 .menu.sp .seg label:last-child { border-radius: 0 var(--sp-radius-md) var(--sp-radius-md) 0; }
 .menu.sp .seg label[data-focus-visible] { outline: none; position: relative; z-index: 1; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
-/* Colour swatches: radios */
+/* Color swatches: radios */
 .menu.sp .swatches { gap: 8px; }
 .menu.sp .swatches .sw { width: 22px; height: 22px; }
 .menu.sp .swatches label.sw[data-focus-visible] { outline: none; }
