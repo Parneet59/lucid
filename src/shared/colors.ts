@@ -10,16 +10,24 @@ export interface ColorTheme extends ThemeColors { id: string; name: string }
 export type BuiltInThemeId = 'default' | 'light' | 'dark' | 'yellow' | 'blue' | 'contrast' | 'lowlight' | 'lowdark' | 'sepia';
 
 export const BUILT_IN_THEMES: ColorTheme[] = [
-  { id: 'default', name: 'Default', bg: '#f8fcf1', fg: '#191d15', accent: '#4f46e5' },
+  // Auto (the default; its id stays 'default' so saved choices carry over) follows the system:
+  // Light's colors by day, Dark's at night (user, 2026-12-21). These are its daytime colors.
+  { id: 'default', name: 'Auto', bg: '#ffffff', fg: '#1f1f1f', accent: '#4f46e5' },
   { id: 'light', name: 'Light', bg: '#ffffff', fg: '#1f1f1f', accent: '#4f46e5' },
   { id: 'dark', name: 'Dark', bg: '#1f2125', fg: '#e1e3e5', accent: '#a5b4fc' },
+  { id: 'sepia', name: 'Sepia', bg: '#f4ecd8', fg: '#3b2f1e', accent: '#8a4f0e' },
   { id: 'yellow', name: 'Yellow', bg: '#ffefc4', fg: '#211e1f', accent: '#8a5300' },
   { id: 'blue', name: 'Blue', bg: '#d2e3fb', fg: '#1e2121', accent: '#1d4ed8' },
-  { id: 'contrast', name: 'High contrast', bg: '#1f2125', fg: '#ffff00', accent: '#7fdcff' },
-  { id: 'lowlight', name: 'Low contrast light', bg: '#dcd2ca', fg: '#615046', accent: '#5e55a0' },
-  { id: 'lowdark', name: 'Low contrast dark', bg: '#312b26', fg: '#9b958e', accent: '#c9a46a' },
-  { id: 'sepia', name: 'Sepia', bg: '#f4ecd8', fg: '#3b2f1e', accent: '#9a5b13' },
+  { id: 'contrast', name: 'High contrast', bg: '#000000', fg: '#ffff00', accent: '#7fdcff' },
+  // Soft: low contrast on purpose, for readers who find full contrast glaring (text still above 4.5:1).
+  { id: 'lowlight', name: 'Soft light', bg: '#dcd2ca', fg: '#615046', accent: '#4a4288' },
+  { id: 'lowdark', name: 'Soft dark', bg: '#312b26', fg: '#9b958e', accent: '#c9a46a' },
 ];
+
+// Is the system set to dark mode? (Auto follows it.)
+export function systemDark(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+}
 
 export const THEME_ORDER: { id: BuiltInThemeId; name: string }[] = [
   ...BUILT_IN_THEMES.map((t) => ({ id: t.id as BuiltInThemeId, name: t.name })),
@@ -70,7 +78,10 @@ export function resolveTheme(a: Appearance): ColorTheme {
   if (a.theme === 'draft' && a.draft) return { id: 'draft', name: 'Custom', ...a.draft };
   const custom = a.custom.find((t) => t.id === a.theme);
   if (custom) return custom;
-  return BUILT_IN_THEMES.find((t) => t.id === a.theme) ?? BUILT_IN_THEMES[0];
+  const t = BUILT_IN_THEMES.find((x) => x.id === a.theme) ?? BUILT_IN_THEMES[0];
+  if (t.id !== 'default') return t;
+  const by = BUILT_IN_THEMES.find((x) => x.id === (systemDark() ? 'dark' : 'light'))!;
+  return { ...by, id: t.id, name: t.name };
 }
 
 // ---------- color maths ----------

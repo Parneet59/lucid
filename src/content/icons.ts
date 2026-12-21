@@ -22,6 +22,7 @@ export const ICONS = {
   skipBack: ph('skip-back'),
   skipFwd: ph('skip-forward'),
   lineGuide: ph('guide-line'),
+  sun: ph('sun'),
   swatch: ph('swatch'),
   palette: ph('palette'),
   textSize: ph('text-aa'),

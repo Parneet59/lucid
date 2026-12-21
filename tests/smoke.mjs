@@ -161,9 +161,9 @@ try {
   await page.waitForTimeout(150);
   let s0 = await apState();
   check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Color theme'
-    && s0.themes.join('|') === 'Default|Light|Dark|Yellow|Blue|High contrast|Low contrast light|Low contrast dark|Sepia' && s0.active === 'default'
+    && s0.themes.join('|') === 'Auto|Light|Dark|Sepia|Yellow|Blue|High contrast|Soft light|Soft dark' && s0.active === 'default'
     && s0.rows.join('|') === 'Customise colors|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard|Page width=Standard' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
-    `the sun opens Appearance: nine color themes (Default on), Customize colors, then text size, font, line height, letter spacing and page width (${JSON.stringify(s0)})`);
+    `the sun opens Appearance: nine color themes (Auto on), Customize colors, then text size, font, line height, letter spacing and page width (${JSON.stringify(s0)})`);
   await page.screenshot({ path: 'test-results/appearance.png' });
   // A theme changes colors only.
   await apClick('[data-theme-choice="dark"]');
@@ -302,7 +302,7 @@ try {
   await apClick('[data-k="delete-theme"]');
   await page.waitForTimeout(400);
   look = await sw.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance);
-  check(look.custom.length === 0 && look.theme === 'default', `Delete removes it and goes back to Default (${JSON.stringify(look)})`);
+  check(look.custom.length === 0 && look.theme === 'default', `Delete removes it and goes back to Auto (${JSON.stringify(look)})`);
   await apClick('[data-k="colors"]');
   await apClick('[data-theme-choice="sepia"]');
   await page.waitForTimeout(400);
@@ -1568,7 +1568,7 @@ try {
   });
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); delete settings.defaultTypography; await chrome.storage.local.set({ settings }); });
   check(Math.abs(a11y.gap - 2 * a11y.size) < 1, `saved paragraph spacing still applies (${a11y.gap} vs ${a11y.size})`);
-  check(a11y.themes.join(',') === 'default,light,dark,yellow,blue,contrast,lowlight,lowdark,sepia' && a11y.contrast === 'rgb(31, 33, 37)' && a11y.lowglare === 'rgb(49, 43, 38)', `High contrast and Low contrast dark themes (${JSON.stringify(a11y)})`);
+  check(a11y.themes.join(',') === 'default,light,dark,sepia,yellow,blue,contrast,lowlight,lowdark' && a11y.contrast === 'rgb(0, 0, 0)' && a11y.lowglare === 'rgb(49, 43, 38)', `High contrast and Soft dark themes (${JSON.stringify(a11y)})`);
   check(a11y.main, 'reading view wraps the article in a main landmark');
   // Reduce motion (Settings) marks every Lucid host so nothing animates.
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.motion = 'reduce'; await chrome.storage.local.set({ settings }); });

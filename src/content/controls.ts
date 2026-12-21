@@ -34,7 +34,7 @@ export { LINE_HEIGHTS, LETTER_SPACINGS, PAGE_WIDTHS };
 type View = 'main' | 'colors';
 type Fly = 'font' | 'lineHeight' | 'letterSpacing' | 'pageWidth' | 'colors';
 
-// The Appearance panel, opened from the swatches in reading view's header.
+// The Appearance panel, opened from the sun in reading view's header.
 // Two parts that don't touch each other: Color theme (colors only) and
 // Typography (font, size, spacing). Everything applies at once and is kept.
 export function buildControls(
@@ -193,6 +193,8 @@ export function buildControls(
     const dot = h('span', { class: 'lucid-sw-dot', 'aria-hidden': 'true' });
     dot.style.background = colors.bg;
     dot.style.color = colors.fg;
+    // Auto: half Light, half Dark.
+    if (id === 'default') { const d = BUILT_IN_THEMES.find((x) => x.id === 'dark')!; dot.style.background = `linear-gradient(135deg, ${colors.bg} 50%, ${d.bg} 50%)`; dot.classList.add('lucid-sw-auto'); }
     dot.append(h('span', { class: 'lucid-sw-a' }, 'A')); // the theme's own text on its own background
     if (active) dot.insertAdjacentHTML('beforeend', `<span class="lucid-sw-check">${ICONS.check}</span>`);
     return h('button', {
@@ -227,9 +229,9 @@ export function buildControls(
     const sizeIcon = h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' });
     sizeIcon.innerHTML = ICONS.textSize;
     return [
-      head('Appearance', ICONS.swatch, false),
+      head('Appearance', ICONS.sun, false),
       h('section', { class: 'lucid-ap-section', 'aria-labelledby': 'lucid-ap-colors' },
-        h('h3', { id: 'lucid-ap-colors' }, 'Color theme'),
+        h('h3', { id: 'lucid-ap-colors', class: 'lucid-ap-h-icon' }, h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' }, iconNode(ICONS.swatch)), 'Color theme'),
         h('div', { class: 'lucid-themes-grid', role: 'radiogroup', 'aria-label': 'Color theme' }, ...builtIn, ...mine, ...draft),
         row('colors', ICONS.palette, 'Customise colors', '', (e) => toggleFly('colors', e), true),
         ...(fly === 'colors' && colorsInline ? [h('div', { class: 'lucid-ap-cust inline' }, ...colorsBody())] : []),

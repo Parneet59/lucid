@@ -858,6 +858,9 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-panel.lucid-appearance, .lucid-panel.lucid-reading-settings { padding: 0 0 8px; }
 .lucid-ap-section h3 { margin: 0 0 4px; }
 .lucid-ap-section h3 + .lucid-themes-grid { margin: 12px 0 8px; row-gap: 12px; }
+.lucid-ap-section h3.lucid-ap-h-icon { display: flex; align-items: center; gap: 12px; }
+/* Auto's swatch is half Light, half Dark; its A flips to stay readable on both halves. */
+.lucid-sw-auto .lucid-sw-a { color: #fff; mix-blend-mode: difference; }
 .lucid-panel.lucid-t2 .lucid-stepper { gap: 8px; }
 .lucid-panel.lucid-appearance .lucid-ap-size button.lucid-reset { margin-left: -4px; }
 .lucid-panel.lucid-appearance .lucid-ap-row { min-height: 44px; padding-top: 4px; padding-bottom: 4px; gap: 12px; }
