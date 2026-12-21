@@ -1029,8 +1029,11 @@ try {
     await page.waitForTimeout(700);
     check(afterRepeat - before === 1 && /It means the web is noisy/.test(repeatText) && apiCalls - afterRepeat === 1,
       `a repeated question is answered from memory, and Regenerate asks the AI again (${before}->${afterRepeat}->${apiCalls})`);
-    const w = warmups.filter((x) => x.url.startsWith('https://api.anthropic.com'));
-    check(w.length > 0 && w.every((x) => !x.body && !x.headers['x-api-key']), `the selection toolbar opens the connection early, with no key and no text (${w.length} warm-ups)`);
+    // Lucid warms whichever AI service is chosen at that moment, at most every 20-45 s, so the one
+    // warm-up in this run can land while an earlier test has another provider set. Count them all.
+    const aiOrigins = ['https://api.anthropic.com', 'https://llm.example.test', 'https://generativelanguage.googleapis.com', 'https://api.openai.com'];
+    const w = warmups.filter((x) => aiOrigins.some((o) => x.url.startsWith(o)));
+    check(w.length > 0 && w.every((x) => !x.body && !x.headers['x-api-key'] && !x.headers.authorization), `the selection toolbar opens the connection early, with no key and no text (${w.length} warm-ups: ${w.map((x) => new URL(x.url).host).join(', ')})`);
     await page.keyboard.press('Escape');
   }
   const clearAnswers = () => sw.evaluate(() => chrome.storage.session.remove('answerCache'));
