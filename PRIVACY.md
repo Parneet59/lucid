@@ -1,7 +1,7 @@
 
 # Lucid privacy policy
 
-Last updated: 21 December 2026
+Last updated: 22 December 2026
 
 Lucid is a Chrome extension made by Parneet Kaur Saini. It makes web pages easier to read. This policy explains what Lucid keeps, what it sends and where.
 
@@ -27,7 +27,7 @@ Lucid keeps the following in Chrome’s extension storage on your computer. It i
 
 Lucid only sends something when you use one of these features. Nothing is sent in the background.
 
-**AI tools** (Explain, Define, Simplify, Summarise, Ask, Translate and the article summary). Lucid sends:
+**AI tools** (Explain, Define, Simplify, Summarize, Ask, Translate and the article summary). Lucid sends:
 
 - the text you selected, the paragraphs around it, and the article’s title and web address;
 - any question you type, and earlier messages in the same answer card;
