@@ -410,9 +410,6 @@ export const READER_CSS = `
   font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased; animation: lucid-slide .22s cubic-bezier(.22,.61,.36,1);
 }
 .lucid-side.lucid-side-quiet { animation: none; }
-.lucid-side.lucid-side-folded { bottom: auto; }
-.lucid-side-folded .lucid-side-content { display: none; }
-.lucid-side.lucid-side-folded .lucid-side-head { border-bottom: 0; height: 52px; } /* as tall as the header beside it */
 /* Pushed aside: the article centers in the room beside the panel. Too narrow for that, the panel floats. */
 @media (min-width: 1000px) { .lucid-side-push .lucid-main { margin-left: 300px; } }
 @media (max-width: 999.98px) { .lucid-side-head .lucid-side-mode { display: none; } }
@@ -451,8 +448,6 @@ export const READER_CSS = `
 .lucid-side-btn:hover { background: var(--ui-hover); color: var(--ui-fg); }
 .lucid-side-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .lucid-side-btn svg { width: 16px; height: 16px; }
-.lucid-side-fold svg { transition: transform .18s cubic-bezier(.22,.61,.36,1); }
-.lucid-side-fold[aria-expanded="false"] svg { transform: rotate(180deg); }
 .lucid-side-content { flex: 1; overflow-y: auto; padding: 12px 16px 20px; scrollbar-width: thin; scrollbar-color: var(--side-border, #c4c9d2) transparent; }
 /* Outline: small, close rows, indented by level; the section you're in gets the accent and a square bar. */
 .lucid-side .lucid-map { font: 12.5px/1.4 var(--ui-font); }

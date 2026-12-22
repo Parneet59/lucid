@@ -98,7 +98,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       selRoot: root, ui: scroller, events: scroller, body, title, highlights: new Highlights(body),
       isOwnUi: (t) => t !== scroller && !(t as HTMLElement).classList?.contains('lucid-main') && !article.contains(t),
       scrollTop: () => scroller.scrollTop, scrollTarget: scroller, topInset: () => 56,
-      leftInset: () => { const s = root.querySelector<HTMLElement>('.lucid-side'); if (!s || s.hidden || s.classList.contains('lucid-side-folded')) return 0; return s.getBoundingClientRect().right; },
+      leftInset: () => { const s = root.querySelector<HTMLElement>('.lucid-side'); if (!s || s.hidden) return 0; return s.getBoundingClientRect().right; },
       headline: () => scroller.querySelector<HTMLElement>('.lucid-title'),
     });
   }
