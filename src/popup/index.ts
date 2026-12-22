@@ -33,6 +33,7 @@ const gPosition = $<HTMLInputElement>('g-position');
 const gDim = $<HTMLInputElement>('g-dim');
 const gFollow = $<HTMLInputElement>('g-follow');
 const statusEl = $<HTMLDivElement>('status');
+const pinTip = $<HTMLElement>('pin-tip');
 const inTest = new URLSearchParams(location.search).has('tab');
 const DESC = 'A clean, distraction-free reading space, customized to your preferences';
 
@@ -64,6 +65,7 @@ async function init(): Promise<void> {
   aiReady = (await chrome.runtime.sendMessage({ type: 'lucid:aiReady' }).catch(() => null) as { ready?: boolean } | null)?.ready ?? true;
   buildColors();
   render();
+  void showPinTip(false);
   // No transitions on the first paint: open trays are simply open.
   requestAnimationFrame(() => document.body.classList.add('ready'));
   if (!reader.disabled) reader.focus({ focusVisible: false } as FocusOptions);
@@ -271,6 +273,23 @@ $('ai-setup').addEventListener('click', () => {
 $('options').addEventListener('click', async () => {
   if (!(await send({ type: 'lucid:settings' }))) chrome.runtime.openOptionsPage();
   if (!inTest) window.close();
+});
+
+// "Pin Lucid for quick access": Chrome has no way for an extension to pin itself, so while Lucid isn't on the
+// toolbar the popup says where to click. It hides as soon as Lucid is pinned, and for good after ×.
+const PIN_DISMISSED = 'pinTipDismissed';
+async function showPinTip(animate: boolean): Promise<void> {
+  const pinned = (await chrome.action.getUserSettings().catch(() => null))?.isOnToolbar ?? true;
+  const dismissed = !!(await chrome.storage.local.get(PIN_DISMISSED))[PIN_DISMISSED];
+  const show = !pinned && !dismissed;
+  if (show && pinTip.hidden && animate) pinTip.classList.add('show');
+  pinTip.hidden = !show;
+}
+chrome.action.onUserSettingsChanged?.addListener(() => void showPinTip(true));
+$('pin-close').addEventListener('click', async () => {
+  pinTip.hidden = true;
+  await chrome.storage.local.set({ [PIN_DISMISSED]: true });
+  if (!reader.disabled) reader.focus();
 });
 
 void init();
