@@ -21,7 +21,7 @@ const MAP = {
   'x-circle': 'CancelCircleIcon', 'download-simple': 'Download04Icon', 'arrow-right': 'ArrowRight02Icon',
   'notepad': 'NotebookIcon', 'arrow-counter-clockwise': 'UndoIcon', 'sidebar-simple': 'SidebarLeftIcon',
   'trash': 'Delete02Icon', 'note-pencil': 'NoteEditIcon', 'push-pin': 'PinIcon', 'prohibit': 'UnavailableIcon', 'cursor': 'Cursor01Icon', 'tools-strip': 'DockIcon',
-  'caret-up': 'ArrowUp01Icon', 'full-screen': 'ArrowExpand01Icon', 'exit-full-screen': 'ArrowShrink01Icon',
+  'caret-up': 'ArrowUp01Icon', 'key': 'Key01Icon', 'full-screen': 'ArrowExpand01Icon', 'exit-full-screen': 'ArrowShrink01Icon',
 };
 const kebab = (k) => k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
 const markup = (nodes, over = () => ({})) => nodes.map(([tag, attrs], i) => {

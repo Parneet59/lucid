@@ -27,9 +27,8 @@ const run = async (scheme) => {
   if (mode === 'after') {
     const rows = await G.locator('.outline li').allTextContents(); check(!rows.some((r) => /edit/.test(r)) && rows.length === 15, `${scheme} page outline: 15 rows, no [edit]`);
     const ml = () => page.evaluate(() => getComputedStyle(document.documentElement).marginLeft);
-    await G.locator('[data-act=fold]').click(); await wait(300); check(await ml() === '0px' && await G.locator('.panel').evaluate((e) => e.offsetHeight) < 50, `${scheme} page panel folds, page gets its width back`); await shot('page-panel-folded');
-    await G.locator('[data-tab=contents]').click(); await wait(300); check(await ml() === '300px' && await G.locator('.content').isVisible(), `${scheme} clicking the tab unfolds`);
-    const o = await G.locator('.head').evaluate((e) => { const b = [...e.querySelectorAll('[role=tab]')].at(-1).getBoundingClientRect(), f = e.querySelector('[data-act=fold]').getBoundingClientRect(); return f.left - b.right; }); check(o >= 4, `${scheme} header fits (gap ${o})`);
+    check(await G.locator('[data-act=fold]').count() === 0 && await ml() === '300px', `${scheme} page panel: no collapse button (user, 2026-12-22)`);
+    const o = await G.locator('.head').evaluate((e) => { const b = [...e.querySelectorAll('[role=tab]')].at(-1).getBoundingClientRect(), f = e.querySelector('[data-act=float], [data-act=mode], .icon').getBoundingClientRect(); return f.left - b.right; }); check(o >= 4, `${scheme} header fits (gap ${o})`);
   }
   await send({ type: 'lucid:panelClose' });
   await send({ type: 'lucid:dock', on: true }); await wait(500); await D.locator('[data-dock="listen"]').dispatchEvent('click'); await wait(700);
@@ -38,6 +37,13 @@ const run = async (scheme) => {
   await T.locator('.lucid-player [data-act=stop]').click(); await send({ type: 'lucid:dock', on: false });
   // reader
   await send({ type: 'lucid:open' }); await wait(900); await D.locator('[data-dock="listen-toggle"]').click(); await wait(500);
+  if (mode === 'after') {
+    const hs = await R.locator('.lucid-body :is(h2,h3,h4)').allTextContents();
+    check(hs.length === 14 && !hs.some((t) => /edit/.test(t)), `${scheme} Reader View headings have no [edit] (${hs.length}: ${hs.slice(0, 2)})`);
+    const sc = await R.locator('.lucid-scroller').evaluate((e) => { const c = getComputedStyle(e); return { scheme: c.colorScheme, sb: c.scrollbarColor, tone: e.dataset.tone, bg: c.backgroundColor }; });
+    check(sc.scheme === (sc.tone === 'dark' ? 'dark' : 'light') && sc.sb !== 'auto' && (scheme === 'light' || sc.tone === 'dark'), `${scheme} scrollbar follows the reading theme (${JSON.stringify(sc)})`);
+    await shot('reader-right-edge', { x: 1300, y: 200, width: 60, height: 300 });
+  }
   const hb = await D.locator('.player').boundingBox(); await shot('reader-player', { x: hb.x - 16, y: hb.y - 8, width: hb.width + 32, height: hb.height + 16 }); await D.locator('[data-dock="listen-toggle"]').click();
   await R.locator('.lucid-scroller').evaluate((e) => { e.scrollTop = 2600; }); await wait(500); await shot('reader-band'); await shot('reader-band-zoom', { x: 0, y: 30, width: 700, height: 60 });
   await send({ type: 'lucid:panel', tab: 'contents' }); await wait(500); await page.mouse.move(900, 500); await shot('reader-float');
@@ -48,8 +54,7 @@ const run = async (scheme) => {
     await mb.click(); await wait(400); const c1 = await col(), t1 = await topText();
     check(c1[0] >= 300 && Math.abs((c1[0] - 300) - (1360 - c1[1])) < 20, `${scheme} push: article centered beside panel ${c0} -> ${c1}`);
     check(t0[0] === t1[0] && Math.abs(t0[1] - t1[1]) < 30, `${scheme} push keeps place ${t0} -> ${t1}`); await page.mouse.move(900, 500); await shot('reader-push');
-    await R.locator('.lucid-side [data-act=fold]').click(); await wait(400); check((await col())[0] === c0[0], `${scheme} folded: article back`); await shot('reader-folded');
-    await R.locator('.lucid-side [data-act=fold]').click(); await wait(300);
+    check(await R.locator('.lucid-side [data-act=fold]').count() === 0, `${scheme} reader panel: no collapse button`);
     await send({ type: 'lucid:close' }); await wait(400); await send({ type: 'lucid:open' }); await wait(700); await send({ type: 'lucid:panel', tab: 'contents' }); await wait(400);
     check((await col())[0] === c1[0], `${scheme} push is remembered`);
     await page.setViewportSize({ width: 900, height: 700 }); await wait(400); check((await col())[0] < 300 && !(await mb.isVisible()), `${scheme} 900px: floats, button hidden`); await shot('reader-900'); 

@@ -12,7 +12,10 @@ export const READER_CSS = `
   --ok: #15803d; --info: #1d4ed8; --warn: #b45309; --err: #b91c1c;
   position: fixed; inset: 0; overflow-y: auto; outline: none;
   background: var(--bg); color: var(--fg);
+  /* The scrollbar takes the reading theme, so a dark theme has no white strip down the right (user, 2026-12-22). */
+  color-scheme: light; scrollbar-color: color-mix(in srgb, var(--fg) 28%, var(--bg)) var(--bg);
 }
+.lucid-scroller[data-tone="dark"] { color-scheme: dark; }
 .lucid-scroller[data-theme="sepia"] {
   --bg: #f4ecd8; --fg: #3b2f1e; --muted: #66573f; --line: #e0d3b5; --link: #8a4b0f; --code: #ebe0c6;
   --ui-surface: #fbf6ea; --ui-fg: #3b2f1e; --ui-muted: #66573f; --ui-border: rgba(59,47,30,.12);
@@ -401,7 +404,7 @@ export const READER_CSS = `
    colors: reading themes never restyle it. */
 .lucid-side {
   /* Takes the reading theme's colors, custom themes too (user, 2026-12-17; colors.ts sidePanel). */
-  --ui-surface: var(--side-surface, #f4f5f7); --ui-fg: var(--side-fg, #1e293b); --ui-muted: var(--side-muted, #5d6573);
+  --ui-surface: var(--side-surface, #ffffff); --ui-fg: var(--side-fg, #1e293b); --ui-muted: var(--side-muted, #5d6573);
   --ui-border: var(--side-border, #d1d5db); --ui-outline: var(--side-border, #7f8793);
   --ui-hover: var(--side-hover, #e7e9ee); --ui-soft: var(--side-hover, #e7e9ee); --accent: var(--side-accent, #4f46e5);
   position: fixed; top: 0; left: 0; bottom: 0; z-index: 4; width: min(300px, 100vw); box-sizing: border-box;
@@ -410,9 +413,6 @@ export const READER_CSS = `
   font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased; animation: lucid-slide .22s cubic-bezier(.22,.61,.36,1);
 }
 .lucid-side.lucid-side-quiet { animation: none; }
-.lucid-side.lucid-side-folded { bottom: auto; }
-.lucid-side-folded .lucid-side-content { display: none; }
-.lucid-side.lucid-side-folded .lucid-side-head { border-bottom: 0; height: 52px; } /* as tall as the header beside it */
 /* Pushed aside: the article centers in the room beside the panel. Too narrow for that, the panel floats. */
 @media (min-width: 1000px) { .lucid-side-push .lucid-main { margin-left: 300px; } }
 @media (max-width: 999.98px) { .lucid-side-head .lucid-side-mode { display: none; } }
@@ -451,8 +451,6 @@ export const READER_CSS = `
 .lucid-side-btn:hover { background: var(--ui-hover); color: var(--ui-fg); }
 .lucid-side-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .lucid-side-btn svg { width: 16px; height: 16px; }
-.lucid-side-fold svg { transition: transform .18s cubic-bezier(.22,.61,.36,1); }
-.lucid-side-fold[aria-expanded="false"] svg { transform: rotate(180deg); }
 .lucid-side-content { flex: 1; overflow-y: auto; padding: 12px 16px 20px; scrollbar-width: thin; scrollbar-color: var(--side-border, #c4c9d2) transparent; }
 /* Outline: small, close rows, indented by level; the section you're in gets the accent and a square bar. */
 .lucid-side .lucid-map { font: 12.5px/1.4 var(--ui-font); }
@@ -502,6 +500,10 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 .lucid-selbar button:hover, .lucid-selbar button:focus-visible { background: var(--bar-hover); outline: none; }
 .lucid-selbar button { display: inline-flex; align-items: center; gap: 6px; }
 .lucid-selbar button svg { flex: none; opacity: .85; }
+/* The action whose answer is open (user, 2026-12-22). */
+.lucid-selbar button.on { background: var(--bar-hover); box-shadow: inset 0 0 0 1px var(--bar-edge, rgba(255,255,255,.12)); }
+.lucid-selbar button.on svg { opacity: 1; }
+.lucid-selbar[data-away] { visibility: hidden; }
 mark.lucid-hl { --hl: 255, 226, 90; background: var(--hl-c, rgba(var(--hl), var(--hl-a, .55))); color: inherit; cursor: pointer; border-radius: 2px; }
 .lucid-scroller[data-tone="dark"] mark.lucid-hl { background: var(--hl-c, rgba(var(--hl), var(--hl-a, .32))); }
 /* Each highlighter color as tuned for the current theme (colors.ts highlightTints). */
@@ -560,6 +562,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-player .lucid-pbtn svg { width: 18px; height: 18px; }
 .lucid-player .lucid-pbtn[data-act="toggle"] svg { width: 22px; height: 22px; }
 .lucid-player .lucid-pbtn:hover { background: rgba(79,70,229,.12); }
+.lucid-player .lucid-pbtn[aria-expanded="true"] { background: rgba(79,70,229,.16); }
 .lucid-player > button:not(.lucid-pbtn), .lucid-player > select { height: 28px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; border-radius: 6px; color: var(--accent); }
 .lucid-toast.lucid-player > select { font: 600 13px/1 var(--ui-font); background-color: transparent; }
 .lucid-toast.lucid-player > select:hover { background-color: rgba(79,70,229,.12); }

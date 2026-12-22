@@ -188,7 +188,8 @@ export function highlightTints(bg: string, fg: string): Record<string, string> {
 }
 
 function sidePanel(bg: string, fg: string, accent: string, dark: boolean): Record<string, string> {
-  const surface = dark ? mix(bg, '#ffffff', 0.04) : mix(bg, fg, 0.035);
+  // Light themes: white, or the theme's own color lifted toward white (user, 2026-12-22). Dark themes as before.
+  const surface = dark ? mix(bg, '#ffffff', 0.04) : mix(bg, '#ffffff', 0.65);
   return {
     '--side-surface': surface, '--side-fg': readable(fg, surface, dark ? '#ffffff' : '#000000', 4.5),
     '--side-muted': readable(mix(fg, surface, 0.32), surface, fg, 4.5),

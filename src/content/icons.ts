@@ -18,7 +18,6 @@ export const ICONS = {
   fullScreen: ph('full-screen'),
   exitFullScreen: ph('exit-full-screen'),
   sidebar: ph('sidebar-simple'),
-  fold: ph('caret-up'),
   close: ph('x'),
   check: ph('check'),
   playCircle: ph('play-circle-fill'),

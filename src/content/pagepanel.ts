@@ -25,10 +25,10 @@ type Tab = 'contents' | 'highlights';
 const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
-/* Full height, flush with the window's top, bottom and left edge. A tinted surface, a clear line and a soft, low shadow on the page side set it apart from the page. */
+/* Full height, flush with the window's top, bottom and left edge. White in light mode (user, 2026-12-22), a clear line and a soft, low shadow on the page side set it apart from the page. */
 .panel {
   --ui-font: 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
-  --ui-surface: #f4f5f7; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
+  --ui-surface: #ffffff; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
   --ui-hover: #e7e9ee; --ui-soft: #e7e9ee; --accent: #4f46e5; --accent-soft: #e0e7ff;
   position: fixed; top: 0; left: 0; bottom: 0; width: ${WIDTH}px; max-width: 100vw; pointer-events: auto;
   display: flex; flex-direction: column; overflow: hidden; border-radius: 0;
@@ -41,9 +41,6 @@ const CSS = `
   .panel { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #475569; --ui-outline: #77818f;
     --ui-hover: #273449; --ui-soft: #0f172a; --accent: #818cf8; --accent-soft: #334155; --accent-strong: #e2e8f0; --accent-fg: #0f172a; }
 }
-.panel.folded { bottom: auto; }
-.panel.folded .content { display: none; }
-.panel.folded .head { border-bottom: 0; }
 /* Compact header (user's reference, 2026-12-21): small capitals with an icon, a 2px underline on the open tab. */
 .head { display: flex; align-items: stretch; gap: 2px; height: 44px; padding: 0 6px 0 16px; border-bottom: 1px solid var(--ui-border); flex: none; }
 .tabs { position: relative; display: flex; flex: 1; }
@@ -59,8 +56,6 @@ const CSS = `
 .icon { all: unset; align-self: center; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
 .icon:hover { background: var(--ui-hover); color: var(--ui-fg); }
 .icon svg { width: 16px; height: 16px; }
-.icon[data-act="fold"] svg { transition: transform .18s cubic-bezier(.22,.61,.36,1); }
-.icon[data-act="fold"][aria-expanded="false"] svg { transform: rotate(180deg); }
 .content { flex: 1; overflow-y: auto; padding: 12px 16px 20px; scrollbar-width: thin; scrollbar-color: #c4c9d2 transparent; }
 /* Outline: small, close rows, indented by level; the section you're in gets the accent and a square bar. */
 .outline { list-style: none; margin: 0 -16px; padding: 0; }
@@ -83,8 +78,6 @@ let tabBtns: HTMLElement;
 let tabInd: HTMLElement;
 let shownTab: Tab | null = null;
 let floatBtn: HTMLButtonElement;
-let foldBtn: HTMLElement;
-let folded = false; // down to the header; every opening starts in full
 let tab: Tab = 'contents';
 let mode: Mode = 'push';
 let saved: { margin: string; width: string; transition: string } | null = null;
@@ -104,7 +97,7 @@ export function isPagePanelOpen(): boolean {
 // The popup's Outline (or Highlights): open the panel on that tab.
 export async function openPagePanel(t: Tab): Promise<void> {
   tab = t;
-  if (isPagePanelOpen()) { if (folded) setFolded(false); render(); return; }
+  if (isPagePanelOpen()) { render(); return; }
   await togglePagePanel(true);
 }
 
@@ -134,12 +127,10 @@ export async function togglePagePanel(force?: boolean): Promise<void> {
   floatBtn = h('button', { type: 'button', class: 'icon', 'data-act': 'mode', 'aria-label': 'Float over the page', title: 'Float over the page', 'aria-pressed': 'false' }) as HTMLButtonElement;
   floatBtn.innerHTML = ICONS.sidebar;
   floatBtn.addEventListener('click', () => void setMode(mode === 'push' ? 'overlay' : 'push'));
-  foldBtn = h('button', { type: 'button', class: 'icon', 'data-act': 'fold', onclick: () => setFolded(!folded) }, iconNode(ICONS.fold));
   const close = h('button', { type: 'button', class: 'icon', 'data-act': 'close', 'aria-label': 'Close', title: 'Close' });
   close.innerHTML = ICONS.close;
   close.addEventListener('click', () => closePagePanel());
-  root.append(h('aside', { class: 'panel', 'aria-label': 'Outline and highlights' }, h('div', { class: 'head' }, tabsEl, foldBtn, floatBtn, close), content));
-  setFolded(false, false);
+  root.append(h('aside', { class: 'panel', 'aria-label': 'Outline and highlights' }, h('div', { class: 'head' }, tabsEl, floatBtn, close), content));
   for (const type of ['keydown', 'keyup', 'mousedown', 'mouseup', 'click']) host.addEventListener(type, (e) => e.stopPropagation());
   document.documentElement.appendChild(host);
 
@@ -173,18 +164,8 @@ export function closePagePanel(): void {
 
 // ---------- push the page over, or float ----------
 
-// Folded to its header, the panel gives the page its width back.
-function setFolded(on: boolean, apply = true): void {
-  folded = on;
-  host?.shadowRoot?.querySelector('.panel')?.classList.toggle('folded', on);
-  foldBtn.setAttribute('aria-expanded', String(!on));
-  foldBtn.title = on ? 'Expand' : 'Collapse';
-  foldBtn.setAttribute('aria-label', foldBtn.title);
-  if (apply) { applyMode(); onScroll(); uiChanged(); }
-}
-
 function applyMode(): void {
-  if (mode === 'push' && !folded) push(); else unpush();
+  if (mode === 'push') push(); else unpush();
   floatBtn.setAttribute('aria-pressed', String(mode === 'overlay'));
 }
 
@@ -266,7 +247,7 @@ function render(): void {
   const n = store.count();
   const tabBtn = (id: Tab, label: string, count = 0) => h('button', {
     type: 'button', role: 'tab', 'data-tab': id, class: tab === id ? 'on' : '', 'aria-selected': String(tab === id),
-    onclick: () => { tab = id; if (folded) setFolded(false); render(); },
+    onclick: () => { tab = id; render(); },
   }, iconNode(id === 'contents' ? ICONS.outline : ICONS.highlighter), label, ...(count ? [h('span', { class: 'n' }, String(count))] : []));
   const order: Tab[] = ['contents', 'highlights'];
   tabBtns.replaceChildren(tabBtn('contents', 'Outline'), tabBtn('highlights', 'Highlights', n));

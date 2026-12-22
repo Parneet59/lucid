@@ -188,10 +188,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
         toggleRow('videos', ICONS.video, 'Show videos', '', content.videos, (on) => setContent({ videos: on })),
         toggleRow('links', ICONS.link, 'Show links', 'Off shows links as plain text', content.links, (on) => setContent({ links: on })),
       ),
-      section('lucid-rs-listen', 'Read aloud', '',
-        menuRow('voice', ICONS.audioLines, 'Voice', voiceName()),
-        menuRow('highlight', ICONS.highlighter, 'Voice highlighting', HIGHLIGHTS.find(([id]) => id === highlight)?.[1] ?? 'Word'),
-      ),
+      // Voice and Voice highlighting moved to the read-aloud player's ⋯ menu (user, 2026-12-22).
       section('lucid-rs-a11y', 'Accessibility', '',
         toggleRow('cursor', ICONS.cursor, 'Big cursor', 'Larger pointer, easier to follow', bigCursor, (on) => {
           bigCursor = on;

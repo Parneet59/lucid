@@ -1378,8 +1378,8 @@ try {
     });
     const pclick = (act) => page.evaluate((act) => document.getElementById('lucid-dock-host').shadowRoot.querySelector(`.player [data-dock="listen-${act}"]`).click(), act);
     const l0 = await player();
-    check(l0.controls === 'listen-restart,listen-prev-off,listen-toggle,listen-next-off,rate' && /^[\d.]+x$/.test(l0.speed) && l0.btn === 'Read aloud',
-      `the header has a read-aloud pill: start over, previous, play, next, speed (skips off until it plays) (${JSON.stringify(l0)})`);
+    check(l0.controls === 'listen-restart,listen-prev-off,listen-toggle,listen-next-off,rate,listen-more' && /^[\d.]+x$/.test(l0.speed) && l0.btn === 'Read aloud',
+      `the header has a read-aloud pill: start over, previous, play, next, speed, ⋯ (skips off until it plays) (${JSON.stringify(l0)})`);
     await shadow(() => {
       const root = document.getElementById('lucid-reader-host').shadowRoot;
       root.querySelector('.lucid-scroller').scrollTop = 0;
@@ -1387,7 +1387,7 @@ try {
     await pclick('toggle');
     await page.waitForTimeout(300);
     const l1 = await player();
-    check(l1.shown && l1.barHidden && l1.state === 'playing' && l1.btn === 'Pause reading aloud' && !l1.underHeadline && l1.controls === 'listen-restart,listen-prev,listen-toggle,listen-next,rate' && /^ · [12] of \d+/.test(l1.count),
+    check(l1.shown && l1.barHidden && l1.state === 'playing' && l1.btn === 'Pause reading aloud' && !l1.underHeadline && l1.controls === 'listen-restart,listen-prev,listen-toggle,listen-next,rate,listen-more' && /^ · [12] of \d+/.test(l1.count),
       `Listen in the header reads the whole article from the top; the pill is the player (${JSON.stringify(l1)})`);
     await page.waitForTimeout(1200);
     const l2 = await player();
@@ -1692,9 +1692,9 @@ try {
   await page.waitForTimeout(300); // the panel redraws once the switch's glide has finished
   const rs2 = await rsState();
   d1 = await dockState();
-  check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Read aloud|Accessibility'
-    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Show links:on|Voice=Automatic|Voice highlighting=Word|Big cursor:off|Reduce motion:off|Underline links:on',
-    `the gear opens Reading settings under the header: Content, Read aloud, Accessibility (${JSON.stringify(rs0)})`);
+  check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Accessibility'
+    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Show links:on|Big cursor:off|Reduce motion:off|Underline links:on',
+    `the gear opens Reading settings under the header: Content, Accessibility (voice moved to the player's ⋯) (${JSON.stringify(rs0)})`);
   check(sideOpen && rs1.rows[0] === 'Show outline:on' && rs2.rows[0] === 'Show outline:off' && !d1.items.includes('panel'), `Show outline shows the outline; hiding it from the outline itself updates the switch (${rs2.rows[0]})`);
   await page.screenshot({ path: 'test-results/reading-settings.png' });
   // Images, videos, links: hidden at once, and kept.
@@ -1718,26 +1718,7 @@ try {
     && keptContent?.images === false && keptContent?.videos === false && keptContent?.links === false,
     `Show images, videos and links hide them at once (links become plain text), and are kept (${JSON.stringify({ cv0, cv1 })})`);
   await rsRow('images'); await rsRow('videos'); await rsRow('links');
-  // Voice highlighting: a list beside the panel; kept with the voice settings.
-  await rsRow('highlight');
-  await page.waitForTimeout(100);
-  const hlList = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-rs-fly .lucid-ap-choice-label')].map((x) => x.textContent));
-  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-rs-fly [data-k="hl-sentence"]').click());
-  await page.waitForTimeout(150);
-  const hlKept = await sw.evaluate(async () => (await chrome.storage.local.get('voice')).voice?.highlight);
-  const rs3 = await rsState();
-  check(hlList.join('|') === 'Word|Sentence|Off' && hlKept === 'sentence' && rs3.rows.includes('Voice highlighting=Sentence'), `Voice highlighting: Word (default), Sentence, Off; the choice is kept (${hlList.join(', ')})`);
-  // Voice: Automatic first, each voice with a preview button.
-  await sw.evaluate(async () => { const { voice } = await chrome.storage.local.get('voice'); await chrome.storage.local.set({ voice: { ...voice, highlight: 'word' } }); });
-  await rsRow('voice');
-  await page.waitForTimeout(2000);
-  const vList = await shadow(() => {
-    const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-rs-fly');
-    return { first: f.querySelector('.lucid-ap-choice-label')?.textContent, on: f.querySelector('[aria-checked="true"] .lucid-ap-choice-label')?.textContent, previews: f.querySelectorAll('[data-preview]').length, rows: f.querySelectorAll('.lucid-ap-choice').length };
-  });
-  check(vList.first === 'Automatic' && vList.on === 'Automatic' && vList.previews === vList.rows && vList.rows >= 1, `Voice opens a picker: Automatic first, a preview for each (${JSON.stringify(vList)})`);
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(100);
+  // Voice and Voice highlighting live in the read-aloud player's ⋯ menu now (tests/voice-menu.mjs).
   const escFly = await rsState();
   // Reduce motion: follows the system until switched; then it's Lucid's choice.
   await rsRow('motion');
@@ -1750,7 +1731,7 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(100);
   const escPanel = await rsState();
-  check(escFly.open && mo.attr && mo.kept === 'reduce' && !moOff && !escPanel.open && !!(await page.$('#lucid-reader-host')), `Reduce motion applies at once and is kept; Esc closes the list, then the panel (${JSON.stringify(mo)})`);
+  check(escFly.open && mo.attr && mo.kept === 'reduce' && !moOff && !escPanel.open && !!(await page.$('#lucid-reader-host')), `Reduce motion applies at once and is kept; Esc closes the panel (${JSON.stringify(mo)})`);
   // Only one popup at a time: opening one closes the other.
   {
     const popups = () => page.evaluate(() => ({
@@ -1772,7 +1753,7 @@ try {
     await page.waitForTimeout(100);
   }
   // Reading view: no dock, a header with every tool (the page's tools in the same order, then Text settings).
-  const dockTools = ['listen', 'listen-restart', 'listen-prev', 'listen-toggle', 'listen-next', 'rate', 'ruler', 'aa', 'settings', 'fullscreen', 'hide'];
+  const dockTools = ['listen', 'listen-restart', 'listen-prev', 'listen-toggle', 'listen-next', 'rate', 'listen-more', 'ruler', 'aa', 'settings', 'fullscreen', 'hide'];
   const railInfo = () => page.evaluate(() => {
     const host = document.getElementById('lucid-dock-host');
     const d = host?.shadowRoot.querySelector('.dock');

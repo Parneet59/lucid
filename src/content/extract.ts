@@ -20,6 +20,8 @@ export function extractArticle(doc: Document = document): Article | null {
   prepareBlocks(doc, clone); // first: it pairs every element of the page with its copy
   const keep = prepareImages(doc, clone);
   prepareEmbeds(doc, clone); // after prepareImages: it pairs page and clone images by position
+  // Wikipedia's (MediaWiki's) "[edit]" links beside headings aren't part of the article (user, 2026-12-22).
+  clone.querySelectorAll('.mw-editsection, .editsection').forEach((x) => x.remove());
   const parsed = new Readability(clone, { keepClasses: false, allowedVideoRegex: KEEP_EMBEDS }).parse();
   if (!parsed || !parsed.content || (parsed.textContent ?? '').trim().length < 200) return null;
   const text = parsed.textContent ?? '';
