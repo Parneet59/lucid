@@ -350,9 +350,23 @@ export const READER_CSS = `
 .lucid-body figcaption { font-size: 0.8em; color: var(--muted); }
 .lucid-body pre { overflow-x: auto; font-size: 0.8em; background: var(--code); padding: 12px; line-height: 1.45; }
 .lucid-body code { font-size: 0.9em; }
+.lucid-body pre, .lucid-body pre code { tab-size: 4; }
+.lucid-body pre p { margin: 0; }
+/* Only pictures are centered in a figure. Text in one (code, a table, a quote, a list) and its caption start at the edge, like the rest of the article. */
+.lucid-body :is(pre, table, blockquote, ul, ol, dl) { text-align: start; }
+.lucid-body figure:has(:is(pre, table, blockquote, ul, ol, dl):not(figcaption *)), .lucid-body figure:has(:is(pre, table, blockquote, ul, ol, dl):not(figcaption *)) figcaption { text-align: start; }
+.lucid-body figcaption:not(:last-child) { margin: 0 0 .6em; }
+.lucid-body figure > :is(pre, table, blockquote):first-child { margin-top: 0; }
+.lucid-body figcaption + pre { margin-top: 0; }
+/* What each tab on the page held, one after another under the tab's name (blocks.ts). */
+.lucid-body p[data-lucid-tab] { margin: 1.6em 0 .6em; padding-bottom: .4em; border-bottom: 1px solid var(--line); font: 600 .8em/1.4 var(--ui-font); }
+.lucid-body p[data-lucid-tab-note] { font: .75em/1.5 var(--ui-font); color: var(--muted); }
 .lucid-body blockquote { margin: 1em 0; padding-left: 1em; border-left: 3px solid var(--line); color: var(--muted); }
 .lucid-body table { border-collapse: collapse; display: block; overflow-x: auto; font-size: 0.85em; }
-.lucid-body td, .lucid-body th { border: 1px solid var(--line); padding: 4px 8px; }
+.lucid-body td, .lucid-body th { border: 1px solid var(--line); padding: 4px 8px; text-align: start; }
+.lucid-body [data-lucid-align=end] { text-align: end; font-variant-numeric: tabular-nums; }
+.lucid-body [data-lucid-align=center] { text-align: center; }
+.lucid-body caption { text-align: start; padding-bottom: .4em; font: .95em/1.45 var(--ui-font); color: var(--muted); }
 .lucid-body a { color: var(--link); }
 .lucid-plain-links .lucid-body a { text-decoration: none; }
 
