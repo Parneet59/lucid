@@ -10,7 +10,7 @@ import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
 import { voiceChoices } from './voicelist';
 import { warmAi } from './warm';
-import { loadVoiceSettings, RATES, saveVoiceSettings, type VoiceHighlight } from '../shared/voices';
+import { loadVoiceSettings, RATES, saveVoiceSettings, sentenceAt, type VoiceHighlight } from '../shared/voices';
 import { ICONS } from './icons';
 import { TINTS } from '../shared/settings';
 import { aiOn, onAiChange, markAiHintSeen } from './aiswitch';
@@ -550,14 +550,18 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     return (start, len) => {
       if (this.runToken !== token || this.hl === 'off') return;
       map ??= build();
+      if (!map[start]) return;
       let from = start, to = Math.min(start + len, map.length) - 1;
       if (this.hl === 'sentence') {
-        // The sentence around the word: from after the last . ! ? to the next one.
-        const text = map.map((m) => m.node.data[m.off]).join('');
-        const before = text.slice(0, start).search(/[.!?…]["'”’)\]]*\s[^.!?…]*$/);
-        from = before < 0 ? 0 : before + text.slice(before).search(/\s/) + 1;
-        const after = text.slice(start).search(/[.!?…]["'”’)\]]*(\s|$)/);
-        to = after < 0 ? map.length - 1 : start + after + (text.slice(start + after).match(/^[.!?…]["'”’)\]]*/)?.[0].length ?? 1) - 1;
+        // The sentence around the word, within its own paragraph (a quote or list item can hold several).
+        const own = (k: number) => map![k].node.parentElement?.closest(BLOCK);
+        const el = own(start);
+        let lo = start, hi = start + 1;
+        while (lo > 0 && own(lo - 1) === el) lo--;
+        while (hi < map.length && own(hi) === el) hi++;
+        const [s, e] = sentenceAt(map.slice(lo, hi).map((m) => m.node.data[m.off]).join(''), start - lo);
+        from = lo + s;
+        to = lo + e - 1;
       }
       const a = map[from], b = map[to];
       if (!a || !b) return;
