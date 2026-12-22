@@ -502,6 +502,10 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 .lucid-selbar button:hover, .lucid-selbar button:focus-visible { background: var(--bar-hover); outline: none; }
 .lucid-selbar button { display: inline-flex; align-items: center; gap: 6px; }
 .lucid-selbar button svg { flex: none; opacity: .85; }
+/* The action whose answer is open (user, 2026-12-22). */
+.lucid-selbar button.on { background: var(--bar-hover); box-shadow: inset 0 0 0 1px var(--bar-edge, rgba(255,255,255,.12)); }
+.lucid-selbar button.on svg { opacity: 1; }
+.lucid-selbar[data-away] { visibility: hidden; }
 mark.lucid-hl { --hl: 255, 226, 90; background: var(--hl-c, rgba(var(--hl), var(--hl-a, .55))); color: inherit; cursor: pointer; border-radius: 2px; }
 .lucid-scroller[data-tone="dark"] mark.lucid-hl { background: var(--hl-c, rgba(var(--hl), var(--hl-a, .32))); }
 /* Each highlighter color as tuned for the current theme (colors.ts highlightTints). */
