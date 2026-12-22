@@ -138,6 +138,26 @@ export function getBrowserVoices(timeout = 1500): Promise<SpeechSynthesisVoice[]
   });
 }
 
+// Where a sentence ends: . ! ? … with any closing quotes and brackets, then the citation markers that
+// belong to it: [1][2], [citation needed], a page number after one ([5]: 12), or bare superscript
+// numbers (word.12). It must be followed by a space and not by a lowercase word, so "e.g. when" and
+// '"Why?" she asked' don't end one, nor does the point in 3.5. Chinese and Japanese need no space.
+const CITES = String.raw`(?:\s?\[[^\[\]]{1,40}\](?::\s?\d+(?:[,–-]\s?\d+)*)?)*`;
+const SENTENCE_END = new RegExp(
+  String.raw`[.!?…]+["'”’»)\]]*(?:(?<=\p{L}[.!?…]["'”’»)\]]*)\d{1,3}(?:[,–-]\d{1,3})*)?${CITES}(?=\s+[^\s\p{Ll}]|\s*$)`
+  + String.raw`|[。！？]+["'”’»)\]」』）]*${CITES}`, 'gu');
+
+// The sentence around the character at `pos`, as [start, end) in `text`.
+export function sentenceAt(text: string, pos: number): [number, number] {
+  let start = 0;
+  for (const m of text.matchAll(SENTENCE_END)) {
+    const end = m.index! + m[0].length;
+    if (end > pos) return [start, end];
+    start = end + text.slice(end).search(/\S|$/);
+  }
+  return [start, Math.max(start + 1, text.trimEnd().length)];
+}
+
 // Splits text into sentence-sized pieces. Chrome's online voices stop after
 // about 15 seconds of speech, so long paragraphs are spoken in pieces.
 export function chunkText(text: string, max = 220): string[] {
