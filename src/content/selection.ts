@@ -3,6 +3,8 @@ import type { AiAction } from '../shared/explain';
 import { loadTranslateTo } from '../shared/explain';
 import { AiChat } from './aichat';
 import { scrollBehavior } from './motion';
+import { removeHighlight } from './undo';
+import { letterKeysOn } from './letterkeys';
 import { h, hasTypedText, iconNode } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
@@ -206,7 +208,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   // Keyboard shortcuts while text is selected (the same letters the toolbar's tooltips show).
   handleKey(key: string): boolean {
-    if (!this.pending) return false;
+    if (!this.pending || !letterKeysOn()) return false;
     const map: Record<string, () => void> = {
       e: () => this.explain(), d: () => this.explain(), s: () => this.ask('simplify'), a: () => this.openAsk(),
       l: () => this.readAloud(), r: () => this.readAloud(), h: () => void this.highlight(), t: () => this.ask('translate'),
@@ -374,7 +376,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       if (this.playing && this.speaking === toast) { this.runToken++; this.speaker?.stop(); this.speaker = null; this.runPlayer(); }
     });
     const speed = h('select', { class: 'lucid-speed', 'aria-label': 'Speed', title: 'Speed' }) as HTMLSelectElement;
-    for (const r of RATES) speed.append(h('option', { value: String(r) }, `${r}×`));
+    for (const r of RATES) speed.append(h('option', { value: String(r) }, `${r}x`));
     speed.addEventListener('change', () => {
       const rate = Number(speed.value);
       this.speaker?.setRate(rate);
@@ -453,7 +455,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const lang = document.documentElement.lang || navigator.language;
     void (async () => {
       let speaker: Speaker;
-      try { speaker = await createSpeaker(lang); } catch (err) { label.textContent = (err as Error).message; label.hidden = false; toast.dataset.error = '1'; return; }
+      try { speaker = await createSpeaker(lang); } catch (err) { this.readFailed(toast, label, err); return; }
       if (this.runToken !== token || this.speaking !== toast) { speaker.stop(); return; }
       this.speaker = speaker;
       toast.dataset.voice = speaker.label;
@@ -466,20 +468,31 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
           await speaker.speak(this.queue[i].text, this.queue[i + 1]?.text, this.wordFollower(this.queue[i], token));
         } catch (err) {
           if (this.runToken !== token) return;
-          // Say why instead of silently vanishing (no voices, bad key, ...).
-          label.textContent = (err as Error).message;
-          label.hidden = false;
-          toast.dataset.error = '1'; // shown even where the header's pill is the player
-          if (err instanceof SpeakError && err.needsKey) {
-            label.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open Settings'));
-          }
           speaker.stop();
-          window.setTimeout(() => { if (this.speaking === toast) this.stopReading(); }, 6000);
+          this.speaker = null;
+          this.readFailed(toast, label, err);
           return;
         }
       }
       if (this.runToken === token && this.speaking === toast) this.stopReading();
     })();
+  }
+
+  // Says why reading stopped (no voice, a key that doesn't work, offline) and stays until closed
+  // (the bar's ×), with the next step: Open voice settings when it's the voice setup, else Try again.
+  private readFailed(toast: HTMLElement, label: HTMLElement, err: unknown): void {
+    this.playing = false;
+    this.updatePlayer();
+    const offline = !navigator.onLine;
+    const text = offline ? "You're offline. Connect to the internet, or pick a voice on this computer." : (err as Error)?.message || "Couldn't read aloud.";
+    const setup = err instanceof SpeakError && err.needsKey;
+    const act = setup
+      ? h('button', { type: 'button', class: 'lucid-plink', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions', pane: 'voice' }) }, 'Open voice settings')
+      : h('button', { type: 'button', class: 'lucid-plink', onclick: () => { label.hidden = true; delete toast.dataset.error; this.runPlayer(); } }, 'Try again');
+    label.replaceChildren(text, ' ', act);
+    label.setAttribute('role', 'alert');
+    label.hidden = false;
+    toast.dataset.error = '1'; // shown even where the header's pill is the player
   }
 
   private allBlocks(within: HTMLElement = this.body): HTMLElement[] {
@@ -721,7 +734,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
         : this.button('Explain', 'e', 'Explain in context, with follow-up questions', () => this.explain(), 'explain', TOOL_ICONS.explain),
       // A long passage: Summarize takes Simplify's place, so the row keeps six buttons (S still simplifies).
       long
-        ? this.button('Summarise', 'u', 'The main idea of this passage', () => this.ask('summarize'), 'summarize', TOOL_ICONS.summarize)
+        ? this.button('Summarize', 'u', 'The main idea of this passage', () => this.ask('summarize'), 'summarize', TOOL_ICONS.summarize)
         : this.button('Simplify', 's', 'Rewrite in shorter, clearer sentences', () => this.ask('simplify'), 'simplify', TOOL_ICONS.simplify),
       this.button('Ask', 'a', 'Ask your own question about this text', () => this.openAsk(), 'ask', TOOL_ICONS.ask),
       listen,
@@ -743,7 +756,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const range = whole.cloneRange();
     range.collapse(true);
     const current = this.highlights.colorOf(id);
-    const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight colour' }, ...TINTS.map((t) => {
+    const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight color' }, ...TINTS.map((t) => {
       const b = h('button', {
         type: 'button', role: 'radio', class: `lucid-sw${t.id === current ? ' on' : ''}`, 'data-color': t.id, title: t.name, 'aria-label': t.name, 'aria-checked': String(t.id === current),
         onclick: () => { void this.highlights.setColor(id, t.id).then(() => this.showMarkBar(id, selected)); },
@@ -759,7 +772,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
         ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
         : this.button('Explain', 'e', 'Explain in context', () => this.explain(), 'explain', TOOL_ICONS.explain)] : []),
       this.button('Read aloud', '', 'Read aloud from here', () => this.readAloud(range), 'listen', TOOL_ICONS.listen),
-      this.button('Remove highlight', '', 'Remove this highlight', () => { void this.highlights.remove(id); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight'),
+      this.button('Remove highlight', '', 'Remove this highlight', () => { void removeHighlight(this.highlights, id, { focus: !!this.bar.querySelector(':focus-visible') }); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight'),
     );
     this.bar.dataset.mode = 'mark';
     this.bar.dataset.hl = id;
@@ -768,7 +781,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.placeBar(whole);
   }
 
-  // The toolbar sits above the selection's first line, centred on it; below
+  // The toolbar sits above the selection's first line, centered on it; below
   // the last line when there's no room above; always inside the window.
   private barRange: Range | null = null;
   private barTop = 0;

@@ -1,4 +1,4 @@
-// "Pick up where you left off?" on every reading theme, custom colours, and the page itself. Usage: node tests/resume-shots.mjs [outDir]
+// "Pick up where you left off?" on every reading theme, custom colors, and the page itself. Usage: node tests/resume-shots.mjs [outDir]
 import { chromium } from 'playwright';
 import http from 'node:http';
 import { readFileSync, writeFileSync, mkdtempSync, cpSync, mkdirSync } from 'node:fs';

@@ -13,6 +13,8 @@ import { hidePausePrompt, readerClosed } from './pause';
 import { closePagePanel } from './pagepanel';
 import { h, hasTypedText, iconNode } from './dom';
 import { raiseRuler } from './ruler';
+import { dismissUndo } from './undo';
+import { letterKeysOn } from './letterkeys';
 import { SelectionTools } from './selection';
 import type { Highlights } from './highlights';
 import { reloadPageHighlights } from './pagehl';
@@ -23,7 +25,7 @@ import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { aiHintSeen, aiOn, markAiHintSeen, onAiChange, onAiHintSeen } from './aiswitch';
 import { ICONS } from './icons';
-import { besideRect, closeHeaderPopup, dockAnchor, openFullSettings, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
+import { besideRect, closeHeaderPopup, dockAnchor, focusHeaderTool, openFullSettings, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
 import { isDarkBg, loadAppearance, onAppearanceChanged, resolveTheme, saveAppearance, themeVars, type Appearance } from '../shared/colors';
 
@@ -36,6 +38,10 @@ let persistTypography: ((now?: boolean) => void) | null = null;
 let panelBack: (() => boolean) | null = null;
 let savedOverflow = '';
 let savedScrollY = 0;
+// The page behind Reader View is switched off (inert), so Tab and screen readers stay
+// in Reader View. On close it comes back, with the keyboard where it was.
+let bodyWasInert = false;
+let focusBefore: Element | null = null;
 let listening = false;
 let map: ArticleMap | null = null;
 let resume: ResumeTracker | null = null;
@@ -49,13 +55,30 @@ let offContent: (() => void) | null = null;
 let columnWatch: ResizeObserver | null = null;
 let keyPoints: KeyPoints | null = null;
 let offUi: (() => void) | null = null;
-// Colours are separate from text settings: one choice for every article.
+// Colors are separate from text settings: one choice for every article.
 let appearance: Appearance = { theme: 'default', custom: [] };
 let offLook: (() => void) | null = null;
+let offScheme: (() => void) | null = null;
 let saveLookTimer = 0;
 
 export function isOpen(): boolean {
   return host !== null && host.isConnected;
+}
+
+// Full screen, from the header's button. The whole page goes full screen (Reader View covers it),
+// so Lucid's header, menus and guide come along. Esc leaves it, as everywhere in the browser.
+let wentFull = false; // by our button: closing Reader View leaves it again
+export function isFullScreen(): boolean { return !!document.fullscreenElement; }
+export async function toggleFullScreen(): Promise<void> {
+  try {
+    if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    if (isOpen()) wentFull = true; else await document.exitFullscreen();
+  } catch { /* the browser or the site refused */ }
+}
+function onFullScreen(): void {
+  if (!document.fullscreenElement) wentFull = false;
+  uiChanged();
 }
 
 export async function openOverlay(article: Article, presetId?: string): Promise<void> {
@@ -96,12 +119,13 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     set: (a) => {
       appearance = a;
       applyColors();
-      // Saved a moment later, so dragging a colour picker doesn't write on every step.
+      // Saved a moment later, so dragging a color picker doesn't write on every step.
       window.clearTimeout(saveLookTimer);
       saveLookTimer = window.setTimeout(() => void saveAppearance(appearance), 250);
     },
   });
-  setOnHide(() => uiChanged());
+  // Closed with its ×: the keyboard goes back to the button that opened it.
+  setOnHide(() => { uiChanged(); focusHeaderTool('aa'); });
   refreshControls = refresh;
   panelBack = back;
   persistTypography = persist;
@@ -125,8 +149,9 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     openAllSettings: () => openFullSettings(),
     lang: () => article.lang || document.documentElement.lang || navigator.language,
   });
-  rs.setOnHide(() => uiChanged());
+  rs.setOnHide(() => { uiChanged(); focusHeaderTool('settings'); });
   readingEl = rs.panel;
+  panel.tabIndex = rs.panel.tabIndex = -1; // focused when they open
   window.addEventListener('pointerdown', onOutsidePanels, true);
   readingRefresh = rs.refresh;
   readingBack = rs.back;
@@ -134,21 +159,35 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   scroller.append(map.progress, panel, flyout, rs.panel, rs.flyout, h('main', { class: 'lucid-main' }, articleEl));
   root.appendChild(scroller);
   applyStyle(scroller, body, state.typography);
-  // Another tab (or Settings) changed the colours.
+  // Another tab (or Settings) changed the colors.
   offLook = onAppearanceChanged((a) => {
     if (JSON.stringify(a) === JSON.stringify(appearance)) return;
     appearance = a;
     applyColors();
     refreshControls?.();
   });
+  // Auto follows the system's light or dark setting, live.
+  const scheme = matchMedia('(prefers-color-scheme: dark)');
+  const onScheme = () => { if (appearance.theme === 'default') applyColors(); };
+  scheme.addEventListener('change', onScheme);
+  offScheme = () => scheme.removeEventListener('change', onScheme);
 
   tools = SelectionTools.forReader(root, scroller, body, article.title);
-  // Click an image or diagram to see it full size.
+  // Click an image or diagram to see it full size, or press Enter or Space on it.
+  makeImagesReachable(body);
   body.addEventListener('click', (e) => {
-    const img = (e.target as Element).closest?.('img');
+    const t = e.target as Element;
+    // Enter on a link around an image lands on the link, not the image.
+    const img = t.closest?.('img') ?? (e.detail === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey ? imageLink(t.closest?.('a')) : null);
     if (!img || !(img instanceof HTMLImageElement)) return;
     e.preventDefault();
     openLightbox(scroller, img);
+  });
+  body.addEventListener('keydown', (e) => {
+    const img = e.target as Element;
+    if ((e.key !== 'Enter' && e.key !== ' ') || e.ctrlKey || e.metaKey || e.altKey || !(img instanceof HTMLImageElement)) return;
+    e.preventDefault(); // Space would scroll
+    if (!e.repeat) openLightbox(scroller, img);
   });
   // Summary, under the headline. (Listen lives on the dock, next to the player.)
   keyPoints = new KeyPoints(scroller, body, article.title);
@@ -179,6 +218,10 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   scroller.append(side.el, side.handle);
   void side.restore();
 
+  focusBefore = document.activeElement;
+  bodyWasInert = document.body.inert;
+  document.body.inert = true;
+  dismissUndo();
   document.documentElement.appendChild(host);
   raiseDock();
   void showRail(); // reading view: the header replaces the dock
@@ -198,6 +241,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   scroller.focus({ preventScroll: true });
   window.addEventListener('pagehide', onPageHide);
   window.addEventListener('resize', onWinResize);
+  document.addEventListener('fullscreenchange', onFullScreen);
 
   void tools.highlights.restore();
   resume = new ResumeTracker(scroller, body);
@@ -293,7 +337,7 @@ onPopupOpened((who) => {
 // and a theme name being typed keeps Appearance open.
 function onOutsidePanels(e: Event): void {
   const path = e.composedPath();
-  if (path.some((n) => n instanceof HTMLElement && (n.id === 'lucid-dock-host' || n.classList.contains('lucid-ap-fly')))) return;
+  if (path.some((n) => n instanceof HTMLElement && (n.id === 'lucid-dock-host' || n.id === 'lucid-undo-host' || n.classList.contains('lucid-ap-fly')))) return;
   if (panelEl && !panelEl.hidden && !path.includes(panelEl)) {
     const fly = host?.shadowRoot?.querySelector('.lucid-ap-fly:not(.lucid-rs-fly)');
     if (!hasTypedText(fly) && !hasTypedText(panelEl)) toggleTypography(false);
@@ -310,6 +354,7 @@ export function toggleReadingSettings(force?: boolean): void {
   else readingBack?.();
   readingRefresh?.();
   uiChanged();
+  if (!readingEl.hidden) readingEl.focus({ preventScroll: true });
 }
 
 export function toggleTypography(force?: boolean): void {
@@ -320,6 +365,7 @@ export function toggleTypography(force?: boolean): void {
   else panelBack?.(); // next time it opens on the main view
   refreshControls?.();
   uiChanged();
+  if (!panelEl.hidden) panelEl.focus({ preventScroll: true });
 }
 
 // The full text panel sits beside the dock's Text button, on the side away
@@ -357,7 +403,7 @@ export function setHeaderSpace(on: boolean): void {
   host?.shadowRoot?.querySelector('.lucid-scroller')?.classList.toggle('lucid-has-header', on);
 }
 
-// The reader's colours for the header bar, so it matches the theme.
+// The reader's colors for the header bar, so it matches the theme.
 export function readerPalette(): { bg: string; fg: string; line: string; ring: string; accent: string; accentSoft: string } | null {
   const sc = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller');
   if (!sc) return null;
@@ -439,12 +485,19 @@ export function closeOverlay(): void {
   offUi = null;
   offLook?.();
   offLook = null;
+  offScheme?.();
+  offScheme = null;
   window.clearTimeout(saveLookTimer);
   void saveAppearance(appearance);
   window.removeEventListener('pagehide', onPageHide);
   window.removeEventListener('resize', onWinResize);
+  document.removeEventListener('fullscreenchange', onFullScreen);
+  if (wentFull && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  wentFull = false;
   host.remove();
   host = null;
+  document.body.inert = bodyWasInert;
+  dismissUndo();
   state = null;
   refreshControls = null;
   offContent?.();
@@ -463,6 +516,10 @@ export function closeOverlay(): void {
   columnWatch = null;
   window.scrollTo(0, savedScrollY);
   uiChanged();
+  const back = focusBefore;
+  focusBefore = null;
+  if (back?.id === 'lucid-dock-host') focusHeaderTool('read'); // opened from the floating toolbar
+  else if (back instanceof HTMLElement && back !== document.body && back.isConnected) back.focus({ preventScroll: true });
 }
 
 function renderArticle(article: Article): HTMLElement {
@@ -523,7 +580,7 @@ function applyStyle(scroller: HTMLElement, body: HTMLElement, t: Typography): vo
   scroller.classList.toggle('lucid-anchors-on', t.anchors);
 }
 
-// The colour theme's variables on the reader (everything else reads them).
+// The color theme's variables on the reader (everything else reads them).
 function setColors(scroller: HTMLElement): void {
   const theme = resolveTheme(appearance);
   for (const [k, v] of Object.entries(themeVars(theme))) scroller.style.setProperty(k, v);
@@ -534,12 +591,12 @@ function setColors(scroller: HTMLElement): void {
 function applyColors(): void {
   const scroller = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller');
   if (!scroller) return;
-  // Swap every colour at once: transitions off, apply, flush, back on after the next paint.
+  // Swap every color at once: transitions off, apply, flush, back on after the next paint.
   scroller.classList.add('lucid-swap');
   setColors(scroller);
   void scroller.offsetHeight;
   requestAnimationFrame(() => requestAnimationFrame(() => scroller.classList.remove('lucid-swap')));
-  uiChanged(); // the header takes the new colours
+  uiChanged(); // the header takes the new colors
 }
 
 export function currentAppearance(): Appearance { return appearance; }
@@ -555,22 +612,65 @@ function onPageHide(): void {
   resume?.saveNow();
 }
 
+// The image in a link that holds nothing else.
+function imageLink(a: Element | null | undefined): HTMLImageElement | null {
+  return a && !(a.textContent ?? '').trim() ? a.querySelector('img') : null;
+}
+
+// Tab stops on each image, like a button. Images in a link already have the link's stop, and
+// tiny ones (icons, formulas drawn as pictures) gain nothing from a bigger view.
+const TINY = 48;
+function makeImagesReachable(body: HTMLElement): void {
+  for (const img of body.querySelectorAll('img')) {
+    if (img.closest('a, button')) continue;
+    const sync = () => {
+      const tiny = img.complete && img.naturalHeight > 0 && Math.min(img.naturalHeight, img.naturalWidth) < TINY;
+      if (tiny) { for (const a of ['tabindex', 'role', 'aria-label', 'aria-haspopup']) img.removeAttribute(a); return; }
+      img.tabIndex = 0;
+      img.setAttribute('role', 'button');
+      img.setAttribute('aria-haspopup', 'dialog');
+      img.setAttribute('aria-label', img.alt ? `View image: ${img.alt}` : 'View image');
+    };
+    sync();
+    img.addEventListener('load', sync);
+  }
+}
+
+let lightboxFrom: HTMLElement | null = null; // where the keyboard goes back to
+
 function openLightbox(scroller: HTMLElement, img: HTMLImageElement): void {
   closeLightbox();
+  const link = img.closest('a');
   const src = img.currentSrc || img.src;
   const caption = img.closest('figure')?.querySelector('figcaption')?.textContent?.trim() || img.alt;
-  const box = h('div', { class: 'lucid-lightbox', role: 'dialog', 'aria-label': 'Image', onclick: (e: Event) => { if ((e.target as Element).tagName !== 'A') closeLightbox(); } },
+  const x = h('button', { type: 'button', class: 'lucid-lightbox-x', 'aria-label': 'Close image', title: 'Close (Esc)' }, iconNode(ICONS.close));
+  const box = h('div', { class: 'lucid-lightbox', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Image', onclick: (e: Event) => { if ((e.target as Element).tagName !== 'A') closeLightbox(); } },
     h('img', { src, alt: img.alt }),
-    h('p', {}, ...(caption ? [caption, ' · '] : []), h('a', { href: src, target: '_blank', rel: 'noopener noreferrer' }, 'Open original')),
-    h('button', { type: 'button', class: 'lucid-lightbox-x', 'aria-label': 'Close image', title: 'Close (Esc)' }, iconNode(ICONS.close)),
+    h('p', {}, ...(caption ? [caption, ' · '] : []), h('a', { href: src, target: '_blank', rel: 'noopener noreferrer' }, 'Open original'),
+      // The image was a link, and opening it here took the link's place.
+      ...(link && link.target === '_blank' && link.href !== src ? [' · ', h('a', { href: link.href, target: '_blank', rel: 'noopener noreferrer' }, 'Open link')] : [])),
+    x,
   );
+  // Tab stays in the viewer: it covers everything else.
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const stops = [...box.querySelectorAll<HTMLElement>('a, button')];
+    const at = stops.indexOf((box.getRootNode() as ShadowRoot).activeElement as HTMLElement);
+    e.preventDefault();
+    stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+  });
   scroller.append(box);
+  lightboxFrom = link ?? img;
+  x.focus({ preventScroll: true });
 }
 
 function closeLightbox(): boolean {
   const box = host?.shadowRoot?.querySelector('.lucid-lightbox');
-  box?.remove();
-  return !!box;
+  if (!box) return false;
+  box.remove();
+  lightboxFrom?.focus({ preventScroll: true });
+  lightboxFrom = null;
+  return true;
 }
 
 function onKeyDown(e: KeyboardEvent): void {
@@ -581,8 +681,8 @@ function onKeyDown(e: KeyboardEvent): void {
     if (tools?.hasCard()) tools.closeCard();
     else if (tools?.dismissBar()) return;
     else if (tools?.isSpeaking()) tools.stopReading();
-    else if (isTypographyOpen()) { if (!panelBack?.()) toggleTypography(false); }
-    else if (isReadingSettingsOpen()) { if (!readingBack?.()) toggleReadingSettings(false); }
+    else if (isTypographyOpen()) { if (!panelBack?.()) { toggleTypography(false); focusHeaderTool('aa'); } }
+    else if (isReadingSettingsOpen()) { if (!readingBack?.()) { toggleReadingSettings(false); focusHeaderTool('settings'); } }
     else if (closeHeaderPopup()) return;
     else if (side?.isOpen()) side.toggle(false, true); // like the panel's ×
     else closeOverlay();
@@ -595,7 +695,7 @@ function onKeyDown(e: KeyboardEvent): void {
     e.stopPropagation();
     return;
   }
-  if (e.key === 'm' && side) {
+  if (e.key === 'm' && side && letterKeysOn()) {
     e.preventDefault();
     e.stopPropagation();
     side.toggle();

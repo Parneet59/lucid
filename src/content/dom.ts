@@ -23,6 +23,13 @@ export function iconNode(svg: string): Element {
   return t.content.firstElementChild as Element;
 }
 
+// A heading's words for the outline, without a wiki's "[edit]" link.
+export function headingText(el: Element): string {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll('.mw-editsection').forEach((x) => x.remove());
+  return (copy.textContent ?? '').replace(/\s+/g, ' ').replace(/\s*\[\s*edit\s*\]\s*$/i, '').trim();
+}
+
 // Text the reader has typed into a popup and not yet saved or sent ([data-keep] fields).
 // A click outside doesn't close a popup that holds some; its × and Esc still do.
 export function hasTypedText(root: ParentNode | null | undefined): boolean {

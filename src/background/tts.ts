@@ -70,6 +70,7 @@ export function synth(voice: string, text: string): Promise<SynthAudio> {
   const p = (async () => {
     const key = await keyFor(v.kind as TtsProvider);
     let res: Response;
+    if (!navigator.onLine) throw new TtsError("You're offline. Connect to the internet, or pick a voice on this computer.");
     try { res = await request(v.kind as TtsProvider, v.id, text, key); } catch (err) {
       throw new TtsError(`Couldn't reach ${TTS_INFO[v.kind as TtsProvider].label}. Check your connection.`, false, (err as Error).message);
     }

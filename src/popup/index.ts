@@ -6,7 +6,8 @@ import { originPattern } from '../shared/autoopen';
 import { ph } from '../shared/hugeicons';
 
 // What you see when you click the Lucid icon (user's pick, 2026-12-15): a Reader View
-// card with one button, then one card per tool. Each tool has a switch; while it's on,
+// card with one button, then one card per tool (folded away while Reader View is open: its
+// toolbar has them). Each tool has a switch; while it's on,
 // its settings show inside its card (Read aloud has none: its player bar on the page has them; Reading guide: the same rows as
 // Reader View's guide panel, from shared/guidespec.ts; Outline: a plain switch). "Floating toolbar" (header button)
 // puts the same tools in Lucid's dock on the page. "AI tools" turns Explain, Simplify,
@@ -15,9 +16,11 @@ import { ph } from '../shared/hugeicons';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const readerCard = $<HTMLElement>('reader-card');
 const reader = $<HTMLButtonElement>('reader');
+const retry = $<HTMLButtonElement>('reader-retry');
 const desc = $<HTMLSpanElement>('reader-desc');
-const alwaysRow = $<HTMLLabelElement>('always-row');
+const alwaysRow = $<HTMLDivElement>('always-row');
 const always = $<HTMLInputElement>('always');
+const tools = $<HTMLDivElement>('tools');
 const listen = $<HTMLInputElement>('listen');
 const guide = $<HTMLInputElement>('guide');
 const panel = $<HTMLInputElement>('panel');
@@ -31,7 +34,7 @@ const gDim = $<HTMLInputElement>('g-dim');
 const gFollow = $<HTMLInputElement>('g-follow');
 const statusEl = $<HTMLDivElement>('status');
 const inTest = new URLSearchParams(location.search).has('tab');
-const DESC = 'A clean, distraction free reading space, customised to your preferences';
+const DESC = 'A clean, distraction-free reading space, customized to your preferences';
 
 for (const el of document.querySelectorAll<SVGElement>('svg[data-ph]')) {
   el.outerHTML = ph(el.dataset.ph!, 20, el.getAttribute('class') ?? '');
@@ -59,7 +62,7 @@ async function init(): Promise<void> {
     else { canRun = false; cantRunWhy = res.error; }
   } else canRun = false;
   aiReady = (await chrome.runtime.sendMessage({ type: 'lucid:aiReady' }).catch(() => null) as { ready?: boolean } | null)?.ready ?? true;
-  buildColours();
+  buildColors();
   render();
   // No transitions on the first paint: open trays are simply open.
   requestAnimationFrame(() => document.body.classList.add('ready'));
@@ -86,12 +89,18 @@ function render(): void {
   reader.setAttribute('aria-label', open ? 'Back to the original page' : 'Start reading'); // the labels cross-fade in CSS
   reader.disabled = !article;
   readerCard.classList.toggle('off', !article);
-  desc.textContent = !canRun ? cantRunWhy : article ? DESC : 'No article on this page';
+  desc.textContent = !canRun ? cantRunWhy : article ? DESC : "Lucid couldn't find an article here. Open the article itself, then try again.";
+  retry.hidden = !canRun || article; // some pages finish loading late
+
+  // The tools are in Reader View's own toolbar, so the popup shows only the card while it's open.
+  tools.classList.toggle('shut', open);
+  tools.inert = open;
 
   // "Always on this site" shows while Reader View is on, or while the rule is set.
   const showAlways = canRun && !!host && (open || ruleOn());
-  if (showAlways && alwaysRow.hidden) alwaysRow.classList.add('show');
-  alwaysRow.hidden = !showAlways;
+  alwaysRow.classList.toggle('open', showAlways);
+  alwaysRow.inert = !showAlways;
+  readerCard.classList.toggle('live', open); // the green dot on the icon
   always.checked = ruleOn();
 
   // Read aloud: the switch starts or stops it; the player bar on the page has every control.
@@ -125,7 +134,7 @@ function renderGuide(r: RulerSettings): void {
   const rows = new Set(guideRows(r));
   for (const el of document.querySelectorAll<HTMLElement>('#c-guide [data-row]')) el.hidden = !rows.has(el.dataset.row as GuideRow);
   for (const b of $('g-span').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.span === r.span));
-  for (const b of $('g-colours').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.tint === r.color));
+  for (const b of $('g-colors').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.tint === r.color));
   const L = RULER_LIMITS;
   const range = (el: HTMLInputElement, lim: { min: number; max: number; step: number }, v: number, unit: string) => {
     Object.assign(el, { min: lim.min, max: lim.max, step: lim.step });
@@ -141,8 +150,8 @@ function renderGuide(r: RulerSettings): void {
   gFollow.checked = r.mode === 'follow';
 }
 
-function buildColours(): void {
-  $('g-colours').replaceChildren(...TINTS.map((t) => {
+function buildColors(): void {
+  $('g-colors').replaceChildren(...TINTS.map((t) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.tint = t.id;
@@ -162,9 +171,25 @@ async function send(req: LucidRequest): Promise<boolean> {
   return true;
 }
 
+// Look again: the page may have finished loading.
+retry.addEventListener('click', async () => {
+  if (tabId === undefined) return;
+  const res = await sendToTab(tabId, { type: 'lucid:status' });
+  if (res.ok) { page = res; host = res.host ?? ''; }
+  render();
+  if (hasArticle()) reader.focus();
+});
+
+let busy = false;
 reader.addEventListener('click', async () => {
-  if (reader.disabled) return;
-  await send({ type: page?.open ? 'lucid:close' : 'lucid:open' });
+  if (reader.disabled || !page || busy) return;
+  busy = true;
+  // Change the popup at once, so it moves with the click; the page catches up (and if it fails, the popup goes back).
+  const was = page.open;
+  page = { ...page, open: !was };
+  render();
+  if (!(await send({ type: was ? 'lucid:close' : 'lucid:open' }))) page = { ...page!, open: was };
+  busy = false;
   render();
 });
 
@@ -213,7 +238,7 @@ $('g-span').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-span]');
   if (b) setGuide({ span: b.dataset.span as RulerSettings['span'] }, true);
 });
-$('g-colours').addEventListener('click', (e) => {
+$('g-colors').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tint]');
   if (b) setGuide({ color: b.dataset.tint as RulerSettings['color'] }, true);
 });

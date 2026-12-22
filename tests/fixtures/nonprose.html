@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Things that are not plain prose</title>
+<style>.sr{position:absolute;left:-9999px}.ln{float:left;user-select:none}.k{color:#a0f}.nobreak .line{display:block}</style></head><body><main><article>
+<h1>Things that are not plain prose</h1>
+<p>This article mixes ordinary paragraphs with code, tables, formulas and other blocks, so that we can see how each of them comes out in a clean reading view, without the styles of the page.</p>
+<h2>Captioned code</h2>
+<p>A root layout is the top-most layout in the application, and it has to define the html and body tags that every other page in the application is wrapped in.</p>
+<figure id="f-code"><figcaption>layout.tsx</figcaption><pre><code class="language-tsx">&lt;html lang="en"&gt;
+  &lt;body className="font-sans antialiased"&gt;
+    &lt;main&gt;
+      {children}
+    &lt;/main&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre></figure>
+<p>That example has a file name above it, which is how many documentation sites, including the one in the screenshot, present their code samples to the reader.</p>
+<h2>Old centred page</h2>
+<div align="center"><pre>function plain() {
+    return "indented";
+}</pre></div>
+<p>Older pages sometimes wrap a whole block in a centred element, which is carried over with the markup, unlike the styles in the stylesheet of the page.</p>
+<h2>Line by line code</h2>
+<pre class="shiki"><code><span class="line"><span class="k">const</span> a = 1;</span>
+<span class="line">if (a) {</span>
+<span class="line">  run(a);</span>
+<span class="line">}</span></code></pre>
+<p>Highlighters often wrap each line in its own element, and some of them leave out the line breaks between those elements because the stylesheet makes each a block.</p>
+<pre class="nobreak"><code><span class="line"><span>first = 1</span></span><span class="line"><span>  second = 2</span></span><span class="line"><span>third = 3</span></span></code></pre>
+<p>Here is another version of the same thing, made from block elements rather than spans, which is common in editors and in several React based components.</p>
+<pre class="divs"><code><div>alpha = 1</div><div>  beta = 2</div><div>gamma = 3</div></code></pre>
+<h2>Line numbers and a copy button</h2>
+<p>Blogs like to show line numbers in a table beside the code, and to put a copy button in the corner of the block, neither of which belongs in the text itself.</p>
+<div class="highlight"><table><tbody><tr><td class="gutter"><pre>1
+2
+3</pre></td><td class="code"><pre>def hello():
+    print("hi")
+    return True</pre></td></tr></tbody></table></div>
+<p>After the table there is a block with a button inside, and the word on that button should never turn up as though it were a part of the code the author wrote.</p>
+<div class="codewrap"><pre id="btn"><button>Copy</button><code>npm install lucid</code></pre></div>
+<h2>Code without a pre element</h2>
+<p>Some pages build a code block from an ordinary element and set white space in their stylesheet, so the line breaks and indentation only exist through that style.</p>
+<div class="fakecode" style="white-space:pre;font-family:monospace">let x = {
+    deep: true,
+};</div>
+<h2>A captioned table</h2>
+<p>Tables with numbers are read by column, so the columns need to stay lined up, and the caption should be easy to connect with the table that it describes.</p>
+<figure id="f-table"><table><caption>Sales by region</caption><thead><tr><th>Region</th><th align="right">Q1</th><th style="text-align:right">Q2</th></tr></thead><tbody><tr><td>North, including the islands</td><td align="right">1,200</td><td style="text-align:right">900</td></tr><tr><td>South</td><td align="right">80</td><td style="text-align:right">1,340</td></tr></tbody></table><figcaption>Table 1. Units sold.</figcaption></figure>
+<h2>Tabs already in the page</h2>
+<p>Here each tab holds a different version of the same sample, and all of them are in the page, although only the selected one can be seen at any one time.</p>
+<div><div role="tablist"><button role="tab" id="at0" aria-selected="true" aria-controls="ap0">No Animation</button><button role="tab" id="at1" aria-selected="false" aria-controls="ap1">Opacity</button><button role="tab" id="at2" aria-selected="false" aria-controls="ap2">All</button></div><div role="tabpanel" id="ap0"><pre><code>&lt;button&gt;
+  plain
+&lt;/button&gt;</code></pre></div><div role="tabpanel" id="ap1" hidden><pre><code>&lt;button&gt;
+  opacity
+&lt;/button&gt;</code></pre></div><div role="tabpanel" id="ap2" style="display:none"><p>Everything moves in this one.</p></div></div>
+<h2>Tabs loaded on click</h2>
+<p>Here only the open tab is in the page, and the site loads each of the others when someone presses it, which is what many component libraries do by default.</p>
+<div><div role="tablist"><button role="tab" id="bt0" aria-selected="true" aria-controls="bp0">npm</button><button role="tab" id="bt1" aria-selected="false" aria-controls="bp1">pnpm</button><button role="tab" id="bt2" aria-selected="false" aria-controls="bp2">yarn</button></div><div role="tabpanel" id="bp0"><pre><code>npm i lucid</code></pre></div><div role="tabpanel" id="bp1" hidden></div></div>
+<h2>Tabs with no links to their panels</h2>
+<p>Some documentation generators leave out the attributes that connect a tab to its panel, so the only thing to go by is the order in which the panels come.</p>
+<div><div role="tablist"><button role="tab" id="ct0" aria-selected="false">Bash</button><button role="tab" id="ct1" aria-selected="true">PowerShell</button></div><div><div role="tabpanel" hidden><pre><code>ls -la</code></pre></div><div role="tabpanel"><pre><code>Get-ChildItem</code></pre></div></div></div>
+<div class="tabbed-set"><input type="radio" checked name="q" id="q1"><input type="radio" name="q" id="q2"><div class="tabbed-labels"><label for="q1">Python</label><label for="q2">Ruby</label></div><div class="tabbed-content"><div class="tabbed-block"><pre><code>print(1)</code></pre></div><div class="tabbed-block" style="display:none"><pre><code>puts 1</code></pre></div></div></div>
+<h2>Numbers beside the code</h2>
+<p>This block has its numbers inside each line, where a style stops them from being selected, and an empty line in the middle which has to stay where it is.</p>
+<pre id="nums"><code><div><span class="ln">1</span>one()</div><div><span class="ln">2</span></div><div><span class="ln">3</span>  three(3)</div></code></pre>
+<h2>Formulas</h2>
+<p>An inline formula such as <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">E=mc^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">E=mc2</span></span> should sit in the line, and a larger one should stand on its own.</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>i</mi><mo>=</mo><mfrac><mrow><mi>n</mi><mo>(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo>)</mo></mrow><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span></span></span>
+<h2>Quotes, lists and definitions</h2>
+<figure id="f-quote"><blockquote><p>Simplicity is prerequisite for reliability, and it is worth reading the whole sentence before deciding.</p></blockquote><figcaption>Edsger Dijkstra</figcaption></figure>
+<dl><dt>Term</dt><dd>The meaning of the term, given in a sentence that is long enough to be worth reading.</dd></dl>
+<figure id="f-list"><ul><li>First thing in a captioned list</li><li>Second</li></ul><figcaption>A list</figcaption></figure>
+<p>Finally, press <kbd>Ctrl</kbd> + <kbd>K</kbd>, and read this poem, whose line breaks matter as much as the words that the poet has chosen to put in them.</p>
+<p style="white-space:pre-line" id="poem">Roses are red
+Violets are blue</p>
+<pre id="long"><code>const aVeryLongLineOfCode = someFunction(withManyArguments, thatGoOnAndOn, untilTheLineIsWiderThanTheColumn, andThenSome, andMore);</code></pre>
+<p>That is the end of the article, and this closing paragraph is here to give the extraction enough ordinary text to be sure about where the article is.</p>
+</article></main></body></html>

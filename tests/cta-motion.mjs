@@ -45,7 +45,7 @@ for (const reduce of [false, true]) {
   const end = frames.find((f) => f.on && f.t === 400).st;
   const back = frames.find((f) => !f.on && f.t === 400).st;
   const tag = reduce ? 'reduced motion' : 'normal motion';
-  check(end.bg === s0.bg, `${tag}: same colour in both states (${s0.bg} / ${end.bg})`);
+  check(end.bg === s0.bg, `${tag}: same color in both states (${s0.bg} / ${end.bg})`);
   check(end.go.o === 0 && end.back.o === 1 && back.go.o === 1 && back.back.o === 0, `${tag}: labels swap fully each way`);
   check(first.go.o > 0 && first.go.o < 1, `${tag}: it fades, not snaps (${JSON.stringify(first)})`);
   if (!reduce) check(first.back.o === 0 && mid.back.o > 0, `${tag}: Start reading leaves first, then Back comes in (${JSON.stringify({ first, mid })})`);

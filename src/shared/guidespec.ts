@@ -6,7 +6,7 @@ import type { RulerSettings } from './settings';
 export const GUIDE_LABELS = {
   show: 'Show guide',
   kind: 'Guide type', line: 'Line', focus: 'Focus',
-  width: 'Width', height: 'Height', dim: 'Dim everything else', color: 'Colour',
+  width: 'Width', height: 'Height', dim: 'Dim everything else', color: 'Color',
   opacity: 'Opacity', follow: 'Follows cursor', position: 'Position',
 } as const;
 
@@ -18,7 +18,7 @@ export function guideRows(r: RulerSettings): GuideRow[] {
     'kind',
     ...(r.span === 'words' ? ['width' as const] : []), // Focus: a short window of a few words, with its own Width
     'height',
-    'dim', // the clear band with the rest of the page dimmed: no colour, Opacity sets how dark
+    'dim', // the clear band with the rest of the page dimmed: no color, Opacity sets how dark
     ...(r.style === 'focus' ? [] : ['color' as const]),
     'opacity',
     'follow',

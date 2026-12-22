@@ -1,5 +1,6 @@
 import { Readability, isProbablyReaderable } from '@mozilla/readability';
 import { prepareImages, restoreImages } from './images';
+import { prepareBlocks } from './blocks';
 import { KEEP_EMBEDS, prepareEmbeds } from './embeds';
 
 export interface Article {
@@ -16,6 +17,7 @@ export interface Article {
 // Runs Readability on a clone so the live page is never modified.
 export function extractArticle(doc: Document = document): Article | null {
   const clone = doc.cloneNode(true) as Document;
+  prepareBlocks(doc, clone); // first: it pairs every element of the page with its copy
   const keep = prepareImages(doc, clone);
   prepareEmbeds(doc, clone); // after prepareImages: it pairs page and clone images by position
   const parsed = new Readability(clone, { keepClasses: false, allowedVideoRegex: KEEP_EMBEDS }).parse();
