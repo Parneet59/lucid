@@ -34,7 +34,19 @@ for (const scheme of ['light', 'dark']) {
   check(names[0] === 'Automatic', `${scheme} voices listed (${names.length}: ${names.slice(0, 3)})`);
   check(await menu.locator('.vm-key').isVisible() && /voice key/.test(await menu.locator('.vm-key').textContent()), `${scheme} has the add-your-own-key button`);
   await page.screenshot({ path: `${out}/${scheme}-reader-menu.png` });
-  await menu.locator('[data-highlight="sentence"]').click(); await wait(300);
+  // Matches the other panels: same header and section titles (user, 2026-12-22).
+  const look = await menu.evaluate((m) => { const head = m.querySelector('.vm-head'), h3 = m.querySelector('h3'), sec = m.querySelector('section');
+    const cs = (e) => getComputedStyle(e);
+    return { title: head.querySelector('strong').textContent, titleSize: cs(head.querySelector('strong')).fontSize, headPad: cs(head).padding, headLine: cs(head).borderBottomWidth,
+      h3: [cs(h3).fontSize, cs(h3).fontWeight, cs(h3).textTransform], secPad: cs(sec).padding, gap: Math.round(m.querySelector('.vm-list').getBoundingClientRect().top - h3.getBoundingClientRect().bottom) }; });
+  check(look.title === 'Read aloud' && look.titleSize === '15px' && look.headPad === '12px 12px 12px 16px' && look.headLine === '1px'
+    && look.h3.join() === '14px,650,none' && look.secPad === '14px 16px 12px' && look.gap >= 8, `${scheme} header and sections match the other panels ${JSON.stringify(look)}`);
+  const thumbX = () => menu.locator('.vm-thumb').evaluate((t) => Math.round(t.getBoundingClientRect().left));
+  const x0 = await thumbX();
+  await menu.locator('[data-highlight="sentence"]').click(); await wait(60);
+  const xMid = await thumbX(); await wait(400); const x1 = await thumbX();
+  check(x1 > x0 + 40 && xMid > x0 && xMid < x1 && await menu.locator('[data-highlight="sentence"]').count() === 1, `${scheme} the highlight thumb slides to the choice (${x0} → ${xMid} → ${x1})`);
+  await wait(100);
   check((await voiceSt()).highlight === 'sentence' && await menu.locator('[data-highlight="sentence"]').getAttribute('aria-checked') === 'true', `${scheme} highlighting saves`);
   await menu.locator('[data-highlight="word"]').click(); await wait(200);
   if (names.length > 1) { await menu.locator('.vm-voice').nth(1).click(); await wait(300); const v = (await voiceSt()).voice; check(!!v && v.startsWith('browser:'), `${scheme} picking a voice saves it (${v})`); await menu.locator('.vm-voice').first().click(); await wait(200); }

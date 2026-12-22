@@ -9,41 +9,64 @@ import { h } from './dom';
 
 const CSS = `
 .lucid-vmenu {
-  --vm-bg: #ffffff; --vm-fg: #1e293b; --vm-muted: #5d6573; --vm-border: #d1d5db; --vm-hover: #eef2ff; --vm-accent: #4f46e5; --vm-soft: #e0e7ff;
-  position: fixed; z-index: 2147483647; width: 264px; box-sizing: border-box; padding: 6px; border-radius: 8px;
-  background: var(--vm-bg); color: var(--vm-fg); border: 1px solid var(--vm-border); color-scheme: light;
-  box-shadow: 0 12px 32px rgba(15,23,42,.16), 0 2px 6px rgba(15,23,42,.08);
-  font: 400 13px/1.4 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; text-align: left;
-  animation: lucid-vm-in .16s cubic-bezier(.22,.61,.36,1);
+  /* Lucid's slate panel colors, as in Reading settings and Appearance (styles.ts .lucid-t2.lucid-slate). */
+  --vm-bg: oklch(1 0 0); --vm-fg: oklch(0.2795 0.0368 260.0310); --vm-muted: oklch(0.5510 0.0234 264.3637);
+  --vm-border: oklch(0.8717 0.0093 258.3382); --vm-hover: oklch(0.9299 0.0334 272.7879); --vm-track: oklch(0.9670 0.0029 264.5419);
+  --vm-accent: oklch(0.5106 0.2301 276.9656);
+  --vm-shadow: 0 4px 8px -1px hsl(0 0% 0% / .10), 0 2px 4px -2px hsl(0 0% 0% / .10), 0 12px 28px -8px hsl(0 0% 0% / .12);
+  position: fixed; z-index: 2147483647; width: 320px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 0 0 8px; border-radius: 8px;
+  background: var(--vm-bg); color: var(--vm-fg); border: 1px solid var(--vm-border); color-scheme: light; box-shadow: var(--vm-shadow);
+  font: 400 14px/1.4 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; text-align: left;
+  transform-origin: var(--vm-origin, top right); animation: lucid-vm-in .18s cubic-bezier(.22,.61,.36,1);
 }
-@keyframes lucid-vm-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .lucid-vmenu { animation: none; } }
+@keyframes lucid-vm-in { from { opacity: 0; transform: translateY(var(--vm-from, -4px)) scale(.98); } to { opacity: 1; transform: none; } }
 @media (prefers-color-scheme: dark) {
-  .lucid-vmenu { --vm-bg: #1e293b; --vm-fg: #e2e8f0; --vm-muted: #9ca3af; --vm-border: #475569; --vm-hover: #273449; --vm-accent: #a5b4fc; --vm-soft: #334155; color-scheme: dark;
-    box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+  .lucid-vmenu { --vm-bg: oklch(0.2795 0.0368 260.0310); --vm-fg: oklch(0.9288 0.0126 255.5078); --vm-muted: oklch(0.7137 0.0192 261.3246);
+    --vm-border: oklch(0.4461 0.0263 256.8018); --vm-hover: oklch(0.3729 0.0306 259.7328); --vm-track: oklch(0.2427 0.0381 259.9437);
+    --vm-accent: oklch(0.6801 0.1583 276.9349); --vm-shadow: 0 4px 8px -1px hsl(0 0% 0% / .35), 0 2px 4px -2px hsl(0 0% 0% / .35), 0 12px 28px -8px hsl(0 0% 0% / .4); color-scheme: dark; }
 }
 .lucid-vmenu * { box-sizing: border-box; }
-.lucid-vmenu h4 { margin: 6px 8px 4px; font: 600 11px/1.3 inherit; font-family: inherit; letter-spacing: .06em; text-transform: uppercase; color: var(--vm-muted); }
-.lucid-vmenu .vm-list { max-height: 216px; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
 .lucid-vmenu button { all: unset; box-sizing: border-box; cursor: pointer; }
-.lucid-vmenu .vm-voice { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 6px 8px; border-radius: 6px; }
+/* Header: the same as Reading settings' (icon, 15px title, close, a line under it). */
+.lucid-vmenu .vm-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--vm-border); }
+.lucid-vmenu .vm-head .ic { display: grid; place-items: center; color: var(--vm-fg); }
+.lucid-vmenu .vm-head .ic svg { width: 20px; height: 20px; }
+.lucid-vmenu .vm-head strong { flex: 1; font-size: 15px; font-weight: 650; line-height: 1.3; }
+.lucid-vmenu .vm-x { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--vm-muted); }
+.lucid-vmenu .vm-x:hover { background: var(--vm-hover); color: var(--vm-fg); }
+.lucid-vmenu .vm-x svg { width: 18px; height: 18px; }
+/* Sections: the same padding and titles as the other panels' sections. */
+.lucid-vmenu section { padding: 14px 16px 12px; }
+.lucid-vmenu section + section, .lucid-vmenu .vm-foot { border-top: 1px solid var(--vm-border); }
+.lucid-vmenu h3 { margin: 0 0 8px; font-size: 14px; font-weight: 650; line-height: 1.3; color: var(--vm-fg); }
+.lucid-vmenu .vm-list { max-height: 200px; overflow-y: auto; margin: 0 -8px; padding: 0 8px; scrollbar-width: thin; overscroll-behavior: contain; }
+.lucid-vmenu .vm-voice { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px; border-radius: 6px; transition: background-color .15s ease; }
+.lucid-vmenu .vm-voice + .vm-voice { margin-top: 2px; }
 .lucid-vmenu .vm-voice:hover { background: var(--vm-hover); }
-.lucid-vmenu .vm-voice .tick { width: 16px; height: 16px; flex: none; color: var(--vm-accent); }
-.lucid-vmenu .vm-voice .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lucid-vmenu .vm-voice .note { flex: none; font-size: 11.5px; color: var(--vm-muted); }
-.lucid-vmenu .vm-voice[aria-checked="true"] .name { font-weight: 600; }
-.lucid-vmenu .vm-seg { display: flex; gap: 2px; margin: 0 8px 4px; padding: 2px; border-radius: 6px; background: var(--vm-hover); }
-.lucid-vmenu .vm-seg button { flex: 1; height: 28px; display: grid; place-items: center; border-radius: 5px; font-weight: 500; color: var(--vm-muted); }
+.lucid-vmenu .vm-voice .tick { width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--vm-accent); opacity: 0; transform: scale(.6); transition: opacity .18s ease, transform .22s cubic-bezier(.34,1.56,.64,1); }
+.lucid-vmenu .vm-voice[aria-checked="true"] .tick { opacity: 1; transform: none; }
+.lucid-vmenu .vm-voice .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.lucid-vmenu .vm-voice[aria-checked="true"] .name { font-weight: 600; color: var(--vm-accent); }
+.lucid-vmenu .vm-voice .note { flex: none; font-size: 12.5px; color: var(--vm-muted); }
+/* Highlight while reading: a segmented control whose white thumb slides to the choice. */
+.lucid-vmenu .vm-seg { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 8px; background: var(--vm-track); box-shadow: inset 0 0 0 1px var(--vm-border); }
+.lucid-vmenu .vm-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 6px; background: var(--vm-bg);
+  box-shadow: 0 1px 2px hsl(0 0% 0% / .08), 0 0 0 1px var(--vm-border); transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform .32s cubic-bezier(.32,.72,0,1); will-change: transform; }
+.lucid-vmenu .vm-seg button { position: relative; z-index: 1; height: 32px; display: grid; place-items: center; border-radius: 6px; font-weight: 500; color: var(--vm-muted); transition: color .2s ease; }
 .lucid-vmenu .vm-seg button:hover { color: var(--vm-fg); }
-.lucid-vmenu .vm-seg button[aria-checked="true"] { background: var(--vm-bg); color: var(--vm-fg); box-shadow: 0 1px 2px rgba(15,23,42,.12), 0 0 0 1px var(--vm-border); }
-.lucid-vmenu .vm-sep { height: 1px; margin: 6px 2px; background: var(--vm-border); }
-.lucid-vmenu .vm-key { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 6px 8px; border-radius: 6px; color: var(--vm-accent); font-weight: 500; }
+.lucid-vmenu .vm-seg button[aria-checked="true"] { color: var(--vm-fg); font-weight: 600; }
+/* Footer: your own voice key. */
+.lucid-vmenu .vm-foot { padding: 8px 8px 0; }
+.lucid-vmenu .vm-key { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 6px; transition: background-color .15s ease; }
 .lucid-vmenu .vm-key:hover { background: var(--vm-hover); }
-.lucid-vmenu .vm-key svg { flex: none; }
-.lucid-vmenu .vm-key .t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.lucid-vmenu .vm-key small { font-size: 11.5px; font-weight: 400; color: var(--vm-muted); }
+.lucid-vmenu .vm-key > svg { flex: none; width: 18px; height: 18px; color: var(--vm-accent); }
+.lucid-vmenu .vm-key .t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lucid-vmenu .vm-key .t > span { font-weight: 500; color: var(--vm-accent); }
+.lucid-vmenu .vm-key small { font-size: 12.5px; line-height: 1.35; color: var(--vm-muted); }
 .lucid-vmenu .vm-loading { padding: 8px; color: var(--vm-muted); }
 .lucid-vmenu :focus-visible { outline: 2px solid var(--vm-accent); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .lucid-vmenu, .lucid-vmenu * { animation: none !important; transition: none !important; } }
 `;
 
 let open: { el: HTMLElement; anchor: HTMLElement; off: () => void } | null = null;
@@ -78,43 +101,65 @@ export function toggleVoiceMenu(anchor: HTMLElement, container: HTMLElement | Sh
 
   const place = () => {
     const a = anchor.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
+    const r = { width: el.offsetWidth, height: el.offsetHeight }; // its real size, not the opening animation's scaled one
     const vw = window.innerWidth, vh = window.innerHeight;
     const left = Math.max(8, Math.min(vw - r.width - 8, a.right - r.width));
     // Below the button when it fits (the header player), else above it (the page player at the bottom).
     const top = a.bottom + 6 + r.height <= vh - 8 ? a.bottom + 6 : Math.max(8, a.top - 6 - r.height);
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
+    const above = top < a.top;
+    el.style.setProperty('--vm-origin', above ? 'bottom right' : 'top right');
+    el.style.setProperty('--vm-from', above ? '4px' : '-4px');
   };
 
-  const render = () => {
-    const keep = el.querySelector('.vm-list')?.scrollTop ?? 0;
-    const list = h('div', { class: 'vm-list', role: 'radiogroup', 'aria-label': 'Voice' });
-    if (!voices) list.append(h('div', { class: 'vm-loading' }, 'Finding voices…'));
-    else for (const v of voices) {
-      const on = v.value === voice;
-      const b = h('button', { type: 'button', class: 'vm-voice', role: 'radio', 'aria-checked': String(on), 'data-voice': v.value || 'auto', title: v.note || v.name },
-        h('span', { class: 'tick', 'aria-hidden': 'true' }), h('span', { class: 'name' }, v.name));
-      if (on) (b.firstChild as HTMLElement).innerHTML = ph('check', 16);
+  // Built once; picking a voice or a highlight updates it in place, so the thumb and the tick glide.
+  const list = h('div', { class: 'vm-list', role: 'radiogroup', 'aria-label': 'Voice' });
+  const thumb = h('span', { class: 'vm-thumb', 'aria-hidden': 'true' });
+  const seg = h('div', { class: 'vm-seg', role: 'radiogroup', 'aria-label': 'Highlight while reading' }, thumb,
+    ...HIGHLIGHTS.map(([id, name]) => {
+      const b = h('button', { type: 'button', role: 'radio', 'aria-checked': 'false', 'data-highlight': id }, name);
+      b.addEventListener('click', () => { highlight = id; void saveVoiceSettings({ highlight: id }); paint(); });
+      return b;
+    }));
+  const keyLabel = h('span', {}, 'Add your own voice key');
+  const key = h('button', { type: 'button', class: 'vm-key', 'data-act': 'voice-key' });
+  key.innerHTML = ph('key', 18);
+  key.append(h('span', { class: 't' }, keyLabel, h('small', {}, 'For OpenAI or ElevenLabs voices')));
+  key.addEventListener('click', () => { closeVoiceMenu(); void chrome.runtime.sendMessage({ type: 'lucid:openOptions', pane: 'voice' }); });
+  const x = h('button', { type: 'button', class: 'vm-x', 'aria-label': 'Close', title: 'Close' });
+  x.innerHTML = ph('x', 18);
+  x.addEventListener('click', () => closeVoiceMenu(true));
+  const ic = h('span', { class: 'ic', 'aria-hidden': 'true' });
+  ic.innerHTML = ph('waveform', 20);
+  el.append(
+    h('div', { class: 'vm-head' }, ic, h('strong', {}, 'Read aloud'), x),
+    h('section', { 'aria-label': 'Voice' }, h('h3', {}, 'Voice'), list),
+    h('section', { 'aria-label': 'Highlight while reading' }, h('h3', {}, 'Highlight while reading'), seg),
+    h('div', { class: 'vm-foot' }, key));
+
+  const fillVoices = () => {
+    if (!voices) { list.replaceChildren(h('div', { class: 'vm-loading' }, 'Finding voices…')); return; }
+    list.replaceChildren(...voices.map((v) => {
+      const tick = h('span', { class: 'tick', 'aria-hidden': 'true' });
+      tick.innerHTML = ph('check', 16);
+      const b = h('button', { type: 'button', class: 'vm-voice', role: 'radio', 'aria-checked': 'false', 'data-voice': v.value || 'auto', title: v.note || v.name },
+        tick, h('span', { class: 'name' }, v.name));
       if (v.note === 'OpenAI' || v.note === 'ElevenLabs') b.append(h('span', { class: 'note' }, v.note));
-      b.addEventListener('click', () => { voice = v.value; void saveVoiceSettings({ voice: v.value }); render(); });
-      list.append(b);
-    }
-    const seg = h('div', { class: 'vm-seg', role: 'radiogroup', 'aria-label': 'Highlight while reading' },
-      ...HIGHLIGHTS.map(([id, name]) => {
-        const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(highlight === id), 'data-highlight': id }, name);
-        b.addEventListener('click', () => { highlight = id; void saveVoiceSettings({ highlight: id }); render(); });
-        return b;
-      }));
-    const key = h('button', { type: 'button', class: 'vm-key', 'data-act': 'voice-key' });
-    key.innerHTML = ph('key', 16);
-    key.append(h('span', { class: 't' }, h('span', {}, hasKey ? 'Your voice keys' : 'Add your own voice key'), h('small', {}, 'For OpenAI or ElevenLabs voices')));
-    key.addEventListener('click', () => { closeVoiceMenu(); void chrome.runtime.sendMessage({ type: 'lucid:openOptions', pane: 'voice' }); });
-    el.replaceChildren(h('h4', {}, 'Voice'), list, h('h4', {}, 'Highlight while reading'), seg, h('div', { class: 'vm-sep' }), key);
-    const l = el.querySelector('.vm-list');
-    if (l) l.scrollTop = keep;
-    place();
+      b.addEventListener('click', () => { voice = v.value; void saveVoiceSettings({ voice: v.value }); paint(); });
+      return b;
+    }));
   };
+  const paint = () => {
+    list.querySelectorAll<HTMLElement>('.vm-voice').forEach((b) => b.setAttribute('aria-checked', String((b.dataset.voice === 'auto' ? '' : b.dataset.voice) === voice)));
+    HIGHLIGHTS.forEach(([id], i) => {
+      const on = id === highlight;
+      seg.querySelector(`[data-highlight="${id}"]`)?.setAttribute('aria-checked', String(on));
+      if (on) thumb.style.setProperty('--i', String(i));
+    });
+    keyLabel.textContent = hasKey ? 'Your voice keys' : 'Add your own voice key';
+  };
+  const render = () => { fillVoices(); paint(); place(); };
 
   // Clicks outside, Esc, and the window changing size close it.
   const onDown = (e: Event) => { const path = e.composedPath(); if (!path.includes(el) && !path.includes(anchor)) closeVoiceMenu(); };
@@ -124,7 +169,7 @@ export function toggleVoiceMenu(anchor: HTMLElement, container: HTMLElement | Sh
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('resize', onResize);
   const onStore = (c: Record<string, chrome.storage.StorageChange>, area: string) => {
-    if (area === 'local' && c.voice) void loadVoiceSettings().then((v) => { if (open?.el === el && (v.voice !== voice || v.highlight !== highlight)) { voice = v.voice; highlight = v.highlight; render(); } });
+    if (area === 'local' && c.voice) void loadVoiceSettings().then((v) => { if (open?.el === el && (v.voice !== voice || v.highlight !== highlight)) { voice = v.voice; highlight = v.highlight; paint(); } });
   };
   chrome.storage.onChanged.addListener(onStore);
   open = { el, anchor, off: () => {
@@ -139,7 +184,7 @@ export function toggleVoiceMenu(anchor: HTMLElement, container: HTMLElement | Sh
   void Promise.all([loadVoiceSettings(), ttsKeysSet()]).then(async ([v, keys]) => {
     voice = v.voice; highlight = v.highlight; hasKey = !!(keys.openai || keys.elevenlabs);
     if (open?.el !== el) return;
-    render();
+    paint();
     voices = await voiceChoices(lang, v.voice);
     if (open?.el !== el) return;
     render();
