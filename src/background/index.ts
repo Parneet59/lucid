@@ -55,7 +55,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   // Options page: preview a premium voice, list ElevenLabs voices.
   if (msg?.type === 'lucid:ttsSynth' && fromExtensionPage(sender)) {
-    synth(msg.voice, msg.text).then((a) => sendResponse({ ok: true, ...a }), (err) => sendResponse({ ok: false, error: err.detail ? `${err.message} (${err.detail})` : err.message }));
+    synth(msg.voice, msg.text).then((a) => sendResponse({ ok: true, ...a }), (err) => sendResponse({ ok: false, error: err.detail ? `${err.message} (${err.detail})` : err.message, needsKey: !!err.needsKey }));
     return true;
   }
   // The selection toolbar is showing: get ready for a likely question.
@@ -115,7 +115,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   // The page started the built-in model itself (Chrome wanted the click there).
   if (msg?.type === 'lucid:openOptions') {
-    chrome.runtime.openOptionsPage();
+    // A pane (voice, ai) opens Settings there.
+    if (typeof msg.pane === 'string' && /^[a-z]+$/.test(msg.pane)) void chrome.tabs.create({ url: chrome.runtime.getURL(`options.html?pane=${msg.pane}`) });
+    else chrome.runtime.openOptionsPage();
     sendResponse({ ok: true });
   }
   // Only the options page (an extension page, no tab URL from a site) may test keys.
@@ -129,7 +131,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await provider.test(cfg);
     })().then(
       () => sendResponse({ ok: true }),
-      (err) => { const d = provider.describeError(err); sendResponse({ ok: false, error: d.detail ? `${d.error} (${d.detail})` : d.error }); },
+      (err) => { const d = provider.describeError(err); sendResponse({ ok: false, error: d.detail ? `${d.error} (${d.detail})` : d.error, needsKey: !!d.needsKey }); },
     );
     return true;
   }
@@ -156,6 +158,9 @@ chrome.runtime.onConnect.addListener((port) => {
     req.prefs = { instruction: instr[req.action], language: aiLang || undefined };
     if (req.action === 'translate') req.language = typeof req.language === 'string' && req.language.trim() ? req.language.trim().slice(0, 60) : await loadTranslateTo();
     const provider = getProvider(cfg.provider);
+    // Offline: say so at once rather than wait for the request to fail (built-in and local AI still work).
+    const local = cfg.provider === 'chrome' || /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(cfg.baseUrl ?? '');
+    if (!navigator.onLine && !local) { send({ type: 'error', error: "You're offline. Connect to the internet and try again." }); return; }
     // The same question about the same text, asked again: answer at once.
     const key = cacheKey(cfg, req);
     const hit = req.fresh ? null : await cachedAnswer(key).catch(() => null);

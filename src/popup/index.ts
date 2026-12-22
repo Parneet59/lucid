@@ -16,6 +16,7 @@ import { ph } from '../shared/hugeicons';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const readerCard = $<HTMLElement>('reader-card');
 const reader = $<HTMLButtonElement>('reader');
+const retry = $<HTMLButtonElement>('reader-retry');
 const desc = $<HTMLSpanElement>('reader-desc');
 const alwaysRow = $<HTMLLabelElement>('always-row');
 const always = $<HTMLInputElement>('always');
@@ -33,7 +34,7 @@ const gDim = $<HTMLInputElement>('g-dim');
 const gFollow = $<HTMLInputElement>('g-follow');
 const statusEl = $<HTMLDivElement>('status');
 const inTest = new URLSearchParams(location.search).has('tab');
-const DESC = 'A clean, distraction free reading space, customized to your preferences';
+const DESC = 'A clean, distraction-free reading space, customized to your preferences';
 
 for (const el of document.querySelectorAll<SVGElement>('svg[data-ph]')) {
   el.outerHTML = ph(el.dataset.ph!, 20, el.getAttribute('class') ?? '');
@@ -88,7 +89,8 @@ function render(): void {
   reader.setAttribute('aria-label', open ? 'Back to the original page' : 'Start reading'); // the labels cross-fade in CSS
   reader.disabled = !article;
   readerCard.classList.toggle('off', !article);
-  desc.textContent = !canRun ? cantRunWhy : article ? DESC : 'No article on this page';
+  desc.textContent = !canRun ? cantRunWhy : article ? DESC : "Lucid couldn't find an article here. Open the article itself, then try again.";
+  retry.hidden = !canRun || article; // some pages finish loading late
 
   // The tools are in Reader View's own toolbar, so the popup shows only the card while it's open.
   tools.classList.toggle('shut', open);
@@ -167,6 +169,15 @@ async function send(req: LucidRequest): Promise<boolean> {
   statusEl.textContent = '';
   return true;
 }
+
+// Look again: the page may have finished loading.
+retry.addEventListener('click', async () => {
+  if (tabId === undefined) return;
+  const res = await sendToTab(tabId, { type: 'lucid:status' });
+  if (res.ok) { page = res; host = res.host ?? ''; }
+  render();
+  if (hasArticle()) reader.focus();
+});
 
 reader.addEventListener('click', async () => {
   if (reader.disabled) return;

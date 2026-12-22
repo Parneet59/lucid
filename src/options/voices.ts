@@ -106,7 +106,20 @@ async function preview(): Promise<void> {
   if (v.kind === 'openai' || v.kind === 'elevenlabs') {
     status(voiceStatus, 'Loading preview…');
     const res = await chrome.runtime.sendMessage({ type: 'lucid:ttsSynth', voice, text });
-    if (!res?.ok) return status(voiceStatus, res?.error ?? 'Preview failed.', false);
+    if (!res?.ok) {
+      // A voice key that doesn't work: the message sits by that key's field, which gets the cursor.
+      const field = res?.needsKey ? document.getElementById(`key-${v.kind}`) : null;
+      if (!field) return status(voiceStatus, res?.error ?? "Couldn't play the preview. Try again.", false);
+      // Here, "in Lucid Settings" is where they already are.
+      const why = String(res.error);
+      status(ttsStatus, /^Add your/.test(why) ? why.replace(' in Lucid Settings', ' here') : `${why.replace(/ (Check it|Save the key again) in Lucid Settings\./, '')} Check the key and save again.`, false);
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', `${field.getAttribute('aria-describedby') ?? ''} tts-status`.trim());
+      field.addEventListener('input', () => field.removeAttribute('aria-invalid'), { once: true });
+      status(voiceStatus, '');
+      field.focus();
+      return;
+    }
     const audio = new Audio(`data:${res.mime};base64,${res.data}`);
     audio.playbackRate = rate;
     await audio.play().catch((err) => status(voiceStatus, `Couldn't play (${err.message}).`, false));

@@ -19,7 +19,8 @@
     "activeTab",
     "scripting",
     "storage",
-    "offscreen"
+    "offscreen",
+    "unlimitedStorage"
   ],
   "host_permissions": [
     "https://api.anthropic.com/*",
@@ -53,7 +54,7 @@
       "suggested_key": {
         "default": "Alt+Shift+R"
       },
-      "description": "Turn reading view on or off"
+      "description": "Turn Reader View on or off"
     },
     "toggle-ruler": {
       "suggested_key": {

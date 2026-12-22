@@ -14,6 +14,7 @@ import { closePagePanel } from './pagepanel';
 import { h, hasTypedText, iconNode } from './dom';
 import { raiseRuler } from './ruler';
 import { dismissUndo } from './undo';
+import { letterKeysOn } from './letterkeys';
 import { SelectionTools } from './selection';
 import type { Highlights } from './highlights';
 import { reloadPageHighlights } from './pagehl';
@@ -694,7 +695,7 @@ function onKeyDown(e: KeyboardEvent): void {
     e.stopPropagation();
     return;
   }
-  if (e.key === 'm' && side) {
+  if (e.key === 'm' && side && letterKeysOn()) {
     e.preventDefault();
     e.stopPropagation();
     side.toggle();

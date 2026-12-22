@@ -19,6 +19,7 @@ const CSS = `
 button { all: unset; box-sizing: border-box; flex: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; color: #c7d2fe; font-weight: 600; }
 button:hover { background: rgba(255,255,255,.12); }
 button:focus-visible { outline: 2px solid #c7d2fe; outline-offset: -2px; }
+button.x { padding: 6px 8px; color: #f8fafc; font-weight: 500; }
 `;
 
 let host: HTMLElement | null = null;
@@ -64,6 +65,29 @@ export function showUndo(text: string, undo: () => void | Promise<void>, focus =
   if (focus) btn.focus({ preventScroll: true });
   arm();
 }
+
+// A problem that needs reading: it stays until closed (×), or until its action runs.
+export function showNotice(text: string, action?: { label: string; run: () => void }): void {
+  dismissUndo();
+  const own = document.createElement('div');
+  host = own;
+  own.id = HOST_ID;
+  own.style.cssText = 'all: initial; position: fixed; inset: auto 0 0 0; height: 0; z-index: 2147483647;';
+  const root = own.attachShadow({ mode: 'open' });
+  watchMotion(own);
+  const label = h('span', { class: 'text', role: 'alert' });
+  const btns: HTMLElement[] = [];
+  if (action) btns.push(h('button', { type: 'button', onclick: () => { dismissUndo(); action.run(); } }, action.label));
+  btns.push(h('button', { type: 'button', class: 'x', 'aria-label': 'Close', title: 'Close', onclick: dismissUndo }, '\u00d7'));
+  const bar = h('div', { class: 'bar notice' }, label, ...btns);
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + MOTION_CSS }), bar);
+  for (const type of ['keyup', 'keypress', 'mousedown', 'mouseup', 'click', 'pointerdown', 'pointerup']) own.addEventListener(type, (e) => e.stopPropagation());
+  const dockHost = document.getElementById('lucid-dock-host');
+  if (dockHost) dockHost.before(own); else document.documentElement.appendChild(own);
+  requestAnimationFrame(() => { label.textContent = text; });
+}
+
+export const NO_ARTICLE = "Lucid couldn't find an article here. Open the article itself, or try Reader View on its page.";
 
 // Deletes a highlight (and its note) and offers it back.
 export async function removeHighlight(store: HighlightStore, id: string, opts: { focus?: boolean; undone?: () => void } = {}): Promise<void> {

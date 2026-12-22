@@ -54,10 +54,12 @@ const CSS = `
 `;
 
 // How the guide looks, shared with the live preview in its dock panel.
-export function guideLook(o: RulerSettings): { background: string; dim: string | null } {
+export function guideLook(o: RulerSettings, darkPage = false): { background: string; dim: string | null } {
   // Focus: a lit band (a faint lift, visible on dark themes) with the rest of the page dimmed heavily.
   if (o.style === 'focus') return { background: 'rgba(255, 255, 255, .06)', dim: (0.4 + (o.dimness / 100) * 0.55).toFixed(2) };
-  const a = (o.opacity / 100).toFixed(2);
+  // On a dark page the band lightens what's under it (screen), at a little under half the strength,
+  // so it shows as clearly as on a light page and light text stays readable.
+  const a = ((o.opacity / 100) * (darkPage ? 0.45 : 1)).toFixed(2);
   const c = tintRgb(isTint(o.color) ? o.color : 'yellow');
   return { background: `linear-gradient(to bottom, rgba(${c}, 0) 0%, rgba(${c}, ${a}) 22%, rgba(${c}, ${a}) 78%, rgba(${c}, 0) 100%)`, dim: null };
 }
@@ -106,7 +108,7 @@ export async function setRuler(on: boolean): Promise<void> {
   if (!listening) {
     listening = true;
     onSettingsChanged((s) => { opts = s.ruler; place(); });
-    onUiChange(placeOffButton); // a side panel opened or closed
+    onUiChange(() => { placeOffButton(); place(); }); // a side panel opened or closed, or the reading theme changed
   }
   place();
   uiChanged();
@@ -195,6 +197,20 @@ function onMove(e: MouseEvent): void {
   if (follows()) place();
 }
 
+// Is what's under the guide dark? Reader View's page, or else the site's own background.
+function pageIsDark(): boolean {
+  const reader = document.getElementById('lucid-reader-host')?.shadowRoot?.querySelector('.lucid-scroller');
+  const els = reader ? [reader] : [document.body, document.documentElement];
+  for (const el of els) {
+    if (!el) continue;
+    const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
+    if (!m || m.length < 3 || m[3] === 0) continue; // transparent: look further out
+    const [r, g, b] = m.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.2;
+  }
+  return false; // no color set: the browser's white
+}
+
 function place(): void {
   if (!band) return;
   const ht = opts.height;
@@ -206,10 +222,13 @@ function place(): void {
   band.style.width = words ? `${w}px` : '';
   const cx = follows() ? mouseX : window.innerWidth / 2;
   targetX = words ? Math.max(8, Math.min(window.innerWidth - w - 8, cx - w / 2)) : 0;
-  const look = guideLook(opts);
+  const dark = pageIsDark();
+  const look = guideLook(opts, dark);
   band.classList.toggle('dim', look.dim !== null);
-  // The tint blends into the page (multiply keeps text dark); the focus dimming and its lit band sit on top as they are.
-  if (host) host.style.mixBlendMode = look.dim !== null ? 'normal' : 'multiply';
+  // The tint blends into the page: multiply keeps dark text dark on a light page, and screen keeps light
+  // text light on a dark one (multiply can only darken, so there it hardly showed). The focus dimming
+  // and its lit band sit on top as they are.
+  if (host) host.style.mixBlendMode = look.dim !== null ? 'normal' : dark ? 'screen' : 'multiply';
   band.style.height = `${ht}px`;
   band.style.background = look.background;
   if (look.dim) band.style.setProperty('--dim', look.dim);

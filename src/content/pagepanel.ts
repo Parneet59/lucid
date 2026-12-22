@@ -285,6 +285,6 @@ function render(): void {
   }
   content.replaceChildren(tab === 'contents'
     ? outline()
-    : highlightList(store, jumpTo, 'No highlights yet. Select text on the page (or in reading view) and press Highlight.'));
+    : highlightList(store, jumpTo, 'No highlights yet. Select text on the page (or in Reader View) and press Highlight.'));
   if (tab === 'contents') onScroll();
 }
