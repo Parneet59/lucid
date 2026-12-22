@@ -98,7 +98,7 @@ await pg.goto(url + 'article.html');
 const tab = await tabIdOf(url + 'article.html');
 let pp = await openPopup(tab);
 let v = await view(pp);
-check(!v.reader && !v.readerOff && v.button === 'Start reading' && /A clean, distraction free reading space/.test(v.desc) && !v.always && !v.toolbar && !v.listenOff && !v.listenTray && !v.guideTray && !v.panelTray, `article page: Reader View card with Start reading, every tool off and folded (${JSON.stringify(v)})`);
+check(!v.reader && !v.readerOff && v.button === 'Start reading' && /A clean, distraction-free reading space/.test(v.desc) && !v.always && !v.toolbar && !v.listenOff && !v.listenTray && !v.guideTray && !v.panelTray, `article page: Reader View card with Start reading, every tool off and folded (${JSON.stringify(v)})`);
 check(v.tools && v.descLines === 2, `article page: the tools show and the description takes two lines (${v.descLines})`);
 let s = await onPage(pg);
 check(!s.dock && !s.reader, `opening the popup puts nothing on the page (${JSON.stringify(s)})`);
@@ -242,7 +242,7 @@ const pn = await ctx.newPage(); watch(pn);
 await pn.goto(url + 'nonarticle.html');
 pp = await openPopup(await tabIdOf(url + 'nonarticle.html'));
 v = await view(pp);
-check(v.readerOff && v.desc === 'No article on this page' && v.listenOff && !v.guideOff && v.panelOff, `no article: Reader View, Read aloud and Outline grayed out (${JSON.stringify(v)})`);
+check(v.readerOff && /couldn't find an article here/.test(v.desc) && v.listenOff && !v.guideOff && v.panelOff, `no article: Reader View, Read aloud and Outline grayed out (${JSON.stringify(v)})`);
 await shot(pp, '05-popup-no-article.png');
 await pp.close();
 

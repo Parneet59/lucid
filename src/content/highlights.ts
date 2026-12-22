@@ -1,4 +1,5 @@
 import { articleKey } from './nav';
+import { showNotice } from './undo';
 import { tintRgb, type TintColor } from '../shared/settings';
 
 // Highlights are saved per article as quotes with a little leading context,
@@ -62,7 +63,11 @@ async function loadAll(): Promise<Record<string, SavedHighlight[]>> {
 async function saveFor(key: string, list: SavedHighlight[]): Promise<void> {
   const all = await loadAll();
   if (list.length) all[key] = list; else delete all[key];
-  await chrome.storage.local.set({ [KEY]: all });
+  try {
+    await chrome.storage.local.set({ [KEY]: all });
+  } catch (err) {
+    showNotice(/quota/i.test(String((err as Error)?.message)) ? "Couldn't save: Lucid's storage is full. Delete some old highlights to make room." : "Couldn't save your highlights. Try again.");
+  }
 }
 
 // Finds a quote in text, ignoring differences in whitespace (the page and

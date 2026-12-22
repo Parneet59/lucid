@@ -553,6 +553,11 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-toast.lucid-player > .lucid-speed { width: 44px; padding: 0; background-image: none; text-align: center; text-align-last: center; font-variant-numeric: tabular-nums; }
 .lucid-player .lucid-ptext { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
 .lucid-player .lucid-ptext[hidden] { display: none; }
+/* An error stays readable: it wraps instead of being cut off, with its next step after it. */
+.lucid-player[data-error] .lucid-ptext { white-space: normal; max-width: 340px; line-height: 1.35; }
+.lucid-toast.lucid-player .lucid-plink { all: unset; display: inline; cursor: pointer; font-weight: 600; color: #3730a3; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.lucid-toast.lucid-player .lucid-plink:hover { background: none; color: #1e1b4b; }
+.lucid-toast.lucid-player .lucid-plink:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
 .lucid-player .lucid-pvoice { max-width: 220px; margin-left: 4px; text-overflow: ellipsis; }
 /* The word being read aloud. */
 ::highlight(lucid-sentence) { background-color: color-mix(in srgb, var(--accent) 18%, transparent); }

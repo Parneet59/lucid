@@ -268,23 +268,25 @@ export class AiChat {
         done();
       } else if (e.type === 'error') {
         finish();
-        this.fail(answer, req, e.error, e.needsKey);
+        this.fail(answer, req, e.error, e.needsKey, raw);
       }
     });
     port.onDisconnect.addListener(() => {
       if (this.port !== port || !this.busy) return;
       finish();
-      this.fail(answer, req, 'The connection closed before the answer finished.');
+      this.fail(answer, req, 'The connection closed before the answer finished.', false, raw);
     });
     port.postMessage(req);
   }
 
   // A clear error with a way forward: Retry, or Open options when a key is missing.
-  private fail(answer: HTMLElement, req: ExplainRequest, text: string, needsKey?: boolean): void {
-    const box = msg('err', text);
+  // What already arrived stays above the message.
+  private fail(answer: HTMLElement, req: ExplainRequest, text: string, needsKey?: boolean, partial = ''): void {
+    const offline = !navigator.onLine && !needsKey;
+    const box = msg('err', offline ? "You're offline. Connect to the internet and try again." : partial.trim() ? `The answer stopped partway. ${text}` : text);
     box.classList.add('lucid-error');
     const act = (el: Node) => box.append(h('span', { class: 'lucid-msg-actions' }, el));
-    answer.replaceChildren(box);
+    answer.replaceChildren(...(partial.trim() ? renderRich(partial) : []), box);
     if (needsKey) {
       // No AI ready: the short notice, then try again. A key that stopped working: Settings.
       void aiStatus().then(({ ready, builtIn }) => {
@@ -296,7 +298,7 @@ export class AiChat {
         this.showSetup(builtIn, () => this.request());
       });
     } else {
-      act(h('button', { type: 'button', class: 'lucid-retry', onclick: () => this.stream(req, answer) }, 'Retry'));
+      act(h('button', { type: 'button', class: 'lucid-retry', onclick: () => this.stream(req, answer) }, 'Try again'));
     }
   }
 

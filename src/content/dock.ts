@@ -1,3 +1,4 @@
+import { NO_ARTICLE, showNotice } from './undo';
 import { BIG_CURSOR_CSS } from './bigcursor';
 import { GUIDE_LABELS } from '../shared/guidespec';
 import { ph } from '../shared/hugeicons';
@@ -144,6 +145,8 @@ const CSS = `
   background: var(--surface); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border); transition: background .15s ease, color .15s ease;
 }
 .tool > button.more svg { width: 8px; height: 8px; }
+/* 24px to click (WCAG 2.5.8), though it's drawn at 14px. */
+.tool > button.more::before { content: ''; position: absolute; inset: -5px 0 -5px -10px; border-radius: 12px; } /* grows inward: the toolbar's edge clips anything outside */
 .tool > button.more.open { background: var(--accent); color: #fff; }
 .tool > button.more:hover { background: var(--accent); color: #fff; }
 .items button svg { width: 20px; height: 20px; }
@@ -443,6 +446,7 @@ async function build(asRail: boolean): Promise<void> {
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
   dot.innerHTML = markSvg(22, 'mark'); // Lucid's mark
   items = h('div', { class: 'items', role: 'toolbar', 'aria-label': 'Lucid' });
+  items.addEventListener('click', quietTips, true);
   dock = h('div', { class: asRail ? 'dock rail' : 'dock' }, dot, h('span', { class: 'brand' }, 'Lucid'), items);
   tip = h('div', { class: 'tip', role: 'tooltip' });
   menu = h('div', { class: 'menu', id: 'lucid-dock-menu', role: 'menu', hidden: true });
@@ -738,7 +742,7 @@ function render(): void {
     more.addEventListener('mouseleave', () => hideTip());
     return h('div', { class: 'tool' }, b, more);
   });
-  const hideLabel = rail ? 'Close reading view' : 'Close floating toolbar';
+  const hideLabel = rail ? 'Close Reader View' : 'Close floating toolbar';
   const hide = h('button', { type: 'button', 'data-dock': 'hide', 'aria-label': hideLabel, class: 'close' });
   hide.innerHTML = ICONS.close;
   hide.addEventListener('click', () => {
@@ -758,6 +762,7 @@ function render(): void {
     buttons.push(more);
   }
   items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
+  for (const b of items.querySelectorAll('button')) b.addEventListener('mouseleave', leftTip);
   markGuideTrigger();
   floatUpdate?.(); // the buttons were redrawn: keep the guide panel on its (new) button
   // (Not the reading guide's: re-rendering would interrupt a slider drag.)
@@ -1073,9 +1078,9 @@ function presetSelect(): HTMLElement {
 function renderTextMini(): void {
   const t = currentTypography();
   if (!t) {
-    const b = h('button', { type: 'button', class: 'link' }, 'Open reading view');
+    const b = h('button', { type: 'button', class: 'link' }, 'Open Reader View');
     b.addEventListener('click', () => void run(async () => { await openWith(); renderMini('aa'); }));
-    menu.replaceChildren(menuTitle('Text'), h('div', { class: 'note' }, 'Text settings apply in reading view.'), b);
+    menu.replaceChildren(menuTitle('Text'), h('div', { class: 'note' }, 'Text settings apply in Reader View.'), b);
     return;
   }
   const step = (name: string, value: string, dec: () => void, inc: () => void) => {
@@ -1199,7 +1204,7 @@ function closeSettings(): void {
 async function openWith(presetId?: string): Promise<void> {
   if (isOpen()) { if (presetId) applyPreset(presetId); return; }
   const article = extractArticle();
-  if (!article) throw new Error("Couldn't find an article on this page.");
+  if (!article) { showNotice(NO_ARTICLE, { label: 'Try again', run: () => void run(() => openWith(presetId)) }); return; }
   await openOverlay(article, presetId);
 }
 
@@ -1227,8 +1232,24 @@ function say(text: string): void {
 
 // ---------- tooltips ----------
 
+// A button just clicked shows no tooltip until the pointer leaves it: the panel it opened is
+// right there, and the tip would cover its title and close button. (The button may have been
+// redrawn since, so it's known by its key.)
+let quietKey: string | null = null;
+const keyOf = (el: Element | null | undefined) => (el as HTMLElement | null)?.dataset?.dock ?? (el as HTMLElement | null)?.dataset?.more ?? null;
+function quietTips(e: Event): void {
+  const k = keyOf((e.target as Element).closest?.('button'));
+  if (!k) return;
+  quietKey = k;
+  hideTip();
+}
+function leftTip(e: Event): void {
+  if (keyOf(e.currentTarget as Element) === quietKey) quietKey = null;
+}
+
 function showTip(anchor: HTMLElement, text: string, hint?: string): void {
   if (dragging) return;
+  if (quietKey && keyOf(anchor) === quietKey) return;
   tip.replaceChildren(text, ...(hint ? [h('span', { class: 'key' }, hint)] : []));
   placeBeside(tip, anchor);
   tip.classList.add('show');

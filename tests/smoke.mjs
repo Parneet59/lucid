@@ -1428,7 +1428,7 @@ try {
   await page.keyboard.press('r');
   await page.waitForTimeout(800);
   const badKey = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-speaking')?.textContent ?? '');
-  check(/OpenAI rejected the API key/.test(badKey) && /Open Settings/.test(badKey), `bad key: explains what to fix (${badKey})`);
+  check(/OpenAI rejected the API key/.test(badKey) && /Open voice settings/.test(badKey), `bad key: explains what to fix (${badKey})`);
   await page.keyboard.press('Escape');
   openaiStatus = 200;
 
@@ -1796,7 +1796,7 @@ try {
   });
   const rl = await railInfo();
   check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht === 52 && !rl.brand && !rl.dotShown && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
-    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close reading view' && rl.arrows === 0 && rl.labels.join('|') === 'Reading guide|Appearance|Reading settings|Full screen|Close reading view' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
+    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close Reader View' && rl.arrows === 0 && rl.labels.join('|') === 'Reading guide|Appearance|Reading settings|Full screen|Close Reader View' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
     && !rl.scrolled && rl.fade === '0',
     `reading view: a compact header with no logo; on the right exactly the player, Reading guide, Appearance, Settings, Full screen and close, no option arrows; seamless at the top (${JSON.stringify(rl)})`);
   await page.screenshot({ path: 'test-results/reader-header.png' });
@@ -2428,7 +2428,7 @@ try {
   const page3 = await ctx.newPage();
   await page3.goto(url + 'nonarticle.html');
   const na = await sendTo(url + 'nonarticle.html', { type: 'lucid:open' });
-  check(!na.ok && /Couldn't find an article/.test(na.error) && !(await page3.$('#lucid-reader-host')), `non-article page gives a clear message (${na.error})`);
+  check(!na.ok && /couldn't find an article here/.test(na.error) && !(await page3.$('#lucid-reader-host')), `non-article page gives a clear message (${na.error})`);
   await page3.close();
 
   // --- Article images and the info line ---
@@ -2564,7 +2564,7 @@ try {
     };
     let cc = await openPopup();
     const pv = await cc.evaluate(() => ({ reader: document.getElementById('reader').getAttribute('aria-pressed') === 'true', toolbar: document.getElementById('toolbar').getAttribute('aria-pressed') === 'true', desc: document.getElementById('reader-desc').textContent }));
-    check(!pv.reader && pv.toolbar && /A clean, distraction free reading space/.test(pv.desc), `popup: Reader View card with its description; toolbar on (as this run set it) (${JSON.stringify(pv)})`);
+    check(!pv.reader && pv.toolbar && /A clean, distraction-free reading space/.test(pv.desc), `popup: Reader View card with its description; toolbar on (as this run set it) (${JSON.stringify(pv)})`);
     await cc.click('#reader');
     for (let k = 0; k < 6 && !(await pc.evaluate(() => !!document.getElementById('lucid-reader-host'))); k++) await pc.waitForTimeout(300);
     const on = await pc.evaluate(() => !!document.getElementById('lucid-reader-host'));

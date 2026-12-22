@@ -16,9 +16,12 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
     const li = h('li', { 'data-hl-item': item.id });
     li.style.setProperty('--hl', tintRgb(item.color));
     li.dataset.color = item.color ?? 'yellow'; // the theme's tuned color, same as in the article
-    const body = h('button', { type: 'button', class: 'lucid-hl-jump', 'data-hl-jump': item.id, title: 'Go to this highlight', onclick: () => jump(item.id) },
+    // The page changed and the words aren't there any more: kept, with its note, and said so.
+    const lost = 'rangeOf' in store && typeof store.rangeOf === 'function' && (store as { rangeOf(id: string): Range | null }).rangeOf(item.id) === null;
+    const body = h('button', { type: 'button', class: 'lucid-hl-jump', 'data-hl-jump': item.id, title: lost ? "Couldn't find this on the page" : 'Go to this highlight', ...(lost ? { 'aria-disabled': 'true' } : {}), onclick: () => { if (!lost) jump(item.id); } },
       h('span', { class: 'lucid-hl-quote' }, quote.length > 160 ? quote.slice(0, 160) + '…' : quote),
       item.note ? h('span', { class: 'lucid-hl-note-text' }, item.note) : null,
+      lost ? h('span', { class: 'lucid-hl-lost' }, "Couldn't find this on the page") : null,
     );
     const iconBtn = (act: string, label: string, svg: string, fn: (e: Event) => void) => {
       const b = h('button', { type: 'button', class: 'lucid-hl-act lucid-hl-icon', 'data-act': act, 'aria-label': label, title: label, onclick: fn });
@@ -70,6 +73,8 @@ export const HL_LIST_CSS = `
 .lucid-hl-jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lucid-hl-quote { display: block; }
 .lucid-hl-note-text { display: block; margin-top: 6px; color: var(--ui-muted); font-size: 12.5px; line-height: 1.45; }
+.lucid-hl-lost { display: block; margin-top: 4px; color: var(--ui-muted); font-size: 12px; font-style: italic; }
+.lucid-hl-jump[aria-disabled=true] { cursor: default; }
 .lucid-hl-actions { display: flex; align-items: center; gap: 2px; margin: 4px 0 0 -6px; }
 .lucid-hl-act { all: unset; cursor: pointer; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--ui-muted); }
 .lucid-hl-icon { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; }

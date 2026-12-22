@@ -4,6 +4,7 @@ import { loadTranslateTo } from '../shared/explain';
 import { AiChat } from './aichat';
 import { scrollBehavior } from './motion';
 import { removeHighlight } from './undo';
+import { letterKeysOn } from './letterkeys';
 import { h, hasTypedText, iconNode } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
@@ -207,7 +208,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   // Keyboard shortcuts while text is selected (the same letters the toolbar's tooltips show).
   handleKey(key: string): boolean {
-    if (!this.pending) return false;
+    if (!this.pending || !letterKeysOn()) return false;
     const map: Record<string, () => void> = {
       e: () => this.explain(), d: () => this.explain(), s: () => this.ask('simplify'), a: () => this.openAsk(),
       l: () => this.readAloud(), r: () => this.readAloud(), h: () => void this.highlight(), t: () => this.ask('translate'),
@@ -454,7 +455,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const lang = document.documentElement.lang || navigator.language;
     void (async () => {
       let speaker: Speaker;
-      try { speaker = await createSpeaker(lang); } catch (err) { label.textContent = (err as Error).message; label.hidden = false; toast.dataset.error = '1'; return; }
+      try { speaker = await createSpeaker(lang); } catch (err) { this.readFailed(toast, label, err); return; }
       if (this.runToken !== token || this.speaking !== toast) { speaker.stop(); return; }
       this.speaker = speaker;
       toast.dataset.voice = speaker.label;
@@ -467,20 +468,31 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
           await speaker.speak(this.queue[i].text, this.queue[i + 1]?.text, this.wordFollower(this.queue[i], token));
         } catch (err) {
           if (this.runToken !== token) return;
-          // Say why instead of silently vanishing (no voices, bad key, ...).
-          label.textContent = (err as Error).message;
-          label.hidden = false;
-          toast.dataset.error = '1'; // shown even where the header's pill is the player
-          if (err instanceof SpeakError && err.needsKey) {
-            label.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open Settings'));
-          }
           speaker.stop();
-          window.setTimeout(() => { if (this.speaking === toast) this.stopReading(); }, 6000);
+          this.speaker = null;
+          this.readFailed(toast, label, err);
           return;
         }
       }
       if (this.runToken === token && this.speaking === toast) this.stopReading();
     })();
+  }
+
+  // Says why reading stopped (no voice, a key that doesn't work, offline) and stays until closed
+  // (the bar's ×), with the next step: Open voice settings when it's the voice setup, else Try again.
+  private readFailed(toast: HTMLElement, label: HTMLElement, err: unknown): void {
+    this.playing = false;
+    this.updatePlayer();
+    const offline = !navigator.onLine;
+    const text = offline ? "You're offline. Connect to the internet, or pick a voice on this computer." : (err as Error)?.message || "Couldn't read aloud.";
+    const setup = err instanceof SpeakError && err.needsKey;
+    const act = setup
+      ? h('button', { type: 'button', class: 'lucid-plink', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions', pane: 'voice' }) }, 'Open voice settings')
+      : h('button', { type: 'button', class: 'lucid-plink', onclick: () => { label.hidden = true; delete toast.dataset.error; this.runPlayer(); } }, 'Try again');
+    label.replaceChildren(text, ' ', act);
+    label.setAttribute('role', 'alert');
+    label.hidden = false;
+    toast.dataset.error = '1'; // shown even where the header's pill is the player
   }
 
   private allBlocks(within: HTMLElement = this.body): HTMLElement[] {
