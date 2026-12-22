@@ -1,4 +1,5 @@
 import { NO_ARTICLE, showNotice } from './undo';
+import { voiceMenuButton } from './voicemenu';
 import { BIG_CURSOR_CSS } from './bigcursor';
 import { GUIDE_LABELS } from '../shared/guidespec';
 import { ph } from '../shared/hugeicons';
@@ -97,6 +98,7 @@ const CSS = `
 .dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; color: var(--accent); background: transparent; }
 .dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: rgba(79,70,229,.12); border-color: transparent; }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
+.dock.rail .player button[aria-expanded="true"] { background: rgba(79,70,229,.16); }
 .dock.rail .player button svg { width: 18px; height: 18px; }
 /* Play/pause is the circled icon (user's pick); a touch larger, so its inner glyph matches the others. */
 .dock.rail .player button[data-dock="listen-toggle"] svg { width: 22px; height: 22px; }
@@ -643,9 +645,9 @@ function allItems(): Item[] {
 // last ones fold into a More menu. Settings and close always stay.
 function foldForHeader(all: Item[]): { shown: Item[]; folded: Item[] } {
   if (!rail) return { shown: all, folded: [] };
-  // 44px a button (with its gap), the read-aloud pill counts as four.
-  const need = (xs: Item[]) => xs.reduce((n, x) => n + (x.key === 'listen' ? 4 : 1), 0);
-  const slots = Math.floor((window.innerWidth - 32) / 44) - 1; // minus close
+  // 44px a button (with its gap); the read-aloud pill is about 4¾ of those (208px with its ⋯ button).
+  const need = (xs: Item[]) => xs.reduce((n, x) => n + (x.key === 'listen' ? 4.75 : 1), 0);
+  const slots = (window.innerWidth - 32) / 44 - 1; // minus close
   if (need(all) <= slots) return { shown: all, folded: [] };
   // Full screen is the first to go: a window just too narrow for it keeps every other tool in view.
   const rest = all.filter((x) => x.key !== 'fullscreen');
@@ -700,12 +702,18 @@ function playerPill(): HTMLElement {
   });
   rate.addEventListener('mouseenter', () => showTip(rate, 'Reading speed'));
   rate.addEventListener('mouseleave', () => hideTip());
+  // Voice, highlighting and your own voice key (user, 2026-12-22; voicemenu.ts).
+  const more = voiceMenuButton('vmore', { 'data-dock': 'listen-more' }, () => document.documentElement.lang || navigator.language,
+    () => document.getElementById('lucid-reader-host')?.shadowRoot); // over Reader View, not under it
+  more.addEventListener('mouseenter', () => showTip(more, 'Voice and highlighting'));
+  more.addEventListener('mouseleave', () => hideTip());
   return h('div', { class: 'player', role: 'group', 'aria-label': 'Read aloud', 'data-dock': 'listen', 'data-state': st ?? 'stopped' },
     btn('listen-restart', 'Start from the beginning', ICONS.restart, () => { listenRestart(); render(); }),
     btn('listen-prev', 'Previous paragraph', ICONS.prev, () => { listenSkip(-1); }, st === null),
     btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pauseCircle : ICONS.playCircle, () => void listenNow()),
     btn('listen-next', 'Next paragraph', ICONS.next, () => { listenSkip(1); }, st === null),
-    rate);
+    rate,
+    more);
 }
 
 let railRate = 1;

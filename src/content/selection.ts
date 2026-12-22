@@ -8,7 +8,7 @@ import { letterKeysOn } from './letterkeys';
 import { h, hasTypedText, iconNode } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
-import { voiceChoices } from './voicelist';
+import { voiceMenuButton, closeVoiceMenu } from './voicemenu';
 import { warmAi } from './warm';
 import { loadVoiceSettings, RATES, saveVoiceSettings, type VoiceHighlight } from '../shared/voices';
 import { ICONS } from './icons';
@@ -369,7 +369,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   private index = 0;
   private playing = false;
   private runToken = 0;
-  private playerUi: { label: HTMLElement; toggle: HTMLButtonElement; speed: HTMLSelectElement; voice: HTMLSelectElement } | null = null;
+  private playerUi: { label: HTMLElement; toggle: HTMLButtonElement; speed: HTMLSelectElement; voice: HTMLButtonElement } | null = null;
 
   private startPlayer(queue: QueueItem[]): void {
     this.stopReading();
@@ -384,14 +384,9 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     };
     // Only for errors (no voices, a bad key): the bar says nothing while it reads.
     const label = h('span', { class: 'lucid-ptext', hidden: true });
-    // One dropdown with every voice; it always shows the chosen one.
-    const voice = h('select', { class: 'lucid-pvoice', 'aria-label': 'Voice', title: 'Voice' }) as HTMLSelectElement;
-    voice.append(h('option', { value: '' }, 'Automatic'));
-    voice.addEventListener('change', async () => {
-      await saveVoiceSettings({ voice: voice.value });
-      // Playing: say the current paragraph again in the new voice.
-      if (this.playing && this.speaking === toast) { this.runToken++; this.speaker?.stop(); this.speaker = null; this.runPlayer(); }
-    });
+    // Voice, highlighting and your own voice key, in one menu (user, 2026-12-22; voicemenu.ts).
+    // A new voice takes over from the paragraph being read (the storage listener above).
+    const voice = voiceMenuButton('lucid-pbtn lucid-pmore', { 'data-act': 'more' }, () => document.documentElement.lang || navigator.language);
     const speed = h('select', { class: 'lucid-speed', 'aria-label': 'Speed', title: 'Speed' }) as HTMLSelectElement;
     for (const r of RATES) speed.append(h('option', { value: String(r) }, `${r}x`));
     speed.addEventListener('change', () => {
@@ -406,8 +401,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       toggle,
       icon(ICONS.next, 'Next paragraph', 'next', () => this.skip(1)),
       label,
-      voice,
       speed,
+      voice,
       // × stops reading and closes the bar (user, 2026-12-17: replaces the "Stop" text button).
       icon(ICONS.close, 'Stop and close', 'stop', () => this.stopReading()),
     );
@@ -417,9 +412,6 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.ui.append(toast);
     void loadVoiceSettings().then(async (v) => {
       speed.value = String(RATES.includes(v.rate) ? v.rate : 1);
-      const list = await voiceChoices(document.documentElement.lang || navigator.language, v.voice);
-      voice.replaceChildren(...list.map((c) => h('option', { value: c.value }, c.name)));
-      voice.value = v.voice;
     });
     this.runPlayer();
   }
@@ -618,6 +610,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const was = !!this.speaking;
     if (this.speaking) {
       speechSynthesis.cancel();
+      if (this.playerUi?.voice.getAttribute('aria-expanded') === 'true') closeVoiceMenu();
       this.speaking.remove();
       this.speaking = null;
     }

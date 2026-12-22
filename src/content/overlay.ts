@@ -1,4 +1,5 @@
 import { BIG_CURSOR_CSS, setBigCursor } from './bigcursor';
+import { closeVoiceMenu, isVoiceMenuOpen } from './voicemenu';
 import type { Article } from './extract';
 import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
 import { READER_CSS } from './styles';
@@ -677,6 +678,7 @@ function onKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.stopPropagation();
     if (closeLightbox()) return;
+    if (isVoiceMenuOpen()) { closeVoiceMenu(true); return; } // the player's ⋯ menu first
     // Esc closes the innermost thing first (a deliberate close, like the card's ×).
     if (tools?.hasCard()) tools.closeCard();
     else if (tools?.dismissBar()) return;

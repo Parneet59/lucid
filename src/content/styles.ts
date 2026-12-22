@@ -562,6 +562,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-player .lucid-pbtn svg { width: 18px; height: 18px; }
 .lucid-player .lucid-pbtn[data-act="toggle"] svg { width: 22px; height: 22px; }
 .lucid-player .lucid-pbtn:hover { background: rgba(79,70,229,.12); }
+.lucid-player .lucid-pbtn[aria-expanded="true"] { background: rgba(79,70,229,.16); }
 .lucid-player > button:not(.lucid-pbtn), .lucid-player > select { height: 28px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; border-radius: 6px; color: var(--accent); }
 .lucid-toast.lucid-player > select { font: 600 13px/1 var(--ui-font); background-color: transparent; }
 .lucid-toast.lucid-player > select:hover { background-color: rgba(79,70,229,.12); }
