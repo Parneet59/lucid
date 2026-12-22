@@ -25,10 +25,10 @@ type Tab = 'contents' | 'highlights';
 const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
-/* Full height, flush with the window's top, bottom and left edge. A tinted surface, a clear line and a soft, low shadow on the page side set it apart from the page. */
+/* Full height, flush with the window's top, bottom and left edge. White in light mode (user, 2026-12-22), a clear line and a soft, low shadow on the page side set it apart from the page. */
 .panel {
   --ui-font: 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
-  --ui-surface: #f4f5f7; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
+  --ui-surface: #ffffff; --ui-fg: #1e293b; --ui-muted: #5d6573; --ui-border: #d1d5db; --ui-outline: #7f8793;
   --ui-hover: #e7e9ee; --ui-soft: #e7e9ee; --accent: #4f46e5; --accent-soft: #e0e7ff;
   position: fixed; top: 0; left: 0; bottom: 0; width: ${WIDTH}px; max-width: 100vw; pointer-events: auto;
   display: flex; flex-direction: column; overflow: hidden; border-radius: 0;

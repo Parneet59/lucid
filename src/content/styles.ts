@@ -401,7 +401,7 @@ export const READER_CSS = `
    colors: reading themes never restyle it. */
 .lucid-side {
   /* Takes the reading theme's colors, custom themes too (user, 2026-12-17; colors.ts sidePanel). */
-  --ui-surface: var(--side-surface, #f4f5f7); --ui-fg: var(--side-fg, #1e293b); --ui-muted: var(--side-muted, #5d6573);
+  --ui-surface: var(--side-surface, #ffffff); --ui-fg: var(--side-fg, #1e293b); --ui-muted: var(--side-muted, #5d6573);
   --ui-border: var(--side-border, #d1d5db); --ui-outline: var(--side-border, #7f8793);
   --ui-hover: var(--side-hover, #e7e9ee); --ui-soft: var(--side-hover, #e7e9ee); --accent: var(--side-accent, #4f46e5);
   position: fixed; top: 0; left: 0; bottom: 0; z-index: 4; width: min(300px, 100vw); box-sizing: border-box;
