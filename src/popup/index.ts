@@ -18,7 +18,7 @@ const readerCard = $<HTMLElement>('reader-card');
 const reader = $<HTMLButtonElement>('reader');
 const retry = $<HTMLButtonElement>('reader-retry');
 const desc = $<HTMLSpanElement>('reader-desc');
-const alwaysRow = $<HTMLLabelElement>('always-row');
+const alwaysRow = $<HTMLDivElement>('always-row');
 const always = $<HTMLInputElement>('always');
 const tools = $<HTMLDivElement>('tools');
 const listen = $<HTMLInputElement>('listen');
@@ -100,8 +100,9 @@ function render(): void {
 
   // "Always on this site" shows while Reader View is on, or while the rule is set.
   const showAlways = canRun && !!host && (open || ruleOn());
-  if (showAlways && alwaysRow.hidden) alwaysRow.classList.add('show');
-  alwaysRow.hidden = !showAlways;
+  alwaysRow.classList.toggle('open', showAlways);
+  alwaysRow.inert = !showAlways;
+  readerCard.classList.toggle('live', open); // the green dot on the icon
   always.checked = ruleOn();
 
   // Read aloud: the switch starts or stops it; the player bar on the page has every control.
@@ -181,9 +182,16 @@ retry.addEventListener('click', async () => {
   if (hasArticle()) reader.focus();
 });
 
+let busy = false;
 reader.addEventListener('click', async () => {
-  if (reader.disabled) return;
-  await send({ type: page?.open ? 'lucid:close' : 'lucid:open' });
+  if (reader.disabled || !page || busy) return;
+  busy = true;
+  // Change the popup at once, so it moves with the click; the page catches up (and if it fails, the popup goes back).
+  const was = page.open;
+  page = { ...page, open: !was };
+  render();
+  if (!(await send({ type: was ? 'lucid:close' : 'lucid:open' }))) page = { ...page!, open: was };
+  busy = false;
   render();
 });
 

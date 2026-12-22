@@ -76,7 +76,7 @@ const view = (p) => p.evaluate(() => {
     descLines: Math.round(document.getElementById('reader-desc').getBoundingClientRect().height / parseFloat(getComputedStyle(document.getElementById('reader-desc')).lineHeight)),
     reader: document.getElementById('reader').getAttribute('aria-pressed') === 'true', readerOff: document.getElementById('reader').disabled,
     button: document.getElementById('reader').getAttribute('aria-label'), desc: document.getElementById('reader-desc').textContent,
-    always: !document.getElementById('always-row').hidden, alwaysOn: document.getElementById('always').checked,
+    always: document.getElementById('always-row').classList.contains('open') && !document.getElementById('always-row').inert, live: document.getElementById('reader-card').classList.contains('live'), alwaysOn: document.getElementById('always').checked,
     listen: document.getElementById('listen').checked, listenOff: off('c-listen'), listenTray: open('c-listen'),
     guide: document.getElementById('guide').checked, guideOff: off('c-guide'), guideTray: open('c-guide'),
     panel: document.getElementById('panel').checked, panelOff: off('c-panel'), panelTray: open('c-panel'),
@@ -98,6 +98,7 @@ await pg.goto(url + 'article.html');
 const tab = await tabIdOf(url + 'article.html');
 let pp = await openPopup(tab);
 let v = await view(pp);
+check(!v.live, 'no green dot before Reader View');
 check(!v.reader && !v.readerOff && v.button === 'Start reading' && /A clean, distraction-free reading space/.test(v.desc) && !v.always && !v.toolbar && !v.listenOff && !v.listenTray && !v.guideTray && !v.panelTray, `article page: Reader View card with Start reading, every tool off and folded (${JSON.stringify(v)})`);
 check(v.tools && v.descLines === 2, `article page: the tools show and the description takes two lines (${v.descLines})`);
 let s = await onPage(pg);
@@ -125,6 +126,7 @@ await pp.click('#reader');
 await wait(pp, 900);
 v = await view(pp); s = await onPage(pg);
 check(v.reader && v.button === 'Back to the original page' && v.always && !v.alwaysOn && s.reader && s.header && !s.dock, `Start reading opens Reader View now; Always on this site appears (${JSON.stringify({ v, s })})`);
+check(v.live, 'Reader View on: the green dot shows on the Reader View icon');
 check(!v.tools && v.descLines === 2, `Reader View on: the tools fold away, the description stays on two lines (${v.descLines})`);
 await shot(pp, '02-popup-reader-on.png');
 await pp.focus('#always'); await pp.keyboard.press('Tab');
@@ -150,7 +152,7 @@ check(sideShut, 'switching Outline off closes it');
 // 4. Back to the original page: the site rule stays visible until you turn it off.
 await pp.click('#reader'); await wait(pp, 900);
 v = await view(pp); s = await onPage(pg);
-check(v.tools, 'back on the original page the tools return');
+check(v.tools && !v.live, 'back on the original page the tools return and the green dot goes');
 check(!v.reader && v.button === 'Start reading' && v.always && v.alwaysOn && !s.reader && !s.dock, `Back to the original page closes Reader View; the site rule stays on show (${JSON.stringify({ v, s })})`);
 await pp.click('#always'); await wait(pp, 400);
 v = await view(pp);
