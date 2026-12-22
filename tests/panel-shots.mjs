@@ -137,7 +137,7 @@ const box = await R((r) => { const s = r.querySelector('.lucid-side'), b = s.get
     tab: s.querySelector('[role=tab].on')?.dataset.tab, ind: s.querySelector('.lucid-side-ind').style.width }; });
 check(box.open && box.tab === 'contents', 'popup Outline opens the reader panel on Outline');
 check(box.left === 0 && box.top === 0 && box.bottom === 0 && box.w === 300, `flush from the top, full height, 300 wide (${JSON.stringify(box)})`);
-check(box.radius === '0px' && box.shadow !== 'none' && box.bg !== 'rgba(0, 0, 0, 0)' && box.bg !== box.page, `no radius, soft shadow, a surface a shade off the reading theme (${box.bg} on ${box.page})`);
+check(box.radius === '0px' && box.shadow !== 'none' && box.bg === 'rgb(255, 255, 255)', `no radius, soft shadow, white on a light theme (user, 2026-12-22) (${box.bg} on ${box.page})`);
 check(box.ind && box.ind !== '0px', 'underline sits under the open tab');
 const bar = await pg.evaluate(() => { const d = document.getElementById('lucid-dock-host')?.shadowRoot?.querySelector('.dock.rail'); return d ? Math.round(d.getBoundingClientRect().left) : -1; });
 check(bar === 300, `the header bar starts beside the panel (${bar})`);
