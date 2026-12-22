@@ -237,5 +237,20 @@ export const SLATE_GUIDE_CSS = `
   --sp-shadow-md: 0 4px 8px -1px hsl(0 0% 0% / .35), 0 2px 4px -2px hsl(0 0% 0% / .35);
   color-scheme: dark;
 } }
-@media (prefers-color-scheme: dark) { .menu.sp.slate .z-slider .z-thumb { background: var(--sp-fg); } }
+@media (prefers-color-scheme: dark) { .menu.sp.slate .z-slider .z-thumb { background: var(--sp-fg); } }/* Windows high contrast swaps every color for a few system ones and drops shadows, which left the
+   switches, the Line/Focus choice and the slider tracks blank and the colors invisible. Here they're
+   drawn with those system colors (Highlight = on or chosen), and the guide colors keep their own. */
+@media (forced-colors: active) {
+  .menu.sp .z-switch { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; box-shadow: none; }
+  .menu.sp .z-switch .z-thumb, .menu.sp.slate .z-switch .z-thumb { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
+  .menu.sp .z-switch[data-state=checked] { background: Highlight; border-color: Highlight; }
+  .menu.sp .z-switch[data-state=checked] .z-thumb, .menu.sp.slate .z-switch[data-state=checked] .z-thumb { background: HighlightText; }
+  .menu.sp .seg label.on, .menu.sp.slate .seg label.on, .menu.sp.slate .seg label.on:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .menu.sp .swatches .sw, .menu.sp.slate .swatches .sw { forced-color-adjust: none; box-shadow: inset 0 0 0 1px CanvasText; }
+  .menu.sp .swatches .sw.on, .menu.sp.slate .swatches .sw.on { box-shadow: inset 0 0 0 1px CanvasText, 0 0 0 2px Canvas, 0 0 0 4px Highlight; }
+  .menu.sp .swatches label.sw[data-focus-visible], .menu.sp.slate .swatches label.sw[data-focus-visible] { outline: 2px solid CanvasText; outline-offset: 6px; }
+  .menu.sp .z-switch[data-focus-visible] { outline-color: CanvasText; }
+  .menu.sp .z-track { border: 1px solid CanvasText; box-sizing: border-box; }
+  .menu.sp .z-range { forced-color-adjust: none; background: Highlight; }
+}
 `;
