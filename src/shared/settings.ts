@@ -9,7 +9,7 @@ export interface Typography {
   font: FontFamily;
   fontSize: number;      // px
   lineHeight: number;    // unitless
-  width: number;         // max column width, px
+  width: number;         // Page width: the longest a line can be, in ch so it grows with the text size (0 = the whole window)
   theme: Theme;
   letterSpacing: number; // em
   wordSpacing: number;   // em
@@ -41,7 +41,7 @@ export interface RulerSettings {
   style: GuideStyle;
   mode: 'follow' | 'fixed'; // follow the pointer, or stay put while you scroll
   height: number;           // band height, px
-  position: number;         // fixed band centre, % of window height
+  position: number;         // fixed band center, % of window height
   color: TintColor;         // Line ruler tint
   opacity: number;          // Line ruler: tint strength, %
   dimness: number;          // Focus guide: how dark the rest gets, %
@@ -49,7 +49,7 @@ export interface RulerSettings {
   width: number;            // 'words' band width, px
 }
 
-// Shared highlighter colours (Line ruler and highlights). RGB, used with alpha.
+// Shared highlighter colors (Line ruler and highlights). RGB, used with alpha.
 export type TintColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
 export const TINTS: { id: TintColor; name: string; rgb: string }[] = [
   { id: 'yellow', name: 'Yellow', rgb: '255, 226, 90' },
@@ -106,8 +106,9 @@ export interface Settings {
   ruler: RulerSettings;
   dock: DockTools;
   motion: MotionChoice;   // 'system' follows the system's reduce-motion setting; 'reduce' or 'full' is the reader's own choice
-  underlineLinks: boolean; // links in reading view are underlined, not shown by colour alone
+  underlineLinks: boolean; // links in reading view are underlined, not shown by color alone
   bigCursor: boolean;     // Reader View shows a larger pointer (Accessibility; off by default)
+  letterKeys: boolean;    // single-letter shortcuts: M, and E, S, H… on selected text (Accessibility; on by default)
   rememberPlace: boolean; // remember the paragraph you were reading in each article (this device only)
   aiTools: boolean;       // popup + Settings "AI tools": Explain, Simplify, Ask, Translate and Summary (on by default)
   pageToolbar: boolean;   // the popup's Floating toolbar button: Lucid's dock on pages where Lucid runs (off by default)
@@ -156,11 +157,12 @@ export const FONTS: [FontFamily, string][] = [
 // Named choices shown in Appearance and Settings.
 export const LINE_HEIGHTS: [string, number][] = [['Standard', 1.6], ['Loose', 1.9], ['Very loose', 2.2]];
 export const LETTER_SPACINGS: [string, number][] = [['Standard', 0], ['Wide', 0.05], ['Very wide', 0.1]];
+export const PAGE_WIDTHS: [string, number][] = [['Narrow', 55], ['Standard', 70], ['Wide', 85], ['Full', 0]];
 
 export const LIMITS = {
   fontSize: { min: 12, max: 40, step: 1 },
   lineHeight: { min: 1.1, max: 2.6, step: 0.1 },
-  width: { min: 400, max: 1200, step: 20 },
+  width: { min: 0, max: 85, step: 15 },
   letterSpacing: { min: 0, max: 0.3, step: 0.01 },
   wordSpacing: { min: 0, max: 0.6, step: 0.02 },
   paraSpacing: { min: 0.5, max: 2, step: 0.1 },
@@ -170,22 +172,22 @@ export const LIMITS = {
 export const COMFY_LINE = 80;
 
 const base: Typography = {
-  font: 'serif', fontSize: 20, lineHeight: 1.6, width: 680, theme: 'light',
+  font: 'serif', fontSize: 20, lineHeight: 1.6, width: 70, theme: 'light',
   letterSpacing: 0, wordSpacing: 0, paraSpacing: 1, anchors: false,
 };
 
 export const BUILT_IN_PRESETS: Preset[] = [
   { id: 'classic', name: 'Classic', builtIn: true, typography: { ...base } },
   { id: 'night', name: 'Night', builtIn: true, typography: { ...base, font: 'sans', fontSize: 19, lineHeight: 1.7, theme: 'dark' } },
-  { id: 'compact', name: 'Compact', builtIn: true, typography: { ...base, font: 'sans', fontSize: 16, lineHeight: 1.5, width: 640 } },
+  { id: 'compact', name: 'Compact', builtIn: true, typography: { ...base, font: 'sans', fontSize: 16, lineHeight: 1.5 } },
   {
     id: 'dyslexia', name: 'Dyslexia', builtIn: true,
     // Wider spacing, shorter lines, warm background, dyslexia-friendly font.
-    typography: { ...base, font: 'dyslexic', fontSize: 19, lineHeight: 1.9, width: 620, theme: 'sepia', letterSpacing: 0.02, wordSpacing: 0.12 },
+    typography: { ...base, font: 'dyslexic', fontSize: 19, lineHeight: 1.9, width: 55, theme: 'sepia', letterSpacing: 0.02, wordSpacing: 0.12 },
   },
   // Word anchors stay off by default everywhere else; this preset turns them on.
-  { id: 'bionic', name: 'Bionic reading', builtIn: true, typography: { ...base, font: 'sans', fontSize: 19, lineHeight: 1.7, width: 660, anchors: true } },
-  { id: 'large', name: 'Large print', builtIn: true, typography: { ...base, fontSize: 26, lineHeight: 1.75, width: 760, theme: 'sepia' } },
+  { id: 'bionic', name: 'Bionic reading', builtIn: true, typography: { ...base, font: 'sans', fontSize: 19, lineHeight: 1.7, anchors: true } },
+  { id: 'large', name: 'Large print', builtIn: true, typography: { ...base, fontSize: 26, lineHeight: 1.75, theme: 'sepia' } },
 ];
 
 // The Focus preset was removed (the Reading guide's Focus guide does that job).
@@ -200,7 +202,13 @@ const isRemovedPreset = (t: OldTypography | undefined) => !!t &&
   Object.values(REMOVED_PRESETS).some((r) => (Object.keys(r) as (keyof OldTypography)[]).every((k) => r[k] === t[k]));
 function cleanTypography(t: OldTypography): Typography {
   const { focus: _gone, ...rest } = { ...base, ...t };
-  return rest;
+  return { ...rest, width: pageWidth(rest.width) };
+}
+// Page width used to be a column width in px (400-1200); those become the nearest named width.
+function pageWidth(w: unknown): number {
+  if (typeof w !== 'number' || !Number.isFinite(w)) return base.width;
+  if (w > LIMITS.width.max) return w <= 650 ? 55 : w <= 720 ? 70 : 85;
+  return PAGE_WIDTHS.some(([, x]) => x === w) ? w : base.width;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -212,6 +220,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motion: 'system',
   underlineLinks: true,
   bigCursor: false,
+  letterKeys: true,
   rememberPlace: true,
   aiTools: true,
   pageToolbar: false,
@@ -280,6 +289,7 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
     motion: (['system', 'reduce', 'full'] as const).find((m) => m === stored?.motion) ?? ((stored as { reduceMotion?: boolean } | undefined)?.reduceMotion ? 'reduce' : 'system'),
     underlineLinks: stored?.underlineLinks !== false,
     bigCursor: stored?.bigCursor === true,
+    letterKeys: stored?.letterKeys !== false,
     rememberPlace: stored?.rememberPlace !== false,
     aiTools: stored?.aiTools !== false,
     pageToolbar: stored?.pageToolbar === true,

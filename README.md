@@ -31,10 +31,10 @@ Click the Lucid icon to open it.
 
 ### Reader View
 
-The article in your own font, size and colours, without ads or clutter. Images, diagrams and captions stay in place; click an image to see it full size.
+The article in your own font, size and colors, without ads or clutter. Images, diagrams and captions stay in place; click an image to see it full size.
 
 - **The header** holds Read aloud, Reading guide, Appearance and Reading settings. Highlights & notes joins them once the article has a highlight.
-- **Appearance:** presets (Classic, Night, Compact, Dyslexia, Bionic reading, Large print), themes, text size, line height, letter spacing, font and custom colours. You can save your own theme.
+- **Appearance:** presets (Classic, Night, Compact, Dyslexia, Bionic reading, Large print), themes, text size, line height, letter spacing, font and custom colors. You can save your own theme.
 - **Reading settings:** show or hide images, videos and links, plus read-aloud and accessibility options.
 - **Outline** opens from the handle on the left or with `M`.
 - **Summary** under the headline gives a short overview of the article (needs AI).
@@ -50,7 +50,7 @@ The floating toolbar sits at the edge of the page as a dot. Click it for Reader 
 - **Read aloud** reads the article from where you are and highlights each paragraph. The player has previous, play or pause, next, speed and voice.
 - **Reading guide** keeps your eye on the line. **Line** is a tinted band; **Focus** is a clear window that can dim everything else. It can follow the cursor or stay put.
 - **Outline & notes** shows the article's sections and your progress, and lists your highlights and notes.
-- **Highlights** come in five colours, can carry a note, and come back when you return to the article, in Reader View and on the page.
+- **Highlights** come in five colors, can carry a note, and come back when you return to the article, in Reader View and on the page.
 
 ### Selected text
 
@@ -59,7 +59,7 @@ Select text and a toolbar appears above it:
 | Action | Key | What it does |
 | --- | --- | --- |
 | Explain (Define for one word) | `e` (`d`) | Explains it in plain words, in context |
-| Simplify (Summarise for a long passage) | `s` (`u`) | Rewrites it in shorter, clearer sentences |
+| Simplify (Summarize for a long passage) | `s` (`u`) | Rewrites it in shorter, clearer sentences |
 | Ask | `a` | Answers your own question about it |
 | Read aloud | `l` | Reads from here on |
 | Highlight | `h` | Saves a highlight, with an optional note |
@@ -116,8 +116,8 @@ Change them at `chrome://extensions/shortcuts`.
 - `static/`: manifest, HTML pages and icons, copied as they are
 - `tests/`: the checks, and `tests/SITES.md` for testing on real sites
 
-When you add a package that ends up in the build, add its licence to `CREDITS` in `scripts/build.mjs`. The build stops if one is missing.
+When you add a package that ends up in the build, add its license to `CREDITS` in `scripts/build.mjs`. The build stops if one is missing.
 
 ## Credits
 
-Lucid uses the fonts Inter, Atkinson Hyperlegible and OpenDyslexic (SIL Open Font Licence 1.1), Hugeicons (MIT), Mozilla Readability (Apache 2.0), and Zag and Floating UI (MIT). The build writes every licence to `dist/licences.txt`, and **Settings → Shortcuts & about** links to it.
+Lucid uses the fonts Inter, Atkinson Hyperlegible and OpenDyslexic (SIL Open Font License 1.1), Hugeicons (MIT), Mozilla Readability (Apache 2.0), and Zag and Floating UI (MIT). The build writes every license to `dist/licenses.txt`, and **Settings → Shortcuts & about** links to it.

@@ -127,10 +127,10 @@ try {
     return sc ? { style: sc.getAttribute('style'), theme: sc.dataset.theme } : null;
   });
 
-  // Presets change text settings only; colours are their own choice now.
+  // Presets change text settings only; colors are their own choice now.
   const a1 = await send({ type: 'lucid:applyPreset', presetId: 'night' });
   let v = await readerVars();
-  check(a1.ok && a1.open && a1.presetId === 'night' && v?.style.includes('--lucid-size: 19px') && v.theme === 'default', `a preset sets text only; the colour theme stays (${v?.theme})`);
+  check(a1.ok && a1.open && a1.presetId === 'night' && v?.style.includes('--lucid-size: 19px') && v.theme === 'default', `a preset sets text only; the color theme stays (${v?.theme})`);
   await send({ type: 'lucid:applyPreset', presetId: 'large' });
   v = await readerVars();
   check(v?.style.includes('--lucid-size: 26px') && v.theme === 'default', 'switching preset restyles the text live');
@@ -160,18 +160,18 @@ try {
   await dockClick('aa');
   await page.waitForTimeout(150);
   let s0 = await apState();
-  check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Colour theme'
-    && s0.themes.join('|') === 'Default|Light|Dark|Yellow|Blue|High contrast|Low contrast light|Low contrast dark|Sepia' && s0.active === 'default'
-    && s0.rows.join('|') === 'Customise colours|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
-    `the sun opens Appearance: nine colour themes (Default on), Customize colours, then text size, font, line height and letter spacing (${JSON.stringify(s0)})`);
+  check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Color theme'
+    && s0.themes.join('|') === 'Auto|Light|Dark|Sepia|Yellow|Blue|High contrast|Soft light|Soft dark' && s0.active === 'default'
+    && s0.rows.join('|') === 'Customize colors|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard|Page width=Standard' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
+    `the sun opens Appearance: nine color themes (Auto on), Customize colors, then text size, font, line height, letter spacing and page width (${JSON.stringify(s0)})`);
   await page.screenshot({ path: 'test-results/appearance.png' });
-  // A theme changes colours only.
+  // A theme changes colors only.
   await apClick('[data-theme-choice="dark"]');
   await page.waitForTimeout(400);
   let s1 = await apState();
   const savedLook = await sw.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance);
   check(s1.active === 'dark' && s1.theme === 'dark' && s1.tone === 'dark' && s1.bg === 'rgb(31, 33, 37)' && s1.style.includes('--lucid-size: 20px') && savedLook?.theme === 'dark',
-    `picking Dark recolours the article at once, keeps the text settings, and is remembered (${JSON.stringify({ theme: s1.theme, bg: s1.bg, saved: savedLook?.theme })})`);
+    `picking Dark recolors the article at once, keeps the text settings, and is remembered (${JSON.stringify({ theme: s1.theme, bg: s1.bg, saved: savedLook?.theme })})`);
   // The whole article follows: headings, links, captions, code, selection.
   const looks = () => ap(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
@@ -213,15 +213,23 @@ try {
   await apClick('[data-k="letterSpacing"]');
   const lsFly = await flyInfo();
   await apClick('[data-choice="ls-0.05"]');
+  // Page width: Narrow, Standard, Wide, Full, in ch so the column grows with the text.
+  const colW = () => ap(() => Math.round(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-article').getBoundingClientRect().width));
+  await apClick('[data-k="pageWidth"]');
+  const pwFly = await flyInfo();
+  const widths = {};
+  for (const x of [55, 0, 85]) { await apClick(`[data-choice="pw-${x}"]`); await page.waitForTimeout(80); widths[x] = await colW(); if (x !== 85) await apClick('[data-k="pageWidth"]'); }
+  check(pwFly.items.join('|') === 'Narrow|Standard*|Wide|Full' && pwFly.icons === 4 && pwFly.row === 'pageWidth' && widths[55] < widths[85] && widths[85] < widths[0],
+    `Page width: Narrow, Standard, Wide, Full with icons; each one widens the column (${JSON.stringify({ items: pwFly.items, widths })})`);
   await page.screenshot({ path: 'test-results/appearance-spacing.png' });
   const s4 = await apState();
   check(fontFly.open && fontFly.beside && fontFly.level && fontFly.panelMain && fontFly.row === 'font' && fontFly.items.join('|') === 'Sans-serif|Serif*|Atkinson Hyperlegible|OpenDyslexic|Verdana|Book|Monospace',
     `Font opens a list beside the panel, level with its row; the panel stays as it is (${JSON.stringify(fontFly)})`);
   check(lhFly.beside && lhFly.items.join('|') === 'Standard*|Loose|Very loose' && lhFly.icons === 3 && lsFly.items.join('|') === 'Standard*|Wide|Very wide' && lsFly.icons === 3 && lsFly.row === 'letterSpacing',
     `line height and letter spacing: names and icons only, a tick on the one in use (${JSON.stringify({ lh: lhFly.items, ls: lsFly.items })})`);
-  check(s4.rows.join('|') === 'Customise colours|Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide'
-    && /Hyperlegible/.test(s4.style) && s4.style.includes('--lucid-lh: 1.9') && s4.style.includes('--lucid-ls: 0.05em'),
-    `font, line height and letter spacing apply at once (${JSON.stringify(s4.rows)})`);
+  check(s4.rows.join('|') === 'Customize colors|Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide|Page width=Wide'
+    && /Hyperlegible/.test(s4.style) && s4.style.includes('--lucid-width: 85ch') && s4.style.includes('--lucid-lh: 1.9') && s4.style.includes('--lucid-ls: 0.05em'),
+    `font, line height, letter spacing and page width apply at once (${JSON.stringify(s4.rows)})`);
   // Keyboard: Esc steps back from a list, then closes.
   await apClick('[data-k="lineHeight"]');
   await page.keyboard.press('Escape');
@@ -231,7 +239,7 @@ try {
   check(escBack.open && !escBack.fly && escBack.title === 'Appearance' && !escClosed.open && !!(await page.$('#lucid-reader-host')), `Esc closes the list, then the panel (reading view stays) (${JSON.stringify({ fly: escBack.fly })})`);
   await dockClick('aa');
   await page.waitForTimeout(100);
-  // Customize colours: live, checked for contrast; built-in themes never change.
+  // Customize colors: live, checked for contrast; built-in themes never change.
   await apClick('[data-k="colors"]');
   const custFly = await ap(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
@@ -239,9 +247,9 @@ try {
     const fr = f.getBoundingClientRect(), pr = p.getBoundingClientRect();
     return { open: !f.hidden, beside: fr.right <= pr.left, title: f.querySelector('h3')?.textContent, themesStay: p.querySelectorAll('[data-theme-choice]').length, panelTitle: p.querySelector('.lucid-ap-head strong')?.textContent };
   });
-  check(custFly.open && custFly.beside && custFly.title === 'Customise colours' && custFly.themesStay >= 9 && custFly.panelTitle === 'Appearance',
-    `Customize colours opens beside the panel; the themes stay in view (${JSON.stringify(custFly)})`);
-  // One row per colour (swatch, name, code, button). The button opens suggested colours with a picker below.
+  check(custFly.open && custFly.beside && custFly.title === 'Customize colors' && custFly.themesStay >= 9 && custFly.panelTitle === 'Appearance',
+    `Customize colors opens beside the panel; the themes stay in view (${JSON.stringify(custFly)})`);
+  // One row per color (swatch, name, code, button). The button opens suggested colors with a picker below.
   const rows0 = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); return { rows: [...f.querySelectorAll('.lucid-crow label')].map((l) => l.textContent), hex: f.querySelectorAll('.lucid-crow input.lucid-hex').length, trig: f.querySelectorAll('.lucid-ctrig').length, pops: f.querySelectorAll('.lucid-cpop').length, sw: f.querySelectorAll('.lucid-cs').length }; });
   await apClick('[data-k="cpop-bg"]');
   await page.waitForTimeout(150);
@@ -257,7 +265,7 @@ try {
   const sw3 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; return { pop: !!r.querySelector('.lucid-cpop'), fly: !r.querySelector('.lucid-ap-fly').hidden }; });
   check(rows0.rows.join() === 'Background,Text,Accent' && rows0.hex === 3 && rows0.pops === 0 && rows0.sw === 0 && !rows0.trig && pop.expanded === 'true' && pop.sw === 8 && pop.picker && pop.pickerLast
     && sw1.bg === 'rgb(219, 234, 254)' && sw1.hex === 'dbeafe' && sw1.closed && sw1.focus === 'cpop-bg' && /Good contrast/.test(sw1.verdict) && sw2 === 'true' && !sw3.pop && sw3.fly,
-    `Customize colours: a row per colour; its square preview opens a picker with 8 suggestions below; a pick applies and closes; Esc closes only the suggestions (${JSON.stringify({ rows0, pop, sw1, sw2, sw3 })})`);
+    `Customize colors: a row per color; its square preview opens a picker with 8 suggestions below; a pick applies and closes; Esc closes only the suggestions (${JSON.stringify({ rows0, pop, sw1, sw2, sw3 })})`);
   const setHex = (key, val) => ap(([key, val]) => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-ap-fly [data-k="hex-${key}"]`); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true })); }, [key, val]);
   const verdict = () => ap(() => { const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-verdict .lucid-msg'); return { tone: m?.dataset.tone, text: m?.textContent ?? '' }; });
   await setHex('fg', '#e8e8e8');
@@ -270,7 +278,7 @@ try {
   await setHex('fg', '#e8e8e8');
   await page.screenshot({ path: 'test-results/appearance-colors.png' });
   check(c1.bg === 'rgb(32, 48, 64)' && c1.theme === 'draft' && v1.tone !== 'err' && /\(11\.0:1\)/.test(v1.text) && v2.tone === 'err' && /hard to read/.test(v2.text),
-    `colour changes show at once, and too little contrast is called out (${JSON.stringify({ bg: c1.bg, v1, v2 })})`);
+    `color changes show at once, and too little contrast is called out (${JSON.stringify({ bg: c1.bg, v1, v2 })})`);
   await ap(() => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly [data-k="theme-name"]'); i.value = 'Night blue'; });
   await apClick('[data-k="save-theme"]');
   await page.waitForTimeout(400);
@@ -294,7 +302,7 @@ try {
   await apClick('[data-k="delete-theme"]');
   await page.waitForTimeout(400);
   look = await sw.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance);
-  check(look.custom.length === 0 && look.theme === 'default', `Delete removes it and goes back to Default (${JSON.stringify(look)})`);
+  check(look.custom.length === 0 && look.theme === 'default', `Delete removes it and goes back to Auto (${JSON.stringify(look)})`);
   await apClick('[data-k="colors"]');
   await apClick('[data-theme-choice="sepia"]');
   await page.waitForTimeout(400);
@@ -302,9 +310,9 @@ try {
   await send({ type: 'lucid:close' });
   await send({ type: 'lucid:open' });
   v = await readerVars();
-  check(v.theme === 'sepia' && v.style.includes('--lucid-lh: 1.9'), `reopening keeps the colour theme and the text settings (${v.theme})`);
+  check(v.theme === 'sepia' && v.style.includes('--lucid-lh: 1.9'), `reopening keeps the color theme and the text settings (${v.theme})`);
   await send({ type: 'lucid:close' });
-  // Colours saved with text settings by an earlier version carry over once.
+  // Colors saved with text settings by an earlier version carry over once.
   await sw.evaluate(async () => {
     await chrome.storage.local.remove('appearance');
     const { settings } = await chrome.storage.local.get('settings');
@@ -419,7 +427,7 @@ try {
   await dockClick('aa');
   await page.waitForTimeout(100);
   const aidRows = await shadow(() => { const p = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance'); return { more: !!p.querySelector('[data-k="more"]'), sliders: p.querySelectorAll('input[type=range]').length, h3: [...p.querySelectorAll('h3')].map((x) => x.textContent) }; });
-  check(!aidRows.more && !aidRows.sliders && aidRows.h3.join() === 'Colour theme', `Appearance has no More text options and no Typography label (${JSON.stringify(aidRows)})`);
+  check(!aidRows.more && !aidRows.sliders && aidRows.h3.join() === 'Color theme', `Appearance has no More text options and no Typography label (${JSON.stringify(aidRows)})`);
   await dockClick('aa');
   await page.screenshot({ path: 'test-results/reader-aids.png' });
 
@@ -951,7 +959,7 @@ try {
   });
   await page.waitForTimeout(100);
   const longBar = await barLabels();
-  check(longBar === 'Explain|Summarise|Ask|Read aloud|Highlight|Translate', `a long passage: Summarize takes Simplify's place, still six buttons (${longBar})`);
+  check(longBar === 'Explain|Summarize|Ask|Read aloud|Highlight|Translate', `a long passage: Summarize takes Simplify's place, still six buttons (${longBar})`);
   await page.screenshot({ path: 'test-results/selbar-long.png' });
   await page.keyboard.press('u');
   await page.waitForTimeout(800);
@@ -1423,7 +1431,7 @@ try {
   await page.keyboard.press('r');
   await page.waitForTimeout(800);
   const badKey = await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-speaking')?.textContent ?? '');
-  check(/OpenAI rejected the API key/.test(badKey) && /Open Settings/.test(badKey), `bad key: explains what to fix (${badKey})`);
+  check(/OpenAI rejected the API key/.test(badKey) && /Open voice settings/.test(badKey), `bad key: explains what to fix (${badKey})`);
   await page.keyboard.press('Escape');
   openaiStatus = 200;
 
@@ -1563,7 +1571,7 @@ try {
   });
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); delete settings.defaultTypography; await chrome.storage.local.set({ settings }); });
   check(Math.abs(a11y.gap - 2 * a11y.size) < 1, `saved paragraph spacing still applies (${a11y.gap} vs ${a11y.size})`);
-  check(a11y.themes.join(',') === 'default,light,dark,yellow,blue,contrast,lowlight,lowdark,sepia' && a11y.contrast === 'rgb(31, 33, 37)' && a11y.lowglare === 'rgb(49, 43, 38)', `High contrast and Low contrast dark themes (${JSON.stringify(a11y)})`);
+  check(a11y.themes.join(',') === 'default,light,dark,sepia,yellow,blue,contrast,lowlight,lowdark' && a11y.contrast === 'rgb(0, 0, 0)' && a11y.lowglare === 'rgb(49, 43, 38)', `High contrast and Soft dark themes (${JSON.stringify(a11y)})`);
   check(a11y.main, 'reading view wraps the article in a main landmark');
   // Reduce motion (Settings) marks every Lucid host so nothing animates.
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.motion = 'reduce'; await chrome.storage.local.set({ settings }); });
@@ -1764,7 +1772,7 @@ try {
     await page.waitForTimeout(100);
   }
   // Reading view: no dock, a header with every tool (the page's tools in the same order, then Text settings).
-  const dockTools = ['listen', 'listen-restart', 'listen-prev', 'listen-toggle', 'listen-next', 'rate', 'ruler', 'aa', 'settings', 'hide'];
+  const dockTools = ['listen', 'listen-restart', 'listen-prev', 'listen-toggle', 'listen-next', 'rate', 'ruler', 'aa', 'settings', 'fullscreen', 'hide'];
   const railInfo = () => page.evaluate(() => {
     const host = document.getElementById('lucid-dock-host');
     const d = host?.shadowRoot.querySelector('.dock');
@@ -1774,7 +1782,7 @@ try {
     return {
       rail: d.classList.contains('rail'), faded: d.classList.contains('faded'), w: Math.round(r.width),
       flat: d.classList.contains('h'), ht: Math.round(r.height), top: Math.round(r.top), menuTop: Math.round(host.shadowRoot.querySelector('.menu').getBoundingClientRect().top), bottom: Math.round(r.bottom),
-      centre: Math.round(r.left + r.width / 2), colCentre: Math.round(col.left + col.width / 2), vw: innerWidth,
+      center: Math.round(r.left + r.width / 2), colCenter: Math.round(col.left + col.width / 2), vw: innerWidth,
       brand: d.querySelector('.brand') && getComputedStyle(d.querySelector('.brand')).display !== 'none' ? d.querySelector('.brand').textContent : null,
       bg: getComputedStyle(d).backgroundColor, readerBg: getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller')).backgroundColor,
       buttonBorder: getComputedStyle(d.querySelector('.items [data-dock="ruler"]')).borderTopWidth,
@@ -1791,9 +1799,9 @@ try {
   });
   const rl = await railInfo();
   check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht === 52 && !rl.brand && !rl.dotShown && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
-    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close reading view' && rl.arrows === 0 && rl.labels.join('|') === 'Reading guide|Appearance|Reading settings|Close reading view' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
+    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close Reader View' && rl.arrows === 0 && rl.labels.join('|') === 'Reading guide|Appearance|Reading settings|Full screen|Close Reader View' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
     && !rl.scrolled && rl.fade === '0',
-    `reading view: a compact header with no logo; on the right exactly the player, Reading guide, Appearance, Settings and close, no option arrows; seamless at the top (${JSON.stringify(rl)})`);
+    `reading view: a compact header with no logo; on the right exactly the player, Reading guide, Appearance, Settings, Full screen and close, no option arrows; seamless at the top (${JSON.stringify(rl)})`);
   await page.screenshot({ path: 'test-results/reader-header.png' });
   // Appearance opens the themes, text and presets panel just under the header; the sun lights up.
   await dockClick('aa');
@@ -1842,7 +1850,7 @@ try {
   check(off1 && off1.label === 'Turn off guide' && off1.text === 'Turn off guide' && off1.l <= 16 && off1.t <= 12 && !gd4.off && off2.reader && !off2.ruler && !off2.btn && !off2.on,
     `while the guide is on, a top-left button turns it off (${JSON.stringify({ off1, off2 })})`);
   check(appear.open && appear.top >= 52 && appear.on, `Appearance opens under the header and shows as on (${JSON.stringify(appear)})`);
-  check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.filter((r) => r !== 'Position' && r !== 'Colour' && r !== 'Width').join('|') === 'Show guide|Height|Dim everything else|Opacity|Follows cursor' && gd1.styles.join('|') === 'Line|Focus' && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),
+  check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.filter((r) => r !== 'Position' && r !== 'Color' && r !== 'Width').join('|') === 'Show guide|Height|Dim everything else|Opacity|Follows cursor' && gd1.styles.join('|') === 'Line|Focus' && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),
     `the Reading guide button turns the guide on and opens its settings under the header, above the guide (${JSON.stringify(gd1)})`);
   check(!(await page.evaluate(() => !!document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .guide-more, .menu .preview'))), `every option is upfront: no preview, no More options (${gd2.rows.join(', ')})`);
   check(!gd3.open && gd3.reader && /lucid-ruler-host,lucid-dock-host$/.test(gd3.order), `Esc closes the guide's panel, not reading view, and the header stays above the guide (${JSON.stringify(gd3)})`);
@@ -2111,7 +2119,7 @@ try {
   check(!(await cardGeo()), 'its × closes it');
   await page.setViewportSize(vp);
   await page.evaluate(() => { delete window.__lucidGeoP; });
-  // The toolbar: above the selection's first line, centred on it, inside the window.
+  // The toolbar: above the selection's first line, centered on it, inside the window.
   const barGeo = () => page.evaluate(() => {
     const bar = document.getElementById('lucid-page-tools-host').shadowRoot.querySelector('.lucid-selbar');
     const sel = getSelection(); const range = sel.rangeCount ? sel.getRangeAt(0) : null;
@@ -2121,13 +2129,13 @@ try {
       first: lines[0] && { top: lines[0].top, mid: lines[0].left + lines[0].width / 2 }, last: lines.at(-1) && { bottom: lines.at(-1).bottom } };
   });
   const inside = (b) => b.left >= 8 && b.right <= b.vw - 8 && b.top >= 8 && b.bottom <= b.vh - 8;
-  // Centred on the line, unless that would push it past the window's edge.
-  const centred = (b) => Math.abs((b.left + b.right) / 2 - b.first.mid) < 2 || Math.abs(b.left - 8) < 1 || Math.abs(b.right - (b.vw - 8)) < 1;
+  // Centered on the line, unless that would push it past the window's edge.
+  const centered = (b) => Math.abs((b.left + b.right) / 2 - b.first.mid) < 2 || Math.abs(b.left - 8) < 1 || Math.abs(b.right - (b.vw - 8)) < 1;
   await selectOnPage();
   await page.waitForTimeout(150);
   const tb0 = await barGeo();
-  check(!tb0.hidden && tb0.bottom <= tb0.first.top && tb0.first.top - tb0.bottom < 16 && centred(tb0) && inside(tb0),
-    `the toolbar sits just above the selection, centred on it (${JSON.stringify(tb0)})`);
+  check(!tb0.hidden && tb0.bottom <= tb0.first.top && tb0.first.top - tb0.bottom < 16 && centered(tb0) && inside(tb0),
+    `the toolbar sits just above the selection, centered on it (${JSON.stringify(tb0)})`);
   // Several lines: it goes above the first line.
   await page.evaluate(() => {
     const ps = [...document.querySelectorAll('p')];
@@ -2139,7 +2147,7 @@ try {
   });
   await page.waitForTimeout(150);
   const tb1 = await barGeo();
-  check(!tb1.hidden && tb1.bottom <= tb1.first.top && centred(tb1) && inside(tb1), `a selection over several lines: the toolbar sits above its first line (${JSON.stringify(tb1)})`);
+  check(!tb1.hidden && tb1.bottom <= tb1.first.top && centered(tb1) && inside(tb1), `a selection over several lines: the toolbar sits above its first line (${JSON.stringify(tb1)})`);
   // Scrolling the page dismisses it.
   await page.mouse.move(640, 300);
   await page.mouse.wheel(0, 150);
@@ -2423,7 +2431,7 @@ try {
   const page3 = await ctx.newPage();
   await page3.goto(url + 'nonarticle.html');
   const na = await sendTo(url + 'nonarticle.html', { type: 'lucid:open' });
-  check(!na.ok && /Couldn't find an article/.test(na.error) && !(await page3.$('#lucid-reader-host')), `non-article page gives a clear message (${na.error})`);
+  check(!na.ok && /couldn't find an article here/.test(na.error) && !(await page3.$('#lucid-reader-host')), `non-article page gives a clear message (${na.error})`);
   await page3.close();
 
   // --- Article images and the info line ---
@@ -2559,7 +2567,7 @@ try {
     };
     let cc = await openPopup();
     const pv = await cc.evaluate(() => ({ reader: document.getElementById('reader').getAttribute('aria-pressed') === 'true', toolbar: document.getElementById('toolbar').getAttribute('aria-pressed') === 'true', desc: document.getElementById('reader-desc').textContent }));
-    check(!pv.reader && pv.toolbar && /A clean, distraction free reading space/.test(pv.desc), `popup: Reader View card with its description; toolbar on (as this run set it) (${JSON.stringify(pv)})`);
+    check(!pv.reader && pv.toolbar && /A clean, distraction-free reading space/.test(pv.desc), `popup: Reader View card with its description; toolbar on (as this run set it) (${JSON.stringify(pv)})`);
     await cc.click('#reader');
     for (let k = 0; k < 6 && !(await pc.evaluate(() => !!document.getElementById('lucid-reader-host'))); k++) await pc.waitForTimeout(300);
     const on = await pc.evaluate(() => !!document.getElementById('lucid-reader-host'));
@@ -2613,7 +2621,7 @@ try {
     const switchIn = (label) => dockEval((label) => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu label.row')].find((r) => r.querySelector('span')?.textContent === label)?.querySelector('input[role=switch]')?.checked, label);
     const dimOn = await switchIn('Dim everything else');
     check(mini1.shown && mini1.title === 'Reading guide' && mini1.rows.join(',') === 'Show guide,Width,Height,Dim everything else,Opacity,Follows cursor' && mini1.styles.join(',') === 'Line,Focus*' && !mini1.more && dimOn,
-      `the Reading guide panel shows every option upfront; an old dimmed word pill becomes Focus (its width kept) with Dim everything else on, no colour row (${JSON.stringify(mini1)})`);
+      `the Reading guide panel shows every option upfront; an old dimmed word pill becomes Focus (its width kept) with Dim everything else on, no color row (${JSON.stringify(mini1)})`);
     const menuEval = (fn, arg) => dockEval(fn, arg);
     // Sliders move with the keyboard, the way a person without a mouse would.
     const slide = (label, v) => menuEval(async ([label, v]) => {
@@ -2658,8 +2666,8 @@ try {
     await pc.waitForTimeout(300);
     const r2 = await savedRuler();
     const b2 = await bandNow();
-    check(r2.style === 'ruler' && r2.color === 'pink' && r2.opacity === 30 && /255, 150, 200, 0\.3/.test(b2?.bg ?? '') && !b2.dim && rulerMore.rows.includes('Colour') && rulerMore.rows.includes('Opacity'),
-      `picking a colour makes a tinted band; Opacity sets its strength (${r2.color}, ${r2.opacity}%, ${b2?.bg})`);
+    check(r2.style === 'ruler' && r2.color === 'pink' && r2.opacity === 30 && /255, 150, 200, 0\.3/.test(b2?.bg ?? '') && !b2.dim && rulerMore.rows.includes('Color') && rulerMore.rows.includes('Opacity'),
+      `picking a color makes a tinted band; Opacity sets its strength (${r2.color}, ${r2.opacity}%, ${b2?.bg})`);
     // A few words: a short window with its own width, still able to dim the rest.
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg input[value="words"]').click());
     await pc.waitForTimeout(300);
@@ -2722,7 +2730,7 @@ try {
       return { size: getComputedStyle(root.querySelector('.lucid-body p')).fontSize, theme: root.querySelector('.lucid-scroller').dataset.theme, header: getComputedStyle(dr.querySelector('.dock')).backgroundColor,
         gear: getComputedStyle(dr.querySelector('[data-dock="settings"]')).backgroundColor, gearFg: getComputedStyle(dr.querySelector('[data-dock="settings"]')).color };
     });
-    check(parseFloat(after.size) > parseFloat(size0) && after.theme === 'dark' && after.header === 'rgb(31, 33, 37)' && after.gear === 'rgb(255, 255, 255)' && after.gearFg === 'rgb(30, 41, 59)', `size and theme change live; the header bar matches the page but its tools keep their own colours (${size0} -> ${JSON.stringify(after)})`);
+    check(parseFloat(after.size) > parseFloat(size0) && after.theme === 'dark' && after.header === 'rgb(31, 33, 37)' && after.gear === 'rgb(255, 255, 255)' && after.gearFg === 'rgb(30, 41, 59)', `size and theme change live; the header bar matches the page but its tools keep their own colors (${size0} -> ${JSON.stringify(after)})`);
     await pc.screenshot({ path: 'test-results/reader-header-night.png' });
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-theme-choice="default"]').click());
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-k="size-reset"]').click());

@@ -1,4 +1,5 @@
 import { articleKey } from './nav';
+import { showNotice } from './undo';
 import { tintRgb, type TintColor } from '../shared/settings';
 
 // Highlights are saved per article as quotes with a little leading context,
@@ -13,7 +14,7 @@ export interface SavedHighlight {
   color?: TintColor;
 }
 
-// The colour new highlights get: the last one picked.
+// The color new highlights get: the last one picked.
 const COLOR_KEY = 'hlColor';
 export async function loadHlColor(): Promise<TintColor> {
   return ((await chrome.storage.local.get(COLOR_KEY))[COLOR_KEY] as TintColor | undefined) ?? 'yellow';
@@ -29,7 +30,8 @@ export interface HighlightStore {
   noteFor(id: string): string;
   setNote(id: string, note: string): Promise<void>;
   setColor(id: string, color: TintColor): Promise<void>;
-  remove(id: string): Promise<void>;
+  // Gives back a way to undo it (null if there was nothing to remove).
+  remove(id: string): Promise<(() => Promise<void>) | null>;
   onChange: (() => void) | null;
 }
 
@@ -61,7 +63,11 @@ async function loadAll(): Promise<Record<string, SavedHighlight[]>> {
 async function saveFor(key: string, list: SavedHighlight[]): Promise<void> {
   const all = await loadAll();
   if (list.length) all[key] = list; else delete all[key];
-  await chrome.storage.local.set({ [KEY]: all });
+  try {
+    await chrome.storage.local.set({ [KEY]: all });
+  } catch (err) {
+    showNotice(/quota/i.test(String((err as Error)?.message)) ? "Couldn't save: Lucid's storage is full. Delete some old highlights to make room." : "Couldn't save your highlights. Try again.");
+  }
 }
 
 // Finds a quote in text, ignoring differences in whitespace (the page and
@@ -251,7 +257,8 @@ export class Highlights implements MarkStore {
     return [...this.body.querySelectorAll<HTMLElement>(`mark.lucid-hl[data-hl="${CSS.escape(id)}"]`)];
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string): Promise<(() => Promise<void>) | null> {
+    const gone = this.list.find((h) => h.id === id);
     for (const mark of this.marks(id)) {
       const parent = mark.parentNode;
       mark.replaceWith(...mark.childNodes);
@@ -260,6 +267,15 @@ export class Highlights implements MarkStore {
     this.list = this.list.filter((h) => h.id !== id);
     await saveFor(this.key, this.list);
     this.onChange?.();
+    if (!gone) return null;
+    return async () => {
+      if (this.list.some((h) => h.id === id)) return;
+      const r = findQuote(this.body, gone.quote, gone.prefix) ?? findLoose(this.body, gone.quote, gone.prefix);
+      if (r) wrapRange(r, gone.id, gone.note, gone.color);
+      this.list.push(gone);
+      await saveFor(this.key, this.list);
+      this.onChange?.();
+    };
   }
 
   count(): number { return this.list.length; }

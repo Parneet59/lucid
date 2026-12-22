@@ -1,8 +1,8 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Lucid options</title>
+  <title>Lucid settings</title>
   <style>
     /* Clean Slate (tweakcn) with WCAG AA fixes: indigo accent, slate text, Inter, 8px cards, 6px controls.
        Type scale: page title 24/600, section 18/600, group 14/600, row 14/500, help 13/400 muted.
@@ -63,7 +63,10 @@
     input, select, textarea { font: inherit; width: 100%; height: 36px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--outline);
       background: var(--card); color: var(--fg); outline: none; }
     textarea { height: auto; padding: 8px 12px; }
-    input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    ::placeholder { color: var(--muted); opacity: 1; } /* the browser's gray is 3.2:1 on the dark card */
+    /* The see-through outline is what Windows high contrast draws; it removes shadows. */
+    [aria-invalid=true] { border-color: var(--err) !important; }
+    input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: 2px solid transparent; }
     .note { color: var(--muted); font-size: 13px; line-height: 18px; }
     .field > .note, .help { margin-top: 6px; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -78,6 +81,15 @@
     button.primary:hover { background: #4338ca; }
     @media (prefers-color-scheme: dark) { button.primary:hover { background: #a5b4fc; } }
     button.danger { color: var(--err); }
+    button.danger.solid { background: #b91c1c; border-color: transparent; color: #fff; }
+    button.danger.solid:hover { background: #991b1b; }
+    /* "Clear everything?" and the other questions before a delete. */
+    dialog.confirm { width: min(400px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+    dialog.confirm::backdrop { background: rgba(15,23,42,.5); }
+    dialog.confirm h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
+    dialog.confirm p { margin-top: 8px; color: var(--muted); }
+    dialog.confirm .row { justify-content: flex-end; margin-top: 20px; }
+    .msg .undo { margin-left: auto; flex: none; font-size: 13px !important; line-height: 20px; }
     button.link { all: unset; color: var(--accent); cursor: pointer; font-size: 14px; font-weight: 500; }
     button.link:hover { text-decoration: underline; text-underline-offset: 2px; }
     button.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -208,7 +220,7 @@
     .embed .setting { gap: 12px; }
     .embed .setting select, .embed .setting .ctl { width: 140px; }
     .embed details.more > summary .sub { display: none; }
-    .embed button.primary { color: #fff; }
+    .embed button.primary { background: #4f46e5; color: #fff; } /* 6.3:1, in dark too */
     .embed button.primary:hover { background: #4338ca; }
 
     /* Dropdowns: one shadcn-style select everywhere. 12px text inset, a Lucid chevron (shared/chevron.ts) 12px from the
@@ -244,7 +256,7 @@
     .lb-button { all: unset; box-sizing: border-box; width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
       border: 1px solid var(--outline); border-radius: 6px; background: var(--card); color: var(--fg); cursor: pointer; font: inherit; }
     .lb-button:hover { border-color: var(--fg); }
-    .lb-button:focus-visible, .lb.open .lb-button { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .lb-button:focus-visible, .lb.open .lb-button { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: 2px solid transparent; }
     .lb-button:disabled { opacity: .55; cursor: default; }
     .lb-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
     .lb-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -253,6 +265,7 @@
     .lb.open .lb-caret svg { transform: rotate(180deg); }
     .lb-tag { flex: none; padding: 0 6px; border-radius: 999px; font-size: 11px; line-height: 16px; font-weight: 500;
       color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--card)); }
+    @media (prefers-color-scheme: light) { .lb-tag { color: #166534; } } /* 4.5:1 or more on its pale green */
     .lb-tag.muted { color: var(--muted); background: var(--soft); border-color: var(--border); }
     .lb-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
       max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--card);
@@ -269,7 +282,8 @@
     .embed .setting:has(> .lb) { flex-direction: column; align-items: stretch; gap: 8px; padding: 0; min-height: 0; }
     .embed .lb { width: 100%; }
     .field > .lb, .fields .lb { width: 100%; }
-    @media (max-width: 520px) { .lb { width: 100%; } }
+    /* Narrow windows and high zoom: every control fills the row under its label (after the 360px widths above, so it wins). */
+    @media (max-width: 520px) { .lb, .setting select, .setting.preview .ctl { width: 100%; } }
   
     /* Lucid's own Reduce motion (Settings → Accessibility, or the system's): no slides or glides, only quick fades. Switches still glide. */
     html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation: none !important; translate: none !important; transition-property: opacity !important; transition-duration: .15s !important; transition-delay: 0s !important; }
@@ -377,13 +391,14 @@
       </div>
     </section>
 
-    <!-- Accessibility (user, 2026-12-18): the same three settings as Reader View's Reading settings, same stored values. -->
+    <!-- Accessibility (user, 2026-12-18): the same three settings as Reader View's Reading settings, same stored values, plus single-letter shortcuts. -->
     <section class="pane" id="pane-a11y" aria-labelledby="h-a11y">
       <h2 id="h-a11y">Accessibility</h2>
       <div class="card">
         <div class="setting"><div class="text"><label for="a-cursor">Big cursor</label><span>Larger pointer in Reader View, easier to follow</span></div><input type="checkbox" class="switch" id="a-cursor" /></div>
         <div class="setting"><div class="text"><label for="a-motion">Reduce motion</label><span>Turns off sliding and moving animations</span></div><input type="checkbox" class="switch" id="a-motion" /></div>
-        <div class="setting"><div class="text"><label for="a-underline">Underline links</label><span>Makes links in Reader View easy to spot without colour</span></div><input type="checkbox" class="switch" id="a-underline" /></div>
+        <div class="setting"><div class="text"><label for="a-underline">Underline links</label><span>Makes links in Reader View easy to spot without color</span></div><input type="checkbox" class="switch" id="a-underline" /></div>
+        <div class="setting"><div class="text"><label for="a-letters">Single-letter shortcuts</label><span>M for the Outline, and E, S, H and the others on selected text. Turn off if you use voice control.</span></div><input type="checkbox" class="switch" id="a-letters" /></div>
       </div>
     </section>
 
@@ -394,13 +409,13 @@
         <div class="setting"><div class="text"><label for="s-everywhere">Lucid on every site</label><span>Off: Lucid runs only after you click its icon.</span></div><input type="checkbox" class="switch" id="s-everywhere" /></div>
       </div>
       <div class="card">
-        <h3>Always open in reading view</h3>
+        <h3>Always open in Reader View</h3>
         <p class="note">Add a site from the Lucid icon's menu.</p>
         <ul class="sites" id="s-auto" data-empty="No sites yet."></ul>
       </div>
       <div class="card">
         <h3>Saved text settings</h3>
-        <p class="note">Text size, font and spacing you set in reading view. The most specific one applies.</p>
+        <p class="note">Text size, font and spacing you set in Reader View. The most specific one applies.</p>
         <ul class="sites" id="s-text" data-empty="Nothing saved yet."></ul>
       </div>
       <div class="card">
@@ -436,22 +451,23 @@
       <h2 id="h-about">Shortcuts &amp; about</h2>
       <p class="desc">Lucid <span id="version"></span> · Clear pages. Clearer thinking.</p>
       <table class="keys">
-        <tr><td>Open or close reading view</td><td><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd></td></tr>
+        <tr><td>Open or close Reader View</td><td><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd></td></tr>
         <tr><td>Reading guide on or off</td><td><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>L</kbd></td></tr>
-        <tr><td>Outline and highlights (reading view)</td><td><kbd>M</kbd></td></tr>
-        <tr><td>On selected text: Explain (Define), Simplify, Summarise, Ask</td><td><kbd>E</kbd> (<kbd>D</kbd>) <kbd>S</kbd> <kbd>U</kbd> <kbd>A</kbd></td></tr>
+        <tr><td>Outline and highlights (Reader View)</td><td><kbd>M</kbd></td></tr>
+        <tr><td>On selected text: Explain (Define), Simplify, Summarize, Ask</td><td><kbd>E</kbd> (<kbd>D</kbd>) <kbd>S</kbd> <kbd>U</kbd> <kbd>A</kbd></td></tr>
         <tr><td>On selected text: Read aloud, Highlight, Translate</td><td><kbd>L</kbd> <kbd>H</kbd> <kbd>T</kbd></td></tr>
-        <tr><td>Close a panel or reading view</td><td><kbd>Esc</kbd></td></tr>
+        <tr><td>Close a panel or Reader View</td><td><kbd>Esc</kbd></td></tr>
       </table>
+      <p class="note" style="margin-top:8px">You can turn off the single-letter shortcuts in Accessibility.</p>
       <div class="row" style="margin-top:16px"><button type="button" id="shortcut-edit">Change shortcuts in Chrome</button></div>
       <h3 class="credits-h">Credits</h3>
       <ul class="credits">
-        <li>Fonts: Inter, Atkinson Hyperlegible and OpenDyslexic, under the SIL Open Font Licence 1.1</li>
-        <li>Icons: Hugeicons, under the MIT Licence</li>
-        <li>Article extraction: Mozilla Readability, under the Apache Licence 2.0</li>
-        <li>Controls: Zag and Floating UI, under the MIT Licence</li>
+        <li>Fonts: Inter, Atkinson Hyperlegible and OpenDyslexic, under the SIL Open Font License 1.1</li>
+        <li>Icons: Hugeicons, under the MIT License</li>
+        <li>Article extraction: Mozilla Readability, under the Apache License 2.0</li>
+        <li>Controls: Zag and Floating UI, under the MIT License</li>
       </ul>
-      <p class="credits-more"><a href="licences.txt" target="_blank" rel="noopener">All licences</a></p>
+      <p class="credits-more"><a href="licenses.txt" target="_blank" rel="noopener">All licenses</a></p>
     </section>
     </main>
   </div>

@@ -1,12 +1,12 @@
 // Message types and their icons, shared by the page UI and Settings.
-// Colour is never the only signal: every message pairs its icon with text.
+// Color is never the only signal: every message pairs its icon with text.
 //   ok   – done, ready, in use (green)
 //   info – something is happening, or plain information (blue)
 //   warn – needs an action from you (amber)
 //   err  – failed, or not available (red)
 export type Tone = 'ok' | 'info' | 'warn' | 'err';
 
-// 16px Hugeicons (Stroke Rounded, like the rest of Lucid) in the tone colour.
+// 16px Hugeicons (Stroke Rounded, like the rest of Lucid) in the tone color.
 import { ph } from './hugeicons';
 const svg = (inner: string, cls = '') => `<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"${cls ? ` class="${cls}"` : ''}>${inner}</svg>`;
 

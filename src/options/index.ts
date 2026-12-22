@@ -8,7 +8,7 @@ import { enhanceSelect } from './listbox';
 import { LANGUAGES, PROVIDERS, baseUrlOf, insecureUrl, builtInAiName, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 import { maskKey } from '../shared/secrets';
 import { requestOrigins } from './permissions';
-import { setStatus, setStatusParts } from './status';
+import { setStatus, setStatusParts, setStatusUndo } from './status';
 import type { Tone } from '../shared/tone';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -79,13 +79,27 @@ async function currentWithKey(): Promise<ExplainConfig> {
 }
 
 // What's missing before this can be saved or tested, if anything.
-function missing(cfg: ExplainConfig): string | null {
+// With the field it's about.
+function missing(cfg: ExplainConfig): [text: string, field: string] | null {
   const info = providerInfo(cfg.provider);
-  if (cfg.provider === 'custom' && insecureUrl(cfg.baseUrl ?? '')) return 'Use an https:// address. Plain http:// only works for a model on this computer (localhost or 127.0.0.1).';
-  if (cfg.provider === 'custom' && !originPattern(cfg.baseUrl ?? '')) return 'Enter the service\'s base URL first (starting with https://).';
-  if (info.key === 'required' && !cfg.apiKey) return 'Enter an API key first.';
-  if (!cfg.model) return 'Enter the model name first.';
+  if (cfg.provider === 'custom' && insecureUrl(cfg.baseUrl ?? '')) return ['Use an https:// address. Plain http:// only works for a model on this computer (localhost or 127.0.0.1).', 'base-url'];
+  if (cfg.provider === 'custom' && !originPattern(cfg.baseUrl ?? '')) return ['Enter the service\'s server address first (starting with https://).', 'base-url'];
+  if (info.key === 'required' && !cfg.apiKey) return ['Enter an API key first.', 'key'];
+  if (!cfg.model) return ['Enter the model name first.', modelName.hidden ? 'model' : 'model-name'];
   return null;
+}
+
+// Says what's missing, marks that field and puts the cursor in it. Typing there clears the mark.
+function flag([text, field]: [string, string]): void {
+  status(text, false);
+  const el = document.getElementById(field);
+  if (!el) return;
+  el.setAttribute('aria-invalid', 'true');
+  const by = (el.getAttribute('aria-describedby') ?? '').split(' ').filter((x) => x && x !== 'status');
+  el.setAttribute('aria-describedby', [...by, 'status'].join(' '));
+  el.addEventListener('input', () => el.removeAttribute('aria-invalid'), { once: true });
+  el.addEventListener('change', () => el.removeAttribute('aria-invalid'), { once: true });
+  el.focus();
 }
 
 // Cloud providers need Chrome's OK to reach their address (asked once).
@@ -192,7 +206,7 @@ modelSel.addEventListener('change', () => { modelName.hidden = modelSel.value !=
 $('save').addEventListener('click', async () => {
   const cfg = await currentWithKey();
   const why = missing(cfg);
-  if (why) return status(why, false);
+  if (why) return flag(why);
   if (!(await allow(cfg))) return;
   await saveExplainConfig(cfg);
   keyInput.value = '';
@@ -204,7 +218,7 @@ $('save').addEventListener('click', async () => {
 $('test').addEventListener('click', async () => {
   const cfg = await currentWithKey();
   const why = missing(cfg);
-  if (why) return status(why, false);
+  if (why) return flag(why);
   if (!(await allow(cfg))) return;
   if (cfg.provider === 'chrome') {
     const st = await builtInState();
@@ -214,14 +228,23 @@ $('test').addEventListener('click', async () => {
   status('Testing…');
   const res = await chrome.runtime.sendMessage({ type: 'lucid:testKey', cfg });
   if (res?.ok) { status(cfg.provider === 'chrome' ? `${builtInAiName()} is ready.` : 'It works with this model.'); void showCurrent(); }
-  else status(res?.error ?? 'Test failed.', false);
+  else if (res?.needsKey && providerInfo(cfg.provider).key !== 'none') flag([`${String(res.error).replace(' Check it in Lucid Settings.', '')} Check the key and save again.`, 'key']);
+  else status(res?.error ?? "Couldn't reach the AI. Try again.", false);
 });
 
 $('clear').addEventListener('click', async () => {
+  const byKey = $('clear').matches(':focus-visible');
+  const was = await loadExplainConfig();
   await saveExplainConfig(null);
   keyInput.value = '';
-  status('AI settings removed.');
   await init();
+  if (!was) return status('AI settings removed.');
+  setStatusUndo(statusEl, 'AI settings removed.', async () => {
+    await saveExplainConfig(was);
+    await init();
+    status('AI settings restored.');
+    if (byKey) $('clear').focus();
+  }, byKey);
 });
 
 async function initLang(): Promise<void> {

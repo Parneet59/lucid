@@ -1,4 +1,4 @@
-// Screenshots of the Appearance panel and its flyouts (Font, Customize colours),
+// Screenshots of the Appearance panel and its flyouts (Font, Customize colors),
 // mouse and keyboard, wide and narrow. Usage: node tests/appearance-shots.mjs <outDir> [distDir]
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -122,7 +122,7 @@ for (let i = 0; i < 8; i++) { await page.keyboard.press('Tab'); await wait(50); 
 await shot('appearance-keyboard');
 await page.keyboard.press('Escape'); await wait(200);
 note(`after Esc: appearance open=${await page.evaluate(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance').hidden)}`);
-// Dark reading theme: panel keeps its own colours
+// Dark reading theme: panel keeps its own colors
 await openAp();
 await ap('[data-theme-choice="dark"]'); await wait(300); await shot('appearance-dark-reading-theme');
 await ap('[data-theme-choice="default"]'); await wait(200);

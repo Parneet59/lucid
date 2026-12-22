@@ -202,7 +202,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
           void updateSettings((s) => { s.motion = motion; });
           soon();
         }),
-        toggleRow('underline', ICONS.underline, 'Underline links', 'Makes links easy to spot without colour', underline, (on) => {
+        toggleRow('underline', ICONS.underline, 'Underline links', 'Makes links easy to spot without color', underline, (on) => {
           underline = on;
           void updateSettings((s) => { s.underlineLinks = on; });
         }),

@@ -8,6 +8,7 @@ import { loadSettings, onSettingsChanged, updateSettings } from '../shared/setti
 import { startPageResume } from './pause';
 import { pageListenCtl, pageListenState, startPageTools, toggleListenOnPage } from './pagetools';
 import { startMotion } from './motion';
+import { NO_ARTICLE, showNotice } from './undo';
 
 declare global {
   interface Window { __lucidLoaded?: boolean }
@@ -118,7 +119,11 @@ async function handle(req: LucidRequest): Promise<LucidResponse> {
 export async function open(presetId?: string): Promise<LucidResponse> {
   if (isOpen()) return status();
   const article = extractArticle();
-  if (!article) return { ok: false, error: "Couldn't find an article on this page." };
+  if (!article) {
+    // Some pages finish loading late, so the notice offers another look.
+    showNotice(NO_ARTICLE, { label: 'Try again', run: () => void open(presetId) });
+    return { ok: false, error: NO_ARTICLE };
+  }
   await openOverlay(article, presetId);
   return status();
 }
