@@ -1,13 +1,13 @@
 
 # Lucid privacy policy
 
-Last updated: 22 December 2026
+Last updated: December 22, 2026
 
 Lucid is a Chrome extension made by Parneet Kaur Saini. It makes web pages easier to read. This policy explains what Lucid keeps, what it sends and where.
 
 ## The short version
 
-- Lucid has no account, no server of its own, no analytics and no adverts. We never see your reading, your notes or your keys.
+- Lucid has no account, no server of its own, no analytics and no ads. We never see your reading, your notes or your keys.
 - Your settings, highlights, notes and reading places stay in Chrome on your device.
 - Text leaves your device only when you use an AI tool or a premium voice, and only to the service you chose.
 - We do not sell your data, share it with advertisers or use it for anything other than the feature you asked for.
@@ -50,7 +50,7 @@ To make the first answer faster, Lucid may open a connection to your chosen AI s
 - It does not collect browsing history, track what you click or type, or build a profile of you.
 - It does not read or change a page until you open Reader View or turn on a tool, or until you ask it to open by itself on a site.
 - It does not run code downloaded from the internet. All of Lucid’s code ships inside the extension.
-- It does not sell, rent or transfer your data, use it for adverts, or use it to decide credit or lending.
+- It does not sell, rent or transfer your data, use it for ads, or use it to decide credit or lending.
 
 ## Permissions
 
