@@ -12,7 +12,10 @@ export const READER_CSS = `
   --ok: #15803d; --info: #1d4ed8; --warn: #b45309; --err: #b91c1c;
   position: fixed; inset: 0; overflow-y: auto; outline: none;
   background: var(--bg); color: var(--fg);
+  /* The scrollbar takes the reading theme, so a dark theme has no white strip down the right (user, 2026-12-22). */
+  color-scheme: light; scrollbar-color: color-mix(in srgb, var(--fg) 28%, var(--bg)) var(--bg);
 }
+.lucid-scroller[data-tone="dark"] { color-scheme: dark; }
 .lucid-scroller[data-theme="sepia"] {
   --bg: #f4ecd8; --fg: #3b2f1e; --muted: #66573f; --line: #e0d3b5; --link: #8a4b0f; --code: #ebe0c6;
   --ui-surface: #fbf6ea; --ui-fg: #3b2f1e; --ui-muted: #66573f; --ui-border: rgba(59,47,30,.12);

@@ -37,6 +37,13 @@ const run = async (scheme) => {
   await T.locator('.lucid-player [data-act=stop]').click(); await send({ type: 'lucid:dock', on: false });
   // reader
   await send({ type: 'lucid:open' }); await wait(900); await D.locator('[data-dock="listen-toggle"]').click(); await wait(500);
+  if (mode === 'after') {
+    const hs = await R.locator('.lucid-body :is(h2,h3,h4)').allTextContents();
+    check(hs.length === 14 && !hs.some((t) => /edit/.test(t)), `${scheme} Reader View headings have no [edit] (${hs.length}: ${hs.slice(0, 2)})`);
+    const sc = await R.locator('.lucid-scroller').evaluate((e) => { const c = getComputedStyle(e); return { scheme: c.colorScheme, sb: c.scrollbarColor, tone: e.dataset.tone, bg: c.backgroundColor }; });
+    check(sc.scheme === (sc.tone === 'dark' ? 'dark' : 'light') && sc.sb !== 'auto' && (scheme === 'light' || sc.tone === 'dark'), `${scheme} scrollbar follows the reading theme (${JSON.stringify(sc)})`);
+    await shot('reader-right-edge', { x: 1300, y: 200, width: 60, height: 300 });
+  }
   const hb = await D.locator('.player').boundingBox(); await shot('reader-player', { x: hb.x - 16, y: hb.y - 8, width: hb.width + 32, height: hb.height + 16 }); await D.locator('[data-dock="listen-toggle"]').click();
   await R.locator('.lucid-scroller').evaluate((e) => { e.scrollTop = 2600; }); await wait(500); await shot('reader-band'); await shot('reader-band-zoom', { x: 0, y: 30, width: 700, height: 60 });
   await send({ type: 'lucid:panel', tab: 'contents' }); await wait(500); await page.mouse.move(900, 500); await shot('reader-float');
