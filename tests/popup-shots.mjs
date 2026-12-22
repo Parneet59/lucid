@@ -110,16 +110,6 @@ check(await tipShot(pp, '#toolbar', '01b-popup-tools-tip.png') === '1', 'hoverin
 check(v.ai, 'AI tools is on by default');
 const look = await pp.evaluate(() => { const c = document.getElementById('c-guide'); const r = getComputedStyle(c); return { border: r.borderTopColor, radius: r.borderTopLeftRadius }; });
 await shot(pp, '01-popup-article.png');
-// The "Pin Lucid" tip: Lucid isn't pinned in a test browser, so it shows; × hides it for good.
-const pin = () => pp.evaluate(() => { const t = document.getElementById('pin-tip'); return { shown: !t.hidden, text: t.textContent.replace(/\s+/g, ' ').trim() }; });
-let pt = await pin();
-check(pt.shown && /Pin Lucid for quick access/.test(pt.text) && /Click the puzzle piece in your browser's toolbar, then the pin next to Lucid/.test(pt.text), `unpinned: the pin tip shows where to click (${pt.text})`);
-check(await pp.evaluate(() => document.getElementById('pin-tip').querySelectorAll('svg').length === 4), 'the tip draws the puzzle piece and the pin');
-await pp.click('#pin-close'); await wait(pp, 300);
-pt = await pin();
-const pinSaved = await sw.evaluate(async () => (await chrome.storage.local.get('pinTipDismissed')).pinTipDismissed);
-check(!pt.shown && pinSaved === true && await pp.evaluate(() => document.activeElement?.id === 'reader'), `× hides the tip, remembers it, and puts focus back on the button (${pinSaved})`);
-{ const again = await openPopup(tab); check(await again.evaluate(() => document.getElementById('pin-tip').hidden), 'after ×, the tip stays away'); await again.close(); }
 
 // 2. Reader View: the button opens it; "Always on this site" appears; the button turns into "Back to the original page".
 await pp.click('#reader');

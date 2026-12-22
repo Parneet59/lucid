@@ -20,7 +20,7 @@ const MAP = {
   'check-circle': 'CheckmarkCircle02Icon', 'info': 'InformationCircleIcon', 'warning-circle': 'AlertCircleIcon',
   'x-circle': 'CancelCircleIcon', 'download-simple': 'Download04Icon', 'arrow-right': 'ArrowRight02Icon',
   'notepad': 'NotebookIcon', 'arrow-counter-clockwise': 'UndoIcon', 'sidebar-simple': 'SidebarLeftIcon',
-  'trash': 'Delete02Icon', 'note-pencil': 'NoteEditIcon', 'push-pin': 'PinIcon', 'puzzle': 'PuzzleIcon', 'prohibit': 'UnavailableIcon', 'cursor': 'Cursor01Icon', 'tools-strip': 'DockIcon',
+  'trash': 'Delete02Icon', 'note-pencil': 'NoteEditIcon', 'push-pin': 'PinIcon', 'prohibit': 'UnavailableIcon', 'cursor': 'Cursor01Icon', 'tools-strip': 'DockIcon',
   'caret-up': 'ArrowUp01Icon', 'full-screen': 'ArrowExpand01Icon', 'exit-full-screen': 'ArrowShrink01Icon',
 };
 const kebab = (k) => k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
