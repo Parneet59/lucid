@@ -51,10 +51,10 @@
     .tile { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--card); color: var(--accent); flex: none;
       transition: background-color .22s cubic-bezier(.22,.61,.36,1), color .22s cubic-bezier(.22,.61,.36,1); }
     .tile svg { width: 22px; height: 22px; }
-    /* Reader View is on: a green dot on the icon's bottom right, the same green as the dot on Lucid's toolbar icon (user, 2026-12-22). */
+    /* Reader View is on: a green dot on the bottom right of the icon itself (not its tile; user, 2026-12-22), the same green as the dot on Lucid's toolbar icon (user, 2026-12-22). */
     .rv .tile { position: relative; }
-    .rv .tile::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%;
-      background: #15803d; box-shadow: 0 0 0 2.5px var(--accent-soft); opacity: 0; scale: .4;
+    .rv .tile::after { content: ""; position: absolute; right: 6px; bottom: 6px; width: 9px; height: 9px; border-radius: 50%;
+      background: #15803d; box-shadow: 0 0 0 2px var(--card); opacity: 0; scale: .4;
       transition: opacity .2s cubic-bezier(.22,.61,.36,1), scale .26s cubic-bezier(.34,1.4,.64,1); }
     .rv.live .tile::after { opacity: 1; scale: 1; transition-delay: .12s; }
     @media (prefers-color-scheme: dark) { .rv .tile::after { background: #22c55e; } }
