@@ -84,6 +84,14 @@ export function isRulerOn(): boolean {
   return host !== null && host.isConnected;
 }
 
+// Exiting Reader View brings back the page as it was: a guide turned on in there goes with it, and
+// one that was already on for the web page stays (user, 2026-12-23).
+let startedInReader = false;
+export function rulerReaderClosed(): void {
+  if (startedInReader) void setRuler(false);
+  startedInReader = false;
+}
+
 export async function setRuler(on: boolean): Promise<void> {
   if (on === isRulerOn()) return;
   if (!on) {
@@ -102,6 +110,7 @@ export async function setRuler(on: boolean): Promise<void> {
     uiChanged();
     return;
   }
+  startedInReader = !!document.getElementById('lucid-reader-host');
   opts = (await loadSettings()).ruler;
   host = document.createElement('div');
   host.id = 'lucid-ruler-host';

@@ -13,7 +13,7 @@ import { removeWhenScrolledPast, RESUME_BAR_CSS, resumeBar } from './resumebar';
 import { hidePausePrompt, readerClosed } from './pause';
 import { closePagePanel } from './pagepanel';
 import { h, hasTypedText, iconNode } from './dom';
-import { raiseRuler } from './ruler';
+import { raiseRuler, rulerReaderClosed } from './ruler';
 import { dismissUndo } from './undo';
 import { letterKeysOn } from './letterkeys';
 import { SelectionTools } from './selection';
@@ -511,6 +511,7 @@ export function closeOverlay(): void {
   document.documentElement.style.overflow = savedOverflow;
   window.removeEventListener('keydown', onKeyDown, true);
   readerClosed();
+  rulerReaderClosed();
   readerGone();
   void reloadPageHighlights(); // reading view may have changed them
   columnWatch?.disconnect();
