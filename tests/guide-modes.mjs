@@ -99,9 +99,13 @@ await pp.setViewportSize({ width: 360, height: 900 });
 await pp.goto(`chrome-extension://${id}/popup.html?tab=${tab}`); await pp.waitForTimeout(700);
 if (!(await pp.isChecked('#guide'))) { await pp.click('label[for="guide"]'); await pp.waitForTimeout(600); }
 await pp.screenshot({ path: path.join(out, 'popup-focus.png') });
+const hintBox = () => pp.$eval('#g-hint', (e) => { const r = document.createRange(); r.selectNodeContents(e); return { h: e.offsetHeight, spare: Math.round(e.clientWidth - r.getBoundingClientRect().width) }; });
+const hintFocus = await hintBox();
 v = verdict(await record(pp, 'ruler', false)); check(glides(v), `popup: Focus window to Tinted line glides (${JSON.stringify(v)})`);
 v = verdict(await record(pp, 'focus', false)); check(glides(v), `popup: and back (${JSON.stringify(v)})`);
 await pp.click('#g-kind [data-kind="ruler"]'); await pp.waitForTimeout(400);
+const hintLine = await hintBox();
+check(hintFocus.h === 17 && hintLine.h === 17 && hintFocus.spare >= 4 && hintLine.spare >= 4, `popup: each mode's description is one line, the same height (${JSON.stringify({ hintFocus, hintLine })})`);
 await pp.click('.cp-any'); await pp.waitForTimeout(400);
 await pp.screenshot({ path: path.join(out, 'popup-line.png'), fullPage: true });
 check(!errors.length, `no errors (${errors.join('; ')})`);

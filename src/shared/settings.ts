@@ -80,8 +80,9 @@ export const RULER_LIMITS = {
   width: { min: 80, max: 1000, step: 10 }, // the maximum is "Full": edge to edge
 } as const;
 
+// Both modes start at Full width and about one line high (user, 2026-12-23).
 export const DEFAULT_RULER: RulerSettings = {
-  style: 'ruler', mode: 'follow', position: 40, lineWidth: 700, lineHeight: 40, focusWidth: 420, focusHeight: 68, color: 'yellow', opacity: 55, dimness: 70,
+  style: 'ruler', mode: 'follow', position: 40, lineWidth: 1000, lineHeight: 32, focusWidth: 1000, focusHeight: 32, color: 'yellow', opacity: 55, dimness: 70,
 };
 
 // Older versions had a line/word style plus separate dim and color options.

@@ -161,11 +161,11 @@ check(saved.color === 'blue' && saved.lineHeight === 100 && band.h === 100 && /1
 // Same rows, labels and order as Reader View's Reading guide panel.
 const rows = () => pp.evaluate(() => [...document.querySelectorAll('#c-guide [data-row]')].filter((r) => !r.hidden && r.dataset.row !== 'hint').map((r) => r.dataset.row === 'kind' ? [...r.querySelectorAll('button')].map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('|') : r.querySelector('label, .lbl').textContent + (r.querySelector('output') ? ' ' + r.querySelector('output').textContent : '')).join(' / '));
 let r0 = await rows();
-check(r0 === 'Tinted line*|Focus window / Width 700px / Height 100px / Color / Tint strength 55% / Follow cursor', `guide rows match Reader View's panel (${r0})`);
+check(r0 === 'Tinted line*|Focus window / Width Full / Height 100px / Color / Tint strength 55% / Follow cursor', `guide rows match Reader View's panel (${r0})`);
 await pp.click('#g-kind [data-kind="focus"]'); await wait(pp, 500);
 r0 = await rows();
 const fs = (await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler));
-check(r0 === 'Tinted line|Focus window* / Width 420px / Height 68px / Dimming 70% / Follow cursor' && fs.style === 'focus', `Focus window has its own size, and Dimming instead of a color; saved (${r0})`);
+check(r0 === 'Tinted line|Focus window* / Width Full / Height 32px / Dimming 70% / Follow cursor' && fs.style === 'focus', `Focus window has its own size, and Dimming instead of a color; saved (${r0})`);
 await shot(pp, '10-popup-guide-focus.png');
 await pp.click('label[for="g-follow"]'); await wait(pp, 400);
 r0 = await rows();
