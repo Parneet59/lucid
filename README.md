@@ -48,7 +48,7 @@ The floating toolbar sits at the edge of the page as a dot. Click it for Reader 
 ### Reading tools
 
 - **Read aloud** reads the article from where you are and highlights each paragraph. The player has previous, play or pause, next, speed and voice.
-- **Reading guide** keeps your eye on the line. **Line** is a tinted band; **Focus** is a clear window that can dim everything else. It can follow the cursor or stay put.
+- **Reading guide** keeps your eye on the line. **Tinted line** puts a strip of color, in any color, on the line you're reading; **Focus window** dims everything except the part you're reading. Each has its own width and height. It can follow the cursor or stay put.
 - **Outline & notes** shows the article's sections and your progress, and lists your highlights and notes.
 - **Highlights** come in five colors, can carry a note, and come back when you return to the article, in Reader View and on the page.
 

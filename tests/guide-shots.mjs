@@ -81,20 +81,20 @@ await page.keyboard.press('Enter');
 await wait(300);
 note(`Enter on button: open=${(await state()).open}, focus ${await focused()}`);
 const before = await ruler();
-await page.keyboard.press('Tab'); await wait(60); // to Line | Focus
+await page.keyboard.press('Tab'); await wait(60); // to Tinted line | Focus window
 note(`  on: ${await focused()}`);
 await page.keyboard.press('ArrowRight'); await wait(250);
-note(`  ArrowRight -> span ${(await ruler()).span} (was ${before.span}); focus ${await focused()}`);
+note(`  ArrowRight -> mode ${(await ruler()).style} (was ${before.style}); focus ${await focused()}`);
 await page.keyboard.press('Tab'); await wait(60);
 note(`  on: ${await focused()}`);
 await page.keyboard.press('ArrowRight'); await wait(250);
-note(`  ArrowRight -> width ${(await ruler()).width} (was ${before.width}); focus ${await focused()}`);
+note(`  ArrowRight -> width ${(await ruler()).focusWidth} (was ${before.focusWidth}); focus ${await focused()}`);
 await page.keyboard.press('End'); await wait(250);
-note(`  End -> width ${(await ruler()).width}`);
+note(`  End -> width ${(await ruler()).focusWidth}`);
 await shot('reader-guide-focus-mode');
 await page.keyboard.press('Shift+Tab'); await wait(60);
 await page.keyboard.press('ArrowLeft'); await wait(250);
-note(`  back to ${(await ruler()).span}; focus ${await focused()}`);
+note(`  back to ${(await ruler()).style}; focus ${await focused()}`);
 await page.keyboard.press('Escape'); await wait(200);
 
 // Mouse: drag a slider, click a switch label and a swatch.
@@ -111,7 +111,7 @@ await page.mouse.down();
 await page.mouse.move(sliderBox.x + sliderBox.w * 0.6, sliderBox.y, { steps: 6 });
 await page.mouse.up();
 await wait(250);
-note(`mouse drag Height -> ${(await ruler()).height}`);
+note(`mouse drag Height -> ${(await ruler()).lineHeight}`);
 await shot('reader-guide-after-drag');
 await page.keyboard.press('Escape'); await wait(200);
 

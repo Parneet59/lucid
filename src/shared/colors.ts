@@ -2,7 +2,7 @@
 // everything else (secondary text, links, borders, code, Lucid's own panels)
 // is worked out from them, so built-in and custom themes behave the same.
 // Themes are colors only: fonts and spacing live in Typography.
-import { TINTS } from './settings';
+import { isHex, TINTS } from './settings';
 
 export interface ThemeColors { bg: string; fg: string; accent: string }
 export interface ColorTheme extends ThemeColors { id: string; name: string }
@@ -86,8 +86,20 @@ export function resolveTheme(a: Appearance): ColorTheme {
 
 // ---------- color maths ----------
 
-export function isHex(v: unknown): v is string {
-  return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+export { isHex };
+
+// Hue 0-359, saturation and brightness 0-1 (the color pickers).
+export function hexToHsv(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, max ? d / max : 0, max];
+}
+export function hsvToHex(h: number, s: number, v: number): string {
+  const f = (n: number) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return `#${[f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('')}`;
 }
 
 type RGB = [number, number, number];

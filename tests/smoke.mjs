@@ -1802,7 +1802,7 @@ try {
     const r = document.getElementById('lucid-dock-host').shadowRoot;
     const m = r.querySelector('.menu');
     return { on: r.querySelector('[data-dock="ruler"]').classList.contains('on'), open: !m.hidden && m.classList.contains('guide'), top: Math.round(m.getBoundingClientRect().top),
-      title: m.querySelector('.g-head strong')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent), styles: [...m.querySelectorAll('.seg label')].map((b) => b.textContent),
+      title: m.querySelector('.g-head strong')?.textContent, rows: [...m.querySelectorAll('.row:not([hidden]) > span:first-child')].map((x) => x.textContent), styles: [...m.querySelectorAll('.seg label')].map((b) => b.textContent),
       order: [...document.documentElement.children].map((e) => e.id).filter((id) => id && id !== 'lucid-guide-off-host').join(',') };
   });
   const gd1 = await gp();
@@ -1831,7 +1831,7 @@ try {
   check(off1 && off1.label === 'Turn off guide' && off1.text === 'Turn off guide' && off1.l <= 16 && off1.t <= 12 && !gd4.off && off2.reader && !off2.ruler && !off2.btn && !off2.on,
     `while the guide is on, a top-left button turns it off (${JSON.stringify({ off1, off2 })})`);
   check(appear.open && appear.top >= 52 && appear.on, `Appearance opens under the header and shows as on (${JSON.stringify(appear)})`);
-  check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.filter((r) => r !== 'Position' && r !== 'Color' && r !== 'Width').join('|') === 'Show guide|Height|Dim everything else|Opacity|Follows cursor' && gd1.styles.join('|') === 'Line|Focus' && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),
+  check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.filter((r) => r !== 'Position' && r !== 'Color').join('|').replace(/Tint strength|Dimming/, '*') === 'Show guide|Width|Height|*|Follow cursor' && gd1.styles.join('|') === 'Tinted line|Focus window' && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),
     `the Reading guide button turns the guide on and opens its settings under the header, above the guide (${JSON.stringify(gd1)})`);
   check(!(await page.evaluate(() => !!document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .guide-more, .menu .preview'))), `every option is upfront: no preview, no More options (${gd2.rows.join(', ')})`);
   check(!gd3.open && gd3.reader && /lucid-ruler-host,lucid-dock-host$/.test(gd3.order), `Esc closes the guide's panel, not reading view, and the header stays above the guide (${JSON.stringify(gd3)})`);
@@ -2588,21 +2588,20 @@ try {
     });
     check(rc.browserMenu && rc.mini && rc.arrows.some(([k]) => k === 'ruler') && !rc.arrows.some(([k]) => k === 'listen') && rc.arrows.every(([, o]) => o === '1'),
       `right-click leaves the browser's menu alone; each tool with settings shows its arrow; Read aloud has none (its player bar has the controls) (${JSON.stringify(rc)})`);
-    // Old saved settings map onto the two styles: dimming → Focus guide, the rest → Line ruler.
+    await pc.bringToFront(); // rows and the guide move in frames, which a tab behind another doesn't draw
+    // Old saved settings map onto the two styles: dimming → Focus window, the rest → Tinted line.
     await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler = { style: 'word', mode: 'follow', height: 56, position: 50, dim: true, color: 'none', opacity: 70, wordWidth: 180, wordHeight: 26 }; await chrome.storage.local.set({ settings }); });
     await pc.waitForTimeout(200);
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="ruler"]').click());
     await pc.waitForTimeout(150);
     const miniRows = () => dockEval(() => {
       const m = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu');
-      return { shown: !m.hidden && m.classList.contains('mini'), title: m.querySelector('#lucid-guide-title, .title')?.textContent, rows: [...m.querySelectorAll('.row > span:first-child')].map((x) => x.textContent),
+      return { shown: !m.hidden && m.classList.contains('mini'), title: m.querySelector('#lucid-guide-title, .title')?.textContent, rows: [...m.querySelectorAll('.row:not([hidden]) > span:first-child')].map((x) => x.textContent),
         styles: [...m.querySelectorAll('.seg label')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')), more: m.querySelector('.guide-more')?.textContent };
     });
     const mini1 = await miniRows();
-    const switchIn = (label) => dockEval((label) => [...document.getElementById('lucid-dock-host').shadowRoot.querySelectorAll('.menu label.row')].find((r) => r.querySelector('span')?.textContent === label)?.querySelector('input[role=switch]')?.checked, label);
-    const dimOn = await switchIn('Dim everything else');
-    check(mini1.shown && mini1.title === 'Reading guide' && mini1.rows.join(',') === 'Show guide,Width,Height,Dim everything else,Opacity,Follows cursor' && mini1.styles.join(',') === 'Line,Focus*' && !mini1.more && dimOn,
-      `the Reading guide panel shows every option upfront; an old dimmed word pill becomes Focus (its width kept) with Dim everything else on, no color row (${JSON.stringify(mini1)})`);
+    check(mini1.shown && mini1.title === 'Reading guide' && mini1.rows.join(',') === 'Show guide,Width,Height,Dimming,Follow cursor' && mini1.styles.join(',') === 'Tinted line,Focus window*' && !mini1.more,
+      `the Reading guide panel shows every option upfront; an old dimmed word pill becomes the Focus window (its width kept), no color row (${JSON.stringify(mini1)})`);
     const menuEval = (fn, arg) => dockEval(fn, arg);
     // Sliders move with the keyboard, the way a person without a mouse would.
     const slide = (label, v) => menuEval(async ([label, v]) => {
@@ -2630,43 +2629,56 @@ try {
     const b3 = await bandNow();
     const blend = await pc.evaluate(() => document.getElementById('lucid-ruler-host').style.mixBlendMode);
     check(b3.dim && /255, 255, 255, 0\.06/.test(b3.bg) && Number(b3.dimDepth) >= 0.75 && b3.w === 180 && blend === 'normal',
-      `Focus guide: a lit band (the old 180px word window), the rest dimmed heavily (${JSON.stringify(b3)})`);
-    await toggle('Follows cursor');
+      `Focus window: a lit area (the old 180px word window), the rest dimmed heavily (${JSON.stringify(b3)})`);
+    await toggle('Follow cursor');
     await pc.waitForTimeout(300);
     await slide('Height', 96);
     await pc.waitForTimeout(300);
     const ruler = await savedRuler();
     const posRow = (await miniRows()).rows.includes('Position');
-    check(ruler.mode === 'fixed' && ruler.height === 96 && posRow, `follows cursor off adds Position; height changes (${JSON.stringify(ruler)})`);
-    await toggle('Dim everything else');
-    await pc.waitForTimeout(300);
+    check(ruler.mode === 'fixed' && ruler.focusHeight === 96 && ruler.lineHeight === 56 && posRow, `follow cursor off adds Position; the Focus window's own height changes (${JSON.stringify(ruler)})`);
+    const pickMode = (v) => dockEval((v) => document.getElementById('lucid-dock-host').shadowRoot.querySelector(`.menu .seg input[value="${v}"]`).click(), v);
+    await pickMode('ruler');
+    await pc.waitForTimeout(400);
     const rulerMore = await miniRows();
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .swatches input[value="pink"]').click());
     await pc.waitForTimeout(300);
-    await slide('Opacity', 30);
+    await slide('Tint strength', 30);
     await pc.waitForTimeout(300);
     const r2 = await savedRuler();
     const b2 = await bandNow();
-    check(r2.style === 'ruler' && r2.color === 'pink' && r2.opacity === 30 && /255, 150, 200, 0\.3/.test(b2?.bg ?? '') && !b2.dim && rulerMore.rows.includes('Color') && rulerMore.rows.includes('Opacity'),
-      `picking a color makes a tinted band; Opacity sets its strength (${r2.color}, ${r2.opacity}%, ${b2?.bg})`);
-    // A few words: a short window with its own width, still able to dim the rest.
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg input[value="words"]').click());
-    await pc.waitForTimeout(300);
-    const wRows = (await miniRows()).rows;
+    check(r2.style === 'ruler' && r2.color === 'pink' && r2.opacity === 30 && /255, 150, 200, 0\.3/.test(b2?.bg ?? '') && !b2.dim && rulerMore.rows.includes('Color') && rulerMore.rows.includes('Tint strength') && !rulerMore.rows.includes('Dimming'),
+      `Tinted line: a picked color, and Tint strength (${r2.color}, ${r2.opacity}%, ${b2?.bg})`);
+    // Each mode keeps its own width; the widest is Full, edge to edge.
     await slide('Width', 200);
     await pc.waitForTimeout(400);
     const bw = await bandNow();
-    await toggle('Dim everything else');
-    await pc.waitForTimeout(300);
+    await pickMode('focus');
+    await pc.waitForTimeout(400);
     const bwd = await bandNow();
     const rw = await savedRuler();
-    check(wRows.includes('Width') && rw.span === 'words' && rw.width === 200 && bw.w === 200 && !bw.dim && bwd.dim && bwd.w === 200,
-      `Focus: a 200px window that can also dim the rest (${JSON.stringify({ wRows, bw, bwd, span: rw.span, width: rw.width })})`);
-    await toggle('Dim everything else');
-    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .seg input[value="line"]').click());
+    check(rw.lineWidth === 200 && rw.focusWidth === 180 && bw.w === 200 && !bw.dim && bwd.dim && bwd.w === 180 && bwd.h === 96,
+      `each mode remembers its own size (${JSON.stringify({ bw, bwd, line: rw.lineWidth, focus: rw.focusWidth })})`);
+    await pickMode('ruler');
+    await pc.waitForTimeout(400);
+    await slide('Width', 1000);
     await pc.waitForTimeout(300);
     const bl = await bandNow();
-    check(bl.w > 1000 && !(await miniRows()).rows.includes('Width'), `Line goes back to the full width (${bl.w})`);
+    const widest = await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu [data-ctl="lg-width"]').parentElement.querySelector('output').textContent);
+    check(bl.w > 1000 && widest === 'Full', `the widest setting is Full: edge to edge (${bl.w}, ${widest})`);
+    // Any color: the rainbow swatch opens a picker; a typed code tints the line and is remembered.
+    const anyState = () => dockEval(() => { const r = document.getElementById('lucid-dock-host').shadowRoot; const a = r.querySelector('.menu .cp-any'); return { open: !r.querySelector('.menu .g-pick').hidden, on: a.getAttribute('aria-pressed'), tint: r.querySelector('.menu .swatches input:checked')?.value ?? null }; });
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .cp-any').click());
+    await pc.waitForTimeout(400);
+    const any1 = await anyState();
+    await dockEval(() => { const c = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .cp-code'); c.value = 'FF8800'; c.dispatchEvent(new Event('input', { bubbles: true })); });
+    await pc.waitForTimeout(300);
+    const anyBand = await bandNow(), anySaved = await savedRuler();
+    await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.menu .swatches input[value="green"]').click());
+    await pc.waitForTimeout(400);
+    const any2 = await anyState(), anySaved2 = await savedRuler();
+    check(any1.open && any1.on === 'true' && any1.tint === null && /255, 136, 0/.test(anyBand.bg) && anySaved.color === '#ff8800' && !any2.open && any2.on === 'false' && any2.tint === 'green' && anySaved2.color === 'green' && anySaved2.customColor === '#ff8800',
+      `any color: a picker opens, its code tints the line, and a ready-made tint closes it (${JSON.stringify({ any1, any2, bg: anyBand.bg, saved: anySaved2.customColor })})`);
     await pc.screenshot({ path: 'test-results/reading-guide.png' });
     await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler = { ...settings.ruler, style: 'ruler', mode: 'follow', opacity: 55, color: 'yellow' }; await chrome.storage.local.set({ settings }); });
     await dockEval(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').click());

@@ -10,6 +10,8 @@ import { VanillaMachine, normalizeProps, spreadProps } from '@zag-js/vanilla';
 import { h } from './dom';
 
 export interface Control { el: HTMLElement; destroy: () => void }
+// A control whose value can also be changed from outside (switching the guide's mode).
+export interface ValueControl<V> extends Control { set: (v: V) => void }
 
 type Root = () => ShadowRoot | Document;
 
@@ -50,8 +52,8 @@ export function switchRow(id: string, label: string, checked: boolean, root: Roo
 // arrow keys move between options, like native radio buttons.
 export function radioGroup<T extends string>(
   id: string, label: string, options: { value: T; text?: string; title?: string; css?: Record<string, string> }[],
-  value: T, root: Root, pick: (v: T) => void, cls: string, itemCls: string,
-): Control {
+  value: T | null, root: Root, pick: (v: T) => void, cls: string, itemCls: string,
+): ValueControl<T | null> {
   const group = h('div', { class: cls, 'data-ctl': id });
   const items = options.map((o) => {
     const input = h('input', {}) as HTMLInputElement;
@@ -81,14 +83,15 @@ export function radioGroup<T extends string>(
   group.setAttribute('aria-label', label);
   // Swatches have no visible words: name each radio for screen readers.
   for (const { o, input } of items) if (!o.text) input.setAttribute('aria-label', o.title ?? o.value);
-  return { el: group, destroy };
+  const set = (v: T | null) => { const api = zRadio.connect(service.service, normalizeProps); if (v === null) api.clearValue(); else api.setValue(v); };
+  return { el: group, destroy, set };
 }
 
-// A slider with the value shown beside it ("56px").
+// A slider with the value shown beside it ("56px"; `text` words it another way).
 export function slider(
   id: string, label: string, lim: { min: number; max: number; step: number }, value: number, unit: string,
-  root: Root, change: (v: number) => void,
-): Control {
+  root: Root, change: (v: number) => void, text: (v: number) => string = (v) => `${v}${unit}`,
+): ValueControl<number> {
   const out = h('output', {});
   const range = h('div', { class: 'z-range' });
   const track = h('div', { class: 'z-track' }, range);
@@ -100,8 +103,8 @@ export function slider(
     id, getRootNode: root, defaultValue: [value], min: lim.min, max: lim.max, step: lim.step,
     thumbAlignment: 'contain', thumbSize: { width: 16, height: 16 },
     'aria-label': [label],
-    getAriaValueText: (d) => `${d.value}${unit === '%' ? ' percent' : unit === 'px' ? ' pixels' : unit}`,
-    onValueChange: (d) => { out.textContent = `${d.value[0]}${unit}`; change(d.value[0]); },
+    getAriaValueText: (d) => text(d.value) !== `${d.value}${unit}` ? text(d.value) : `${d.value}${unit === '%' ? ' percent' : unit === 'px' ? ' pixels' : unit}`,
+    onValueChange: (d) => { out.textContent = text(d.value[0]); change(d.value[0]); },
   });
   const destroy = bind(service, () => {
     const api = zSlider.connect(service.service, normalizeProps);
@@ -112,10 +115,20 @@ export function slider(
     spreadProps(thumb, api.getThumbProps({ index: 0 }), id);
     spreadProps(input, api.getHiddenInputProps({ index: 0 }), id);
     spreadProps(out, api.getValueTextProps(), id);
-    out.textContent = `${api.value[0]}${unit}`;
+    out.textContent = text(api.value[0]);
   });
   const wrap = h('span', { class: 'z-slider-wrap' }, box, out);
-  return { el: wrap, destroy };
+  // Set from outside, the thumb glides to its new place instead of jumping.
+  let still = 0;
+  const set = (v: number) => {
+    const api = zSlider.connect(service.service, normalizeProps);
+    if (api.value[0] === v) return;
+    box.classList.add('glide');
+    window.clearTimeout(still);
+    still = window.setTimeout(() => box.classList.remove('glide'), 260);
+    api.setValue([v]);
+  };
+  return { el: wrap, destroy, set };
 }
 
 // Styles for the controls above, matching the look the panel had with native inputs.
@@ -132,6 +145,8 @@ export const ZAG_CSS = `
 .mini .seg label:hover { background: rgba(15,23,42,.06); }
 .mini .seg label.on { background: #4f46e5; color: #fff; box-shadow: none; }
 .mini .seg label[data-focus-visible] { outline: 2px solid #4f46e5; outline-offset: 1px; }
+.mini .z-slider.glide .z-thumb { transition: inset-inline-start .22s cubic-bezier(.22,.61,.36,1); }
+.mini .z-slider.glide .z-range { transition: right .22s cubic-bezier(.22,.61,.36,1); }
 .guide .seg label { font-size: 12.5px; padding: 6px 9px; }
 .guide .g-kind .seg label { flex: 1; }
 .mini .swatches label.sw { display: inline-block; cursor: pointer; }
@@ -191,6 +206,13 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp .seg label:first-child { border-left-width: 1px; border-radius: var(--sp-radius-md) 0 0 var(--sp-radius-md); }
 .menu.sp .seg label:last-child { border-radius: 0 var(--sp-radius-md) var(--sp-radius-md) 0; }
 .menu.sp .seg label[data-focus-visible] { outline: 2px solid transparent; outline-offset: 2px; position: relative; z-index: 1; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
+/* What the chosen mode does, under the two names */
+.menu.sp p.g-hint { margin: 0; padding: 0 0 6px; font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--sp-muted-fg); }
+.menu.sp [hidden] { display: none; }
+/* Any color: the last swatch, and its picker */
+.menu.sp.guide button.cp-any { width: 22px; height: 22px; min-width: 0; padding: 0; border: 0; border-radius: 50%; flex: none; }
+.menu.sp .g-tints { display: flex; align-items: center; gap: 8px; }
+.menu.sp .g-pick { padding: 2px 0 10px; --cp-line: var(--sp-input); --cp-bg: var(--sp-popover); --cp-fg: var(--sp-fg); --cp-ring: var(--sp-ring); }
 /* Color swatches: radios */
 .menu.sp .swatches { gap: 8px; }
 .menu.sp .swatches .sw { width: 22px; height: 22px; }
@@ -222,6 +244,8 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp.slate .swatches .sw { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent); }
 .menu.sp.slate .swatches .sw.on { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
 .menu.sp.slate .swatches label.sw[data-focus-visible] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring); }
+.menu.sp.slate button.cp-any { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent); }
+.menu.sp.slate button.cp-any.on, .menu.sp.slate button.cp-any:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
 .menu.sp.slate .z-switch .z-thumb { background: oklch(1 0 0); box-shadow: 0 1px 2px hsl(0 0% 0% / .2); }
 .menu.sp.slate .z-track { background: var(--sp-border); }
 .menu.sp.slate .z-slider .z-thumb { border-color: var(--sp-primary); }

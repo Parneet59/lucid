@@ -1,7 +1,9 @@
 import { sendToTab } from '../shared/inject';
 import type { LucidRequest, LucidResponse } from '../shared/messages';
-import { guideRows, opacityKey, type GuideRow } from '../shared/guidespec';
-import { loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
+import { colorPicker, COLORPICK_CSS } from '../shared/colorpick';
+import { GUIDE_LABELS, guideHint, guideRows, heightKey, widthKey, widthText, type GuideRow } from '../shared/guidespec';
+import { showRow } from '../shared/rowmotion';
+import { guideRgb, isHex, loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
 import { originPattern } from '../shared/autoopen';
 import { ph } from '../shared/hugeicons';
 
@@ -27,10 +29,10 @@ const panel = $<HTMLInputElement>('panel');
 const toolbar = $<HTMLButtonElement>('toolbar');
 const ai = $<HTMLInputElement>('ai');
 const gHeight = $<HTMLInputElement>('g-height');
-const gAmount = $<HTMLInputElement>('g-amount');
+const gStrength = $<HTMLInputElement>('g-strength');
+const gDimming = $<HTMLInputElement>('g-dimming');
 const gWidth = $<HTMLInputElement>('g-width');
 const gPosition = $<HTMLInputElement>('g-position');
-const gDim = $<HTMLInputElement>('g-dim');
 const gFollow = $<HTMLInputElement>('g-follow');
 const statusEl = $<HTMLDivElement>('status');
 const inTest = new URLSearchParams(location.search).has('tab');
@@ -129,28 +131,61 @@ function render(): void {
   toolbar.setAttribute('aria-pressed', String(pinned));
 }
 
+let picking = false; // the any-color picker is open
+let shownStyle: RulerSettings['style'] | null = null;
+const reduced = () => document.documentElement.classList.contains('reduce-motion');
 function renderGuide(r: RulerSettings): void {
   // The rows Reader View's panel shows for these settings, in its order (shared/guidespec.ts).
-  const rows = new Set(guideRows(r));
-  for (const el of document.querySelectorAll<HTMLElement>('#c-guide [data-row]')) el.hidden = !rows.has(el.dataset.row as GuideRow);
-  for (const b of $('g-span').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.span === r.span));
-  for (const b of $('g-colors').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.tint === r.color));
+  // Once the popup is up, they open and fold smoothly.
+  const rows = new Set(guideRows(r, picking));
+  const animate = document.body.classList.contains('ready') && !reduced();
+  for (const el of document.querySelectorAll<HTMLElement>('#c-guide [data-row]')) showRow(el, rows.has(el.dataset.row as GuideRow), animate);
+  for (const b of $('g-kind').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.kind === r.style));
+  if (shownStyle !== r.style) {
+    // One mode's line may wrap where the other's doesn't: its height glides too.
+    const hint = $('g-hint'), was = hint.offsetHeight;
+    hint.textContent = guideHint(r);
+    if (shownStyle) hint.animate([{ opacity: 0, ...(animate && { height: `${was}px` }) }, { opacity: 1, ...(animate && { height: `${hint.offsetHeight}px` }) }], { duration: 220, easing: 'cubic-bezier(.22,.61,.36,1)' });
+    shownStyle = r.style;
+  }
+  const own = isHex(r.color);
+  for (const b of $('g-colors').querySelectorAll<HTMLButtonElement>('[data-tint]')) b.setAttribute('aria-pressed', String(b.dataset.tint === r.color));
+  gAny.setAttribute('aria-pressed', String(own));
+  gAny.setAttribute('aria-expanded', String(rows.has('pick')));
+  gAny.classList.toggle('on', own);
+  if (own) gAny.style.setProperty('--any', r.color);
   const L = RULER_LIMITS;
-  const range = (el: HTMLInputElement, lim: { min: number; max: number; step: number }, v: number, unit: string) => {
+  const range = (el: HTMLInputElement, lim: { min: number; max: number; step: number }, v: number, text: string) => {
     Object.assign(el, { min: lim.min, max: lim.max, step: lim.step });
     el.value = String(v);
-    $(el.id + '-v').textContent = `${v}${unit}`;
+    el.setAttribute('aria-valuetext', text);
+    $(el.id + '-v').textContent = text;
   };
-  range(gWidth, L.width, r.width, 'px');
-  range(gHeight, L.height, r.height, 'px');
-  const k = opacityKey(r);
-  range(gAmount, L[k], r[k], '%');
-  range(gPosition, L.position, r.position, '%');
-  gDim.checked = r.style === 'focus';
+  const w = r[widthKey(r)], ht = r[heightKey(r)];
+  range(gWidth, L.width, w, widthText(w));
+  range(gHeight, L.height, ht, `${ht}px`);
+  range(gStrength, L.opacity, r.opacity, `${r.opacity}%`);
+  range(gDimming, L.dimness, r.dimness, `${r.dimness}%`);
+  range(gPosition, L.position, r.position, `${r.position}%`);
   gFollow.checked = r.mode === 'follow';
 }
 
+const gAny = document.createElement('button');
+type Hex = `#${string}`;
+const hexNow = (): Hex => {
+  const r = settings.ruler;
+  return isHex(r.color) ? r.color : r.customColor ?? `#${guideRgb(r.color).split(', ').map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+};
+const picker = colorPicker('Tint color', '#ffe25a', (hex) => setGuide({ color: hex as Hex, customColor: hex as Hex }));
+
 function buildColors(): void {
+  document.head.append(Object.assign(document.createElement('style'), { textContent: COLORPICK_CSS }));
+  gAny.type = 'button';
+  gAny.className = 'cp-any';
+  gAny.title = GUIDE_LABELS.any;
+  gAny.setAttribute('aria-label', GUIDE_LABELS.any);
+  gAny.setAttribute('aria-controls', 'g-pick');
+  $('g-pick').append(picker.el);
   $('g-colors').replaceChildren(...TINTS.map((t) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -159,7 +194,7 @@ function buildColors(): void {
     b.setAttribute('aria-label', t.name);
     b.title = t.name;
     return b;
-  }));
+  }), gAny);
 }
 
 async function send(req: LucidRequest): Promise<boolean> {
@@ -234,18 +269,26 @@ function setGuide(patch: Partial<RulerSettings>, now = false): void {
   const flush = () => { const p = pending; pending = {}; void updateSettings((s) => { Object.assign(s.ruler, p); }); };
   if (now) flush(); else timer = window.setTimeout(flush, 60);
 }
-$('g-span').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-span]');
-  if (b) setGuide({ span: b.dataset.span as RulerSettings['span'] }, true);
+$('g-kind').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-kind]');
+  if (b) setGuide({ style: b.dataset.kind as RulerSettings['style'] }, true);
 });
 $('g-colors').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tint]');
-  if (b) setGuide({ color: b.dataset.tint as RulerSettings['color'] }, true);
+  if (b) { picking = false; setGuide({ color: b.dataset.tint as RulerSettings['color'] }, true); }
 });
-gWidth.addEventListener('input', () => setGuide({ width: Number(gWidth.value) }));
-gHeight.addEventListener('input', () => setGuide({ height: Number(gHeight.value) }));
-gDim.addEventListener('change', () => setGuide({ style: gDim.checked ? 'focus' : 'ruler' }, true));
-gAmount.addEventListener('input', () => setGuide({ [opacityKey(settings.ruler)]: Number(gAmount.value) }));
+// Any color: the first click uses the last color picked (or starts from the current tint) and opens the picker.
+gAny.addEventListener('click', () => {
+  picking = !(picking && isHex(settings.ruler.color));
+  const color = hexNow();
+  picker.set(color);
+  setGuide({ color, customColor: color }, true);
+});
+// Width and Height belong to the mode: each remembers its own.
+gWidth.addEventListener('input', () => setGuide({ [widthKey(settings.ruler)]: Number(gWidth.value) }));
+gHeight.addEventListener('input', () => setGuide({ [heightKey(settings.ruler)]: Number(gHeight.value) }));
+gStrength.addEventListener('input', () => setGuide({ opacity: Number(gStrength.value) }));
+gDimming.addEventListener('input', () => setGuide({ dimness: Number(gDimming.value) }));
 gPosition.addEventListener('input', () => setGuide({ position: Number(gPosition.value) }));
 gFollow.addEventListener('change', () => setGuide({ mode: gFollow.checked ? 'follow' : 'fixed' }, true));
 

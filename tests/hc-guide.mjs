@@ -36,7 +36,7 @@ try {
       return { sw, seg, tints, track, canvas: c(m, 'backgroundColor') };
     });
     const l = await look();
-    const swOk = l.sw.length >= 3 && l.sw.every((s) => s.border !== 'rgba(0, 0, 0, 0)' && s.thumb !== s.bg) && new Set(l.sw.map((s) => `${s.on}${s.bg}`)).size === new Set(l.sw.map((s) => s.on)).size;
+    const swOk = l.sw.length >= 2 && l.sw.every((s) => s.border !== 'rgba(0, 0, 0, 0)' && s.thumb !== s.bg) && new Set(l.sw.map((s) => `${s.on}${s.bg}`)).size === new Set(l.sw.map((s) => s.on)).size;
     check(swOk, `${scheme}: every switch has an edge and a knob, and on looks different from off (${JSON.stringify(l.sw)})`);
     // Turn one on to compare on and off.
     await menu.locator('.z-row').filter({ hasText: 'Show guide' }).click(); await page.waitForTimeout(400);

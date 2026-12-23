@@ -1,10 +1,11 @@
 import { onUiChange, uiChanged } from './events';
 import { ICONS } from './icons';
 import { MOTION_CSS, reducedMotion, watchMotion } from './motion';
-import { DEFAULT_RULER, isTint, loadSettings, onSettingsChanged, tintRgb, type RulerSettings } from '../shared/settings';
+import { heightKey, isFullWidth, widthKey } from '../shared/guidespec';
+import { DEFAULT_RULER, guideRgb, loadSettings, onSettingsChanged, type RulerSettings } from '../shared/settings';
 
-// Reading guide: a band across the window, either a tinted Line ruler or a
-// clear Focus guide with everything around it dimmed.
+// Reading guide: either a Tinted line (a strip of color over the line) or a
+// Focus window (a clear area with everything around it dimmed).
 // It sits in its own shadow host above everything (the page and the reading
 // view) and ignores the mouse, so it never gets in the way of clicks or selection.
 
@@ -47,20 +48,22 @@ const CSS = `
   background: linear-gradient(to bottom,
     rgba(var(--c), 0) 0%, rgba(var(--c), .55) 22%,
     rgba(var(--c), .55) 78%, rgba(var(--c), 0) 100%);
-  transition: height .15s ease;
+  /* Always there, clear until dimmed: the dimming fades in and out as the mode changes. */
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0);
+  transition: height .15s ease, box-shadow .22s ease;
 }
-.band.words { right: auto; border-radius: 10px; }
+.band.sized { right: auto; border-radius: 10px; }
 .band.dim { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, var(--dim, .28)); }
 `;
 
 // How the guide looks, shared with the live preview in its dock panel.
 export function guideLook(o: RulerSettings, darkPage = false): { background: string; dim: string | null } {
-  // Focus: a lit band (a faint lift, visible on dark themes) with the rest of the page dimmed heavily.
+  // Focus window: a lit band (a faint lift, visible on dark themes) with the rest of the page dimmed heavily.
   if (o.style === 'focus') return { background: 'rgba(255, 255, 255, .06)', dim: (0.4 + (o.dimness / 100) * 0.55).toFixed(2) };
   // On a dark page the band lightens what's under it (screen), at a little under half the strength,
   // so it shows as clearly as on a light page and light text stays readable.
   const a = ((o.opacity / 100) * (darkPage ? 0.45 : 1)).toFixed(2);
-  const c = tintRgb(isTint(o.color) ? o.color : 'yellow');
+  const c = guideRgb(o.color);
   return { background: `linear-gradient(to bottom, rgba(${c}, 0) 0%, rgba(${c}, ${a}) 22%, rgba(${c}, ${a}) 78%, rgba(${c}, 0) 100%)`, dim: null };
 }
 
@@ -129,30 +132,34 @@ export function raiseRuler(): void {
   if (offHost) document.documentElement.appendChild(offHost);
 }
 
+// Solid indigo (user, 2026-12-23: more noticeable), so it stands out on any theme and over
+// the dimming; a ring spreads from it once as the guide comes on, then it stays still.
 const OFF_CSS = `
 :host { all: initial; }
 button {
-  all: unset; box-sizing: border-box; position: fixed; top: 8px; left: 12px; height: 36px; padding: 0 14px 0 10px;
-  display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; cursor: pointer;
-  background: #ffffff; color: #1e293b; border: 1px solid #d1d5db;
-  box-shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10); font: 500 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
+  all: unset; box-sizing: border-box; position: fixed; top: 6px; left: 12px; height: 40px; padding: 0 16px 0 12px;
+  display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; cursor: pointer;
+  border: 1px solid transparent; /* an edge in Windows high contrast */
+  background: #4f46e5; color: #ffffff; --ring: 79, 70, 229;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 4px 12px rgba(0,0,0,.28); font: 600 14px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
+  transition: background-color .15s ease; animation: in .22s cubic-bezier(.22,.61,.36,1);
 }
-button:hover { background: #eef2ff; }
-button:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: ring .9s .25s cubic-bezier(.22,.61,.36,1); }
+@keyframes in { from { opacity: 0; translate: 0 -6px; } }
+@keyframes ring { from { box-shadow: 0 0 0 0 rgba(var(--ring), .55); } to { box-shadow: 0 0 0 14px rgba(var(--ring), 0); } }
+button:hover { background: #4338ca; }
+button:focus-visible { outline: 2px solid #ffffff; outline-offset: -4px; }
 @media (prefers-color-scheme: dark) { /* Lucid's UI follows the system's dark setting */
-  button { background: #1e293b; color: #e2e8f0; border-color: #475569; box-shadow: 0 4px 8px -1px rgba(0,0,0,.4), 0 2px 4px -2px rgba(0,0,0,.4); }
-  button:hover { background: #273449; }
-  button:focus-visible { outline-color: #818cf8; }
+  button { background: #818cf8; color: #0f172a; --ring: 129, 140, 248; }
+  button:hover { background: #a5b4fc; }
+  button:focus-visible { outline-color: #0f172a; }
 }
-svg { width: 16px; height: 16px; flex: none; }
+svg { width: 18px; height: 18px; flex: none; }
 svg.g { display: none; }
-/* Narrow windows: just the guide's icon, shown as on (beside the header's own × it must not read as Close). */
+/* Narrow windows: just the guide's icon (beside the header's own × it must not read as Close). */
 @media (max-width: 640px) {
-  button { width: 36px; padding: 0; justify-content: center; background: #e0e7ff; color: #4338ca; border-color: #a5b4fc; }
-  .t, svg.x { display: none; } svg.g { display: block; width: 18px; height: 18px; }
-}
-@media (max-width: 640px) and (prefers-color-scheme: dark) {
-  button { background: #334155; color: #c7d2fe; border-color: #818cf8; }
+  button { width: 40px; padding: 0; justify-content: center; }
+  .t, svg.x { display: none; } svg.g { display: block; width: 20px; height: 20px; }
 }
 `;
 
@@ -167,7 +174,8 @@ function mountOffButton(): void {
   b.setAttribute('aria-label', 'Turn off guide');
   b.innerHTML = `${ICONS.close.replace('<svg', '<svg class="x"')}${ICONS.lineGuide.replace('<svg', '<svg class="g"')}<span class="t">Turn off guide</span>`;
   b.addEventListener('click', () => void setRuler(false));
-  root.append(Object.assign(document.createElement('style'), { textContent: OFF_CSS }), b);
+  root.append(Object.assign(document.createElement('style'), { textContent: OFF_CSS + MOTION_CSS }), b);
+  watchMotion(offHost);
   document.documentElement.appendChild(offHost);
 }
 
@@ -213,15 +221,16 @@ function pageIsDark(): boolean {
 
 function place(): void {
   if (!band) return;
-  const ht = opts.height;
+  const ht = opts[heightKey(opts)];
   const center = follows() ? mouseY : (window.innerHeight * opts.position) / 100;
-  // Few words: a short window centered on the cursor (or the middle of the window when it stays put).
-  const words = opts.span === 'words';
-  const w = words ? Math.min(opts.width, window.innerWidth - 16) : 0;
-  band.classList.toggle('words', words);
-  band.style.width = words ? `${w}px` : '';
+  // Full width spans the window; narrower, it's centered on the cursor (or the middle of the window when it stays put).
+  const width = opts[widthKey(opts)];
+  const sized = !isFullWidth(width);
+  const w = sized ? Math.min(width, window.innerWidth - 16) : 0;
+  band.classList.toggle('sized', sized);
+  band.style.width = sized ? `${w}px` : '';
   const cx = follows() ? mouseX : window.innerWidth / 2;
-  targetX = words ? Math.max(8, Math.min(window.innerWidth - w - 8, cx - w / 2)) : 0;
+  targetX = sized ? Math.max(8, Math.min(window.innerWidth - w - 8, cx - w / 2)) : 0;
   const dark = pageIsDark();
   const look = guideLook(opts, dark);
   band.classList.toggle('dim', look.dim !== null);

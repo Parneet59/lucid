@@ -88,15 +88,15 @@ for (const mode of ['normal', 'reduce']) {
   await send({ type: 'lucid:dock', on: true }); await wait(page, 900);
   await D((r) => r.querySelector('.dot').click()); await wait(page, 300);
   await D((r) => r.querySelector('[data-dock="ruler"]').closest('.tool').querySelector('[data-more]').click()); await wait(page, 500);
-  for (const id of ['lg-show', 'lg-dim', 'lg-follow']) await glide(page, 'lucid-dock-host', `[data-ctl="${id}"] .z-switch`, `[data-ctl="${id}"] .z-thumb`, `Dock guide ${id}`);
+  for (const id of ['lg-show', 'lg-follow']) await glide(page, 'lucid-dock-host', `[data-ctl="${id}"] .z-switch`, `[data-ctl="${id}"] .z-thumb`, `Dock guide ${id}`);
   await page.keyboard.press('Escape'); await wait(page, 300);
   await D((r) => r.querySelector('.dot').click()); await wait(page, 300);
 
   // Reading view: header guide panel, Reading settings
   await send({ type: 'lucid:open' }); await wait(page, 900);
   await D((r) => r.querySelector('[data-dock="ruler"]').click()); await wait(page, 500);
-  for (const id of ['lg-show', 'lg-dim', 'lg-follow']) {
-    if (id !== 'lg-show' && !(await D((r) => !!r.querySelector('[data-ctl="lg-dim"]')))) { await D((r) => r.querySelector('[data-dock="ruler"]').click()); await wait(page, 500); }
+  for (const id of ['lg-show', 'lg-follow']) {
+    if (id !== 'lg-show' && !(await D((r) => !!r.querySelector('[data-ctl="lg-follow"]')))) { await D((r) => r.querySelector('[data-dock="ruler"]').click()); await wait(page, 500); }
     await glide(page, 'lucid-dock-host', `[data-ctl="${id}"] .z-switch`, `[data-ctl="${id}"] .z-thumb`, `Header guide ${id}`);
   }
   await page.keyboard.press('Escape'); await wait(page, 300);

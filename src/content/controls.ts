@@ -3,7 +3,7 @@ import {
   type FontFamily, type SaveScope, type Settings, type Typography,
 } from '../shared/settings';
 import {
-  BUILT_IN_THEMES, THEME_ORDER, contrastVerdict, isHex, resolveTheme,
+  BUILT_IN_THEMES, THEME_ORDER, contrastVerdict, hexToHsv, hsvToHex, isHex, resolveTheme,
   type Appearance, type ColorTheme, type ThemeColors,
 } from '../shared/colors';
 import { h, hasTypedText, iconNode } from './dom';
@@ -544,18 +544,4 @@ export function typographyVars(t: Typography): string {
     `--lucid-ws: ${t.wordSpacing}em`,
     `--lucid-ps: ${t.paraSpacing ?? 1}em`,
   ].join('; ');
-}
-
-// Color picker maths (hue 0-360, saturation and value 0-1).
-function hexToHsv(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
-  let h = 0;
-  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [(h * 60 + 360) % 360, max ? d / max : 0, max];
-}
-function hsvToHex(h: number, s: number, v: number): string {
-  const f = (n: number) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
-  return `#${[f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('')}`;
 }

@@ -1,11 +1,13 @@
 import { NO_ARTICLE, showNotice } from './undo';
 import { voiceMenuButton } from './voicemenu';
 import { BIG_CURSOR_CSS } from './bigcursor';
-import { GUIDE_LABELS } from '../shared/guidespec';
+import { colorPicker, COLORPICK_CSS } from '../shared/colorpick';
+import { GUIDE_LABELS, guideHint, guideRows, heightKey, widthKey, widthText, type GuideRow } from '../shared/guidespec';
+import { showRow } from '../shared/rowmotion';
 import { ph } from '../shared/hugeicons';
 import { h, iconNode } from './dom';
 import { markSvg } from '../shared/mark';
-import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
+import { MOTION_CSS, scrollBehavior, watchMotion, reducedMotion } from './motion';
 import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
@@ -14,7 +16,7 @@ import { isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggl
 import { isRulerOn, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
-import { COMFY_LINE, DEFAULT_DOCK, LIMITS, PAGE_WIDTHS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
+import { COMFY_LINE, DEFAULT_DOCK, LIMITS, PAGE_WIDTHS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, guideRgb, isHex, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
 import { radioGroup, slider, switchRow, SLATE_GUIDE_CSS, ZAG_CSS, type Control } from './zag';
@@ -443,7 +445,7 @@ async function build(asRail: boolean): Promise<void> {
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
   root = host.attachShadow({ mode: 'open' });
   watchMotion(host);
-  root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + SLATE_GUIDE_CSS + MOTION_CSS + BIG_CURSOR_CSS }));
+  root.append(Object.assign(document.createElement('style'), { textContent: CSS + ZAG_CSS + COLORPICK_CSS + SLATE_GUIDE_CSS + MOTION_CSS + BIG_CURSOR_CSS }));
 
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
   dot.innerHTML = markSvg(22, 'mark'); // Lucid's mark
@@ -794,6 +796,7 @@ function closeMenu(): void {
   if (!menu.hidden && miniFor === 'ruler' && rail) lowerDockUnderGuide();
   unfloat();
   destroyGuideControls();
+  guidePicking = false;
   guideTrigger()?.setAttribute('aria-expanded', 'false');
   menu.hidden = true;
   menu.classList.remove('guide', 'sp', 'slate');
@@ -894,6 +897,7 @@ export function closeHeaderPopup(): boolean {
 const SWITCH_MS = 240;
 let switchAt = 0;
 let rulerRedraw = 0;
+let guidePicking = false; // the any-color picker is open
 function renderRulerMini(): void {
   const left = switchAt + SWITCH_MS - performance.now();
   if (left > 0) {
@@ -906,21 +910,21 @@ function renderRulerMini(): void {
   // Redrawing replaces the controls: keep keyboard focus on the same one.
   const had = (root.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-ctl]')?.dataset.ctl;
   destroyGuideControls();
-  // Saves (the guide on screen follows) and redraws the panel when its rows change.
-  const set = (patch: Partial<RulerSettings>, redraw = false) => {
+  // Saves (the guide on screen follows). The rows stay in place: a change that needs others shows and folds them (sync).
+  const set = (patch: Partial<RulerSettings>) => {
     Object.assign(r, patch);
+    sync(true);
     // Write the panel's whole state, so quick changes in a row can't undo each other.
-    return updateSettings((s) => { s.ruler = { ...s.ruler, ...r }; }).then((s) => { settings = s; if (redraw && miniFor === 'ruler') renderRulerMini(); });
+    void updateSettings((s) => { s.ruler = { ...s.ruler, ...r }; }).then((s) => { settings = s; });
   };
   const rootNode = () => root;
-  const use = (c: Control) => { guideControls.push(c); return c.el; };
-  const range = (id: string, name: string, lim: { min: number; max: number; step: number }, value: number, unit: string, apply: (v: number) => void) =>
-    row(name === 'Dimming opacity' ? 'Opacity' : name, use(slider(id, name, lim, value, unit, rootNode, apply)));
-  const toggle = (id: string, label: string, on: boolean, change: (on: boolean) => void) => use(switchRow(id, label, on, rootNode, (v) => { switchAt = performance.now(); change(v); }));
-  // Everything upfront: the guide itself is the preview. "Dim everything else"
-  // is the Focus guide (a clear band, the rest of the page dimmed): it has no
-  // color, and Opacity then sets how dark the dimming is.
-  const focus = r.style === 'focus';
+  const use = <C extends Control>(c: C): C => { guideControls.push(c); return c; };
+  const rows = new Map<GuideRow, HTMLElement>();
+  const add = (id: GuideRow, el: HTMLElement) => { rows.set(id, el); return el; };
+  const range = (id: string, name: string, lim: { min: number; max: number; step: number }, value: number, unit: string, apply: (v: number) => void, text?: (v: number) => string) =>
+    use(slider(id, name, lim, value, unit, rootNode, apply, text));
+  const toggle = (id: string, label: string, on: boolean, change: (on: boolean) => void) => use(switchRow(id, label, on, rootNode, (v) => { switchAt = performance.now(); change(v); })).el;
+  // Everything upfront: the guide itself is the preview.
   const L = GUIDE_LABELS; // one spec with the popup's Reading guide card
   const close = h('button', { type: 'button', class: 'g-close', 'aria-label': 'Close', title: 'Close (Esc)' }, iconNode(ICONS.close));
   close.addEventListener('click', () => { closeMenu(); render(); guideTrigger()?.focus({ preventScroll: true }); });
@@ -933,22 +937,54 @@ function renderRulerMini(): void {
   menu.removeAttribute('aria-label');
   menu.setAttribute('aria-labelledby', 'lucid-guide-title');
   const title = h('strong', { id: 'lucid-guide-title' }, 'Reading guide');
+  const hint = h('p', { class: 'g-hint' }, guideHint(r));
+  // Width and Height belong to the mode: each remembers its own.
+  const width = range('lg-width', L.width, RULER_LIMITS.width, r[widthKey(r)], 'px', (v) => { if (v !== r[widthKey(r)]) set({ [widthKey(r)]: v }); }, widthText);
+  const height = range('lg-height', L.height, RULER_LIMITS.height, r[heightKey(r)], 'px', (v) => { if (v !== r[heightKey(r)]) set({ [heightKey(r)]: v }); });
+  const tints = use(radioGroup<string>('lg-color', 'Tint color', TINTS.map((t) => ({ value: t.id, title: t.name, css: { '--c': t.rgb } })), isHex(r.color) ? null : r.color, rootNode,
+    (color) => { if (color === r.color) return; guidePicking = false; set({ color: color as RulerSettings['color'] }); }, 'swatches', 'sw'));
+  // Any color: the first click uses the last color picked (or starts from the current tint) and opens the picker.
+  const hexNow = () => (isHex(r.color) ? r.color : r.customColor ?? (`#${guideRgb(r.color).split(', ').map((n) => Number(n).toString(16).padStart(2, '0')).join('')}` as const));
+  const picker = colorPicker('Tint color', hexNow(), (hex) => set({ color: hex as RulerSettings['color'], customColor: hex as `#${string}` }));
+  const any = h('button', { type: 'button', class: 'cp-any', 'data-ctl': 'lg-any', title: L.any, 'aria-label': L.any, 'aria-controls': 'lucid-guide-pick' });
+  any.addEventListener('click', () => {
+    guidePicking = !(guidePicking && isHex(r.color));
+    const color = hexNow();
+    picker.set(color);
+    set({ color, customColor: color });
+  });
+  const pick = h('div', { class: 'g-pick', id: 'lucid-guide-pick' }, picker.el);
   menu.replaceChildren(
     h('div', { class: 'g-head' }, icon, title, close),
-    // By priority: on/off, what it covers, its size, how it looks, then how it moves.
+    // By priority: on/off, the mode, its size, how it looks, then how it moves.
     toggle('lg-show', L.show, isRulerOn(), (on) => void run(async () => { await setRuler(on); if (rail) raiseDock(); })),
-    // Line: a band across the whole line. Focus: a short window of a few words, with its own Width.
-    h('div', { class: 'row g-kind' }, use(radioGroup<RulerSettings['span']>('lg-kind', L.kind, [{ value: 'line', text: L.line }, { value: 'words', text: L.focus }], r.span, rootNode, (span) => void set({ span }, true), 'seg', 'seg-item'))),
-    ...(r.span === 'words' ? [range('lg-width', L.width, RULER_LIMITS.width, r.width, 'px', (width) => void set({ width }))] : []),
-    range('lg-height', L.height, RULER_LIMITS.height, r.height, 'px', (height) => void set({ height })),
-    toggle('lg-dim', L.dim, focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true)),
-    ...(focus ? [] : [row(L.color, use(radioGroup<string>('lg-color', 'Guide color', TINTS.map((t) => ({ value: t.id, title: t.name, css: { '--c': t.rgb } })), r.color, rootNode, (color) => void set({ color: color as RulerSettings['color'] }, true), 'swatches', 'sw')))]),
-    focus
-      ? range('lg-dimness', 'Dimming opacity', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness }))
-      : range('lg-opacity', L.opacity, RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity })),
-    toggle('lg-follow', L.follow, r.mode === 'follow', (on) => void set({ mode: on ? 'follow' : 'fixed' }, true)),
-    ...(r.mode === 'fixed' ? [range('lg-position', L.position, RULER_LIMITS.position, r.position, '%', (position) => void set({ position }))] : []),
+    h('div', { class: 'row g-kind' }, use(radioGroup<RulerSettings['style']>('lg-kind', L.kind, [{ value: 'ruler', text: L.line }, { value: 'focus', text: L.focus }], r.style, rootNode, (style) => { if (style !== r.style) set({ style }); }, 'seg', 'seg-item')).el),
+    hint,
+    row(L.width, width.el),
+    row(L.height, height.el),
+    add('color', row(L.color, h('div', { class: 'g-tints' }, tints.el, any))),
+    add('pick', pick),
+    add('strength', row(L.strength, range('lg-strength', L.strength, RULER_LIMITS.opacity, r.opacity, '%', (opacity) => set({ opacity })).el)),
+    add('dimming', row(L.dimming, range('lg-dimming', L.dimming, RULER_LIMITS.dimness, r.dimness, '%', (dimness) => set({ dimness })).el)),
+    toggle('lg-follow', L.follow, r.mode === 'follow', (on) => set({ mode: on ? 'follow' : 'fixed' })),
+    add('position', row(L.position, range('lg-position', L.position, RULER_LIMITS.position, r.position, '%', (position) => set({ position })).el)),
   );
+  // Shows the rows these settings need; animated, the panel's height glides with them.
+  function sync(animate: boolean): void {
+    const move = animate && !reducedMotion();
+    const shown = new Set(guideRows(r, guidePicking));
+    for (const [id, el] of rows) showRow(el, shown.has(id), move);
+    const text = guideHint(r);
+    if (hint.textContent !== text) { hint.textContent = text; if (animate) hint.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); }
+    width.set(r[widthKey(r)]);
+    height.set(r[heightKey(r)]);
+    const own = isHex(r.color);
+    if (own) { tints.set(null); any.style.setProperty('--any', r.color); }
+    any.classList.toggle('on', own);
+    any.setAttribute('aria-pressed', String(own));
+    any.setAttribute('aria-expanded', String(shown.has('pick')));
+  }
+  sync(false);
   if (had) focusControl(had);
 }
 
@@ -991,7 +1027,7 @@ function markGuideTrigger(): void {
 function focusControl(id: string): void {
   const box = menu.querySelector<HTMLElement>(`[data-ctl="${id}"]`);
   const radio = box?.querySelector<HTMLInputElement>('input[type=radio]:checked') ?? box?.querySelector<HTMLInputElement>('input[type=radio]');
-  (radio ?? box?.querySelector<HTMLElement>('[role=slider], input'))?.focus({ preventScroll: true });
+  (radio ?? (box instanceof HTMLButtonElement ? box : box?.querySelector<HTMLElement>('[role=slider], input')))?.focus({ preventScroll: true });
 }
 
 function focusGuidePanel(): void {
@@ -1002,7 +1038,11 @@ function focusGuidePanel(): void {
 function guideFocusables(): HTMLElement[] {
   // One stop per control: radio groups are entered at their checked option.
   return [...menu.querySelectorAll<HTMLElement>('button, input, [role=slider]')].filter((el) => {
-    if (el instanceof HTMLInputElement && el.type === 'radio') return el.checked;
+    if (el.closest('[hidden], [inert]')) return false; // rows of the other mode
+    if (el instanceof HTMLInputElement && el.type === 'radio') {
+      const group = [...el.closest('[data-ctl]')!.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+      return el.checked || (el === group[0] && !group.some((o) => o.checked)); // no tint chosen (any color is): its first
+    }
     if (el.hidden || (el instanceof HTMLInputElement && el.type === 'hidden')) return false; // a slider's form value
     return !(el as HTMLButtonElement).disabled && el.tabIndex >= 0;
   });
