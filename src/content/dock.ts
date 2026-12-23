@@ -13,7 +13,7 @@ import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
 import { isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
-import { isRulerOn, raiseRuler, setRuler } from './ruler';
+import { guideDim, isRulerOn, onGuideDim, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
 import { COMFY_LINE, DEFAULT_DOCK, LIMITS, PAGE_WIDTHS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, guideRgb, isHex, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
@@ -75,7 +75,8 @@ const CSS = `
 }
 .dock.rail::after {
   content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 4px); height: 18px; /* below the progress band, so it doesn't wash it out */ pointer-events: none;
-  background: linear-gradient(var(--bar-bg, var(--surface)), transparent); opacity: 0; transition: opacity .2s ease;
+  background: var(--bar-bg, var(--surface)); -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent);
+  opacity: 0; transition: opacity .2s ease, box-shadow .22s ease;
 }
 .dock.rail.scrolled::after { opacity: 1; }
 .dock.rail .dot { display: none; }
@@ -105,6 +106,22 @@ const CSS = `
 /* Play/pause is the circled icon (user's pick); a touch larger, so its inner glyph matches the others. */
 .dock.rail .player button[data-dock="listen-toggle"] svg { width: 22px; height: 22px; }
 .dock.rail .player button.rate { width: 40px; padding: 0; font: 600 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+/* Focus window: the bar and its fade darken by the same amount as the page around the window (ruler.ts),
+   so the two read as one surface and only the window is lit. The tools turn dark with it; their fill is
+   dark enough for light icons at the lightest dimming on a white page. */
+.dock.rail, .dock.rail::after { box-shadow: inset 0 0 0 100px rgba(0,0,0,var(--dim, 0)); }
+.dock.rail { transition: opacity .2s cubic-bezier(.22,.61,.36,1), box-shadow .22s ease; }
+.dock.rail .player { transition: background-color .22s ease, color .22s ease, box-shadow .22s ease; }
+.dock.rail.dimmed {
+  --fg: #e5e7eb; --border: rgba(255,255,255,.2); --ring: #a5b4fc; --accent: #c7d2fe; --accent-fg: #1e1b4b;
+  --accent-soft: #3730a3; --hover: #312e81; --btn-bg: rgba(0,0,0,.45);
+}
+.dock.rail.dimmed .items button.on:hover { background: #4338ca; }
+.dock.rail.dimmed .player { background: var(--btn-bg); box-shadow: inset 0 0 0 1px var(--border); }
+.dock.rail.dimmed .player button:hover, .dock.rail.dimmed .player button:focus-visible, .dock.rail.dimmed .player button[aria-expanded="true"] { background: rgba(165,180,252,.24); }
+.dock.rail.dimmed .tool > button.more { background: #1f2937; }
+.dock.rail.dimmed.blend-btn .items > button:not(.on), .dock.rail.dimmed.blend-btn .items > .tool > button:not(.on):not(.more) { box-shadow: none; }
+.dock.rail.snap, .dock.rail.snap *, .dock.rail.snap::after { transition: none !important; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 10px 24px -4px rgba(0,0,0,.18); }
 .dot {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD + 0}px; height: ${SIZE - 2 * PAD + 0}px; flex: none; border-radius: 50%;
@@ -426,6 +443,7 @@ function setRail(on: boolean): void {
   if (on) hello?.classList.remove('show'); // the dock's hello doesn't belong to the header
   setHeaderSpace(on);
   if (!on) dock.classList.remove('scrolled');
+  showDim(guideDim(), false);
   if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--fg', '--border', '--ring', '--accent', '--accent-soft', 'left']) dock.style.removeProperty(v);
   closeMenu();
   closeSettings();
@@ -479,6 +497,7 @@ async function build(asRail: boolean): Promise<void> {
   expanded = !!(await chrome.storage.local.get(EXPANDED_KEY))[EXPANDED_KEY];
   settings = await loadSettings();
   showing = false;
+  showDim(guideDim(), false);
   render();
   expand(rail || expanded);
   place();
@@ -489,6 +508,7 @@ async function build(asRail: boolean): Promise<void> {
   // The rail follows the text column (side panel, width changes).
   onUiChange(() => { if (isUp()) { render(); if (menu && !menu.hidden && miniFor === 'ruler') renderRulerMini(); if (rail) { place(); window.setTimeout(place, 260); } } });
   onSettingsChanged((s) => { settings = s; if (isUp()) render(); });
+  onGuideDim(showDim);
   chrome.storage.onChanged.addListener((changes, area) => {
     const v = changes[KEY]?.newValue as DockPos | undefined;
     if (area === 'local' && v && typeof v.x === 'number' && !dragging) { pos = v; place(); }
@@ -1420,6 +1440,17 @@ function placeRail(W: number, _H: number): void {
   dock.classList.toggle('blend-btn', !!bg && colorDistance(bg, [0xff, 0xff, 0xff]) < 24);
   if (!msg.hidden) placeBeside(msg, anchorEl());
   if (settingsBox && !settingsBox.hidden) placeSettings();
+}
+
+// The header darkens with the page around the Focus window. `animate`: glide with the guide's own
+// dimming (a change of mode or amount), or switch at once (the guide going on or off).
+function showDim(dim: string | null, animate: boolean): void {
+  if (!host || !dock) return;
+  const on = rail && dim !== null;
+  if (!animate) dock.classList.add('snap');
+  dock.classList.toggle('dimmed', on);
+  if (on) dock.style.setProperty('--dim', dim); else dock.style.removeProperty('--dim');
+  if (!animate) { void dock.offsetWidth; dock.classList.remove('snap'); }
 }
 
 function rgbOf(c: string): [number, number, number] | null {

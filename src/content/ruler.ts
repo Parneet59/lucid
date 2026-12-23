@@ -18,9 +18,22 @@ function applyPause(): void {
   host.style.transition = reducedMotion() ? 'none' : 'opacity .18s cubic-bezier(.22,.61,.36,1)';
   host.style.opacity = pausedBy.size ? '0' : '';
 }
+// How dark the Focus window makes everything around it right now ("0.79"), or null when nothing is
+// dimmed (off, Tinted line, or paused). Reading view's header follows it, so it darkens with the page.
+let dimNow: string | null = null;
+let onDim: ((dim: string | null, animate: boolean) => void) | null = null;
+export const guideDim = () => dimNow;
+export function onGuideDim(fn: typeof onDim): void { onDim = fn; }
+function tellDim(animate: boolean): void {
+  const dim = host && !pausedBy.size ? guideLook(opts).dim : null;
+  if (dim === dimNow) return;
+  dimNow = dim;
+  onDim?.(dim, animate);
+}
 export function pauseGuide(owner: object, on: boolean): void {
   if (on) pausedBy.add(owner); else pausedBy.delete(owner);
   applyPause();
+  tellDim(true);
 }
 // A small "Turn off reading guide" button, top left, in its own host: the
 // guide's host ignores the mouse and blends with the page.
@@ -82,6 +95,7 @@ export async function setRuler(on: boolean): Promise<void> {
     cancelAnimationFrame(raf);
     raf = 0;
     currentY = null;
+    tellDim(false); // the dimming goes at once, and the header with it
     window.removeEventListener('mousemove', onMove, true);
     window.removeEventListener('resize', place);
     window.removeEventListener('resize', placeOffButton);
@@ -147,6 +161,8 @@ button {
 button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: ring .9s .25s cubic-bezier(.22,.61,.36,1); }
 @keyframes in { from { opacity: 0; translate: 0 -6px; } }
 @keyframes ring { from { box-shadow: 0 0 0 0 rgba(var(--ring), .55); } to { box-shadow: 0 0 0 14px rgba(var(--ring), 0); } }
+/* In reading view's header it lines up with the tools: same height, same margin, flat on the bar. */
+button.bar { top: 8px; height: 36px; box-shadow: none; }
 button:hover { background: #4338ca; }
 button:focus-visible { outline: 2px solid #ffffff; outline-offset: -4px; }
 @media (prefers-color-scheme: dark) { /* Lucid's UI follows the system's dark setting */
@@ -159,6 +175,7 @@ svg.g { display: none; }
 /* Narrow windows: just the guide's icon (beside the header's own × it must not read as Close). */
 @media (max-width: 640px) {
   button { width: 40px; padding: 0; justify-content: center; }
+  button.bar { width: 36px; }
   .t, svg.x { display: none; } svg.g { display: block; width: 20px; height: 20px; }
 }
 `;
@@ -190,9 +207,11 @@ function placeOffButton(): void {
     if (!b) return;
     const inside = (id: string, sel: string) => document.getElementById(id)?.shadowRoot?.querySelector<HTMLElement>(sel);
     const panel = inside('lucid-reader-host', '.lucid-side:not([hidden])') ?? inside('lucid-page-panel-host', '.panel');
-    const left = 12 + (panel?.offsetWidth ?? 0);
+    const header = inside('lucid-dock-host', '.dock.rail [data-dock]');
+    b.classList.toggle('bar', !!header);
+    const left = (header ? 16 : 12) + (panel?.offsetWidth ?? 0);
     b.style.left = `${left}px`;
-    const tools = inside('lucid-dock-host', '.dock.rail [data-dock]')?.getBoundingClientRect().left ?? window.innerWidth;
+    const tools = header?.getBoundingClientRect().left ?? window.innerWidth;
     b.style.visibility = panel && left + b.offsetWidth + 8 > tools ? 'hidden' : '';
   });
 }
@@ -234,6 +253,7 @@ function place(): void {
   const dark = pageIsDark();
   const look = guideLook(opts, dark);
   band.classList.toggle('dim', look.dim !== null);
+  tellDim(currentY !== null); // the first show comes on at once
   // The tint blends into the page: multiply keeps dark text dark on a light page, and screen keeps light
   // text light on a dark one (multiply can only darken, so there it hardly showed). The focus dimming
   // and its lit band sit on top as they are.
