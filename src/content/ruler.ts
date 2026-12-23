@@ -170,6 +170,7 @@ button {
 button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: ring .9s .25s cubic-bezier(.22,.61,.36,1); }
 @keyframes in { from { opacity: 0; translate: 0 -6px; } }
 @keyframes ring { from { box-shadow: 0 0 0 0 rgba(var(--ring), .55); } to { box-shadow: 0 0 0 14px rgba(var(--ring), 0); } }
+button.placed { transition: background-color .15s ease, left .32s cubic-bezier(.32,.72,0,1); } /* moves over with the side panel */
 /* In reading view's header it lines up with the tools: same height, same margin, flat on the bar. */
 button.bar { top: 8px; height: 36px; box-shadow: none; }
 button:hover { background: #4338ca; }
@@ -220,6 +221,7 @@ function placeOffButton(): void {
     b.classList.toggle('bar', !!header);
     const left = (header ? 16 : 12) + (panel?.offsetWidth ?? 0);
     b.style.left = `${left}px`;
+    if (!b.classList.contains('placed')) { void b.offsetWidth; b.classList.add('placed'); }
     const tools = header?.getBoundingClientRect().left ?? window.innerWidth;
     b.style.visibility = panel && left + b.offsetWidth + 8 > tools ? 'hidden' : '';
   });

@@ -2,6 +2,7 @@
 // brightness square, a hue slider and the color code. The same parts as Appearance's
 // "Customize colors" picker.
 import { hexToHsv, hsvToHex, isHex } from './colors';
+import { glideOnPress } from './press';
 
 export interface ColorPicker { el: HTMLElement; set: (hex: string) => void }
 
@@ -44,6 +45,7 @@ export function colorPicker(name: string, start: string, change: (hex: string) =
     vv = 1 - clamp((e.clientY - r.top) / r.height);
     picked();
   };
+  glideOnPress(sv, sv); // before the handlers below, so the knob is ready to glide
   sv.addEventListener('pointerdown', (e) => { sv.setPointerCapture(e.pointerId); moveTo(e); });
   sv.addEventListener('pointermove', (e) => { if (sv.hasPointerCapture(e.pointerId)) moveTo(e); });
   sv.addEventListener('keydown', (e) => {
@@ -81,6 +83,7 @@ export const COLORPICK_CSS = `
   background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(var(--h, 0) 100% 50%)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
 .cp-thumb { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; box-sizing: border-box; border: 2px solid #fff;
   box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.3); pointer-events: none; }
+.cp-sv.glide .cp-thumb { transition: left .2s cubic-bezier(.22,.61,.36,1), top .2s cubic-bezier(.22,.61,.36,1); }
 .cp input.cp-hue { -webkit-appearance: none; appearance: none; width: 100%; height: 12px; margin: 0; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
   background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
 .cp input.cp-hue::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff;

@@ -15,10 +15,16 @@ function normalizeContent(c: Partial<ReadingContent> | undefined): ReadingConten
   return { images: c?.images !== false, videos: c?.videos !== false, links: c?.links !== false };
 }
 
-export async function saveContent(patch: Partial<ReadingContent>): Promise<ReadingContent> {
-  const next = { ...(await loadContent()), ...patch };
-  await chrome.storage.local.set({ [KEY]: next });
-  return next;
+// One save at a time: two switches flipped together would each save over the other's choice.
+let saving: Promise<unknown> = Promise.resolve();
+export function saveContent(patch: Partial<ReadingContent>): Promise<ReadingContent> {
+  const run = saving.then(async () => {
+    const next = { ...(await loadContent()), ...patch };
+    await chrome.storage.local.set({ [KEY]: next });
+    return next;
+  });
+  saving = run.catch(() => undefined);
+  return run;
 }
 
 export function onContentChanged(fn: (c: ReadingContent) => void): () => void {

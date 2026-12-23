@@ -1,15 +1,18 @@
 import {
-  FONTS, FONT_STACKS, LIMITS, saveTypography,
+  BUILT_IN_PRESETS, FONTS, FONT_STACKS, LIMITS, saveTypography,
   type FontFamily, type SaveScope, type Settings, type Typography,
 } from '../shared/settings';
 import {
-  BUILT_IN_THEMES, THEME_ORDER, contrastVerdict, hexToHsv, hsvToHex, isHex, resolveTheme,
+  BUILT_IN_THEMES, DEFAULT_APPEARANCE, THEME_ORDER, contrastVerdict, hexToHsv, hsvToHex, isHex, resolveTheme,
   type Appearance, type ColorTheme, type ThemeColors,
 } from '../shared/colors';
 import { h, hasTypedText, iconNode } from './dom';
 import { msg } from './msg';
 import { ICONS } from './icons';
-import { reducedMotion } from './motion';
+import { EASE, GLIDE, reducedMotion } from './motion';
+import { showRow } from '../shared/rowmotion';
+import { glideOnPress } from '../shared/press';
+import type { Spot } from './themeswap';
 import { showUndo } from './undo';
 
 export interface ControlsState {
@@ -23,7 +26,8 @@ export interface ControlsState {
 
 export interface AppearanceHooks {
   get: () => Appearance;
-  set: (a: Appearance) => void; // applies at once and saves
+  // Applies at once and saves. smooth: another theme, so the colors spread from `from` (or fade in).
+  set: (a: Appearance, from?: Spot | null, smooth?: boolean) => void;
 }
 
 // Text size: 100% is the standard size; − and + move 10% at a time.
@@ -62,6 +66,7 @@ export function buildControls(
     const el = e.composedPath()[0] as Element;
     if (!fly || flyout.contains(el) || el.closest?.(`[data-k="${fly}"]`)) return;
     if (fly === 'colors' && panel.contains(el)) return;
+    if (fly !== 'colors' && el.closest?.('.lucid-ap-row[aria-haspopup]')) return; // that row's own list takes this one's place
     if (fly === 'colors' && hasTypedText(flyout)) return; // a theme name being typed
     closeFly(false);
   };
@@ -69,10 +74,13 @@ export function buildControls(
   const openFly = (f: Fly, keyboard: boolean) => {
     if (!fly) panel.getRootNode().addEventListener('pointerdown', outside, true);
     if (fly !== f) flyPlaced = false;
+    const was = fly && fly !== f && !flyout.hidden ? flyout.getBoundingClientRect() : null;
     fly = f;
     // Customize colors needs ~320px beside the panel; without it, it opens inline.
     colorsInline = f === 'colors' && panel.getBoundingClientRect().left < 334;
     refresh();
+    if (colorsInline) unfoldColors();
+    if (was && !flyout.hidden) slideFly(was);
     if (keyboard) flyout.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
   };
   const closeFly = (focusRow = true) => {
@@ -84,7 +92,9 @@ export function buildControls(
     flyPlaced = false;
     // Empty it only after it has faded out, so it fades with its content.
     window.setTimeout(() => { if (flyout.hidden) { flyout.replaceChildren(); flyout.classList.remove('wide'); flyout.style.maxHeight = ''; } }, 220);
-    if (was === 'colors' && colorsInline) { colorsInline = false; refresh(); }
+    const inline = was === 'colors' && colorsInline ? panel.querySelector<HTMLElement>('.lucid-ap-cust.inline') : null;
+    colorsInline = false;
+    if (inline) showRow(inline, false, !panel.hidden && !reducedMotion(), () => { if (inline.isConnected) refresh(); });
     panel.querySelectorAll('.lucid-ap-row.open').forEach((r) => { r.classList.remove('open'); r.setAttribute('aria-expanded', 'false'); });
     if (focusRow) panel.querySelector<HTMLElement>(`[data-k="${was}"]`)?.focus({ preventScroll: true });
   };
@@ -97,6 +107,25 @@ export function buildControls(
       all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus();
     }
   });
+
+  // One list takes another's place: it glides from the old row to the new one, resizing on the way.
+  function slideFly(was: DOMRect): void {
+    const now = flyout.getBoundingClientRect();
+    const inner = [...flyout.children] as HTMLElement[];
+    for (const el of inner) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reducedMotion() ? 150 : 240, easing: EASE });
+    if (reducedMotion()) return;
+    flyout.animate([
+      { transform: `translate(${was.right - now.right}px, ${was.top - now.top}px)`, height: `${was.height}px`, overflow: 'clip' },
+      { transform: 'none', height: `${now.height}px`, overflow: 'clip' },
+    ], { duration: 280, easing: GLIDE });
+  }
+  // Customize colors opening inside the panel: the rows below make room for it.
+  function unfoldColors(): void {
+    const el = panel.querySelector<HTMLElement>('.lucid-ap-cust.inline');
+    if (!el || reducedMotion()) return;
+    el.hidden = true;
+    showRow(el, true, true);
+  }
 
   const PICKER_ROOM = 272;
   // Beside the panel, level with its row; over the panel when there's no room beside it.
@@ -122,11 +151,30 @@ export function buildControls(
     flyPlaced = true;
   }
 
+  // Another theme chosen: its ring grows and its tick pops in, while the old ring fades.
+  let shownTheme: string | null = null;
+  function moveRing(from: string, to: string): void {
+    if (reducedMotion()) return;
+    const dot = (id: string) => panel.querySelector<HTMLElement>(`[data-k="theme-${CSS.escape(id)}"] .lucid-sw-dot`);
+    const on = dot(to), off = dot(from);
+    const ring = on ? getComputedStyle(on).boxShadow : '';
+    const shut = '0 0 0 0 transparent, 0 0 0 0 transparent';
+    if (on) on.animate([{ boxShadow: shut }, { boxShadow: ring }], { duration: 300, easing: GLIDE });
+    if (off && ring) off.animate([{ boxShadow: ring }, { boxShadow: shut }], { duration: 200, easing: EASE });
+    pop(on?.querySelector('.lucid-sw-check'));
+  }
+  function pop(el: Element | null | undefined): void {
+    if (el && !reducedMotion()) el.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.34,1.4,.64,1)' });
+  }
+
   // Rebuilds the panel, keeping keyboard focus on the same control.
   const refresh = (focusFirst = false) => {
     const root = panel.getRootNode() as ShadowRoot | Document;
     const was = (root.activeElement as HTMLElement | null)?.dataset?.k;
     panel.replaceChildren(...mainView());
+    const chosen = appearance().theme;
+    if (shownTheme !== null && shownTheme !== chosen && !panel.hidden) moveRing(shownTheme, chosen);
+    shownTheme = chosen;
     if (fly && fly === 'colors' && colorsInline && !panel.hidden) {
       flyout.hidden = true;
     } else if (fly && view === 'main' && !panel.hidden) {
@@ -148,7 +196,12 @@ export function buildControls(
   const setTypo = (patch: Partial<Typography>, rebuild = true) => {
     state.typography = { ...state.typography, ...patch };
     apply(state.typography);
-    if (rebuild) refresh();
+    if (rebuild) {
+      const was = flyout.querySelector<HTMLElement>('.lucid-ap-choice.on')?.dataset.k;
+      refresh();
+      const now = flyout.querySelector<HTMLElement>('.lucid-ap-choice.on');
+      if (was && now && now.dataset.k !== was) pop(now.querySelector('.lucid-ap-tick'));
+    }
     persist();
   };
   // Kept where the text settings on screen came from (this page, this site), else everywhere.
@@ -174,7 +227,38 @@ export function buildControls(
 
   const appearance = () => look.get();
   const setLook = (a: Appearance) => { look.set(a); };
-  const pickTheme = (id: string) => { setLook({ ...appearance(), theme: id }); refresh(); };
+  // Another theme: the colors spread from what was clicked, and the ring and tick move to it.
+  const switchLook = (a: Appearance, from?: Element | null) => {
+    const r = from?.getBoundingClientRect();
+    look.set(a, r?.width ? { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } : null, true);
+  };
+  const pickTheme = (id: string) => {
+    if (id === appearance().theme) return;
+    switchLook({ ...appearance(), theme: id }, panel.querySelector(`[data-k="theme-${CSS.escape(id)}"] .lucid-sw-dot`));
+    refresh();
+  };
+
+  // Everything in this panel back to how Lucid comes: Auto colors and the standard text. Saved
+  // themes stay in the list, and Undo brings the whole look back.
+  const standard = (): Typography => ({ ...BUILT_IN_PRESETS[0].typography });
+  const isStandard = () => {
+    const d = standard(), t = state.typography;
+    return appearance().theme === DEFAULT_APPEARANCE.theme && (Object.keys(d) as (keyof Typography)[]).every((k) => k === 'theme' || d[k] === t[k]);
+  };
+  const resetAll = (e: Event) => {
+    const btn = e.currentTarget as HTMLElement;
+    const byKey = btn.matches(':focus-visible');
+    const was = { look: appearance(), type: { ...state.typography } };
+    const put = (l: Appearance, t: Typography) => { closeFly(false); switchLook(l, btn.isConnected ? btn : null); setTypo(t); };
+    put({ theme: DEFAULT_APPEARANCE.theme, custom: was.look.custom }, standard());
+    showUndo('Appearance reset to default', () => {
+      // Themes saved or deleted since stay as they are now.
+      const custom = appearance().custom;
+      const there = was.look.theme === 'draft' || BUILT_IN_THEMES.some((x) => x.id === was.look.theme) || custom.some((x) => x.id === was.look.theme);
+      put({ ...was.look, theme: there ? was.look.theme : DEFAULT_APPEARANCE.theme, custom }, was.type);
+      if (byKey) panel.querySelector<HTMLElement>('[data-k="reset-all"]')?.focus({ preventScroll: true });
+    }, byKey);
+  };
 
   // ---------- views ----------
 
@@ -248,6 +332,8 @@ export function buildControls(
         row('letterSpacing', ICONS.letterSpacing, 'Letter spacing', nameOf(LETTER_SPACINGS, t.letterSpacing), (e) => toggleFly('letterSpacing', e), true),
         row('pageWidth', ICONS.pageWidth, 'Page width', nameOf(PAGE_WIDTHS, t.width), (e) => toggleFly('pageWidth', e), true),
       ),
+      h('div', { class: 'lucid-ap-foot' },
+        h('button', { type: 'button', class: 'lucid-reset lucid-reset-all', 'data-k': 'reset-all', disabled: isStandard(), title: 'Colors and text go back to how Lucid comes', onclick: resetAll }, iconNode(ICONS.restart), 'Reset to default')),
     ];
   }
 
@@ -367,6 +453,7 @@ export function buildControls(
         vv = 1 - Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
         paint(); fromPicker();
       };
+      glideOnPress(sv, sv); // before the handlers below, so the knob is ready to glide
       sv.addEventListener('pointerdown', (e) => { sv.setPointerCapture(e.pointerId); moveTo(e); });
       sv.addEventListener('pointermove', (e) => { if (sv.hasPointerCapture(e.pointerId)) moveTo(e); });
       sv.addEventListener('keydown', (e) => {
@@ -435,12 +522,12 @@ export function buildControls(
           const now = appearance();
           const at = now.custom.findIndex((c) => c.id === mine.id);
           const gone = now.custom[at];
-          setLook({ ...now, theme: 'default', custom: now.custom.filter((c) => c.id !== mine.id) });
+          switchLook({ ...now, theme: 'default', custom: now.custom.filter((c) => c.id !== mine.id) });
           refresh();
           showUndo(`Theme “${gone.name}” deleted`, () => {
             const cur = appearance();
             // Back in its place, and in use again unless another theme was picked meanwhile.
-            setLook({ ...cur, theme: cur.theme === 'default' ? gone.id : cur.theme, custom: [...cur.custom.slice(0, at), gone, ...cur.custom.slice(at)] });
+            switchLook({ ...cur, theme: cur.theme === 'default' ? gone.id : cur.theme, custom: [...cur.custom.slice(0, at), gone, ...cur.custom.slice(at)] });
             refresh();
             if (byKey) panel.querySelector<HTMLElement>('[data-k="colors"]')?.focus({ preventScroll: true });
           }, byKey);
@@ -460,7 +547,7 @@ export function buildControls(
           h('button', { type: 'button', class: 'lucid-save', 'data-k': 'save-theme', 'data-act': 'save-theme', onclick: save }, 'Save theme')),
         h('button', { type: 'button', class: 'lucid-link', 'data-k': 'discard', onclick: () => {
           const now = appearance();
-          setLook({ theme: draftFrom === 'draft' ? 'default' : draftFrom, custom: now.custom });
+          switchLook({ theme: draftFrom === 'draft' ? 'default' : draftFrom, custom: now.custom });
           refresh();
         } }, 'Discard changes'),
       ];
@@ -492,7 +579,7 @@ export function buildControls(
     const full = { height: `${el.offsetHeight}px`, opacity: 1 };
     const none = { height: '0px', opacity: 0 };
     el.style.overflow = 'hidden';
-    const anim = el.animate(open ? [none, full] : [full, none], { duration: open ? 240 : 160, easing: 'cubic-bezier(.22,.61,.36,1)', fill: open ? 'none' : 'forwards' });
+    const anim = el.animate(open ? [none, full] : [full, none], { duration: open ? 280 : 200, easing: 'cubic-bezier(.32,.72,0,1)', fill: open ? 'none' : 'forwards' });
     anim.finished.then(() => { el.style.overflow = ''; done?.(); }, () => done?.());
   }
   function closeColorPop(key: 'bg' | 'fg' | 'accent', focus: boolean): void {

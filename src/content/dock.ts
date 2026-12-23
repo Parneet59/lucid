@@ -12,7 +12,7 @@ import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
-import { isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isSideQuiet, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { guideDim, isRulerOn, onGuideDim, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
@@ -111,6 +111,7 @@ const CSS = `
    dark enough for light icons at the lightest dimming on a white page. */
 .dock.rail, .dock.rail::after { box-shadow: inset 0 0 0 100px rgba(0,0,0,var(--dim, 0)); }
 .dock.rail { transition: opacity .2s cubic-bezier(.22,.61,.36,1), box-shadow .22s ease; }
+.dock.rail.gliding { transition: left .32s cubic-bezier(.32,.72,0,1), box-shadow .22s ease; }
 .dock.rail .player { transition: background-color .22s ease, color .22s ease, box-shadow .22s ease; }
 .dock.rail.dimmed {
   --fg: #e5e7eb; --border: rgba(255,255,255,.2); --ring: #a5b4fc; --accent: #c7d2fe; --accent-fg: #1e1b4b;
@@ -198,11 +199,11 @@ const CSS = `
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
 }
 .menu[hidden] { display: none; }
-/* Menus and the settings window fade in and out (opacity only: their position is a transform).
-   Opening takes 200ms; closing is quicker, 150ms. Transitions, so a close mid-open reverses smoothly. */
-.menu, .settings { transition: opacity .2s cubic-bezier(.22,.61,.36,1), display .2s allow-discrete; }
-.menu[hidden], .settings[hidden] { opacity: 0; pointer-events: none; transition-duration: .15s; }
-@starting-style { .menu:not([hidden]), .settings:not([hidden]) { opacity: 0; } }
+/* Menus and the settings window fade in and out with a short glide (translate: their position is a transform).
+   Opening takes 260ms; closing is quicker, 150ms. Transitions, so a close mid-open reverses smoothly. */
+.menu, .settings { transition: opacity .2s cubic-bezier(.22,.61,.36,1), translate .26s cubic-bezier(.32,.72,0,1), display .26s allow-discrete; }
+.menu[hidden], .settings[hidden] { opacity: 0; translate: 0 -4px; pointer-events: none; transition-duration: .15s; }
+@starting-style { .menu:not([hidden]), .settings:not([hidden]) { opacity: 0; translate: 0 -8px; } }
 .menu .title { padding: 6px 10px 4px; color: #5d6573; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
 .menu .title.has-x { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 2px 10px; }
 .menu .m-close { all: unset; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: #5d6573; cursor: pointer; transition: background .15s ease, color .15s ease; }
@@ -686,6 +687,7 @@ let folded: Item[] = [];
 function toggleFoldMenu(anchor: HTMLElement): void {
   if (!menu.hidden && menu.dataset.kind === 'fold') { closeMenu(); return; }
   closeMenu();
+  tidyMenu();
   menu.dataset.kind = 'fold';
   menu.replaceChildren(h('div', { class: 'title' }, 'More tools'), ...folded.map((it) => {
     const b = h('button', { type: 'button', role: 'menuitem', 'data-fold': it.key, class: it.on?.() ? 'on' : '' }, h('span', {}, it.name));
@@ -818,14 +820,24 @@ function closeMenu(): void {
   destroyGuideControls();
   guidePicking = false;
   guideTrigger()?.setAttribute('aria-expanded', 'false');
+  const open = !menu.hidden;
   menu.hidden = true;
+  if (miniFor) { miniFor = null; items.querySelectorAll('.more.open').forEach((m) => m.classList.remove('open')); }
+  // It keeps its look until it has faded out.
+  window.clearTimeout(tidyTimer);
+  if (open) tidyTimer = window.setTimeout(tidyMenu, 180); else tidyMenu();
+}
+
+// The menu ready for its next use: whoever opens it calls this first.
+let tidyTimer = 0;
+function tidyMenu(): void {
+  window.clearTimeout(tidyTimer);
   menu.classList.remove('guide', 'sp', 'slate');
   menu.removeAttribute('role');
   menu.removeAttribute('aria-label');
   menu.removeAttribute('aria-labelledby');
   delete menu.dataset.kind;
   menu.classList.remove('mini');
-  if (miniFor) { miniFor = null; items.querySelectorAll('.more.open').forEach((m) => m.classList.remove('open')); }
 }
 
 // ---------- mini panels: each tool's own settings, beside the dock ----------
@@ -833,6 +845,7 @@ function closeMenu(): void {
 function toggleMini(key: string, anchor: HTMLElement): void {
   if (!menu.hidden && miniFor === key) { closeMenu(); return; }
   closeMenu();
+  tidyMenu();
   closeSettings();
   hideTip();
   miniFor = key;
@@ -1423,6 +1436,7 @@ function place(): void {
 }
 
 // The header spans the window; its contents line up with the text column.
+let glideTimer = 0;
 const SIDE_W = 300; // reading view's side panel (styles.ts .lucid-side)
 function placeRail(W: number, _H: number): void {
   dock.classList.remove('left', 'up');
@@ -1432,7 +1446,14 @@ function placeRail(W: number, _H: number): void {
   const c = readerPalette();
   if (c) dock.style.setProperty('--bar-bg', c.bg); // the bar matches the page; the tools keep their own look
   // The Outline & highlights panel runs from the very top (user): the bar starts beside it.
-  dock.style.setProperty('left', isSideOpen() ? `${SIDE_W}px` : '0px', 'important');
+  // As the panel slides in or out, the bar's edge moves with it.
+  const left = isSideOpen() ? `${SIDE_W}px` : '0px', was = dock.style.getPropertyValue('left');
+  if (was && was !== left && !isSideQuiet() && !reducedMotion()) {
+    dock.classList.add('gliding');
+    window.clearTimeout(glideTimer);
+    glideTimer = window.setTimeout(() => dock.classList.remove('gliding'), 340);
+  }
+  dock.style.setProperty('left', left, 'important');
   // When the page is close to the tools' own colors (Blue vs the lavender pill, white pages vs the
   // white buttons), they take a border and a soft shadow so they stay distinct (user, 2026-12-12).
   const bg = c ? rgbOf(c.bg) : null;

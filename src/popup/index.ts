@@ -2,6 +2,7 @@ import { sendToTab } from '../shared/inject';
 import type { LucidRequest, LucidResponse } from '../shared/messages';
 import { colorPicker, COLORPICK_CSS } from '../shared/colorpick';
 import { GUIDE_LABELS, guideHint, guideRows, heightKey, widthKey, widthText, type GuideRow } from '../shared/guidespec';
+import { glideOnClick, setRange, valueOf } from './tween';
 import { showRow } from '../shared/rowmotion';
 import { guideRgb, isHex, loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
 import { originPattern } from '../shared/autoopen';
@@ -141,7 +142,8 @@ function renderGuide(r: RulerSettings): void {
   const animate = document.body.classList.contains('ready') && !reduced();
   for (const el of document.querySelectorAll<HTMLElement>('#c-guide [data-row]')) showRow(el, rows.has(el.dataset.row as GuideRow), animate);
   for (const b of $('g-kind').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.kind === r.style));
-  if (shownStyle !== r.style) {
+  const jump = shownStyle !== r.style; // the other mode has its own sizes
+  if (jump) {
     // One mode's line may wrap where the other's doesn't: its height glides too.
     const hint = $('g-hint'), was = hint.offsetHeight;
     hint.textContent = guideHint(r);
@@ -156,8 +158,8 @@ function renderGuide(r: RulerSettings): void {
   if (own) gAny.style.setProperty('--any', r.color);
   const L = RULER_LIMITS;
   const range = (el: HTMLInputElement, lim: { min: number; max: number; step: number }, v: number, text: string) => {
-    Object.assign(el, { min: lim.min, max: lim.max, step: lim.step });
-    el.value = String(v);
+    if (el.step !== 'any') Object.assign(el, { min: lim.min, max: lim.max, step: lim.step }); // 'any': on its way (tween.ts)
+    setRange(el, v, animate && jump);
     el.setAttribute('aria-valuetext', text);
     $(el.id + '-v').textContent = text;
   };
@@ -284,12 +286,13 @@ gAny.addEventListener('click', () => {
   picker.set(color);
   setGuide({ color, customColor: color }, true);
 });
+for (const el of [gWidth, gHeight, gStrength, gDimming, gPosition]) glideOnClick(el, () => !reduced());
 // Width and Height belong to the mode: each remembers its own.
-gWidth.addEventListener('input', () => setGuide({ [widthKey(settings.ruler)]: Number(gWidth.value) }));
-gHeight.addEventListener('input', () => setGuide({ [heightKey(settings.ruler)]: Number(gHeight.value) }));
-gStrength.addEventListener('input', () => setGuide({ opacity: Number(gStrength.value) }));
-gDimming.addEventListener('input', () => setGuide({ dimness: Number(gDimming.value) }));
-gPosition.addEventListener('input', () => setGuide({ position: Number(gPosition.value) }));
+gWidth.addEventListener('input', () => setGuide({ [widthKey(settings.ruler)]: valueOf(gWidth) }));
+gHeight.addEventListener('input', () => setGuide({ [heightKey(settings.ruler)]: valueOf(gHeight) }));
+gStrength.addEventListener('input', () => setGuide({ opacity: valueOf(gStrength) }));
+gDimming.addEventListener('input', () => setGuide({ dimness: valueOf(gDimming) }));
+gPosition.addEventListener('input', () => setGuide({ position: valueOf(gPosition) }));
 gFollow.addEventListener('change', () => setGuide({ mode: gFollow.checked ? 'follow' : 'fixed' }, true));
 
 panel.addEventListener('change', async () => {

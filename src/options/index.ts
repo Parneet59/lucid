@@ -1,3 +1,4 @@
+import { reveal } from './reveal';
 import { initVoices } from './voices';
 import { initReading } from './reading';
 import { initInstructions } from './instructions';
@@ -32,8 +33,8 @@ function status(text: string, ok: boolean | Tone = true): void {
 function fillProvider(provider: ProviderId, cfg?: ExplainConfig | null): void {
   const info = providerInfo(provider);
   $('provider-note').textContent = info.note;
-  $('base-row').hidden = provider !== 'custom';
-  $('key-row').hidden = info.key === 'none';
+  reveal($('base-row'), provider === 'custom');
+  reveal($('key-row'), info.key !== 'none');
   $('key-get').hidden = !info.keyUrl;
   keyInput.placeholder = info.keyHint;
   // A saved key is never put back in the field: only its last four characters show.

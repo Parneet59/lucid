@@ -6,6 +6,7 @@ import { HIGHLIGHTS, loadVoiceSettings, saveVoiceSettings, ttsKeysSet, type Voic
 import { ph } from '../shared/hugeicons';
 import { voiceChoices } from './voicelist';
 import { h } from './dom';
+import { leave } from './motion';
 
 const CSS = `
 .lucid-vmenu {
@@ -17,9 +18,9 @@ const CSS = `
   position: fixed; z-index: 2147483647; width: 320px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 0 0 8px; border-radius: 8px;
   background: var(--vm-bg); color: var(--vm-fg); border: 1px solid var(--vm-border); color-scheme: light; box-shadow: var(--vm-shadow);
   font: 400 14px/1.4 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; text-align: left;
-  transform-origin: var(--vm-origin, top right); animation: lucid-vm-in .18s cubic-bezier(.22,.61,.36,1);
+  transform-origin: var(--vm-origin, top right); animation: lucid-vm-in .26s cubic-bezier(.32,.72,0,1);
 }
-@keyframes lucid-vm-in { from { opacity: 0; transform: translateY(var(--vm-from, -4px)) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes lucid-vm-in { from { opacity: 0; transform: translateY(var(--vm-from, -8px)); } to { opacity: 1; transform: none; } }
 @media (prefers-color-scheme: dark) {
   .lucid-vmenu { --vm-bg: oklch(0.2795 0.0368 260.0310); --vm-fg: oklch(0.9288 0.0126 255.5078); --vm-muted: oklch(0.7137 0.0192 261.3246);
     --vm-border: oklch(0.4461 0.0263 256.8018); --vm-hover: oklch(0.3729 0.0306 259.7328); --vm-track: oklch(0.2427 0.0381 259.9437);
@@ -69,16 +70,16 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .lucid-vmenu, .lucid-vmenu * { animation: none !important; transition: none !important; } }
 `;
 
-let open: { el: HTMLElement; anchor: HTMLElement; off: () => void } | null = null;
+let open: { el: HTMLElement; style: HTMLElement; anchor: HTMLElement; off: () => void } | null = null;
 
 export function isVoiceMenuOpen(): boolean { return !!open; }
 
 export function closeVoiceMenu(focusAnchor = false): void {
   if (!open) return;
-  const { el, anchor, off } = open;
+  const { el, style, anchor, off } = open;
   open = null;
   off();
-  el.remove();
+  leave(el, () => style.remove());
   anchor.setAttribute('aria-expanded', 'false');
   if (focusAnchor && anchor.isConnected) anchor.focus();
 }
@@ -110,7 +111,7 @@ export function toggleVoiceMenu(anchor: HTMLElement, container: HTMLElement | Sh
     el.style.top = `${top}px`;
     const above = top < a.top;
     el.style.setProperty('--vm-origin', above ? 'bottom right' : 'top right');
-    el.style.setProperty('--vm-from', above ? '4px' : '-4px');
+    el.style.setProperty('--vm-from', above ? '8px' : '-8px');
   };
 
   // Built once; picking a voice or a highlight updates it in place, so the thumb and the tick glide.
@@ -172,12 +173,11 @@ export function toggleVoiceMenu(anchor: HTMLElement, container: HTMLElement | Sh
     if (area === 'local' && c.voice) void loadVoiceSettings().then((v) => { if (open?.el === el && (v.voice !== voice || v.highlight !== highlight)) { voice = v.voice; highlight = v.highlight; paint(); } });
   };
   chrome.storage.onChanged.addListener(onStore);
-  open = { el, anchor, off: () => {
+  open = { el, style, anchor, off: () => {
     window.removeEventListener('pointerdown', onDown, true);
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('resize', onResize);
     chrome.storage.onChanged.removeListener(onStore);
-    style.remove();
   } };
 
   render();

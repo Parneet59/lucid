@@ -1,3 +1,4 @@
+import { reveal } from './reveal';
 import { maskKey } from '../shared/secrets';
 import {
   HIGHLIGHTS, RATES, TTS_INFO, TTS_ORIGINS, OPENAI_VOICES, bestGroup, bestVoice, getBrowserVoices, loadTtsKeys, loadVoiceSettings,
@@ -52,7 +53,7 @@ async function fillVoices(): Promise<void> {
   const [voices, keys, settings] = await Promise.all([voicesP, loadTtsKeys(), loadVoiceSettings()]);
   providerSel.value = provider;
   for (const box of document.querySelectorAll<HTMLElement>('.tts-key')) {
-    box.hidden = box.dataset.provider !== provider;
+    reveal(box, box.dataset.provider === provider);
     // Remove only once there's a saved key to remove.
     (box.querySelector('.tts-remove') as HTMLElement).hidden = !keys[box.dataset.provider as TtsProvider];
   }
@@ -60,8 +61,8 @@ async function fillVoices(): Promise<void> {
 
   if (provider !== 'browser') {
     const list = keys[provider] ? await premiumVoices(provider) : null;
-    row.hidden = !list;
-    ($('preview').closest('.setting') as HTMLElement).hidden = !list; // nothing to sample until there's a key
+    reveal(row, !!list);
+    reveal($('preview').closest('.setting') as HTMLElement, !!list); // nothing to sample until there's a key
     if (!list) { voiceSel.replaceChildren(); return; }
     voiceSel.replaceChildren(...list.map(([value, text]) => new Option(text, value)));
     if (providerOf(settings.voice) === provider && list.some(([v]) => v === settings.voice)) voiceSel.value = settings.voice;
@@ -73,8 +74,8 @@ async function fillVoices(): Promise<void> {
     return;
   }
 
-  row.hidden = false;
-  ($('preview').closest('.setting') as HTMLElement).hidden = false;
+  reveal(row, true);
+  reveal($('preview').closest('.setting') as HTMLElement, true);
   const best = bestVoice(voices, lang);
   const groups: HTMLElement[] = [new Option(best ? `Automatic (${best.name})` : 'Automatic (best available)', '')];
   const top = bestGroup(voices, lang);

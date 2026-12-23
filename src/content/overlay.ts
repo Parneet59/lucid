@@ -1,7 +1,7 @@
 import { BIG_CURSOR_CSS, setBigCursor } from './bigcursor';
 import { closeVoiceMenu, isVoiceMenuOpen } from './voicemenu';
 import type { Article } from './extract';
-import { MOTION_CSS, scrollBehavior, watchMotion } from './motion';
+import { MOTION_CSS, scrollBehavior, watchMotion, leave } from './motion';
 import { READER_CSS } from './styles';
 import { buildControls, typographyVars, type ControlsState } from './controls';
 import { buildReadingSettings } from './readsettings';
@@ -14,6 +14,7 @@ import { hidePausePrompt, readerClosed } from './pause';
 import { closePagePanel } from './pagepanel';
 import { h, hasTypedText, iconNode } from './dom';
 import { raiseRuler, rulerReaderClosed } from './ruler';
+import { swapTheme, type Spot } from './themeswap';
 import { dismissUndo } from './undo';
 import { letterKeysOn } from './letterkeys';
 import { SelectionTools } from './selection';
@@ -117,9 +118,9 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   // The dock replaces the old top bar; only the Aa panel from controls is used.
   const { panel, flyout, refresh, setOnHide, back, persist } = buildControls(state, (t) => { applyStyle(scroller, body, t); uiChanged(); }, {
     get: () => appearance,
-    set: (a) => {
+    set: (a, from, smooth) => {
       appearance = a;
-      applyColors();
+      if (smooth) recolor(from); else applyColors();
       // Saved a moment later, so dragging a color picker doesn't write on every step.
       window.clearTimeout(saveLookTimer);
       saveLookTimer = window.setTimeout(() => void saveAppearance(appearance), 250);
@@ -164,12 +165,12 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   offLook = onAppearanceChanged((a) => {
     if (JSON.stringify(a) === JSON.stringify(appearance)) return;
     appearance = a;
-    applyColors();
+    recolor();
     refreshControls?.();
   });
   // Auto follows the system's light or dark setting, live.
   const scheme = matchMedia('(prefers-color-scheme: dark)');
-  const onScheme = () => { if (appearance.theme === 'default') applyColors(); };
+  const onScheme = () => { if (appearance.theme === 'default') recolor(); };
   scheme.addEventListener('change', onScheme);
   offScheme = () => scheme.removeEventListener('change', onScheme);
 
@@ -442,6 +443,9 @@ export function readerPanelTab(): 'contents' | 'highlights' | null {
   return side?.isOpen() ? side.currentTab as 'contents' | 'highlights' : null;
 }
 
+// Shown or hidden without a slide (as Reader View opens).
+export function isSideQuiet(): boolean { return !!side?.el.classList.contains('lucid-side-quiet'); }
+
 export function closeReaderSide(): void {
   side?.toggle(false, false);
 }
@@ -590,6 +594,16 @@ function setColors(scroller: HTMLElement): void {
   scroller.dataset.tone = isDarkBg(theme.bg) ? 'dark' : 'light';
 }
 
+// Another theme: its colors spread from where it was picked, or fade in. The same colors under
+// another name (Auto and Light, say) need no show.
+function recolor(from?: Spot | null): void {
+  const scroller = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller');
+  if (!scroller) return;
+  const t = themeVars(resolveTheme(appearance));
+  if (Object.entries(t).every(([k, v]) => scroller.style.getPropertyValue(k) === v)) applyColors();
+  else swapTheme(applyColors, from);
+}
+
 function applyColors(): void {
   const scroller = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller');
   if (!scroller) return;
@@ -667,9 +681,9 @@ function openLightbox(scroller: HTMLElement, img: HTMLImageElement): void {
 }
 
 function closeLightbox(): boolean {
-  const box = host?.shadowRoot?.querySelector('.lucid-lightbox');
+  const box = host?.shadowRoot?.querySelector<HTMLElement>('.lucid-lightbox:not([inert])');
   if (!box) return false;
-  box.remove();
+  leave(box);
   lightboxFrom?.focus({ preventScroll: true });
   lightboxFrom = null;
   return true;
@@ -677,6 +691,8 @@ function closeLightbox(): boolean {
 
 function onKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
+    // Writing a note in the Highlights tab: Esc closes only its box (hllist.ts), not the panel.
+    if ((e.composedPath()[0] as HTMLElement)?.closest?.('.lucid-hl-edit')) return;
     e.stopPropagation();
     if (closeLightbox()) return;
     if (isVoiceMenuOpen()) { closeVoiceMenu(true); return; } // the player's ⋯ menu first

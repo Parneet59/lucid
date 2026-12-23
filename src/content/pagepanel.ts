@@ -6,7 +6,7 @@
 // Highlights are painted with the CSS Custom Highlight API, so the page's
 // own HTML is never changed.
 import { h, headingText, iconNode } from './dom';
-import { MOTION_CSS, reducedMotion, scrollBehavior, watchMotion } from './motion';
+import { EASE, GLIDE, glideList, leave, MOTION_CSS, reducedMotion, scrollBehavior, watchMotion } from './motion';
 import { highlightList, HL_LIST_CSS } from './hllist';
 import { articleRoot, pageHighlights, type PageHighlights } from './pagehl';
 import { ICONS } from './icons';
@@ -34,9 +34,11 @@ const CSS = `
   display: flex; flex-direction: column; overflow: hidden; border-radius: 0;
   background: var(--ui-surface); color: var(--ui-fg); border: 0; border-right: 1px solid var(--ui-border);
   box-shadow: 4px 0 12px -4px rgba(15,23,42,.12), 1px 0 3px rgba(15,23,42,.05); font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased;
-  animation: in .22s cubic-bezier(.22,.61,.36,1);
+  animation: in .32s cubic-bezier(.32,.72,0,1);
 }
-@keyframes in { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
+@keyframes in { from { transform: translateX(calc(-100% - 16px)); } }
+:host([data-reduce-motion]) .panel { opacity: 1; transition: opacity .15s ease; }
+@starting-style { :host([data-reduce-motion]) .panel { opacity: 0; } }
 @media (prefers-color-scheme: dark) {
   .panel { --ui-surface: #1e293b; --ui-fg: #e2e8f0; --ui-muted: #9ca3af; --ui-border: #475569; --ui-outline: #77818f;
     --ui-hover: #273449; --ui-soft: #0f172a; --accent: #818cf8; --accent-soft: #334155; --accent-strong: #e2e8f0; --accent-fg: #0f172a; }
@@ -153,8 +155,16 @@ function pageBg(): string {
 
 export function closePagePanel(): void {
   if (!host) return;
-  host.remove();
+  // It slides back out (or fades, with reduced motion) while the page returns to its place.
+  const gone = host;
   host = null;
+  const box = gone.shadowRoot?.querySelector<HTMLElement>('.panel');
+  if (box && !reducedMotion() && document.visibilityState === 'visible') {
+    gone.removeAttribute('id');
+    gone.inert = true;
+    box.animate([{ transform: 'none' }, { transform: 'translateX(calc(-100% - 16px))' }], { duration: 240, easing: GLIDE, fill: 'forwards' });
+    window.setTimeout(() => gone.remove(), 240);
+  } else leave(gone);
   unpush();
   offStore?.();
   offStore = null;
@@ -177,10 +187,12 @@ async function setMode(m: Mode): Promise<void> {
   applyMode();
 }
 
+let settling = 0;
 function push(): void {
   const el = document.documentElement;
   if (!saved) saved = { margin: el.style.marginLeft, width: el.style.width, transition: el.style.transition };
-  el.style.transition = 'margin-left .22s cubic-bezier(.22,.61,.36,1)';
+  window.clearTimeout(settling);
+  el.style.transition = reducedMotion() ? 'none' : `margin-left .32s ${GLIDE}`;
   el.style.setProperty('margin-left', `${PUSH}px`, 'important');
   el.style.setProperty('width', `calc(100% - ${PUSH}px)`, 'important');
 }
@@ -188,10 +200,13 @@ function push(): void {
 function unpush(): void {
   if (!saved) return;
   const el = document.documentElement;
-  el.style.marginLeft = saved.margin;
-  el.style.width = saved.width;
-  el.style.transition = saved.transition;
-  saved = null;
+  // Back to its own width and margin, gliding; its own transition returns once it's there.
+  const was = saved;
+  el.style.transition = reducedMotion() ? 'none' : `margin-left .24s ${GLIDE}`;
+  el.style.marginLeft = was.margin;
+  el.style.width = was.width;
+  window.clearTimeout(settling);
+  settling = window.setTimeout(() => { el.style.transition = was.transition; saved = null; }, 260);
 }
 
 // ---------- outline ----------
@@ -261,11 +276,13 @@ function render(): void {
     const moves = !reducedMotion();
     content.animate(moves
       ? [{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: 'none' }]
-      : [{ opacity: 0 }, { opacity: 1 }], { duration: moves ? 260 : 150, easing: 'cubic-bezier(.22,.61,.36,1)' });
+      : [{ opacity: 0 }, { opacity: 1 }], { duration: moves ? 280 : 150, easing: moves ? GLIDE : EASE });
     content.scrollTop = 0;
   }
-  content.replaceChildren(tab === 'contents'
+  const fill = () => content.replaceChildren(tab === 'contents'
     ? outline()
-    : highlightList(store, jumpTo, 'No highlights yet. Select text on the page (or in Reader View) and press Highlight.'));
+    : highlightList(store!, jumpTo, 'No highlights yet. Select text on the page (or in Reader View) and press Highlight.'));
+  if (from === 'highlights' && tab === 'highlights') glideList(() => [...content.querySelectorAll<HTMLElement>('[data-hl-item]')], (el) => el.dataset.hlItem, fill);
+  else fill();
   if (tab === 'contents') onScroll();
 }

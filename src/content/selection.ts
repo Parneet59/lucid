@@ -2,7 +2,7 @@ import { ph } from '../shared/hugeicons';
 import type { AiAction } from '../shared/explain';
 import { loadTranslateTo } from '../shared/explain';
 import { AiChat } from './aichat';
-import { scrollBehavior } from './motion';
+import { scrollBehavior, leave } from './motion';
 import { removeHighlight } from './undo';
 import { letterKeysOn } from './letterkeys';
 import { h, hasTypedText, iconNode } from './dom';
@@ -642,7 +642,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     if (!keepBar) this.markBarAction(null);
     this.chat?.stop();
     this.chat = null;
-    this.card?.remove();
+    if (this.card) { if (keepBar) this.card.remove(); else leave(this.card); } // another answer takes its place at once
     this.card = null;
     this.cardAnchor = null;
     this.cardObserver?.disconnect();

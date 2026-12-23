@@ -181,6 +181,7 @@ export const READER_CSS = `
 .lucid-rs-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lucid-rs-note { font: 400 12.5px/1.35 var(--ui-font); color: var(--ui-muted); }
 .lucid-panel.lucid-reading-settings .lucid-rs-toggle:focus-within { outline: none; }
+.lucid-ap-foot { padding: 10px 16px 6px; border-top: 1px solid var(--ui-border); margin-top: 6px; }
 .lucid-rs-foot { padding: 8px 16px 4px; border-top: 1px solid var(--ui-border); }
 .lucid-panel.lucid-reading-settings button.lucid-rs-all { all: unset; cursor: pointer; font: 500 13px/1.3 var(--ui-font); color: var(--accent); padding: 6px 0; }
 .lucid-panel.lucid-reading-settings button.lucid-rs-all:hover { text-decoration: underline; }
@@ -242,19 +243,23 @@ export const READER_CSS = `
 @keyframes lucid-fade { from { opacity: 0; } to { opacity: 1; } }
 /* Panels, flyouts, the selection toolbar and AI cards open and close with transitions (not
    keyframes), so closing one mid-open reverses smoothly from where it is. Open: fade in and glide
-   up 3px over 220ms (small bars and cards 180ms). Close: a shorter 150ms fade while [hidden] keeps
+   down 8px from the header over 260ms (small bars and cards rise 5px in 200ms). Close: a shorter 150ms fade while [hidden] keeps
    them on screen (display flips at the end); they ignore the mouse meanwhile. No scale anywhere. */
 .lucid-panel, .lucid-ap-fly {
-  transition: opacity .22s cubic-bezier(.22,.61,.36,1), translate .22s cubic-bezier(.22,.61,.36,1), display .22s allow-discrete;
+  transition: opacity .22s cubic-bezier(.22,.61,.36,1), translate .26s cubic-bezier(.32,.72,0,1), display .26s allow-discrete;
 }
 .lucid-selbar, .lucid-explain-card {
-  transition: opacity .18s cubic-bezier(.22,.61,.36,1), translate .18s cubic-bezier(.22,.61,.36,1), display .18s allow-discrete;
+  transition: opacity .18s cubic-bezier(.22,.61,.36,1), translate .2s cubic-bezier(.32,.72,0,1), display .2s allow-discrete;
 }
 .lucid-panel[hidden], .lucid-ap-fly[hidden], .lucid-selbar[hidden] {
   opacity: 0; pointer-events: none; transition-duration: .15s;
 }
+.lucid-panel[hidden] { translate: 0 -4px; }
+.lucid-ap-fly[hidden] { translate: 4px 0; }
 @starting-style {
-  .lucid-panel:not([hidden]), .lucid-ap-fly:not([hidden]), .lucid-selbar:not([hidden]), .lucid-explain-card { opacity: 0; translate: 0 3px; }
+  .lucid-panel:not([hidden]) { opacity: 0; translate: 0 -8px; }
+  .lucid-ap-fly:not([hidden]) { opacity: 0; translate: 10px 0; } /* out of the panel it belongs to */
+  .lucid-selbar:not([hidden]), .lucid-explain-card { opacity: 0; translate: 0 5px; }
 }
 
 /* ---------- text settings (Aa) ---------- */
@@ -410,13 +415,19 @@ export const READER_CSS = `
   position: fixed; top: 0; left: 0; bottom: 0; z-index: 4; width: min(300px, 100vw); box-sizing: border-box;
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--ui-surface); color: var(--ui-fg); border: 0; border-right: 1px solid var(--ui-border); box-shadow: 4px 0 12px -4px rgba(15,23,42,.12), 1px 0 3px rgba(15,23,42,.05); /* soft, low shadow on the article side (user) */ border-radius: 0;
-  font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased; animation: lucid-slide .22s cubic-bezier(.22,.61,.36,1);
+  font: 14px/1.5 var(--ui-font); -webkit-font-smoothing: antialiased;
+  transition: translate .32s cubic-bezier(.32,.72,0,1), opacity .15s ease, display .32s allow-discrete;
 }
-.lucid-side.lucid-side-quiet { animation: none; }
+/* It slides in from the window's edge and back out; the header and the article move with it. */
+.lucid-side[hidden] { translate: calc(-100% - 16px) 0; pointer-events: none; transition-duration: .24s; }
+@starting-style { .lucid-side:not([hidden]) { translate: calc(-100% - 16px) 0; } }
+:host([data-reduce-motion]) .lucid-side[hidden] { opacity: 0; }
+@starting-style { :host([data-reduce-motion]) .lucid-side:not([hidden]) { opacity: 0; } }
+.lucid-side.lucid-side-quiet { transition: none; }
+.lucid-side-gliding .lucid-progress { transition: margin-left .32s cubic-bezier(.32,.72,0,1); }
 /* Pushed aside: the article centers in the room beside the panel. Too narrow for that, the panel floats. */
 @media (min-width: 1000px) { .lucid-side-push .lucid-main { margin-left: 300px; } }
 @media (max-width: 999.98px) { .lucid-side-head .lucid-side-mode { display: none; } }
-@keyframes lucid-slide { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
 .lucid-side-handle {
   position: fixed; left: 12px; top: 50%; z-index: 4; width: 36px; height: 44px; margin-top: -22px; padding: 0; cursor: pointer;
   display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--ui-border);
@@ -771,6 +782,8 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-panel.lucid-t2 button.lucid-step, .lucid-panel.lucid-t2 button.lucid-reset { height: 36px; border: 1px solid var(--t2-border); border-radius: var(--t2-radius-md); background: var(--t2-bg); color: var(--t2-fg); box-shadow: var(--t2-shadow-xs); transition: background .15s, color .15s, box-shadow .15s; }
 .lucid-panel.lucid-t2 button.lucid-step { width: 36px; font-size: 18px; }
 .lucid-panel.lucid-t2 button.lucid-reset { padding: 0 16px; font: 500 14px/1 var(--ui-font); }
+.lucid-panel.lucid-appearance.lucid-t2 button.lucid-reset-all { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 0; }
+.lucid-reset-all svg { width: 16px; height: 16px; }
 .lucid-panel.lucid-t2 button.lucid-step:hover:not(:disabled), .lucid-panel.lucid-t2 button.lucid-reset:hover:not(:disabled) { background: var(--t2-accent); color: var(--t2-accent-fg); }
 .lucid-panel.lucid-t2 button.lucid-step:disabled, .lucid-panel.lucid-t2 button.lucid-reset:disabled { opacity: .5; background: var(--t2-bg); }
 /* Flyout lists: dropdown menu items, rounded-sm, hover/focus bg-accent */
@@ -860,6 +873,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-sv:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lucid-sv-thumb { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; box-sizing: border-box; border: 2px solid #fff;
   box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.3); pointer-events: none; }
+.lucid-sv.glide .lucid-sv-thumb { transition: left .2s cubic-bezier(.22,.61,.36,1), top .2s cubic-bezier(.22,.61,.36,1); }
 .lucid-ap-cust input.lucid-hue { -webkit-appearance: none; appearance: none; width: 100%; height: 12px; margin: 0; border-radius: 999px; cursor: pointer; border: 0; padding: 0;
   background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
 .lucid-ap-cust input.lucid-hue::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff;

@@ -205,6 +205,7 @@ try {
     return { open: !f.hidden, beside: fr.right <= pr.left + 1, level: row ? fr.top <= row.getBoundingClientRect().top + 12 && fr.bottom >= row.getBoundingClientRect().bottom - 12 : false, panelMain: !!p.querySelector('[data-theme-choice]'),
       items: [...f.querySelectorAll('button')].map((b) => b.textContent.trim() + (b.getAttribute('aria-checked') === 'true' ? '*' : '')), icons: f.querySelectorAll('.lucid-ap-fly-icon svg').length, row: row?.dataset.k };
   });
+  await page.waitForTimeout(350); // the list glides out beside the panel
   const fontFly = await flyInfo();
   await apClick('[data-choice="font-hyperlegible"]');
   await apClick('[data-k="lineHeight"]');
@@ -241,6 +242,7 @@ try {
   await page.waitForTimeout(100);
   // Customize colors: live, checked for contrast; built-in themes never change.
   await apClick('[data-k="colors"]');
+  await page.waitForTimeout(350);
   const custFly = await ap(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const f = root.querySelector('.lucid-ap-fly'), p = root.querySelector('.lucid-appearance');
@@ -1176,9 +1178,9 @@ try {
   const sideEdit = await sw.evaluate(async () => { const h = Object.values((await chrome.storage.local.get('highlights')).highlights ?? {}).flat()[0]; return { note: h?.note }; });
   const sideButtons = await shadow(() => ({
     swatches: document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-hl-list button[data-color], .lucid-hl-list .lucid-sw').length,
-    acts: [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-hl-list .lucid-hl-act')].map((b) => b.title),
+    acts: [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-hl-list .lucid-hl-act')].map((b) => b.title || b.textContent),
   }));
-  check(sideEdit.note === 'Key claim, edited' && sideButtons.swatches === 0 && sideButtons.acts.join() === 'Edit note,Delete highlight', `side panel edits a highlight's note; just Edit note and Delete icons, no color dots (${JSON.stringify({ ...sideEdit, ...sideButtons })})`);
+  check(sideEdit.note === 'Key claim, edited' && sideButtons.swatches === 0 && sideButtons.acts.join() === 'Edit note,Delete highlight', `side panel edits a highlight's note; just Edit note and Delete, no color dots (${JSON.stringify({ ...sideEdit, ...sideButtons })})`);
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [data-tab="outline"], .lucid-side [data-tab="map"]')?.click());
   // Selecting already-highlighted text offers Remove/note/color, not a second highlight.
   await shadow(() => {
@@ -1292,7 +1294,7 @@ try {
   const keyShown = () => vopts.$$eval('.tts-key', (bs) => bs.filter((b) => !b.hidden).map((b) => b.dataset.provider).join(','));
   check(await vopts.$eval('#voice-provider', (s) => s.value) === 'browser' && await keyShown() === '' && !(await voiceRowHidden()), 'Voice provider starts on Browser voices with no key field');
   await vopts.selectOption('#voice-provider', 'openai');
-  await vopts.waitForTimeout(200);
+  await vopts.waitForTimeout(400); // rows fold away
   const oaNoKey = { key: await keyShown(), rowHidden: await voiceRowHidden(), getKey: await vopts.textContent('#get-openai') };
   check(oaNoKey.key === 'openai' && oaNoKey.rowHidden && /platform\.openai\.com\/api-keys/.test(oaNoKey.getKey), `OpenAI without a key: its key field and "Get your key at" show, no voice list yet (${JSON.stringify(oaNoKey)})`);
   await vopts.fill('#key-openai', 'sk-openai-test');
@@ -2465,6 +2467,7 @@ try {
     await p6.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body img[src$="diagram1.svg"]').click());
     const box = await p6.evaluate(() => !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-lightbox img'));
     await p6.keyboard.press('Escape');
+    await p6.waitForTimeout(300); // fades out
     const after = await p6.evaluate(() => ({ box: !!document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-lightbox'), reader: !!document.getElementById('lucid-reader-host') }));
     check(box && !after.box && after.reader, 'clicking an image shows it full size; Esc closes just that');
     await p6.close();

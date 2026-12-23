@@ -8,6 +8,7 @@ import * as zRadio from '@zag-js/radio-group';
 import * as zSlider from '@zag-js/slider';
 import { VanillaMachine, normalizeProps, spreadProps } from '@zag-js/vanilla';
 import { h } from './dom';
+import { glideOnPress } from '../shared/press';
 
 export interface Control { el: HTMLElement; destroy: () => void }
 // A control whose value can also be changed from outside (switching the guide's mode).
@@ -64,6 +65,9 @@ export function radioGroup<T extends string>(
     for (const [k, v] of Object.entries(o.css ?? {})) item.style.setProperty(k, v);
     return { o, item, input, ctl, txt };
   });
+  // A segmented choice: one filled pill behind the words, sliding to the chosen one.
+  const seg = itemCls === 'seg-item';
+  if (seg) { group.style.setProperty('--n', String(options.length)); group.append(h('span', { class: 'seg-ind', 'aria-hidden': 'true' })); }
   group.append(...items.map((i) => i.item));
   const service = new VanillaMachine(zRadio.machine, {
     id, getRootNode: root, defaultValue: value, orientation: 'horizontal',
@@ -72,6 +76,12 @@ export function radioGroup<T extends string>(
   const destroy = bind(service, () => {
     const api = zRadio.connect(service.service, normalizeProps);
     spreadProps(group, api.getRootProps(), id);
+    if (seg) { // spreadProps may rewrite the style
+      const i = options.findIndex((o) => o.value === api.value);
+      group.style.setProperty('--n', String(options.length));
+      group.style.setProperty('--i', String(Math.max(0, i)));
+      group.dataset.at = i <= 0 ? 'first' : i === options.length - 1 ? 'last' : 'mid';
+    }
     for (const { o, item, input, ctl, txt } of items) {
       spreadProps(item, api.getItemProps({ value: o.value }), id);
       spreadProps(input, api.getItemHiddenInputProps({ value: o.value }), id);
@@ -99,6 +109,7 @@ export function slider(
   const thumb = h('div', { class: 'z-thumb' }, input);
   const control = h('div', { class: 'z-control' }, track, thumb);
   const box = h('div', { class: 'z-slider', 'data-ctl': id }, control);
+  glideOnPress(control, box);
   const service = new VanillaMachine(zSlider.machine, {
     id, getRootNode: root, defaultValue: [value], min: lim.min, max: lim.max, step: lim.step,
     thumbAlignment: 'contain', thumbSize: { width: 16, height: 16 },
@@ -202,8 +213,14 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp .g-kind .seg { flex: 1; }
 .menu.sp .seg { display: flex; padding: 0; gap: 0; background: transparent; border-radius: var(--sp-radius-md); box-shadow: var(--sp-shadow-xs); }
 .menu.sp .seg label { flex: 1; height: 36px; padding: 0 8px; font-size: 14px; font-weight: 500; color: var(--sp-fg); background: transparent; box-shadow: none;
-  border: 1px solid var(--sp-input); border-left-width: 0; border-radius: 0; transition: background .15s, color .15s, box-shadow .15s; }
-.menu.sp .seg label:first-child { border-left-width: 1px; border-radius: var(--sp-radius-md) 0 0 var(--sp-radius-md); }
+  border: 1px solid var(--sp-input); border-left-width: 0; border-radius: 0; transition: background .15s, color .22s, border-color .22s, box-shadow .15s; }
+.menu.sp .seg { position: relative; }
+.menu.sp .seg label { position: relative; z-index: 1; }
+.menu.sp .seg-ind { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n, 2)); background: var(--sp-primary); border-radius: 0;
+  transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .28s cubic-bezier(.32,.72,0,1), border-radius .28s ease; }
+.menu.sp .seg[data-at=first] .seg-ind { border-radius: var(--sp-radius-md) 0 0 var(--sp-radius-md); }
+.menu.sp .seg[data-at=last] .seg-ind { border-radius: 0 var(--sp-radius-md) var(--sp-radius-md) 0; }
+.menu.sp .seg label:first-of-type { border-left-width: 1px; border-radius: var(--sp-radius-md) 0 0 var(--sp-radius-md); }
 .menu.sp .seg label:last-child { border-radius: 0 var(--sp-radius-md) var(--sp-radius-md) 0; }
 .menu.sp .seg label[data-focus-visible] { outline: 2px solid transparent; outline-offset: 2px; position: relative; z-index: 1; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
 /* What the chosen mode does, under the two names */
@@ -221,6 +238,7 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp .z-track { height: 6px; border-radius: 999px; box-shadow: none; }
 .menu.sp .z-range { background: var(--sp-primary); }
 .menu.sp .z-slider .z-thumb { width: 16px; height: 16px; border: 1px solid var(--sp-primary); background: oklch(1 0 0); box-shadow: var(--sp-shadow-sm); transition: box-shadow .15s; }
+.menu.sp .z-slider.glide .z-thumb { transition: inset-inline-start .22s cubic-bezier(.22,.61,.36,1), box-shadow .15s; }
 .menu.sp .z-slider .z-thumb:hover, .menu.sp .z-slider .z-thumb[data-dragging] { background: oklch(1 0 0); }
 .menu.sp .z-slider .z-thumb:focus-visible { outline: 2px solid transparent; outline-offset: 2px; }
 .menu.sp .z-slider-wrap output { font-size: 13px; font-weight: 400; min-width: 44px; }
@@ -240,7 +258,7 @@ export const SLATE_GUIDE_CSS = `
 }
 .menu.sp.slate.mini { background: var(--sp-popover); color: var(--sp-fg); }
 .menu.sp.slate .seg label:hover { background: var(--sp-accent); color: var(--sp-accent-fg); }
-.menu.sp.slate .seg label.on, .menu.sp.slate .seg label.on:hover { background: var(--sp-primary); color: var(--sp-primary-fg); border-color: var(--sp-primary); }
+.menu.sp.slate .seg label.on, .menu.sp.slate .seg label.on:hover { background: transparent; color: var(--sp-primary-fg); border-color: var(--sp-primary); }
 .menu.sp.slate .swatches .sw { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent); }
 .menu.sp.slate .swatches .sw.on { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
 .menu.sp.slate .swatches label.sw[data-focus-visible] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring); }
@@ -269,6 +287,7 @@ export const SLATE_GUIDE_CSS = `
   .menu.sp .z-switch .z-thumb, .menu.sp.slate .z-switch .z-thumb { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
   .menu.sp .z-switch[data-state=checked] { background: Highlight; border-color: Highlight; }
   .menu.sp .z-switch[data-state=checked] .z-thumb, .menu.sp.slate .z-switch[data-state=checked] .z-thumb { background: HighlightText; }
+  .menu.sp .seg-ind { display: none; }
   .menu.sp .seg label.on, .menu.sp.slate .seg label.on, .menu.sp.slate .seg label.on:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   .menu.sp .swatches .sw, .menu.sp.slate .swatches .sw { forced-color-adjust: none; box-shadow: inset 0 0 0 1px CanvasText; }
   .menu.sp .swatches .sw.on, .menu.sp.slate .swatches .sw.on { box-shadow: inset 0 0 0 1px CanvasText, 0 0 0 2px Canvas, 0 0 0 4px Highlight; }

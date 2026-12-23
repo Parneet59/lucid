@@ -129,8 +129,13 @@
     details.more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     details.more > summary .sub { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: auto; }
     details.more > .body { padding: 4px 0 12px 20px; }
+    /* Folds open and shut in height, so what's below glides along. */
+    :root { interpolate-size: allow-keywords; }
+    details.more::details-content { height: 0; opacity: 0; overflow: clip; overflow-clip-margin: 4px;
+      transition: height .3s cubic-bezier(.32,.72,0,1), opacity .2s ease, content-visibility .3s allow-discrete; }
+    details.more[open]::details-content { height: auto; opacity: 1; }
     .card > details.more:first-child > summary { padding-top: 0; }
-    @media (prefers-reduced-motion: reduce) { details.more > summary::before { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { details.more > summary::before { transition: none; } details.more::details-content { transition: none; } }
 
     /* AI instructions: one folded row per action. */
     .instr textarea { min-height: 80px; resize: vertical; }

@@ -106,7 +106,7 @@ const g = await P((r) => {
   const li = r.querySelector('.lucid-hl-list > li'); const lcs = getComputedStyle(li);
   return { top: p.top, bottom: Math.round(innerHeight - p.bottom), left: p.left, shadow: cs.boxShadow, radius: cs.borderRadius,
     liBg: lcs.backgroundImage, liRadius: lcs.borderRadius, bar: lcs.backgroundSize || lcs.backgroundImage,
-    icons: [...li.querySelectorAll('.lucid-hl-actions button')].map((b) => `${b.title}:${!!b.querySelector('svg')}`),
+    icons: [...li.querySelectorAll('.lucid-hl-actions button')].map((b) => `${b.title || b.textContent}:${!!b.querySelector('svg')}`),
     tabs: [...r.querySelectorAll('.tabs button')].map((b) => [b.textContent, b.getBoundingClientRect().height]),
     note: li.querySelector('.lucid-hl-note-text')?.textContent };
 });
@@ -155,7 +155,7 @@ await R((r) => r.querySelector('.lucid-side [data-tab="highlights"]').click()); 
 await pg.screenshot({ path: path.join(out, '4-reader-side-push-mid.png') });
 await wait(pg, 400);
 await pg.screenshot({ path: path.join(out, '4-reader-side-highlights.png') });
-const hl = await R((r) => ({ tab: r.querySelector('.lucid-side [data-tab="highlights"]').textContent, acts: [...r.querySelectorAll('.lucid-side .lucid-hl-actions button')].map((b) => b.title).slice(0, 2).join(',') }));
+const hl = await R((r) => ({ tab: r.querySelector('.lucid-side [data-tab="highlights"]').textContent, acts: [...r.querySelectorAll('.lucid-side .lucid-hl-actions button')].map((b) => b.title || b.textContent).slice(0, 2).join(',') }));
 check(hl.acts === 'Add note,Delete highlight' || hl.acts === 'Edit note,Delete highlight', `highlights have the icon actions (${hl.tab}; ${hl.acts})`);
 await pg.keyboard.press('Escape'); await wait(pg, 300);
 check(await R((r) => r.querySelector('.lucid-side').hidden), 'Esc closes the panel (reader stays open)');

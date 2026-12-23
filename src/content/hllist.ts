@@ -1,8 +1,9 @@
-import { h } from './dom';
+import { h, iconNode } from './dom';
 import type { HighlightStore } from './highlights';
 import { tintRgb } from '../shared/settings';
 import { ICONS } from './icons';
 import { removeHighlight } from './undo';
+import { EASE, glideHeight, reducedMotion } from './motion';
 
 // The highlights list in "Outline & notes": each quote jumps to its place,
 // with its note, and buttons to add or edit the note, or remove it.
@@ -28,8 +29,10 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
       b.innerHTML = svg;
       return b;
     };
+    // In words, not only a pencil: once there's a note, how to change it is plain to see (user, 2026-12-23).
+    const noteBtn = h('button', { type: 'button', class: 'lucid-hl-act lucid-hl-word', 'data-act': 'note', onclick: () => editNote() }, iconNode(ICONS.notePencil), item.note ? 'Edit note' : 'Add note');
     const actions = h('div', { class: 'lucid-hl-actions' },
-      iconBtn('note', item.note ? 'Edit note' : 'Add note', ICONS.notePencil, () => editNote()),
+      noteBtn,
       iconBtn('remove', 'Delete highlight', ICONS.trash, (e) => {
         const root = ol.getRootNode() as ShadowRoot;
         void removeHighlight(store, item.id, {
@@ -38,19 +41,32 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
         });
       }),
     );
+    // Opening and closing the editor: the space it needs grows and shrinks, and the rows below follow.
+    const swap = (top: HTMLElement, under: HTMLElement) => {
+      glideHeight(li, () => li.replaceChildren(top, under));
+      under.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reducedMotion() ? 150 : 240, easing: EASE });
+    };
     const editNote = () => {
       const area = h('textarea', { class: 'lucid-note-input', rows: 3, placeholder: 'Add a note…', 'aria-label': 'Note' }) as HTMLTextAreaElement;
       area.value = store.noteFor(item.id);
-      const save = () => void store.setNote(item.id, area.value);
+      // The list is drawn again with the new note: the keyboard goes back to this highlight's button.
+      const save = async () => {
+        const root = ol.getRootNode() as ShadowRoot;
+        await store.setNote(item.id, area.value);
+        root.querySelector<HTMLElement>(`[data-hl-item="${CSS.escape(item.id)}"] [data-act="note"]`)?.focus({ preventScroll: true });
+      };
+      const back = () => { swap(body, actions); noteBtn.focus({ preventScroll: true }); };
       area.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); }
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); li.replaceChildren(body, actions); }
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void save(); }
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); }
       });
-      li.replaceChildren(body, h('div', { class: 'lucid-hl-edit' }, area, h('div', { class: 'lucid-hl-actions' },
-        h('button', { type: 'button', class: 'lucid-hl-act primary', 'data-act': 'save-note', onclick: save }, 'Save note'),
-        h('button', { type: 'button', class: 'lucid-hl-act', onclick: () => li.replaceChildren(body, actions) }, 'Cancel'),
+      swap(body, h('div', { class: 'lucid-hl-edit' }, area, h('div', { class: 'lucid-hl-actions' },
+        h('button', { type: 'button', class: 'lucid-hl-act primary', 'data-act': 'save-note', onclick: () => void save() }, 'Save note'),
+        h('button', { type: 'button', class: 'lucid-hl-act', onclick: back }, 'Cancel'),
       )));
-      area.focus();
+      area.focus({ preventScroll: true });
+      area.setSelectionRange(area.value.length, area.value.length);
+      li.scrollIntoView({ block: 'nearest' });
     };
     li.append(body, actions);
     ol.append(li);
@@ -78,11 +94,13 @@ export const HL_LIST_CSS = `
 .lucid-hl-actions { display: flex; align-items: center; gap: 2px; margin: 4px 0 0 -6px; }
 .lucid-hl-act { all: unset; cursor: pointer; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--ui-muted); }
 .lucid-hl-icon { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; }
-.lucid-hl-icon svg { width: 16px; height: 16px; }
+.lucid-hl-icon svg, .lucid-hl-word svg { width: 16px; height: 16px; flex: none; }
+.lucid-hl-word { display: inline-flex; align-items: center; gap: 6px; height: 28px; box-sizing: border-box; padding: 0 8px 0 6px; }
 .lucid-hl-act:hover { background: var(--ui-hover); color: var(--ui-fg); }
 .lucid-hl-act[data-act="remove"]:hover { color: #dc2626; }
 .lucid-hl-act.primary { background: var(--accent); color: var(--accent-fg, #fff); }
 .lucid-hl-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lucid-hl-list > li:has(.lucid-hl-edit) .lucid-hl-note-text { display: none; } /* it's in the box below */
 .lucid-hl-edit { padding: 8px 0 0; }
 .lucid-hl-edit .lucid-hl-actions { justify-content: flex-end; gap: 4px; margin: 6px 0 0; }
 .lucid-hl-edit .lucid-note-input { width: 100%; box-sizing: border-box; font: 13px/1.45 var(--ui-font); padding: 8px; border-radius: 6px; border: 1px solid var(--ui-outline, var(--ui-border)); background: var(--ui-surface); color: var(--ui-fg); resize: vertical; }

@@ -1,3 +1,4 @@
+import { reveal } from './reveal';
 import { loadSettings, onSettingsChanged, updateSettings, type Settings } from '../shared/settings';
 
 // The "AI tools" switch at the top of AI tools (the same one as in the popup).
@@ -6,10 +7,10 @@ export async function initAiTools(): Promise<void> {
   const sw = document.getElementById('ai-on') as HTMLInputElement;
   const render = (s: Settings) => {
     sw.checked = s.aiTools;
-    document.getElementById('ai-body')!.hidden = !s.aiTools;
+    reveal(document.getElementById('ai-body')!, s.aiTools);
     for (const id of ['instructions', 'lang']) {
-      document.getElementById(`pane-${id}`)!.hidden = !s.aiTools;
-      document.querySelector<HTMLElement>(`nav.side [data-pane="${id}"]`)!.hidden = !s.aiTools;
+      reveal(document.getElementById(`pane-${id}`)!, s.aiTools);
+      reveal(document.querySelector<HTMLElement>(`nav.side [data-pane="${id}"]`)!, s.aiTools);
     }
   };
   render(await loadSettings());
