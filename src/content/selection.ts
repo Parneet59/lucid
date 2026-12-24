@@ -42,7 +42,8 @@ const TOOL_ICONS = {
   listen: ph('speaker-high', 16),
   highlight: ph('highlighter', 16),
   translate: ph('translate', 16),
-  note: ph('notepad', 16),
+  note: ph('notepad', 18),
+  remove: ph('eraser', 18),
 };
 
 // Where the toolbar lives: reading view (a shadow root with its own
@@ -740,6 +741,15 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     return b;
   }
 
+  // Just the icon: its name is the tooltip, and what a screen reader says.
+  private iconButton(label: string, key: string, fn: () => void, action: string, icon: string): HTMLButtonElement {
+    const b = this.button(label, key, label, fn, action, icon);
+    b.querySelector('span')!.remove();
+    b.classList.add('lucid-ic');
+    b.setAttribute('aria-label', label);
+    return b;
+  }
+
   // The toolbar button for the open answer shows as on.
   private markBarAction(action: string | null): void {
     const want = action === 'define' ? ['define', 'explain'] : action === 'explain' ? ['explain', 'define'] : [action];
@@ -782,14 +792,12 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.placeBar();
   }
 
-  // Actions for an existing highlight: color, note, listen, remove
-  // (and Explain, when it was reached by selecting its text).
+  // Actions for an existing highlight: color, note, remove; the last two are icons, and Read aloud
+  // isn't here (user, 2026-12-24). (And Explain, when it was reached by selecting its text).
   private showMarkBar(id: string, selected = false): void {
     const whole = this.highlights.rangeOf(id);
     if (!whole) return;
     const hasNote = !!this.highlights.noteFor(id);
-    const range = whole.cloneRange();
-    range.collapse(true);
     const current = this.highlights.colorOf(id);
     const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight color' }, ...TINTS.map((t) => {
       const b = h('button', {
@@ -802,12 +810,11 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const word = selected && this.pending && singleWord(this.pending.text);
     this.bar.replaceChildren(
       colors,
-      this.button(hasNote ? 'Edit note' : 'Add note', 'n', 'Attach a note to this highlight', () => this.editNote(id), 'note', TOOL_ICONS.note),
+      this.iconButton(hasNote ? 'Edit note' : 'Add note', selected ? 'n' : '', () => this.editNote(id), 'note', TOOL_ICONS.note),
       ...(selected && this.pending && aiOn() ? [word
         ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
         : this.button('Explain', 'e', 'Explain in context', () => this.explain(), 'explain', TOOL_ICONS.explain)] : []),
-      this.button('Read aloud', '', 'Read aloud from here', () => this.readAloud(range), 'listen', TOOL_ICONS.listen),
-      this.button('Remove highlight', '', 'Remove this highlight', () => { void removeHighlight(this.highlights, id, { focus: !!this.bar.querySelector(':focus-visible') }); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight'),
+      this.iconButton('Remove highlight', '', () => { void removeHighlight(this.highlights, id, { focus: !!this.bar.querySelector(':focus-visible') }); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight', TOOL_ICONS.remove),
     );
     this.bar.dataset.mode = 'mark';
     this.bar.dataset.hl = id;

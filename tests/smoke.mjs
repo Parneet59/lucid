@@ -1127,7 +1127,7 @@ try {
     m.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true }));
   });
   await page.waitForTimeout(100);
-  const markBar = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-selbar:not([hidden]) button')].map((b) => b.textContent));
+  const markBar = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-selbar:not([hidden]) button')].map((b) => b.textContent || b.getAttribute("aria-label")));
   // Add a note to the highlight.
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar [data-action="note"]').click());
   await page.waitForTimeout(100);
@@ -1454,13 +1454,13 @@ try {
   await opts.waitForTimeout(300);
   const optKey = await opts.inputValue('#key');
   const optKeyHint = await opts.getAttribute('#key', 'placeholder');
-  // In a full tab the side nav jumps to a section and marks it.
+  // In a full tab the side nav shows one tab at a time and marks it.
   await opts.setViewportSize({ width: 1180, height: 800 });
   await opts.click('nav.side [data-pane="instructions"]');
   await opts.waitForTimeout(900);
-  const tabNav = await opts.evaluate(() => ({ top: Math.round(document.getElementById('pane-instructions').getBoundingClientRect().top), on: document.querySelector('nav.side button.on')?.dataset.pane }));
-  check(tabNav.top >= 0 && tabNav.top <= 40 && tabNav.on === 'instructions', `in a full tab, the side nav jumps to a section and marks it (${JSON.stringify(tabNav)})`);
-  await opts.evaluate(() => window.scrollTo(0, 0));
+  const tabNav = await opts.evaluate(() => ({ shown: [...document.querySelectorAll('.pane')].filter((p) => p.offsetHeight).map((p) => p.id).join(), on: document.querySelector('nav.side button.on')?.dataset.pane }));
+  check(tabNav.shown === 'pane-instructions' && tabNav.on === 'instructions', `in a full tab, the side nav shows that tab alone and marks it (${JSON.stringify(tabNav)})`);
+  await opts.click('nav.side [data-pane="ai"]');
   check(optErrors.length === 0 && optKey === '' && optKeyHint === 'Saved key ••••test', `options page shows a saved key only as its last four characters (${optKeyHint}; ${optErrors.join('; ')})`);
   // Keys are out of storage.local (which content scripts can read); old ones were moved.
   const stored = await sw.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)));
@@ -2300,20 +2300,20 @@ try {
     navShown: !!document.querySelector('nav.side')?.offsetHeight,
     titles: [...document.querySelectorAll('.pane h2')].map((h) => h.textContent),
   }));
-  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 7
-    && embedded.titles.join('|') === 'AI tools|Language & instructions|Voice & audio|Accessibility|Site access|Privacy & data|Shortcuts & about' && !embedded.navShown,
-    `Settings opens in the dock as one panel-style page, every section, no side nav (${JSON.stringify(embedded?.titles)}, ${embedded?.visible} shown)`);
-  await frame.evaluate(() => document.getElementById('pane-instructions').scrollIntoView());
+  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 1
+    && embedded.titles.join('|') === 'AI tools|Language & instructions|Voice & audio|Accessibility|Site access|Privacy & data|Shortcuts & about' && embedded.navShown,
+    `Settings opens in the dock as a panel with its tabs on the left, one shown at a time (${JSON.stringify(embedded?.titles)}, ${embedded?.visible} shown)`);
+  await frame.click('nav.side [data-pane="instructions"]');
   await frame.selectOption('#lang', 'German');
   await page.waitForTimeout(300);
   const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo']); return [x.translateTo]; });
   check(fromFrame[0] === 'German' && !!(await frame.$('#pane-a11y')), `changes in dock settings are saved, and All settings has Accessibility (user, 2026-12-18) (${fromFrame.join(', ')})`);
   await sw.evaluate(() => chrome.storage.local.set({ translateTo: 'English' }));
-  check(!(await frame.$('#s-text')) && !/Saved text settings/.test(await frame.innerText('#pane-sites')), 'Site access has no Saved text settings (user, 2026-12-24)');
+  check(!(await frame.$('#s-text')) && !/Saved text settings/.test(await frame.textContent('#pane-sites')), 'Site access has no Saved text settings (user, 2026-12-24)');
   await page.screenshot({ path: 'test-results/dock-settings.png' });
   // What a website could read from the open dock: the settings frame's address with its token.
   const leakedSrc = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.settings iframe')?.src);
-  await page.mouse.click(300, 400);
+  await page.mouse.click(40, 400);
   await page.waitForTimeout(200);
   const settingsClosed = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.settings').hidden);
   check(settingsClosed, 'clicking outside closes settings');

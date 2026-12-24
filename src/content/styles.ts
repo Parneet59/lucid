@@ -515,6 +515,8 @@ mark.lucid-hl-flash { box-shadow: 0 0 0 3px var(--accent-soft); }
 .lucid-selbar button:hover, .lucid-selbar button:focus-visible { background: var(--bar-hover); outline: none; }
 .lucid-selbar button { display: inline-flex; align-items: center; gap: 6px; }
 .lucid-selbar button svg { flex: none; opacity: .85; }
+.lucid-selbar button.lucid-ic { padding: 6px; }
+.lucid-selbar button.lucid-ic svg { opacity: 1; }
 /* The action whose answer is open (user, 2026-12-22). */
 .lucid-selbar button.on { background: var(--bar-hover); box-shadow: inset 0 0 0 1px var(--bar-edge, rgba(255,255,255,.12)); }
 .lucid-selbar button.on svg { opacity: 1; }
@@ -524,9 +526,9 @@ mark.lucid-hl { --hl: 255, 226, 90; background: var(--hl-c, rgba(var(--hl), var(
 /* Each highlighter color as tuned for the current theme (colors.ts highlightTints). */
 [data-color="yellow"] { --hl-c: var(--hl-yellow); } [data-color="green"] { --hl-c: var(--hl-green); }
 [data-color="blue"] { --hl-c: var(--hl-blue); } [data-color="pink"] { --hl-c: var(--hl-pink); } [data-color="purple"] { --hl-c: var(--hl-purple); }
-.lucid-swatches { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 6px; margin-right: 2px; border-right: 1px solid rgba(255,255,255,.16); }
+.lucid-swatches { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 6px; margin-right: 2px; border-right: 1px solid rgba(255,255,255,.16); }
 .lucid-selbar .lucid-sw { width: 18px; height: 18px; padding: 0; border-radius: 50%; background: rgb(var(--c)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
-.lucid-selbar .lucid-sw:hover { background: rgb(var(--c)); }
+.lucid-selbar .lucid-sw:hover, .lucid-selbar .lucid-sw.on, .lucid-selbar .lucid-sw:focus-visible { background: rgb(var(--c)); } /* the chosen one too, not .on's tint */
 .lucid-selbar .lucid-sw.on { box-shadow: 0 0 0 2px var(--bar), 0 0 0 4px #fff; }
 mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 32px; }
