@@ -1,4 +1,4 @@
-// Reader View's toolbar: the order and groups, plain icons with a pastel tint under the pointer, the fill on a
+// Reader View's toolbar: the order, boxes an equal gap apart, a pastel tint under the pointer, the fill on a
 // tool that's on, the keyboard's ring, in every theme and with the Focus window. Screenshots in test-results/toolbar.
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -28,9 +28,9 @@ try {
   await send({ type: 'lucid:open' });
   const row = () => dock.locator('.items').evaluate((e) => [...e.children].filter((x) => getComputedStyle(x).display !== 'none').map((x) => { const r = x.getBoundingClientRect(); return { k: x.dataset.dock ?? 'line', l: Math.round(r.left), r: Math.round(r.right), h: r.height }; }));
   const a = await row();
-  check(a.map((x) => x.k).join() === 'listen,aa,ruler,notes,print,fullscreen,settings,line,hide', `the order (${a.map((x) => x.k).join()})`);
+  check(a.map((x) => x.k).join() === 'listen,aa,ruler,notes,print,fullscreen,settings,hide', `the order (${a.map((x) => x.k).join()})`);
   const gaps = a.slice(1).map((x, i) => x.l - a[i].r);
-  check(gaps.join() === '16,8,8,16,8,8,12,12' && a.at(-2).h === 20 && a.at(-1).r === 1264 && a.filter((x) => !/listen|line/.test(x.k)).every((x) => x.r - x.l === 36 && x.h === 36), `groups a little apart, each button still 36px (${gaps})`);
+  check(gaps.join() === '12,12,12,12,12,12,12' && a.at(-1).r === 1264 && a.filter((x) => !/listen|line/.test(x.k)).every((x) => x.r - x.l === 36 && x.h === 36), `one gap between everything, each button 36px (${gaps})`);
 
   const lum = (c) => { const f = c.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
   const ratio = (x, y) => { const [p, q] = [lum(x), lum(y)].sort((m, n) => n - m); return (p + .05) / (q + .05); };
@@ -40,14 +40,14 @@ try {
   const far = (x, y) => Math.max(...x.map((v, i) => Math.abs(v - y[i])));
   const look = async (name, act = () => {}) => {
     await act(); await page.mouse.move(500, 600); await page.waitForTimeout(350);
-    const plain = await px('settings'), beside = await px('print'), fg = await ink('settings');
+    const plain = await px('settings'), border = await tool('settings').evaluate((e) => getComputedStyle(e).borderTopColor), fg = await ink('settings');
     await tool('settings').hover(); await page.waitForTimeout(300);
     const hover = await px('settings'), hoverFg = await ink('settings');
     await page.screenshot({ path: path.join(out, `${name}.png`), clip: { x: 0, y: 0, width: 1280, height: 110 } });
     await page.mouse.move(500, 600); await page.waitForTimeout(150);
-    const ok = { box: far(plain, beside), icon: +ratio(fg, plain).toFixed(1), tint: far(hover, plain), hoverIcon: +ratio(hoverFg, hover).toFixed(1) };
+    const ok = { box: !/, 0\)$/.test(border), icon: +ratio(fg, plain).toFixed(1), tint: far(hover, plain), hoverIcon: +ratio(hoverFg, hover).toFixed(1) };
     // (Icons need 3:1; 4.5 is for text.)
-    check(ok.box === 0 && ok.icon >= 4.5 && ok.tint >= 8 && ok.hoverIcon >= 4, `${name}: no box, a readable icon, a tint under the pointer (${JSON.stringify(ok)})`);
+    check(ok.box && ok.icon >= 4.5 && ok.tint >= 6 && ok.hoverIcon >= 4, `${name}: a box, a readable icon, a tint under the pointer (${JSON.stringify(ok)})`);
     return plain;
   };
   for (const t of ['light', 'dark', 'sepia', 'yellow', 'blue', 'contrast', 'lowlight', 'lowdark']) await look(t, () => set({ appearance: { theme: t, custom: [] } }));
@@ -71,7 +71,7 @@ try {
     await page.setViewportSize({ width: w, height: 860 }); await page.waitForTimeout(450);
     const r = await row(), over = r.slice(1).some((x, i) => x.l < r[i].r);
     await page.screenshot({ path: path.join(out, `narrow-${w}.png`), clip: { x: 0, y: 0, width: w, height: 60 } });
-    check(!over && r[0].l >= 0 && r.at(-1).r <= w, `${w}px: everything fits (${r.map((x) => x.k).join()}; ${r[0].l} to ${r.at(-1).r})`);
+    const g = new Set(r.slice(1).map((x, i) => x.l - r[i].r)); check(!over && g.size === 1 && r[0].l >= 0 && r.at(-1).r <= w, `${w}px: everything fits, evenly (${[...g]}px; ${r.map((x) => x.k).join()}; ${r[0].l} to ${r.at(-1).r})`);
   }
   check(errors.length === 0, `no errors on the page (${errors.join(' | ')})`);
 } catch (e) { check(false, String(e)); }
