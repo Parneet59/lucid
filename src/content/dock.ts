@@ -91,10 +91,13 @@ const CSS = `
 .dock.rail .items button { position: relative; border-radius: 8px; border: 1px solid transparent; color: var(--t-bare); background: transparent; transition: background-color .15s ease, color .15s ease; }
 .dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--t-fill); color: var(--t-accent-ink); }
 .dock.rail .items > button:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 0; }
-/* On: the accent color and a small dot, nothing that pulls the eye while reading. */
+/* A tool whose panel is open sits on a square of the accent, much stronger than the hover's tint (user, 2026-12-24).
+   One that's only running (the guide, full screen) just takes the color, so nothing heavy stays up while reading. */
 .dock.rail .items > button.on { color: var(--t-accent); }
-.dock.rail .items > button.on:hover, .dock.rail .items > button.on:focus-visible { color: var(--t-accent-ink); }
-.dock.rail .items > button.on::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.dock.rail .items > button.on:is(:hover, :focus-visible) { color: var(--t-accent-ink); }
+.dock.rail .items > button.on:not([data-dock="ruler"], [data-dock="fullscreen"]), .dock.rail .items button[aria-expanded="true"] { background: var(--t-accent); color: var(--t-on-accent); }
+.dock.rail .items > button.on:not([data-dock="ruler"], [data-dock="fullscreen"]):focus-visible, .dock.rail .items > button[aria-expanded="true"]:focus-visible { outline-offset: 2px; }
+.dock.rail .items > button.on .badge { box-shadow: 0 0 0 2px var(--t-on-accent); } /* apart from the square */
 .dock.rail .items button svg { width: 20px; height: 20px; }
 .dock.rail .items button svg [stroke] { stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 /* These are drawn smaller inside their 24px square than the others. */
@@ -109,7 +112,7 @@ const CSS = `
 .dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; color: inherit; background: transparent; }
 .dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: var(--t-hover); color: var(--t-hover-ink); }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; color: inherit; background: transparent; }
-.dock.rail .player button[aria-expanded="true"] { background: var(--t-hover); color: var(--t-hover-ink); }
+.dock.rail .player button[aria-expanded="true"] { background: var(--t-accent); color: var(--t-on-accent); }
 /* Play/pause is the circled icon (user's pick); a touch larger, so its inner glyph matches the others. */
 .dock.rail .player button[data-dock="listen-toggle"] svg { width: 22px; height: 22px; }
 .dock.rail .player button.rate { width: 40px; padding: 0; font: 600 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
@@ -664,7 +667,7 @@ function allItems(): Item[] {
       run: () => toggleTypography() },
     // In reading view the gear opens Reading settings; elsewhere, Lucid's Settings.
     { key: 'settings', name: rail ? 'Reading settings' : 'Settings', hint: rail ? 'Content, read aloud, motion' : 'AI, voices, translate', icon: ICONS.settings,
-      on: () => (rail ? isReadingSettingsOpen() : !settingsBox.hidden), run: () => (rail ? toggleReadingSettings() : toggleSettings()) },
+      on: () => (rail && isReadingSettingsOpen()) || !settingsBox.hidden, run: () => (rail ? toggleReadingSettings() : toggleSettings()) },
   ];
 }
 
@@ -705,6 +708,7 @@ function toggleFoldMenu(anchor: HTMLElement): void {
   }));
   closeOthers();
   menu.hidden = false;
+  anchor.setAttribute('aria-expanded', 'true');
   placeBeside(menu, anchor);
   hideTip();
 }
@@ -793,7 +797,7 @@ function render(): void {
   hide.addEventListener('mouseenter', () => showTip(hide, hideLabel));
   hide.addEventListener('mouseleave', () => hideTip());
   if (folded.length) {
-    const more = h('button', { type: 'button', 'data-dock': 'more', 'aria-label': 'More tools', 'aria-haspopup': 'menu' }, iconNode(ph('dots-three', 20)));
+    const more = h('button', { type: 'button', 'data-dock': 'more', 'aria-label': 'More tools', 'aria-haspopup': 'menu', 'aria-expanded': String(!menu.hidden && menu.dataset.kind === 'fold') }, iconNode(ph('dots-three', 20)));
     more.style.fontSize = '20px';
     more.addEventListener('click', () => toggleFoldMenu(more));
     more.addEventListener('mouseenter', () => showTip(more, 'More tools'));
@@ -827,6 +831,7 @@ function closeMenu(): void {
   destroyGuideControls();
   guidePicking = false;
   guideTrigger()?.setAttribute('aria-expanded', 'false');
+  items.querySelector('[data-dock="more"]')?.setAttribute('aria-expanded', 'false');
   const open = !menu.hidden;
   menu.hidden = true;
   if (miniFor) { miniFor = null; items.querySelectorAll('.more.open').forEach((m) => m.classList.remove('open')); }
@@ -1461,12 +1466,12 @@ function placeRail(W: number): void {
 }
 
 // The tools' colors, from the page's (built-in or custom) and how far the Focus window dims it.
-const TONES = ['--t-fill', '--t-ink', '--t-hover', '--t-hover-ink', '--t-bare', '--t-accent', '--t-accent-ink'];
+const TONES = ['--t-fill', '--t-ink', '--t-hover', '--t-hover-ink', '--t-bare', '--t-accent', '--t-accent-ink', '--t-on-accent'];
 let railColors: ThemeColors | null = null;
 function tone(): void {
   if (!rail || !railColors) return;
   const t = toolbarTones(railColors, Number(dock.style.getPropertyValue('--dim')) || 0);
-  [t.fill, t.ink, t.hover, t.hoverInk, t.bare, t.accent, t.accentInk].forEach((v, i) => dock.style.setProperty(TONES[i], v));
+  [t.fill, t.ink, t.hover, t.hoverInk, t.bare, t.accent, t.accentInk, t.onAccent].forEach((v, i) => dock.style.setProperty(TONES[i], v));
 }
 
 // The header darkens with the page around the Focus window. `animate`: glide with the guide's own

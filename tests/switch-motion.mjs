@@ -101,7 +101,7 @@ for (const mode of ['normal', 'reduce']) {
   }
   await page.keyboard.press('Escape'); await wait(page, 300);
   await D((r) => r.querySelector('[data-dock="settings"]').click()); await wait(page, 500);
-  for (const k of ['outline', 'images', 'videos', 'links', 'underline', 'motion']) {
+  for (const k of ['outline', 'images', 'videos', 'motion']) {
     await glide(page, 'lucid-reader-host', `[data-k="${k}"]`, `[data-k="${k}"]::after`, `Reading settings ${k}`);
   }
   await page.close();

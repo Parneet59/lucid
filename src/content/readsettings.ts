@@ -1,12 +1,11 @@
 import { loadSettings, onSettingsChanged, updateSettings, type MotionChoice } from '../shared/settings';
-import { loadContent, saveContent, type ReadingContent } from '../shared/reading';
+import { LINK_STYLES, linkStyle, loadContent, onContentChanged, saveContent, type LinkStyle, type ReadingContent } from '../shared/reading';
 import {
   HIGHLIGHTS, loadVoiceSettings, parseVoice, saveVoiceSettings, type VoiceHighlight,
 } from '../shared/voices';
 import { createSpeaker, shortName, type Speaker } from './speaker';
 import { voiceChoices, type VoiceChoice } from './voicelist';
-import { reducedMotion, systemReducedMotion } from './motion';
-import { showRow } from '../shared/rowmotion';
+import { systemReducedMotion } from './motion';
 import { h, iconNode } from './dom';
 import { ICONS } from './icons';
 
@@ -48,6 +47,8 @@ export function buildReadingSettings(hooks: ReadingHooks): {
     refresh();
   });
   onSettingsChanged((s) => { if (s.motion !== motion || s.underlineLinks !== underline || s.bigCursor !== bigCursor) { motion = s.motion; underline = s.underlineLinks; bigCursor = s.bigCursor; soon(); } });
+  // Changed on the Settings page.
+  onContentChanged((c) => { if ((Object.keys(c) as (keyof ReadingContent)[]).some((k) => c[k] !== content[k])) { content = c; soon(); } });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== 'local' || !c.voice) return;
     void loadVoiceSettings().then((v) => { if (v.voice !== voice || v.highlight !== highlight) { voice = v.voice; highlight = v.highlight; refresh(); } });
@@ -160,6 +161,32 @@ export function buildReadingSettings(hooks: ReadingHooks): {
       box);
   }
 
+  // Hidden, Color only or Underlined: radios, with a thumb that slides to the choice.
+  function linksRow(): HTMLElement {
+    const seg = h('div', { class: 'lucid-rs-seg', role: 'radiogroup', 'aria-labelledby': 'lucid-rs-links' }, h('span', { class: 'lucid-rs-thumb', 'aria-hidden': 'true' }));
+    const at = (v: LinkStyle) => seg.style.setProperty('--i', String(LINK_STYLES.findIndex(([id]) => id === v)));
+    const now = linkStyle(content.links, underline);
+    at(now);
+    for (const [id, name] of LINK_STYLES) {
+      const box = h('input', { type: 'radio', name: 'lucid-links', value: id, checked: id === now, 'data-k': `links-${id}` }) as HTMLInputElement;
+      box.addEventListener('change', () => {
+        switchAt = performance.now();
+        at(id);
+        // Hidden leaves the underline choice as it was.
+        if (id !== 'hidden' && underline !== (id === 'underline')) {
+          underline = id === 'underline';
+          void updateSettings((s) => { s.underlineLinks = id === 'underline'; });
+        }
+        setContent({ links: id !== 'hidden' });
+      });
+      seg.append(h('label', {}, box, h('span', {}, name)));
+    }
+    return h('div', { class: 'lucid-rs-links' },
+      h('div', { class: 'lucid-ap-row lucid-rs-two' }, iconEl(ICONS.link),
+        h('span', { class: 'lucid-rs-text' }, h('span', { class: 'lucid-ap-label', id: 'lucid-rs-links' }, 'Links'), h('span', { class: 'lucid-rs-note' }, 'Hidden shows them as plain text'))),
+      seg);
+  }
+
   function menuRow(k: Fly, icon: string, label: string, value: string): HTMLElement {
     const open = fly === k;
     const b = h('button', { type: 'button', class: `lucid-ap-row${open ? ' open' : ''}`, 'data-k': k, 'aria-haspopup': 'true', 'aria-expanded': String(open), onclick: (e: Event) => toggleFly(k, e) },
@@ -181,23 +208,13 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   function mainView(): Node[] {
     const reduced = motion === 'reduce' || (motion === 'system' && systemReducedMotion());
     const all = h('button', { type: 'button', class: 'lucid-link lucid-rs-all', 'data-k': 'all-settings', onclick: () => { close(); hooks.openAllSettings(); } }, 'All settings');
-    // Part of Show links, so it sits under it and folds away when links are off (user, 2026-12-24).
-    const underlineRow = toggleRow('underline', ICONS.underline, 'Underline links', 'Makes links easy to spot without color', underline, (on) => {
-      underline = on;
-      void updateSettings((s) => { s.underlineLinks = on; });
-    });
-    underlineRow.hidden = underlineRow.inert = !content.links;
     return [
       head(),
       section('lucid-rs-content', 'Content', '',
         toggleRow('outline', ICONS.outline, 'Show outline', '', hooks.outlineOn(), (on) => hooks.setOutline(on)),
         toggleRow('images', ICONS.image, 'Show images', '', content.images, (on) => setContent({ images: on })),
         toggleRow('videos', ICONS.video, 'Show videos', '', content.videos, (on) => setContent({ videos: on })),
-        toggleRow('links', ICONS.link, 'Show links', 'Off shows links as plain text', content.links, (on) => {
-          setContent({ links: on });
-          showRow(underlineRow, on, !reducedMotion());
-        }),
-        underlineRow,
+        linksRow(),
       ),
       // Voice and Voice highlighting moved to the read-aloud player's ⋯ menu (user, 2026-12-22).
       section('lucid-rs-a11y', 'Accessibility', '',

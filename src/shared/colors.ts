@@ -211,10 +211,11 @@ function sidePanel(bg: string, fg: string, accent: string, dark: boolean): Recor
 }
 
 // Reader View's toolbar (user, 2026-12-24): the player's box (fill, ink; hover for its buttons), the bare icons,
-// and the accent they take when hovered (on the player's fill) or on. White pages get Lucid's lavender and indigo;
+// the accent they take when hovered (on the player's fill) or on, and the icon on a square of that accent (onAccent: the page's
+// own color, which the accent is readable against). White pages get Lucid's lavender and indigo;
 // any other page, tints of a color from the theme itself. `dim` is how much the Focus window darkens the page
 // (0 to 1). Works from any page, custom colors included: icons keep 4.5:1 in every state.
-export interface ToolbarTones { fill: string; ink: string; hover: string; hoverInk: string; bare: string; accent: string; accentInk: string }
+export interface ToolbarTones { fill: string; ink: string; hover: string; hoverInk: string; bare: string; accent: string; accentInk: string; onAccent: string }
 const chroma = (c: string) => { const [, a, b] = oklab(c); return Math.hypot(a, b); };
 const hueApart = (x: string, y: string) => { // degrees
   const [, a, b] = oklab(x), [, c, d] = oklab(y);
@@ -236,7 +237,7 @@ function toolbarTint({ bg, fg, accent }: ThemeColors): string {
 
 export function toolbarTones(t: ThemeColors, dim = 0): ToolbarTones {
   const { bg, fg } = t;
-  if (!dim && isWhitePage(bg)) return { fill: '#e0e7ff', ink: '#4f46e5', hover: '#c7d2fe', hoverInk: '#4338ca', bare: readable(fg, bg, '#000000', 4.5), accent: '#4f46e5', accentInk: '#4f46e5' };
+  if (!dim && isWhitePage(bg)) return { fill: '#e0e7ff', ink: '#4f46e5', hover: '#c7d2fe', hoverInk: '#4338ca', bare: readable(fg, bg, '#000000', 4.5), accent: '#4f46e5', accentInk: '#4f46e5', onAccent: bg };
   const page = mix(bg, '#000000', dim);
   const extreme = contrast('#ffffff', page) >= contrast('#000000', page) ? '#ffffff' : '#000000';
   const other = extreme === '#ffffff' ? '#000000' : '#ffffff';
@@ -247,7 +248,7 @@ export function toolbarTones(t: ThemeColors, dim = 0): ToolbarTones {
   let fill = mix(page, tint, 0.2), hover = mix(page, tint, 0.36);
   if (contrast(extreme, hover) < 4.6) { fill = mix(page, other, 0.14); hover = mix(page, other, 0.32); }
   const ink = readable(own, fill, extreme, 4.5);
-  return { fill, ink, hover, hoverInk: readable(ink, hover, extreme, 4.5), bare: own, accent: tint, accentInk: readable(tint, fill, extreme, 4.5) };
+  return { fill, ink, hover, hoverInk: readable(ink, hover, extreme, 4.5), bare: own, accent: tint, accentInk: readable(tint, fill, extreme, 4.5), onAccent: page };
 }
 
 // Every color the reading view and its panels use, from the three a theme sets.

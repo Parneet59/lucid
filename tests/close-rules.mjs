@@ -115,13 +115,13 @@ for (const [k, sel, name] of [['aa', '.lucid-appearance:not(.lucid-reading-setti
   await rail(k); await esc(); const byEsc = !(await shown(sel));
   check(x && byX && byOut && byEsc, `${name}: × ${x && byX}, outside ${byOut}, Esc ${byEsc}`);
 }
-// Reading settings → All settings → back arrow returns to Reading settings. Underline links lives in the panel.
+// Reading settings → All settings → back arrow returns to Reading settings. Links lives in the panel.
 await rail('settings');
-const ul0 = await R((r) => ({ on: r.querySelector('[data-k="underline"]')?.checked, plain: r.querySelector('.lucid-scroller').classList.contains('lucid-plain-links') }));
-await R((r) => r.querySelector('[data-k="underline"]').click()); await wait(page, 500);
-const ul1 = await R((r) => ({ on: r.querySelector('[data-k="underline"]')?.checked, plain: r.querySelector('.lucid-scroller').classList.contains('lucid-plain-links') }));
-await R((r) => r.querySelector('[data-k="underline"]').click()); await wait(page, 500);
-check(ul0.on === true && !ul0.plain && ul1.on === false && ul1.plain, `Reading settings: Underline links switch works in the panel (${JSON.stringify([ul0, ul1])})`);
+const ul0 = await R((r) => ({ on: r.querySelector('[data-k="links-underline"]')?.checked, plain: r.querySelector('.lucid-scroller').classList.contains('lucid-plain-links') }));
+await R((r) => r.querySelector('[data-k="links-color"]').click()); await wait(page, 500);
+const ul1 = await R((r) => ({ on: r.querySelector('[data-k="links-underline"]')?.checked, plain: r.querySelector('.lucid-scroller').classList.contains('lucid-plain-links') }));
+await R((r) => r.querySelector('[data-k="links-underline"]').click()); await wait(page, 500);
+check(ul0.on === true && !ul0.plain && ul1.on === false && ul1.plain, `Reading settings: Links goes from Underlined to Color only in the panel (${JSON.stringify([ul0, ul1])})`);
 await R((r) => r.querySelector('[data-k="all-settings"]').click()); await wait(page, 1200);
 const allHead = await D((r) => { const b = r.querySelector('.settings:not([hidden]) header'); return b ? { title: b.querySelector('strong').textContent, back: !!b.querySelector('.s-back') } : null; });
 await D((r) => r.querySelector('.settings header .s-back').click()); await wait(page, 600);

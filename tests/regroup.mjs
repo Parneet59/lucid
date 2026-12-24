@@ -1,4 +1,4 @@
-// Settings regrouped (user, 2026-12-24): Underline links folds with Show links; the languages sit with the AI
+// Settings regrouped (user, 2026-12-24): Links is one choice, Hidden, Color only or Underlined; the languages sit with the AI
 // instructions; the AI key and the voice keys each have a forget switch, and voice follows the old shared
 // switch until it's set; no Saved text settings. Usage: node tests/regroup.mjs. Screenshots in test-results/regroup.
 import { chromium } from 'playwright';
@@ -21,19 +21,29 @@ try {
   await page.waitForTimeout(700);
   await page.locator('#lucid-dock-host').locator('.items > [data-dock="settings"]').click(); await page.waitForTimeout(500);
   const panel = page.locator('#lucid-reader-host').locator('.lucid-reading-settings');
-  const rows = () => panel.locator('label:visible .lucid-ap-label').allTextContents();
-  const height = async () => Math.round((await panel.boundingBox()).height);
-  const h0 = await height();
-  check((await rows()).join('|') === 'Show outline|Show images|Show videos|Show links|Underline links|Big cursor|Reduce motion', `Underline links is under Show links (${(await rows()).join('|')})`);
-  await panel.screenshot({ path: path.join(out, 'reading-links-on.png') });
-  await panel.locator('[data-k="links"]').click();
-  const mid = []; for (let i = 0; i < 6; i++) { mid.push(await height()); await page.waitForTimeout(35); }
-  await page.waitForTimeout(500);
-  const h1 = await height();
-  check(!(await rows()).includes('Underline links') && h1 < h0 && mid.some((h) => h < h0 && h > h1), `links off: it folds away smoothly (${h0}, ${mid}, ${h1})`);
-  await panel.screenshot({ path: path.join(out, 'reading-links-off.png') });
-  await panel.locator('[data-k="links"]').click(); await page.waitForTimeout(600);
-  check((await rows()).includes('Underline links') && await height() === h0 && await panel.locator('[data-k="underline"]').isChecked(), 'links on: it comes back, still on');
+  const rows = () => panel.locator('label .lucid-ap-label').allTextContents();
+  check((await rows()).join('|') === 'Show outline|Show images|Show videos|Big cursor|Reduce motion' && (await panel.locator('.lucid-rs-seg label').allTextContents()).join('|') === 'Hidden|Color only|Underlined', `Links is one row, the other switches as before (${(await rows()).join('|')})`);
+  const pick = (id) => panel.locator(`[data-k="links-${id}"]`);
+  const look = () => page.evaluate(() => { const a = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body p a'), c = getComputedStyle(a); return `${c.pointerEvents} ${c.textDecorationLine}`; });
+  const saved = () => sw.evaluate(async () => { const x = await chrome.storage.local.get(['settings', 'readingContent']); return [x.readingContent?.links ?? true, x.settings?.underlineLinks ?? true].join(); });
+  const thumb = () => panel.locator('.lucid-rs-thumb').evaluate((e) => Math.round(new DOMMatrix(getComputedStyle(e).transform).e));
+  const all = [];
+  await panel.screenshot({ path: path.join(out, 'links-underline.png') });
+  for (const id of ['color', 'hidden', 'underline', 'hidden']) {
+    const from = await thumb();
+    await pick(id).click(); await page.waitForTimeout(90); const mid = await thumb(); await page.waitForTimeout(500); const to = await thumb();
+    all.push([id, await look(), await saved(), (mid - from) * (to - mid) > 0]);
+    if (id !== 'underline') await panel.screenshot({ path: path.join(out, `links-${id}.png`) });
+  }
+  check(JSON.stringify(all) === JSON.stringify([['color', 'auto none', 'true,false', true], ['hidden', 'none none', 'false,false', true], ['underline', 'auto underline', 'true,true', true], ['hidden', 'none none', 'false,true', true]]), `each choice shows at once, is kept, and the thumb glides (${JSON.stringify(all)})`);
+  // What the two old switches could hold, each combination shown as the choice it was.
+  for (const [links, underline, want] of [[true, true, 'underline'], [true, false, 'color'], [false, true, 'hidden'], [false, false, 'hidden']]) {
+    await sw.evaluate(async ([l, u]) => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, underlineLinks: u }, readingContent: { images: true, videos: true, links: l } }); }, [links, underline]);
+    await page.waitForTimeout(400);
+    check(await pick(want).isChecked(), `links ${links}, underline ${underline}: ${want}`);
+  }
+  await pick('hidden').focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400);
+  check(await pick('color').isChecked() && await pick('color').evaluate((e) => e.getRootNode().activeElement === e), 'the arrow keys choose, and the keyboard stays there');
 
   // Someone who had the old shared switch on: both are on, and each can then be changed alone.
   await sw.evaluate(() => chrome.storage.local.set({ forgetKeysOnClose: true }));
@@ -50,7 +60,9 @@ try {
   check(nav.join('|') === 'AI tools|Language & instructions|Voice & audio|Accessibility|Site access|Privacy & data|Shortcuts & about', `the side nav (${nav.join('|')})`);
   await o.selectOption('#lang', 'German'); await o.selectOption('#ai-lang', 'French'); await o.waitForTimeout(300);
   check((await sw.evaluate(async () => (await chrome.storage.local.get('translateTo')).translateTo)) === 'German' && await o.inputValue('#ai-lang') === 'French', 'both languages save from their new place');
-  for (const p of ['ai', 'instructions', 'voice', 'sites']) await o.locator(`#pane-${p}`).screenshot({ path: path.join(out, `${p}.png`) });
+  await o.check('#a-links [value="underline"]'); await o.waitForTimeout(500);
+  check(await o.isChecked('#a-links [value="underline"]') && await pick('underline').isChecked() && await look() === 'auto underline', 'Links in Settings and in Reader View follow each other');
+  for (const p of ['a11y', 'ai', 'instructions', 'voice', 'sites']) await o.locator(`#pane-${p}`).screenshot({ path: path.join(out, `${p}.png`) });
   await o.click('#ai-on'); await o.waitForTimeout(600);
   check(!(await o.isVisible('#pane-instructions')) && await o.isVisible('#pane-voice'), 'AI tools off hides Language & instructions');
   check(errors.length === 0, `no errors (${errors.join(' | ')})`);

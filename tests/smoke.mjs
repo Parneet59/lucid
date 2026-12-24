@@ -1677,7 +1677,7 @@ try {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const p = root.querySelector('.lucid-reading-settings');
     return { open: !p.hidden, top: Math.round(p.getBoundingClientRect().top), sections: [...p.querySelectorAll('h3')].map((x) => x.textContent),
-      rows: [...p.querySelectorAll('.lucid-ap-row')].map((x) => x.querySelector('.lucid-ap-label').textContent + (x.querySelector('input') ? (x.querySelector('input').checked ? ':on' : ':off') : '=' + x.querySelector('.lucid-ap-value').textContent)) };
+      rows: [...p.querySelectorAll('.lucid-ap-row')].map((x) => x.querySelector('.lucid-ap-label').textContent + (x.querySelector('input') ? (x.querySelector('input').checked ? ':on' : ':off') : '=' + (x.querySelector('.lucid-ap-value') ?? x.parentElement.querySelector('label:has(:checked)')).textContent)) };
   });
   if (await sideIsOpen()) await sideBtn('.lucid-side-close');
   await dockClick('settings');
@@ -1692,7 +1692,7 @@ try {
   const rs2 = await rsState();
   d1 = await dockState();
   check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Accessibility'
-    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Show links:on|Underline links:on|Big cursor:off|Reduce motion:off',
+    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Links=Underlined|Big cursor:off|Reduce motion:off',
     `the gear opens Reading settings under the header: Content, Accessibility (voice moved to the player's ⋯) (${JSON.stringify(rs0)})`);
   check(sideOpen && rs1.rows[0] === 'Show outline:on' && rs2.rows[0] === 'Show outline:off' && !d1.items.includes('panel'), `Show outline shows the outline; hiding it from the outline itself updates the switch (${rs2.rows[0]})`);
   await page.screenshot({ path: 'test-results/reading-settings.png' });
@@ -1709,14 +1709,14 @@ try {
     return { img: getComputedStyle(root.querySelector('.test-img')).display, vid: getComputedStyle(root.querySelector('.test-video')).display, link: getComputedStyle(a).pointerEvents, deco: getComputedStyle(a).textDecorationLine };
   });
   const cv0 = await contentLooks();
-  await rsRow('images'); await rsRow('videos'); await rsRow('links');
+  await rsRow('images'); await rsRow('videos'); await rsRow('links-hidden');
   await page.waitForTimeout(200);
   const cv1 = await contentLooks();
   const keptContent = await sw.evaluate(async () => (await chrome.storage.local.get('readingContent')).readingContent);
   check(cv0.img !== 'none' && cv0.vid !== 'none' && cv0.link === 'auto' && cv1.img === 'none' && cv1.vid === 'none' && cv1.link === 'none' && cv1.deco === 'none'
     && keptContent?.images === false && keptContent?.videos === false && keptContent?.links === false,
     `Show images, videos and links hide them at once (links become plain text), and are kept (${JSON.stringify({ cv0, cv1 })})`);
-  await rsRow('images'); await rsRow('videos'); await rsRow('links');
+  await rsRow('images'); await rsRow('videos'); await rsRow('links-underline');
   // Voice and Voice highlighting live in the read-aloud player's ⋯ menu now (tests/voice-menu.mjs).
   const escFly = await rsState();
   // Reduce motion: follows the system until switched; then it's Lucid's choice.

@@ -177,6 +177,16 @@ export const READER_CSS = `
 .lucid-rs-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lucid-rs-note { font: 400 12.5px/1.35 var(--ui-font); color: var(--ui-muted); }
 .lucid-panel.lucid-reading-settings .lucid-rs-toggle:focus-within { outline: none; }
+/* Links: one choice of three, like Highlight while reading in the player's ⋯ menu (voicemenu.ts). */
+.lucid-rs-seg { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 8px; padding: 3px; border-radius: 8px; background: var(--ui-soft); box-shadow: inset 0 0 0 1px var(--ui-border); }
+.lucid-rs-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); box-sizing: border-box; border: 1px solid transparent; border-radius: 6px; background: var(--ui-surface);
+  box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--ui-border); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .32s cubic-bezier(.32,.72,0,1); }
+.lucid-rs-seg label { position: relative; z-index: 1; display: grid; place-items: center; height: 32px; border-radius: 6px; cursor: pointer; font: 500 14px/1.3 var(--ui-font); color: var(--ui-muted); transition: color .2s ease; }
+.lucid-rs-seg label:hover, .lucid-rs-seg label:has(:checked) { color: var(--ui-fg); }
+.lucid-rs-seg label:has(:checked) { font-weight: 600; }
+.lucid-rs-seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.lucid-rs-seg label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (forced-colors: active) { .lucid-rs-thumb { border-color: Highlight; } }
 .lucid-ap-foot { padding: 10px 16px 6px; border-top: 1px solid var(--ui-border); margin-top: 6px; }
 .lucid-rs-foot { padding: 8px 16px 4px; border-top: 1px solid var(--ui-border); }
 .lucid-panel.lucid-reading-settings button.lucid-rs-all { all: unset; cursor: pointer; font: 500 13px/1.3 var(--ui-font); color: var(--accent); padding: 6px 0; }
@@ -913,7 +923,6 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-panel.lucid-appearance .lucid-ap-row { min-height: 44px; padding-top: 4px; padding-bottom: 4px; gap: 12px; }
 /* Rows with a subtext (user, 2026-12-16: they looked cramped): the same 12px above and below the text as a
    one-line row has, and the icon lines up with the title, not the middle of both lines. The switch stays centered. */
-.lucid-panel.lucid-appearance .lucid-ap-row[hidden] { display: none; }
 .lucid-panel.lucid-appearance .lucid-ap-row.lucid-rs-two { padding-top: 10px; padding-bottom: 10px; align-items: flex-start; }
 .lucid-panel.lucid-appearance .lucid-rs-two .lucid-ap-icon { height: 18px; }
 .lucid-panel.lucid-appearance .lucid-rs-two > input { align-self: center; }

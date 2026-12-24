@@ -1,5 +1,5 @@
-// Reader View's toolbar: the order, bare icons of one size and line, evenly spaced, next to the player's box; the theme's accent under the pointer and on a
-// tool that's on, the keyboard's ring, in every theme and with the Focus window. Screenshots in test-results/toolbar.
+// Reader View's toolbar: the order, bare icons of one size and line, evenly spaced, next to the player's box; the theme's accent under the pointer and as a
+// square behind the one whose panel is open, the keyboard's ring, in every theme and with the Focus window. Screenshots in test-results/toolbar.
 import { chromium } from 'playwright';
 import http from 'node:http';
 import { readFileSync, writeFileSync, mkdtempSync, cpSync, mkdirSync } from 'node:fs';
@@ -73,9 +73,39 @@ try {
     await look(`custom-${n}`, () => set({ appearance: { theme: 'draft', custom: [], draft: { bg, fg, accent: '#4f46e5' } } }));
   await set({ appearance: { theme: 'light', custom: [] } });
   await tool('aa').click(); await page.mouse.move(500, 700); await page.waitForTimeout(400);
-  const isOn = (k) => tool(k).evaluate((e) => { const d = getComputedStyle(e, '::after'); return d.width === '4px' && d.backgroundColor === getComputedStyle(e).color; });
-  check(await isOn('aa') && !(await isOn('settings')) && far(await ink('aa'), await ink('settings')) > 40, 'a tool that is on takes the accent and a dot');
+  // Its panel is open: a square of the accent. Only running (the guide): the color alone.
+  const css = (k) => tool(k).evaluate((e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, fg: c.color, accent: c.getPropertyValue('--t-accent').trim(), dot: getComputedStyle(e, '::after').content }; });
+  const rgb = (x) => (x.startsWith('#') ? [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)) : x.match(/[\d.]+/g).slice(0, 3).map(Number));
+  const square = async (k) => { const c = await css(k); return rgb(c.bg).join() === rgb(c.accent).join() && c.bg !== 'rgba(0, 0, 0, 0)' && ratio(rgb(c.fg), rgb(c.bg)) >= 4.4 && c.dot === 'none'; };
+  const running = async (k) => { const c = await css(k); return c.bg === 'rgba(0, 0, 0, 0)' && rgb(c.fg).join() === rgb(c.accent).join(); };
+  check(await square('aa') && !(await square('settings')), 'the icon whose panel is open sits on an accent square');
   await page.screenshot({ path: path.join(out, 'on.png'), clip: { x: 0, y: 0, width: 1280, height: 110 } });
+  // Every theme and custom color, and stronger than the hover.
+  for (const [n, a] of [...['dark', 'sepia', 'yellow', 'blue', 'contrast', 'lowlight', 'lowdark'].map((t) => [t, { theme: t, custom: [] }]), ...[['mint', '#d9f2e6', '#12372a'], ['navy', '#14213d', '#f1f5f9'], ['gray', '#7d7d7d', '#111111'], ['faint', '#fbe9d0', '#d9b48a'], ['indigo', '#4f46e5', '#ffffff']].map(([n, bg, fg]) => [n, { theme: 'draft', custom: [], draft: { bg, fg, accent: '#4f46e5' } }])]) {
+    await set({ appearance: a }); await page.waitForTimeout(200); await tool('settings').hover(); await page.waitForTimeout(250);
+    const bar = await barPx(), open = await px('aa'), hover = await px('settings');
+    await page.screenshot({ path: path.join(out, `open-${n}.png`), clip: { x: 0, y: 0, width: 1280, height: 52 } });
+    check(await square('aa') && far(open, hover) >= 40 && ratio(open, bar) >= 4.4, `${n}: the open one stands apart from the page and from a hover (${bar} | hover ${hover} | open ${open})`);
+    await page.mouse.move(500, 700);
+  }
+  await set({ appearance: { theme: 'light', custom: [] } });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  check(!(await square('aa')), 'closing the panel takes the square away');
+  for (const k of ['settings', 'notes', 'ruler']) {
+    await tool(k).click(); await page.mouse.move(500, 700); await page.waitForTimeout(500); const yes = await square(k);
+    await page.screenshot({ path: path.join(out, `open-${k}.png`), clip: { x: 0, y: 0, width: 1280, height: 110 } });
+    if (k === 'notes') await tool(k).click(); else await page.keyboard.press('Escape');
+    await page.mouse.move(500, 700); await page.waitForTimeout(400);
+    await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.activeElement?.blur()); await page.waitForTimeout(250);
+    check(yes && !(await square(k)) && (k !== 'ruler' || await running(k)), `${k}: a square while its panel is open, ${k === 'ruler' ? 'just the color while the guide is on' : 'gone after'}`);
+  }
+  await tool('settings').click(); await page.locator('#lucid-reader-host').locator('[data-k="all-settings"]').click(); await page.mouse.move(300, 700); await page.waitForTimeout(900);
+  const all = await square('settings');
+  await page.screenshot({ path: path.join(out, 'open-all-settings.png') });
+  await dock.locator('[aria-label="Close settings"]').click(); await page.mouse.move(300, 700); await page.waitForTimeout(400);
+  check(all && !(await square('settings')), 'the gear keeps its square while All settings is open');
+  await dock.locator('[data-dock="listen-more"]').click(); await page.mouse.move(500, 700); await page.waitForTimeout(400);
+  check(await dock.locator('[data-dock="listen-more"]').evaluate((e) => getComputedStyle(e).backgroundColor) === 'rgb(79, 70, 229)', "the player's \u22ef too");
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await tool('print').focus(); await page.keyboard.press('Tab'); await page.waitForTimeout(200);
   const ring = await tool('fullscreen').evaluate((e) => { const c = getComputedStyle(e); return [e.matches(':focus-visible'), c.outlineStyle, c.outlineWidth]; });
@@ -84,7 +114,8 @@ try {
   await tool('ruler').click(); await page.waitForTimeout(500);
   await dock.locator('.menu .seg label').nth(1).click(); await page.waitForTimeout(500); await page.keyboard.press('Escape');
   await look('focus-window');
-  check(await isOn('ruler'), 'Focus window: Reading guide shows it is on');
+  await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.activeElement?.blur()); await page.waitForTimeout(250);
+  check(await running('ruler'), 'Focus window: Reading guide shows it is on');
   const dimTo = (dimness) => async () => { const o = (await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings)); await set({ settings: { ...o, ruler: { ...o.ruler, dimness } } }); };
   for (const d of [10, 20, 30, 40, 50]) await look(`focus-window-${d}`, dimTo(d));
   await dimTo(70)();
@@ -92,6 +123,7 @@ try {
   for (const w of [700, 560, 480, 420, 360]) {
     await page.setViewportSize({ width: w, height: 860 }); await page.waitForTimeout(450);
     const r = await row(), over = r.slice(1).some((x, i) => x.l < r[i].r);
+    if (w === 360) { await tool('more').click(); await page.mouse.move(200, 700); await page.waitForTimeout(350); const yes = await square('more'); await page.keyboard.press('Escape'); await page.mouse.move(200, 700); await page.waitForTimeout(350); check(yes && !(await css('more')).bg.startsWith('rgb('), 'More tools gets the square while its menu is open'); }
     await page.screenshot({ path: path.join(out, `narrow-${w}.png`), clip: { x: 0, y: 0, width: w, height: 60 } });
     const g = new Set(r.slice(1).map((x, i) => (r[i].k === 'listen' ? -8 : 0) + x.l - r[i].r)); check(!over && g.size === 1 && r[0].l >= 0 && r.at(-1).r <= w, `${w}px: everything fits, evenly (${[...g]}px; ${r.map((x) => x.k).join()}; ${r[0].l} to ${r.at(-1).r})`);
   }

@@ -4,6 +4,12 @@
 export interface ReadingContent { images: boolean; videos: boolean; links: boolean }
 export const DEFAULT_CONTENT: ReadingContent = { images: true, videos: true, links: true };
 
+// Links, as one choice (user, 2026-12-24). Kept as the two values it replaced, `links` here and
+// `underlineLinks` in Settings, so what a reader had chosen still holds.
+export type LinkStyle = 'hidden' | 'color' | 'underline';
+export const LINK_STYLES: [LinkStyle, string][] = [['hidden', 'Hidden'], ['color', 'Color only'], ['underline', 'Underlined']];
+export const linkStyle = (links: boolean, underline: boolean): LinkStyle => (!links ? 'hidden' : underline ? 'underline' : 'color');
+
 const KEY = 'readingContent';
 
 export async function loadContent(): Promise<ReadingContent> {

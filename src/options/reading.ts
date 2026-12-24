@@ -1,4 +1,5 @@
 import { loadSettings, onSettingsChanged, updateSettings } from '../shared/settings';
+import { LINK_STYLES, linkStyle, loadContent, onContentChanged, saveContent } from '../shared/reading';
 import { LANGUAGES } from '../shared/explain';
 import { loadAiLanguage, saveAiLanguage } from '../shared/aiprefs';
 import { setStatus } from './status';
@@ -25,12 +26,34 @@ export async function initReading(): Promise<void> {
 
   // Accessibility: the same values as Reader View's Reading settings. Reduce motion shows on when
   // the system asks for less motion and Lucid follows it; switching it sets Lucid's own choice.
-  const motion = $<HTMLInputElement>('a-motion'), cursor = $<HTMLInputElement>('a-cursor'), underline = $<HTMLInputElement>('a-underline'), letters = $<HTMLInputElement>('a-letters');
+  const motion = $<HTMLInputElement>('a-motion'), cursor = $<HTMLInputElement>('a-cursor'), letters = $<HTMLInputElement>('a-letters');
   const sysReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // Links: Hidden, Color only or Underlined, the same choice as in Reading settings.
+  const seg = $('a-links');
+  let shown = (await loadContent()).links;
+  seg.append(Object.assign(document.createElement('span'), { className: 'thumb' }), ...LINK_STYLES.map(([id, name]) => {
+    const label = document.createElement('label');
+    const box = Object.assign(document.createElement('input'), { type: 'radio', name: 'a-links', value: id });
+    box.addEventListener('change', () => {
+      shown = id !== 'hidden';
+      if (shown) s.underlineLinks = id === 'underline'; // Hidden leaves the underline choice as it was
+      renderLinks();
+      if (shown) void updateSettings((x) => { x.underlineLinks = id === 'underline'; });
+      void saveContent({ links: shown });
+    });
+    label.append(box, name);
+    return label;
+  }));
+  const renderLinks = () => {
+    const now = linkStyle(shown, s.underlineLinks);
+    seg.style.setProperty('--i', String(LINK_STYLES.findIndex(([id]) => id === now)));
+    for (const b of seg.querySelectorAll('input')) b.checked = b.value === now;
+  };
+  onContentChanged((c) => { shown = c.links; renderLinks(); });
   const renderA11y = () => {
     motion.checked = s.motion === 'reduce' || (s.motion === 'system' && sysReduce.matches);
     cursor.checked = s.bigCursor;
-    underline.checked = s.underlineLinks;
+    renderLinks();
     letters.checked = s.letterKeys;
     document.documentElement.classList.toggle('reduce-motion', motion.checked);
   };
@@ -39,7 +62,6 @@ export async function initReading(): Promise<void> {
   sysReduce.addEventListener('change', renderA11y);
   motion.addEventListener('change', () => void updateSettings((x) => { x.motion = motion.checked ? 'reduce' : 'full'; }));
   cursor.addEventListener('change', () => void updateSettings((x) => { x.bigCursor = cursor.checked; }));
-  underline.addEventListener('change', () => void updateSettings((x) => { x.underlineLinks = underline.checked; }));
   letters.addEventListener('change', () => void updateSettings((x) => { x.letterKeys = letters.checked; }));
 
   // Language: the AI answers in the text's own language unless you choose one.
