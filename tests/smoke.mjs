@@ -161,9 +161,9 @@ try {
   await page.waitForTimeout(150);
   let s0 = await apState();
   check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Color theme'
-    && s0.themes.join('|') === 'Auto|Light|Dark|Sepia|Yellow|Blue|High contrast|Soft light|Soft dark' && s0.active === 'default'
-    && s0.rows.join('|') === 'Customize colors|Text size|Font=Serif|Line height=Standard|Letter spacing=Standard|Page width=Standard' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
-    `the sun opens Appearance: nine color themes (Auto on), Customize colors, then text size, font, line height, letter spacing and page width (${JSON.stringify(s0)})`);
+    && s0.themes.join('|') === 'Auto|Light|Dark|Sepia|Yellow|Blue|High contrast|Soft light|Soft dark|Custom' && s0.active === 'default'
+    && s0.rows.join('|') === 'Text size|Font=Serif|Line height=Standard|Letter spacing=Standard|Page width=Standard' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
+    `the sun opens Appearance: nine color themes (Auto on) and Custom, then text size, font, line height, letter spacing and page width (${JSON.stringify(s0)})`);
   await page.screenshot({ path: 'test-results/appearance.png' });
   // A theme changes colors only.
   await apClick('[data-theme-choice="dark"]');
@@ -228,7 +228,7 @@ try {
     `Font opens a list beside the panel, level with its row; the panel stays as it is (${JSON.stringify(fontFly)})`);
   check(lhFly.beside && lhFly.items.join('|') === 'Standard*|Loose|Very loose' && lhFly.icons === 3 && lsFly.items.join('|') === 'Standard*|Wide|Very wide' && lsFly.icons === 3 && lsFly.row === 'letterSpacing',
     `line height and letter spacing: names and icons only, a tick on the one in use (${JSON.stringify({ lh: lhFly.items, ls: lsFly.items })})`);
-  check(s4.rows.join('|') === 'Customize colors|Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide|Page width=Wide'
+  check(s4.rows.join('|') === 'Text size|Font=Atkinson Hyperlegible|Line height=Loose|Letter spacing=Wide|Page width=Wide'
     && /Hyperlegible/.test(s4.style) && s4.style.includes('--lucid-width: 85ch') && s4.style.includes('--lucid-lh: 1.9') && s4.style.includes('--lucid-ls: 0.05em'),
     `font, line height, letter spacing and page width apply at once (${JSON.stringify(s4.rows)})`);
   // Keyboard: Esc steps back from a list, then closes.
@@ -240,36 +240,36 @@ try {
   check(escBack.open && !escBack.fly && escBack.title === 'Appearance' && !escClosed.open && !!(await page.$('#lucid-reader-host')), `Esc closes the list, then the panel (reading view stays) (${JSON.stringify({ fly: escBack.fly })})`);
   await dockClick('aa');
   await page.waitForTimeout(100);
-  // Customize colors: live, checked for contrast; built-in themes never change.
-  await apClick('[data-k="colors"]');
+  // Custom: live, checked for contrast; built-in themes never change.
+  await apClick('[data-theme-choice="draft"]');
   await page.waitForTimeout(350);
   const custFly = await ap(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
-    const f = root.querySelector('.lucid-ap-fly'), p = root.querySelector('.lucid-appearance');
-    const fr = f.getBoundingClientRect(), pr = p.getBoundingClientRect();
-    return { open: !f.hidden, beside: fr.right <= pr.left, title: f.querySelector('h3')?.textContent, themesStay: p.querySelectorAll('[data-theme-choice]').length, panelTitle: p.querySelector('.lucid-ap-head strong')?.textContent };
+    const f = root.querySelector('.lucid-appearance .lucid-ap-cust'), g = root.querySelector('.lucid-themes-grid'), p = root.querySelector('.lucid-appearance');
+    const fr = f?.getBoundingClientRect(), gr = g.getBoundingClientRect();
+    return { open: !!f && !f.hidden, under: fr?.top >= gr.bottom, themesStay: p.querySelectorAll('[data-theme-choice]').length, noRow: !p.querySelector('[data-k="colors"]') };
   });
-  check(custFly.open && custFly.beside && custFly.title === 'Customize colors' && custFly.themesStay >= 9 && custFly.panelTitle === 'Appearance',
-    `Customize colors opens beside the panel; the themes stay in view (${JSON.stringify(custFly)})`);
+  check(custFly.open && custFly.under && custFly.themesStay === 10 && custFly.noRow,
+    `Custom opens its colors under the themes (${JSON.stringify(custFly)})`);
   // One row per color (swatch, name, code, button). The button opens suggested colors with a picker below.
-  const rows0 = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); return { rows: [...f.querySelectorAll('.lucid-crow label')].map((l) => l.textContent), hex: f.querySelectorAll('.lucid-crow input.lucid-hex').length, trig: f.querySelectorAll('.lucid-ctrig').length, pops: f.querySelectorAll('.lucid-cpop').length, sw: f.querySelectorAll('.lucid-cs').length }; });
+  const rows0 = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-cust'); return { rows: [...f.querySelectorAll('.lucid-crow label')].map((l) => l.textContent), hex: f.querySelectorAll('.lucid-crow input.lucid-hex').length, trig: f.querySelectorAll('.lucid-ctrig').length, pops: f.querySelectorAll('.lucid-cpop').length, sw: f.querySelectorAll('.lucid-cs').length }; });
   await apClick('[data-k="cpop-bg"]');
   await page.waitForTimeout(150);
-  const pop = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly'); const t = f.querySelector('[data-k="cpop-bg"]'); return { expanded: t.getAttribute('aria-expanded'), sw: f.querySelectorAll('.lucid-cpop [data-k^="sw-bg-"]').length, picker: !!f.querySelector('.lucid-cpop .lucid-sv') && !!f.querySelector('.lucid-cpop input.lucid-hue'), pickerLast: f.querySelector('.lucid-cpop').lastElementChild.querySelector('.lucid-cs') !== null && f.querySelector('.lucid-cpop .lucid-cpop-x') !== null && f.querySelector('.lucid-cpop > .lucid-sv') !== null }; });
+  const pop = await ap(() => { const f = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-cust'); const t = f.querySelector('[data-k="cpop-bg"]'); return { expanded: t.getAttribute('aria-expanded'), sw: f.querySelectorAll('.lucid-cpop [data-k^="sw-bg-"]').length, picker: !!f.querySelector('.lucid-cpop .lucid-sv') && !!f.querySelector('.lucid-cpop input.lucid-hue'), pickerLast: f.querySelector('.lucid-cpop').lastElementChild.querySelector('.lucid-cs') !== null && f.querySelector('.lucid-cpop .lucid-cpop-x') !== null && f.querySelector('.lucid-cpop > .lucid-sv') !== null }; });
   await apClick('[data-k="sw-bg-#dbeafe"]');
   await page.waitForTimeout(400);
-  const sw1 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const f = r.querySelector('.lucid-ap-fly'); return { bg: getComputedStyle(r.querySelector('.lucid-scroller')).backgroundColor, hex: f.querySelector('[data-k="hex-bg"]').value, closed: !f.querySelector('.lucid-cpop'), focus: r.activeElement?.dataset.k, verdict: f.querySelector('.lucid-ap-verdict')?.textContent }; });
+  const sw1 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const f = r.querySelector('.lucid-ap-cust'); return { bg: getComputedStyle(r.querySelector('.lucid-scroller')).backgroundColor, hex: f.querySelector('[data-k="hex-bg"]').value, closed: !f.querySelector('.lucid-cpop'), focus: r.activeElement?.dataset.k, verdict: f.querySelector('.lucid-ap-verdict')?.textContent }; });
   await apClick('[data-k="cpop-bg"]');
   await page.waitForTimeout(100);
-  const sw2 = await ap(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly [data-k="sw-bg-#dbeafe"]')?.getAttribute('aria-checked'));
+  const sw2 = await ap(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-cust [data-k="sw-bg-#dbeafe"]')?.getAttribute('aria-checked'));
   await page.keyboard.press('Escape');
   await page.waitForTimeout(350);
-  const sw3 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; return { pop: !!r.querySelector('.lucid-cpop'), fly: !r.querySelector('.lucid-ap-fly').hidden }; });
-  check(rows0.rows.join() === 'Background,Text,Accent' && rows0.hex === 3 && rows0.pops === 0 && rows0.sw === 0 && !rows0.trig && pop.expanded === 'true' && pop.sw === 8 && pop.picker && pop.pickerLast
-    && sw1.bg === 'rgb(219, 234, 254)' && sw1.hex === 'dbeafe' && sw1.closed && sw1.focus === 'cpop-bg' && /Good contrast/.test(sw1.verdict) && sw2 === 'true' && !sw3.pop && sw3.fly,
-    `Customize colors: a row per color; its square preview opens a picker with 8 suggestions below; a pick applies and closes; Esc closes only the suggestions (${JSON.stringify({ rows0, pop, sw1, sw2, sw3 })})`);
-  const setHex = (key, val) => ap(([key, val]) => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-ap-fly [data-k="hex-${key}"]`); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true })); }, [key, val]);
-  const verdict = () => ap(() => { const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-verdict .lucid-msg'); return { tone: m?.dataset.tone, text: m?.textContent ?? '' }; });
+  const sw3 = await ap(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; return { pop: !!r.querySelector('.lucid-cpop'), fly: !!r.querySelector('.lucid-ap-cust') }; });
+  check(rows0.rows.join() === 'Background,Text,Links' && rows0.hex === 3 && rows0.pops === 0 && rows0.sw === 0 && !rows0.trig && pop.expanded === 'true' && pop.sw === 8 && pop.picker && pop.pickerLast
+    && sw1.bg === 'rgb(219, 234, 254)' && sw1.hex === 'dbeafe' && sw1.closed && sw1.focus === 'cpop-bg' && /excellent/.test(sw1.verdict) && sw2 === 'true' && !sw3.pop && sw3.fly,
+    `Custom: a row per color; its square preview opens a picker with 8 suggestions below; a pick applies and closes; Esc closes only the suggestions (${JSON.stringify({ rows0, pop, sw1, sw2, sw3 })})`);
+  const setHex = (key, val) => ap(([key, val]) => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-ap-cust [data-k="hex-${key}"]`); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true })); }, [key, val]);
+  const verdict = () => ap(() => { const m = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-verdict p'); return { tone: m?.dataset.tone, text: m?.textContent ?? '' }; });
   await setHex('fg', '#e8e8e8');
   await setHex('bg', '#203040');
   await page.waitForTimeout(300);
@@ -279,20 +279,19 @@ try {
   const v2 = await verdict();
   await setHex('fg', '#e8e8e8');
   await page.screenshot({ path: 'test-results/appearance-colors.png' });
-  check(c1.bg === 'rgb(32, 48, 64)' && c1.theme === 'draft' && v1.tone !== 'err' && /\(11\.0:1\)/.test(v1.text) && v2.tone === 'err' && /hard to read/.test(v2.text),
+  check(c1.bg === 'rgb(32, 48, 64)' && c1.theme === 'draft' && v1.tone !== 'err' && / 11\.0:1/.test(v1.text) && v2.tone === 'err' && /hard to read/.test(v2.text),
     `color changes show at once, and too little contrast is called out (${JSON.stringify({ bg: c1.bg, v1, v2 })})`);
-  await ap(() => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly [data-k="theme-name"]'); i.value = 'Night blue'; });
+  await ap(() => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-cust [data-k="theme-name"]'); i.value = 'Night blue'; });
   await apClick('[data-k="save-theme"]');
   await page.waitForTimeout(400);
   let look = await sw.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance);
   const mine = look.custom[0];
   check(look.custom.length === 1 && mine.name === 'Night blue' && mine.bg === '#203040' && look.theme === mine.id && !look.draft, `Save theme keeps it under its name (${JSON.stringify(look)})`);
   // Rename, then delete.
-  await ap(() => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-fly [data-k="theme-name"]'); i.value = 'Deep blue'; i.dispatchEvent(new Event('change')); });
+  await ap(() => { const i = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-ap-cust [data-k="theme-name"]'); i.value = 'Deep blue'; i.dispatchEvent(new Event('change')); });
   await page.waitForTimeout(400);
   look = await sw.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance);
   const renamed = look.custom[0]?.name;
-  await apClick('[data-k="colors"]');
   const s5 = await apState();
   await apClick('[data-theme-choice="light"]');
   await page.waitForTimeout(150);
@@ -300,12 +299,10 @@ try {
   check(renamed === 'Deep blue' && s5.themes.at(-1) === 'Deep blue' && s5.active === mine.id && lightNow.bg === 'rgb(255, 255, 255)',
     `a saved theme can be renamed and shows after the built-ins; Light is untouched (${JSON.stringify({ renamed, last: s5.themes.at(-1), light: lightNow.bg })})`);
   await apClick(`[data-theme-choice="${mine.id}"]`);
-  await apClick('[data-k="colors"]');
   await apClick('[data-k="delete-theme"]');
   await page.waitForTimeout(400);
   look = await sw.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance);
   check(look.custom.length === 0 && look.theme === 'default', `Delete removes it and goes back to Auto (${JSON.stringify(look)})`);
-  await apClick('[data-k="colors"]');
   await apClick('[data-theme-choice="sepia"]');
   await page.waitForTimeout(400);
   // Kept across visits.
@@ -1573,7 +1570,7 @@ try {
   });
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); delete settings.defaultTypography; await chrome.storage.local.set({ settings }); });
   check(Math.abs(a11y.gap - 2 * a11y.size) < 1, `saved paragraph spacing still applies (${a11y.gap} vs ${a11y.size})`);
-  check(a11y.themes.join(',') === 'default,light,dark,sepia,yellow,blue,contrast,lowlight,lowdark' && a11y.contrast === 'rgb(0, 0, 0)' && a11y.lowglare === 'rgb(49, 43, 38)', `High contrast and Soft dark themes (${JSON.stringify(a11y)})`);
+  check(a11y.themes.join(',') === 'default,light,dark,sepia,yellow,blue,contrast,lowlight,lowdark,draft' && a11y.contrast === 'rgb(0, 0, 0)' && a11y.lowglare === 'rgb(49, 43, 38)', `High contrast and Soft dark themes (${JSON.stringify(a11y)})`);
   check(a11y.main, 'reading view wraps the article in a main landmark');
   // Reduce motion (Settings) marks every Lucid host so nothing animates.
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.motion = 'reduce'; await chrome.storage.local.set({ settings }); });
@@ -2715,7 +2712,7 @@ try {
       const dr = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock').getBoundingClientRect();
       return { open: !p.hidden, below: pr.top >= dr.bottom - 2, right: Math.round(innerWidth - pr.right), themes: p.querySelectorAll('[data-theme-choice]').length, noMini: !document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-more="aa"]') };
     });
-    check(fullText.open && fullText.below && fullText.themes === 9 && fullText.noMini, `the sun opens Appearance below the header (${JSON.stringify(fullText)})`);
+    check(fullText.open && fullText.below && fullText.themes === 10 && fullText.noMini, `the sun opens Appearance below the header (${JSON.stringify(fullText)})`);
     const size0 = await rp(() => getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body p')).fontSize);
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-step="size+"]').click());
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-theme-choice="dark"]').click());

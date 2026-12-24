@@ -127,12 +127,12 @@ try {
   check(await dock.locator('.menu').evaluate((m) => m.classList.contains('sp') || m.hidden && getComputedStyle(m).display === 'none'), 'the panel keeps its look while it fades out');
   await page.waitForTimeout(400); await page.locator('#lucid-guide-off-host button').click(); await page.waitForTimeout(200);
 
-  // ---- a narrow window: Customize colors opens inside the panel ----
+  // ---- a narrow window: Custom's colors open under the themes ----
   await page.setViewportSize({ width: 640, height: 860 }); await page.waitForTimeout(400);
   await dock.locator('[data-dock="aa"]').click(); await page.waitForTimeout(400);
-  const fold = await during(R, '[data-k="size-reset"]', top, () => reader.locator('[data-k="colors"]').click());
-  const shut = await during(R, '[data-k="size-reset"]', top, () => reader.locator('[data-k="colors"]').click());
-  check(distinct(fold) > 4 && distinct(shut) > 4 && shut.at(-1) === fold[0], `Customize colors folds open and shut (${distinct(fold)}, ${distinct(shut)} positions)`);
+  const fold = await during(R, '[data-k="size-reset"]', top, () => reader.locator('[data-theme-choice="draft"]').click());
+  const shut = await during(R, '[data-k="size-reset"]', top, () => reader.locator('[data-theme-choice="light"]').click());
+  check(distinct(fold) > 4 && distinct(shut) > 4 && shut.at(-1) === fold[0], `Custom's colors fold open and shut (${distinct(fold)}, ${distinct(shut)} positions)`);
   await page.keyboard.press('Escape'); await page.setViewportSize({ width: 1280, height: 860 }); await page.waitForTimeout(400);
 
   // ---- the web page's own panel ----

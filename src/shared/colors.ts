@@ -36,7 +36,7 @@ export const THEME_ORDER: { id: BuiltInThemeId; name: string }[] = [
 export interface Appearance {
   theme: string;              // a built-in id, a custom theme's id, or 'draft'
   custom: ColorTheme[];       // the reader's own themes (built-ins are never changed)
-  draft?: ThemeColors;        // colors being customized, not saved as a theme yet
+  draft?: ThemeColors;        // Custom's colors, kept while another theme is in use
 }
 
 const KEY = 'appearance';
@@ -282,12 +282,18 @@ export function themeVars(t: ThemeColors): Record<string, string> {
   };
 }
 
-// How readable the text is: shown under Customize colors.
-export function contrastVerdict(t: ThemeColors): { tone: 'ok' | 'warn' | 'err'; text: string } {
-  const r = contrast(t.fg, t.bg);
-  const n = `${r.toFixed(1)}:1`;
-  if (r < 3) return { tone: 'err', text: `Text is hard to read on this background (${n}). Pick colors further apart.` };
-  if (r < 4.5) return { tone: 'warn', text: `Low contrast (${n}). Fine for headings, tiring for long reading.` };
-  if (contrast(t.accent, t.bg) < 3) return { tone: 'warn', text: `Text reads well (${n}), but links may be hard to spot.` };
-  return { tone: 'ok', text: `Good contrast (${n}).` };
+// How readable the text and the links are: shown under Custom's colors.
+type Verdict = { tone: 'ok' | 'warn' | 'err'; text: string };
+export function contrastVerdict(t: ThemeColors): Verdict[] {
+  const say = (r: number) => `${r.toFixed(1)}:1`;
+  const text = contrast(t.fg, t.bg), link = contrast(t.accent, t.bg);
+  const own: Verdict = text >= 7 ? { tone: 'ok', text: `Text contrast ${say(text)}, excellent (WCAG AAA).` }
+    : text >= 4.5 ? { tone: 'ok', text: `Text contrast ${say(text)}, passes WCAG AA.` }
+      : text >= 3 ? { tone: 'warn', text: `Text contrast ${say(text)}, tiring for long reading. Aim for 4.5:1.` }
+        : { tone: 'err', text: `Text contrast ${say(text)}, hard to read. Pick colors further apart.` };
+  if (link >= 4.5) return [own, { tone: 'ok', text: `Link contrast ${say(link)}, passes WCAG AA.` }];
+  // Links on the page are moved toward the text color until they read (themeVars): say so.
+  const shown = contrast(readable(t.accent, t.bg, t.fg, 4.5), t.bg);
+  return [own, shown >= 4.5 ? { tone: 'ok', text: `Link contrast ${say(link)}, so Lucid makes links a bit stronger to read.` }
+    : { tone: 'warn', text: `Link contrast ${say(link)}, may be hard to spot.` }];
 }

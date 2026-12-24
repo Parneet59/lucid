@@ -143,11 +143,7 @@ export const READER_CSS = `
 .lucid-ap-fly button.lucid-ap-choice { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border-radius: 9px; cursor: pointer; color: var(--ui-fg); }
 .lucid-ap-fly button.lucid-ap-choice:hover { background: var(--ui-hover); }
 .lucid-ap-fly button.lucid-ap-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.lucid-ap-fly.wide { width: 320px; padding: 14px 14px 12px; max-height: calc(100vh - 16px); overflow: auto; }
 .lucid-ap-cust h3 { margin: 0 0 12px; font: 600 14px/1.3 var(--ui-font); color: var(--ui-fg); }
-.lucid-ap-cust-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px -6px 8px 0; }
-.lucid-ap-cust-head h3 { margin: 0 !important; }
-.lucid-ap-cust.inline { margin: 4px 0 6px; padding: 12px; border-radius: 12px; background: var(--ui-soft); }
 .lucid-ap-cust .lucid-ap-colors { padding: 0; }
 .lucid-ap-cust > .lucid-ap-sub { margin-top: 10px; }
 .lucid-ap-cust .lucid-ap-color input.lucid-hex { box-sizing: border-box; width: 92px; font: 500 13px/1 ui-monospace, Menlo, monospace; padding: 8px; text-transform: lowercase; }
@@ -785,11 +781,11 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-panel.lucid-t2 button.lucid-step:hover:not(:disabled), .lucid-panel.lucid-t2 button.lucid-reset:hover:not(:disabled) { background: var(--t2-accent); color: var(--t2-accent-fg); }
 .lucid-panel.lucid-t2 button.lucid-step:disabled, .lucid-panel.lucid-t2 button.lucid-reset:disabled { opacity: .5; background: var(--t2-bg); }
 /* Flyout lists: dropdown menu items, rounded-sm, hover/focus bg-accent */
-.lucid-ap-fly.lucid-t2:not(.wide) { padding: 4px; }
+.lucid-ap-fly.lucid-t2 { padding: 4px; }
 .lucid-ap-fly.lucid-t2 button.lucid-ap-choice { min-height: 36px; padding: 6px 8px; border-radius: var(--t2-radius-sm); font-size: 14px; }
 .lucid-ap-fly.lucid-t2 button.lucid-ap-choice:hover, .lucid-ap-fly.lucid-t2 button.lucid-ap-choice:focus-visible { background: var(--t2-accent); color: var(--t2-accent-fg); box-shadow: none !important; }
 .lucid-ap-fly.lucid-t2 button.lucid-ap-choice:focus-visible { outline: 2px solid color-mix(in oklch, var(--t2-ring) 50%, transparent) !important; outline-offset: -2px; }
-/* Customize colors: swatches, Pick (outline button), Input, Save (default button), link buttons */
+/* Custom colors: swatches, Pick (outline button), Input, Save (default button), link buttons */
 .lucid-t2 .lucid-ap-cfield { border-bottom-color: var(--t2-border); }
 .lucid-t2 .lucid-cs { border-radius: var(--t2-radius-sm); border-color: var(--t2-border); }
 .lucid-t2 .lucid-cs.on { outline: 2px solid var(--t2-primary); outline-offset: 2px; }
@@ -804,7 +800,6 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-t2 .lucid-save:hover { background: color-mix(in oklch, var(--t2-primary) 90%, transparent); }
 .lucid-t2 .lucid-link, .lucid-panel.lucid-t2 .lucid-ap-cust button.lucid-link { color: var(--t2-primary); text-decoration: none; font-weight: 500; }
 .lucid-t2 .lucid-link:hover { text-decoration: underline; text-underline-offset: 4px; }
-.lucid-t2 .lucid-ap-cust.inline { border-radius: var(--t2-radius-md); background: var(--t2-muted); border: 1px solid var(--t2-border); }
 .lucid-t2 .lucid-msg { border-radius: var(--t2-radius-md); }
 
 /* ---------- Clean Slate (user's tweakcn theme: slate grays, indigo, Inter, 0.5rem radius) ----------
@@ -847,7 +842,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 } }
 @media (prefers-color-scheme: dark) { .lucid-slate .lucid-ap-icon, .lucid-slate .lucid-ap-fly-icon { color: var(--t2-fg); } }
 
-/* ---------- Customize colors: label, then a Figma-style field (square preview + color code) ---------- */
+/* ---------- Custom colors: a row per color, its picker and suggestions ---------- */
 .lucid-ap-cust .lucid-ap-colors { display: grid; gap: 8px; padding: 0; }
 .lucid-crow { display: grid; grid-template-columns: 1fr 132px; align-items: center; gap: 12px; }
 .lucid-crow > label { font: 500 14px/1.3 var(--ui-font); color: var(--ui-fg); }
@@ -924,11 +919,8 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-rs-foot { padding: 8px 16px 0; }
 .lucid-panel.lucid-reading-settings button.lucid-rs-all { padding: 8px 0; }
 /* Short lists beside a panel (font, line height, voices): 4px frame, 36px items. */
-.lucid-ap-fly.lucid-t2:not(.wide), .lucid-ap-fly:not(.wide) { padding: 4px; }
+.lucid-ap-fly.lucid-t2, .lucid-ap-fly { padding: 4px; }
 .lucid-ap-fly.lucid-t2 button.lucid-ap-choice { min-height: 36px; padding: 8px; gap: 12px; }
-/* Customize colors: 16px all round, labels in one column, fields filling the rest. */
-.lucid-ap-fly.wide { width: 320px; padding: 16px; }
-.lucid-ap-cust-head { min-height: 32px; margin: -4px -4px 12px 0; }
 .lucid-ap-cust .lucid-ap-colors { gap: 8px; }
 .lucid-crow { grid-template-columns: 88px minmax(0, 1fr); gap: 12px; }
 .lucid-crow > .lucid-cpop-wrap, .lucid-ap-colors > .lucid-cpop-wrap { grid-column: 1 / -1; }
@@ -938,9 +930,23 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-ap-cust > .lucid-ap-sub { margin: 12px 0 0; }
 .lucid-ap-cust .lucid-ap-save { margin-top: 16px; gap: 8px; }
 .lucid-ap-cust .lucid-link { margin-top: 12px; }
-.lucid-ap-cust.inline { margin: 8px 0; padding: 16px; }
-.lucid-ap-cust.inline .lucid-cfield { background: var(--ui-surface); box-shadow: inset 0 0 0 1px var(--ui-border); }
-.lucid-ap-cust.inline .lucid-cfield:focus-within, .lucid-ap-cust.inline .lucid-crow.open .lucid-cfield { box-shadow: inset 0 0 0 1px var(--accent); }
+/* Custom (user, 2026-12-24): opens under the themes, on the panel itself. A row per color: name, code, swatch. */
+.lucid-ap-cust { padding: 8px 0; }
+.lucid-ap-cust[hidden] { display: none; }
+.lucid-ap-cust .lucid-ap-colors { gap: 4px; }
+.lucid-crow { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; }
+.lucid-ap-cust .lucid-cfield, .lucid-ap-cust .lucid-cfield:hover, .lucid-ap-cust .lucid-crow.open .lucid-cfield { width: 148px; height: 44px; padding: 0; gap: 12px; background: none; box-shadow: none; }
+.lucid-panel .lucid-ap-cust .lucid-cfield input.lucid-hex, .lucid-ap-cust .lucid-cfield input.lucid-hex { height: 32px; padding: 0 8px; box-sizing: border-box; text-align: right; border-radius: 6px; color: var(--ui-muted); transition: background .15s ease, color .15s ease; }
+.lucid-panel .lucid-ap-cust .lucid-cfield input.lucid-hex:hover { background: var(--ui-hover); color: var(--ui-fg); }
+.lucid-panel .lucid-ap-cust .lucid-cfield input.lucid-hex:focus, .lucid-panel .lucid-ap-cust .lucid-cfield input.lucid-hex:focus-visible { box-shadow: inset 0 0 0 2px var(--accent) !important; background: none; color: var(--ui-fg); }
+.lucid-panel .lucid-ap-cust .lucid-cfield input.lucid-hex.bad { box-shadow: inset 0 0 0 2px var(--err) !important; }
+.lucid-panel .lucid-ap-cust button.lucid-cchip, .lucid-ap-cust button.lucid-cchip { width: 48px; height: 32px; border-radius: 8px; border: 1px solid var(--t2-input, var(--ui-border)); padding: 3px; background: var(--c) content-box; box-shadow: none; transition: border-color .15s ease; }
+.lucid-panel .lucid-ap-cust button.lucid-cchip:hover, .lucid-panel .lucid-ap-cust button.lucid-cchip.open { border-color: var(--accent); box-shadow: none; }
+.lucid-ap-cust .lucid-ap-verdict { margin-top: 8px; display: grid; gap: 4px; }
+.lucid-ap-verdict p { display: flex; gap: 8px; margin: 0; font: 400 13px/1.45 var(--ui-font); color: var(--ui-fg); }
+.lucid-ap-verdict .lucid-ico { flex: none; margin-top: 1px; color: var(--tone); }
+/* Custom before it has colors of its own. */
+.lucid-sw-dot.lucid-sw-new { background: conic-gradient(#fecaca, #fde68a, #bbf7d0, #bfdbfe, #ddd6fe, #fecaca) !important; color: #1f1f1f !important; }
 .lucid-msg { padding: 8px 12px; gap: 8px; }
 /* AI and note cards: 16px all round, 12px between blocks. */
 .lucid-explain-card { padding: 12px 16px 16px; }
@@ -953,14 +959,13 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
    scrollbar's gutter on both sides from the start, keeping left and right insets equal (their own
    side padding is trimmed to match). Panels whose dividers run edge to edge (Appearance, Reading
    settings) scroll with the wheel, keys or touch and show no scrollbar. */
-.lucid-ap-fly.wide, .lucid-card-body, .lucid-explain-card:not(.lucid-chat-card), .lucid-original > div {
+.lucid-card-body, .lucid-explain-card:not(.lucid-chat-card), .lucid-original > div {
   scrollbar-gutter: stable both-edges; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ui-fg) 25%, transparent) transparent;
 }
 .lucid-rs-fly .lucid-ap-choices { scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ui-fg) 25%, transparent) transparent; }
 .lucid-panel { scrollbar-width: none; }
 .lucid-card-body { padding-left: 6px; padding-right: 6px; }
 .lucid-explain-card:not(.lucid-chat-card) { padding-left: 6px; padding-right: 6px; }
-.lucid-ap-fly.wide { width: 332px; padding: 16px 6px; }
 /* Dropdowns: appearance off, equal text and caret insets, Lucid chevron (shared/chevron.ts). */
 .lucid-explain-head .lucid-lang { appearance: none; -webkit-appearance: none; height: 28px; box-sizing: border-box; padding: 0 28px 0 8px; border-radius: 6px;
   font: 500 12px/1 var(--ui-font); cursor: pointer; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;

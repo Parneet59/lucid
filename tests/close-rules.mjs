@@ -128,20 +128,16 @@ await D((r) => r.querySelector('.settings header .s-back').click()); await wait(
 const afterBack = { settings: await D((r) => !r.querySelector('.settings').hidden), panel: await shown('.lucid-reading-settings') };
 check(allHead?.title === 'All settings' && allHead.back && !afterBack.settings && afterBack.panel, `All settings has a back arrow that returns to Reading settings (${JSON.stringify({ allHead, afterBack })})`);
 await esc();
-// Customize colors: its own ×, and a theme name being typed keeps Appearance open.
+// Custom: a theme name being typed keeps Appearance open.
 await rail('aa');
-await R((r) => r.querySelector('.lucid-appearance:not(.lucid-reading-settings) [data-k="colors"]').click()); await wait(page, 400);
-const cx = await R((r) => !!r.querySelector('[data-k="colors-close"]'));
-await R((r) => r.querySelector('[data-k="colors-close"]').click()); await wait(page, 400);
-const cByX = !(await R((r) => !!r.querySelector('.lucid-ap-fly:not([hidden]) .lucid-ap-cust')));
-await R((r) => r.querySelector('.lucid-appearance:not(.lucid-reading-settings) [data-k="colors"]').click()); await wait(page, 400);
+await R((r) => r.querySelector('.lucid-appearance:not(.lucid-reading-settings) [data-theme-choice="draft"]').click()); await wait(page, 500);
 await R((r) => { const i = r.querySelector('[data-k="hex-bg"]'); i.value = 'fef3c7'; i.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(page, 300);
 await R((r) => { const i = r.querySelector('[data-k="theme-name"]'); i.value = 'My calm theme'; i.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(page, 100);
 await outside();
 const keptName = (await shown('.lucid-appearance:not(.lucid-reading-settings)')) && await R((r) => r.querySelector('[data-k="theme-name"]')?.value === 'My calm theme');
 await R((r) => { const i = r.querySelector('[data-k="theme-name"]'); i.value = ''; }); await outside();
 const closedNoName = !(await shown('.lucid-appearance:not(.lucid-reading-settings)'));
-check(cx && cByX && keptName && closedNoName, `Customize colors: × ${cx && cByX}; typed theme name keeps it open ${keptName}; empty name closes ${closedNoName}`);
+check(keptName && closedNoName, `Custom: typed theme name keeps it open ${keptName}; empty name closes ${closedNoName}`);
 await R((r) => r.querySelector('.lucid-appearance [data-k="close"]')); // reset draft not needed
 // Reading guide panel from the header
 const guideOpen = () => D((r) => !r.querySelector('.menu').hidden);

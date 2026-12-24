@@ -99,7 +99,6 @@ try {
   const custom = [{ id: 'c1', name: 'Dusk', bg: '#223344', fg: '#eeeeee', accent: '#88aaff' }, { id: 'c2', name: 'Two', bg: '#ffffff', fg: '#111111', accent: '#4f46e5' }];
   const key = await sw.evaluate(async (c) => { await chrome.storage.local.set({ appearance: { theme: 'c1', custom: c } }); return Object.keys(await chrome.storage.local.get(null)).join(); }, custom);
   await send({ type: 'lucid:open' }); await dock.locator('[data-dock="aa"]').click(); await wait(400);
-  await reader.locator('[data-k="colors"]').click(); await wait(400);
   await reader.locator('[data-k="delete-theme"]').click(); await wait(600);
   const del = await stored('appearance');
   await undo.click(); await wait(600);

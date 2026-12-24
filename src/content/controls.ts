@@ -3,11 +3,12 @@ import {
   type FontFamily, type SaveScope, type Settings, type Typography,
 } from '../shared/settings';
 import {
-  BUILT_IN_THEMES, DEFAULT_APPEARANCE, THEME_ORDER, contrastVerdict, hexToHsv, hsvToHex, isHex, resolveTheme,
+  BUILT_IN_THEMES, DEFAULT_APPEARANCE, THEME_ORDER, contrast, contrastVerdict, hexToHsv, hsvToHex, isHex, resolveTheme,
   type Appearance, type ColorTheme, type ThemeColors,
 } from '../shared/colors';
-import { h, hasTypedText, iconNode } from './dom';
-import { msg } from './msg';
+import { h, iconNode } from './dom';
+import { toneIcon } from './msg';
+import { DEFAULT_ICON } from '../shared/tone';
 import { ICONS } from './icons';
 import { EASE, GLIDE, reducedMotion } from './motion';
 import { showRow } from '../shared/rowmotion';
@@ -36,8 +37,7 @@ const SIZE_STEP = 10;
 import { LINE_HEIGHTS, LETTER_SPACINGS, PAGE_WIDTHS } from '../shared/settings';
 export { LINE_HEIGHTS, LETTER_SPACINGS, PAGE_WIDTHS };
 
-type View = 'main' | 'colors';
-type Fly = 'font' | 'lineHeight' | 'letterSpacing' | 'pageWidth' | 'colors';
+type Fly = 'font' | 'lineHeight' | 'letterSpacing' | 'pageWidth';
 
 // The Appearance panel, opened from the sun in reading view's header.
 // Two parts that don't touch each other: Color theme (colors only) and
@@ -48,38 +48,29 @@ export function buildControls(
   look: AppearanceHooks,
 ): { panel: HTMLElement; flyout: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void; back: () => boolean; persist: (now?: boolean) => void } {
   const panel = h('div', { class: 'lucid-panel lucid-appearance lucid-t2 lucid-slate', hidden: true, role: 'dialog', 'aria-label': 'Appearance' });
-  // Font, Line height, Letter spacing and Customize colors open beside the panel.
+  // Font, Line height, Letter spacing and Page width open beside the panel.
   const flyout = h('div', { class: 'lucid-ap-fly lucid-t2 lucid-slate', hidden: true }); // .lucid-t2 shadcn-style component styles, .lucid-slate Clean Slate tokens
-  let view: View = 'main';
   let fly: Fly | null = null;
   let onHide: (() => void) | undefined;
-  let colorPop: 'bg' | 'fg' | 'accent' | null = null; // Customize colors: the color whose suggestions are open
-  let colorsInline = false; // no room beside the panel: Customize colors opens inside it
-  let draftFrom = 'default'; // the theme a customization started from (Discard goes back to it)
+  let colorPop: 'bg' | 'fg' | 'accent' | null = null; // Custom: the color whose picker is open
+  let folding: HTMLElement | null = null; // Custom's colors on their way out, after another theme was picked
+  let unfolding: HTMLElement | null = null; // and on their way in
 
-  const close = () => { panel.hidden = true; view = 'main'; closeFly(false); onHide?.(); };
-
-  const go = (v: View) => { view = v; closeFly(false); refresh(true); };
+  const close = () => { panel.hidden = true; closeFly(false); onHide?.(); };
 
   // A click outside the list and its row closes it.
   const outside = (e: Event) => {
     const el = e.composedPath()[0] as Element;
     if (!fly || flyout.contains(el) || el.closest?.(`[data-k="${fly}"]`)) return;
-    if (fly === 'colors' && panel.contains(el)) return;
-    if (fly !== 'colors' && el.closest?.('.lucid-ap-row[aria-haspopup]')) return; // that row's own list takes this one's place
-    if (fly === 'colors' && hasTypedText(flyout)) return; // a theme name being typed
+    if (el.closest?.('.lucid-ap-row[aria-haspopup]')) return; // that row's own list takes this one's place
     closeFly(false);
   };
   // From the keyboard, focus moves into the list; with the mouse it stays put.
   const openFly = (f: Fly, keyboard: boolean) => {
     if (!fly) panel.getRootNode().addEventListener('pointerdown', outside, true);
-    if (fly !== f) flyPlaced = false;
     const was = fly && fly !== f && !flyout.hidden ? flyout.getBoundingClientRect() : null;
     fly = f;
-    // Customize colors needs ~320px beside the panel; without it, it opens inline.
-    colorsInline = f === 'colors' && panel.getBoundingClientRect().left < 334;
     refresh();
-    if (colorsInline) unfoldColors();
     if (was && !flyout.hidden) slideFly(was);
     if (keyboard) flyout.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
   };
@@ -89,12 +80,8 @@ export function buildControls(
     fly = null;
     panel.getRootNode().removeEventListener('pointerdown', outside, true);
     flyout.hidden = true;
-    flyPlaced = false;
     // Empty it only after it has faded out, so it fades with its content.
-    window.setTimeout(() => { if (flyout.hidden) { flyout.replaceChildren(); flyout.classList.remove('wide'); flyout.style.maxHeight = ''; } }, 220);
-    const inline = was === 'colors' && colorsInline ? panel.querySelector<HTMLElement>('.lucid-ap-cust.inline') : null;
-    colorsInline = false;
-    if (inline) showRow(inline, false, !panel.hidden && !reducedMotion(), () => { if (inline.isConnected) refresh(); });
+    window.setTimeout(() => { if (flyout.hidden) { flyout.replaceChildren(); } }, 220);
     panel.querySelectorAll('.lucid-ap-row.open').forEach((r) => { r.classList.remove('open'); r.setAttribute('aria-expanded', 'false'); });
     if (focusRow) panel.querySelector<HTMLElement>(`[data-k="${was}"]`)?.focus({ preventScroll: true });
   };
@@ -119,17 +106,7 @@ export function buildControls(
       { transform: 'none', height: `${now.height}px`, overflow: 'clip' },
     ], { duration: 280, easing: GLIDE });
   }
-  // Customize colors opening inside the panel: the rows below make room for it.
-  function unfoldColors(): void {
-    const el = panel.querySelector<HTMLElement>('.lucid-ap-cust.inline');
-    if (!el || reducedMotion()) return;
-    el.hidden = true;
-    showRow(el, true, true);
-  }
-
-  const PICKER_ROOM = 272;
   // Beside the panel, level with its row; over the panel when there's no room beside it.
-  let flyPlaced = false;
   function placeFly(): void {
     if (!fly || panel.hidden) return;
     const row = panel.querySelector<HTMLElement>(`[data-k="${fly}"]`);
@@ -138,17 +115,10 @@ export function buildControls(
     const w = flyout.offsetWidth, hgt = flyout.offsetHeight;
     let left = pr.left - w - 6, top = rr.top - 6;
     if (left < 8) { left = Math.max(8, pr.right - w - 12); top = rr.bottom + 2; }
-    // Customize colors keeps its place while the picker opens and closes inside it
-    // (it scrolls instead of jumping up and down).
-    if (fly === 'colors' && flyPlaced) top = parseFloat(flyout.style.top) || top;
-    // Customize colors leaves room for its picker (about 272px) from the start, so opening
-    // one never pushes the panel past the window's bottom edge.
     // Never above the panel's own top (the reading view's header sits above it).
-    else top = Math.max(Math.max(8, pr.top), Math.min(top, window.innerHeight - hgt - (fly === 'colors' && !colorPop ? PICKER_ROOM : 0) - 8));
+    top = Math.max(Math.max(8, pr.top), Math.min(top, window.innerHeight - hgt - 8));
     flyout.style.left = `${Math.round(left)}px`;
     flyout.style.top = `${Math.round(top)}px`;
-    flyout.style.maxHeight = fly === 'colors' ? `${Math.max(200, window.innerHeight - top - 8)}px` : '';
-    flyPlaced = true;
   }
 
   // Another theme chosen: its ring grows and its tick pops in, while the old ring fades.
@@ -168,26 +138,37 @@ export function buildControls(
   }
 
   // Rebuilds the panel, keeping keyboard focus on the same control.
-  const refresh = (focusFirst = false) => {
+  const refresh = () => {
     const root = panel.getRootNode() as ShadowRoot | Document;
     const was = (root.activeElement as HTMLElement | null)?.dataset?.k;
-    panel.replaceChildren(...mainView());
     const chosen = appearance().theme;
-    if (shownTheme !== null && shownTheme !== chosen && !panel.hidden) moveRing(shownTheme, chosen);
+    const seen = shownTheme !== null && !panel.hidden;
+    const old = panel.querySelector<HTMLElement>('.lucid-ap-cust');
+    const hadColors = !!old && old !== folding, hasColors = isOwn();
+    // Leaving Custom: its colors stay until they have folded away.
+    if (hasColors) folding = null;
+    else if (hadColors) folding = seen ? old : null;
+    if (!hasColors) { unfolding = null; colorPop = null; }
+    panel.replaceChildren(...mainView());
+    if (seen && shownTheme !== chosen) moveRing(shownTheme!, chosen);
     shownTheme = chosen;
-    if (fly && fly === 'colors' && colorsInline && !panel.hidden) {
-      flyout.hidden = true;
-    } else if (fly && view === 'main' && !panel.hidden) {
+    const now = panel.querySelector<HTMLElement>('.lucid-ap-cust');
+    if (hasColors && !hadColors && seen && now) {
+      unfolding = now;
+      now.hidden = true;
+      showRow(now, true, !reducedMotion(), () => { if (unfolding === now) unfolding = null; });
+      if (reducedMotion()) now.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
+    } else if (!hasColors && hadColors && folding) {
+      const gone = folding;
+      showRow(gone, false, !reducedMotion(), () => { gone.remove(); if (folding === gone) folding = null; });
+    }
+    if (fly && !panel.hidden) {
       flyout.replaceChildren(...flyView(fly));
-      flyout.classList.toggle('wide', fly === 'colors');
       flyout.hidden = false;
       placeFly();
     } else if (fly) closeFly(false);
     const find = (k: string) => panel.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`) ?? flyout.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`);
-    const target = (was && !focusFirst ? find(was) : null)
-      ?? (focusFirst ? panel.querySelector<HTMLElement>('[data-k="back"], [data-k="close"]') : null);
-    target?.focus({ preventScroll: true });
-    if (focusFirst) panel.scrollTop = 0;
+    if (was) find(was)?.focus({ preventScroll: true });
   };
 
   // ---------- typography ----------
@@ -226,6 +207,8 @@ export function buildControls(
   // ---------- colors ----------
 
   const appearance = () => look.get();
+  // Custom, or a theme saved from it: its colors show under the themes.
+  const isOwn = () => { const a = appearance(); return a.theme === 'draft' || a.custom.some((c) => c.id === a.theme); };
   const setLook = (a: Appearance) => { look.set(a); };
   // Another theme: the colors spread from what was clicked, and the ring and tick move to it.
   const switchLook = (a: Appearance, from?: Element | null) => {
@@ -233,8 +216,12 @@ export function buildControls(
     look.set(a, r?.width ? { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } : null, true);
   };
   const pickTheme = (id: string) => {
-    if (id === appearance().theme) return;
-    switchLook({ ...appearance(), theme: id }, panel.querySelector(`[data-k="theme-${CSS.escape(id)}"] .lucid-sw-dot`));
+    const now = appearance();
+    if (id === now.theme) return;
+    // Custom starts from the colors on screen the first time, and keeps its own from then on.
+    const { bg, fg, accent } = resolveTheme(now);
+    const draft = now.draft ?? (id === 'draft' ? { bg, fg, accent } : undefined);
+    switchLook({ ...now, theme: id, ...(draft ? { draft } : {}) }, panel.querySelector(`[data-k="theme-${CSS.escape(id)}"] .lucid-sw-dot`));
     refresh();
   };
 
@@ -262,11 +249,9 @@ export function buildControls(
 
   // ---------- views ----------
 
-  function head(title: string, icon: string | null, back: boolean): HTMLElement {
-    const left = back
-      ? h('button', { type: 'button', class: 'lucid-ap-back', 'data-k': 'back', 'aria-label': 'Back to Appearance', onclick: () => go('main') })
-      : h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' });
-    left.innerHTML = back ? ICONS.back : icon ?? '';
+  function head(title: string, icon: string): HTMLElement {
+    const left = h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' });
+    left.innerHTML = icon;
     return h('div', { class: 'lucid-panel-head lucid-ap-head' },
       left,
       h('strong', {}, title),
@@ -280,6 +265,7 @@ export function buildControls(
     dot.style.color = colors.fg;
     // Auto: half Light, half Dark.
     if (id === 'default') { const d = BUILT_IN_THEMES.find((x) => x.id === 'dark')!; dot.style.background = `linear-gradient(135deg, ${colors.bg} 50%, ${d.bg} 50%)`; dot.classList.add('lucid-sw-auto'); }
+    if (id === 'draft' && !appearance().draft) dot.classList.add('lucid-sw-new'); // not used yet: a color wheel
     dot.append(h('span', { class: 'lucid-sw-a' }, 'A')); // the theme's own text on its own background
     if (active) dot.insertAdjacentHTML('beforeend', `<span class="lucid-sw-check">${ICONS.check}</span>`);
     return h('button', {
@@ -308,18 +294,18 @@ export function buildControls(
     const t = state.typography;
     const builtIn = THEME_ORDER.map(({ id, name }) => swatch(id, name, BUILT_IN_THEMES.find((x) => x.id === id)!, a.theme === id));
     const mine = a.custom.map((c) => swatch(c.id, c.name, c, a.theme === c.id));
-    const draft = a.theme === 'draft' && a.draft ? [swatch('draft', 'Custom', a.draft, true)] : [];
+    // Always there, last of the ten (user, 2026-12-24); picking it opens its colors underneath.
+    const own = swatch('draft', 'Custom', a.draft ?? resolveTheme(a), a.theme === 'draft');
     const minus = h('button', { type: 'button', class: 'lucid-step', 'data-k': 'size-', 'data-step': 'size-', 'aria-label': 'Smaller text', disabled: t.fontSize <= LIMITS.fontSize.min, onclick: () => setTypo({ fontSize: sizeTo(pct() - SIZE_STEP) }) }, '−');
     const plus = h('button', { type: 'button', class: 'lucid-step', 'data-k': 'size+', 'data-step': 'size+', 'aria-label': 'Larger text', disabled: t.fontSize >= LIMITS.fontSize.max, onclick: () => setTypo({ fontSize: sizeTo(pct() + SIZE_STEP) }) }, '+');
     const sizeIcon = h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' });
     sizeIcon.innerHTML = ICONS.textSize;
     return [
-      head('Appearance', ICONS.sun, false),
+      head('Appearance', ICONS.sun),
       h('section', { class: 'lucid-ap-section', 'aria-labelledby': 'lucid-ap-colors' },
         h('h3', { id: 'lucid-ap-colors', class: 'lucid-ap-h-icon' }, h('span', { class: 'lucid-ap-icon', 'aria-hidden': 'true' }, iconNode(ICONS.swatch)), 'Color theme'),
-        h('div', { class: 'lucid-themes-grid', role: 'radiogroup', 'aria-label': 'Color theme' }, ...builtIn, ...mine, ...draft),
-        row('colors', ICONS.palette, 'Customize colors', '', (e) => toggleFly('colors', e), true),
-        ...(fly === 'colors' && colorsInline ? [h('div', { class: 'lucid-ap-cust inline' }, ...colorsBody())] : []),
+        h('div', { class: 'lucid-themes-grid', role: 'radiogroup', 'aria-label': 'Color theme' }, ...builtIn, own, ...mine),
+        ...(isOwn() ? [unfolding ?? h('div', { class: 'lucid-ap-cust', role: 'group', 'aria-label': 'Custom colors' }, ...colorsBody())] : folding ? [folding] : []),
       ),
       h('section', { class: 'lucid-ap-section lucid-ap-type', 'aria-label': 'Typography' },
         h('div', { class: 'lucid-ap-row lucid-ap-size' },
@@ -339,7 +325,6 @@ export function buildControls(
 
   // Font, Line height, Letter spacing: names (fonts in their own face) and icons, a tick on the one in use.
   function flyView(f: Fly): Node[] {
-    if (f === 'colors') return [h('div', { class: 'lucid-ap-cust', role: 'group', 'aria-label': 'Customize colors' }, h('div', { class: 'lucid-ap-cust-head' }, h('h3', {}, 'Customize colors'), h('button', { type: 'button', class: 'lucid-x', 'data-k': 'colors-close', 'aria-label': 'Close Customize colors', title: 'Close (Esc)', onclick: () => closeFly() }, iconNode(ICONS.close))), ...colorsBody())];
     const t = state.typography;
     const item = (k: string, label: string, on: boolean, pick: () => void, icon?: string, style?: string) => {
       const tick = h('span', { class: 'lucid-ap-tick', 'aria-hidden': 'true' });
@@ -369,8 +354,8 @@ export function buildControls(
     return [h('div', { class: 'lucid-ap-choices', role: 'radiogroup', 'aria-label': title }, ...items)];
   }
 
-  // Background, text and accent. A built-in theme is never changed: editing one
-  // starts an unsaved custom theme you can save under a name.
+  // Custom: background, text and links, kept as you change them. It can also be saved under a name
+  // as a theme of its own, which then shows the same colors when it's the one in use.
   function colorsBody(): Node[] {
     const a = appearance();
     const current = resolveTheme(a);
@@ -378,8 +363,7 @@ export function buildControls(
     const colors: ThemeColors = { bg: current.bg, fg: current.fg, accent: current.accent };
     const verdictBox = h('div', { class: 'lucid-ap-verdict' });
     const showVerdict = (c: ThemeColors) => {
-      const v = contrastVerdict(c);
-      verdictBox.replaceChildren(msg(v.tone, v.text));
+      verdictBox.replaceChildren(...contrastVerdict(c).map((v) => h('p', { class: `lucid-tone-${v.tone}`, 'data-tone': v.tone, role: 'status' }, toneIcon(DEFAULT_ICON[v.tone]), h('span', {}, v.text))));
     };
     showVerdict(colors);
 
@@ -392,7 +376,6 @@ export function buildControls(
       if (mine) {
         setLook({ ...now, custom: now.custom.map((c) => (c.id === mine.id ? { ...c, ...colors } : c)) });
       } else {
-        if (now.theme !== 'draft') draftFrom = now.theme;
         setLook({ ...now, theme: 'draft', draft: { ...colors } });
       }
       window.clearTimeout(pending);
@@ -410,13 +393,13 @@ export function buildControls(
     const colorRow = (key: keyof ThemeColors, label: string): Node[] => {
       const id = `lucid-c-${key}`;
       const open = colorPop === key;
-      // Figma-style field: a square preview (opens the picker) in front of the color code.
+      // The color code, then a swatch that opens the picker.
       const chip = h('button', { type: 'button', class: `lucid-cchip${open ? ' open' : ''}`, 'data-k': `cpop-${key}`, 'aria-expanded': String(open), 'aria-controls': `lucid-cpop-${key}`,
         'aria-label': `${label} color, ${colors[key]}. Open picker`, title: 'Open color picker', onclick: () => {
           if (open) { closePop(key); return; }
           colorPop = key; refresh();
           const pop = findEl(`#lucid-cpop-${key}`);
-          if (pop?.parentElement) animateBox(pop.parentElement, true);
+          if (pop?.parentElement) { keepInView(pop.parentElement); animateBox(pop.parentElement, true); }
           pop?.querySelector<HTMLElement>('.lucid-sv')?.focus({ preventScroll: true });
         } });
       chip.style.setProperty('--c', colors[key]);
@@ -431,7 +414,7 @@ export function buildControls(
         if (isHex(v)) { chip.style.setProperty('--c', v); change(key, v, false); sync(v.toLowerCase()); }
       });
       hex.addEventListener('blur', () => { hex.value = colors[key].replace('#', ''); hex.classList.remove('bad'); hex.removeAttribute('aria-invalid'); });
-      const row = h('div', { class: `lucid-crow${open ? ' open' : ''}` }, h('label', { for: id }, label), h('div', { class: 'lucid-cfield', 'data-cfield': key }, chip, hex));
+      const row = h('div', { class: `lucid-crow${open ? ' open' : ''}` }, h('label', { for: id }, label), h('div', { class: 'lucid-cfield', 'data-cfield': key }, hex, chip));
       if (!open) return [row];
 
       // Picker: saturation/brightness area and a hue slider, then suggested colors.
@@ -529,7 +512,7 @@ export function buildControls(
             // Back in its place, and in use again unless another theme was picked meanwhile.
             switchLook({ ...cur, theme: cur.theme === 'default' ? gone.id : cur.theme, custom: [...cur.custom.slice(0, at), gone, ...cur.custom.slice(at)] });
             refresh();
-            if (byKey) panel.querySelector<HTMLElement>('[data-k="colors"]')?.focus({ preventScroll: true });
+            if (byKey) panel.querySelector<HTMLElement>(`[data-k="theme-${CSS.escape(appearance().theme)}"]`)?.focus({ preventScroll: true });
           }, byKey);
         } }, 'Delete this theme'),
       ];
@@ -545,28 +528,21 @@ export function buildControls(
       footer = [
         h('div', { class: 'lucid-ap-save' }, nameInput,
           h('button', { type: 'button', class: 'lucid-save', 'data-k': 'save-theme', 'data-act': 'save-theme', onclick: save }, 'Save theme')),
-        h('button', { type: 'button', class: 'lucid-link', 'data-k': 'discard', onclick: () => {
-          const now = appearance();
-          switchLook({ theme: draftFrom === 'draft' ? 'default' : draftFrom, custom: now.custom });
-          refresh();
-        } }, 'Discard changes'),
       ];
     } else {
       footer = [];
     }
 
     return [
-      h('div', { class: 'lucid-ap-colors' }, ...colorRow('bg', 'Background'), ...colorRow('fg', 'Text'), ...colorRow('accent', 'Accent')),
+      h('div', { class: 'lucid-ap-colors' }, ...colorRow('bg', 'Background'), ...colorRow('fg', 'Text'), ...colorRow('accent', 'Links')),
       verdictBox,
       ...footer,
     ];
   }
 
-  // Customize colors: the picker slides open and closed. It closes from its swatch,
+  // Custom: the picker slides open and closed. It closes from its swatch,
   // Esc, picking a suggested color, or a click anywhere outside it.
-  function findEl(sel: string): HTMLElement | null {
-    return panel.querySelector<HTMLElement>(sel) ?? flyout.querySelector<HTMLElement>(sel);
-  }
+  function findEl(sel: string): HTMLElement | null { return panel.querySelector<HTMLElement>(sel); }
   function animateBox(el: HTMLElement, open: boolean, done?: () => void): void {
     if (typeof el.animate !== 'function') { done?.(); return; }
     if (reducedMotion()) {
@@ -581,6 +557,24 @@ export function buildControls(
     el.style.overflow = 'hidden';
     const anim = el.animate(open ? [none, full] : [full, none], { duration: open ? 280 : 200, easing: 'cubic-bezier(.32,.72,0,1)', fill: open ? 'none' : 'forwards' });
     anim.finished.then(() => { el.style.overflow = ''; done?.(); }, () => done?.());
+  }
+  // A picker about to open past the panel's bottom edge: the panel scrolls along, its row staying in view.
+  function keepInView(el: HTMLElement): void {
+    const pr = panel.getBoundingClientRect(), row = el.previousElementSibling?.getBoundingClientRect();
+    const over = el.getBoundingClientRect().bottom + 12 - pr.bottom;
+    const room = row ? row.top - pr.top - (panel.querySelector<HTMLElement>('.lucid-ap-head')?.offsetHeight ?? 0) - 8 : over;
+    const by = Math.min(over, room);
+    if (by <= 0) return;
+    const to = panel.scrollTop + by;
+    if (reducedMotion()) { panel.scrollTop = to; return; }
+    // In step with the picker, whose height grows meanwhile (a smooth scrollBy would stop at the old end).
+    const t0 = performance.now(), start = panel.scrollTop;
+    const step = () => {
+      const t = Math.min(1, (performance.now() - t0) / 280);
+      panel.scrollTop = start + (to - start) * (1 - (1 - t) ** 3);
+      if (t < 1 && el.isConnected) requestAnimationFrame(step); else if (el.isConnected) panel.scrollTop = to;
+    };
+    requestAnimationFrame(step);
   }
   function closeColorPop(key: 'bg' | 'fg' | 'accent', focus: boolean): void {
     const finish = () => {
@@ -608,14 +602,14 @@ export function buildControls(
   return {
     panel,
     flyout,
-    refresh: () => { if (!panel.hidden || view === 'main') refresh(); else closeFly(false); },
-    setOnHide: (fn: () => void) => { onHide = () => { view = 'main'; fn(); }; },
+    refresh: () => { refresh(); },
+    setOnHide: (fn: () => void) => { onHide = fn; },
     // Esc: from a list back to the main view (true), or nothing to step back from (false).
     back: () => {
       if (colorPop && !panel.hidden) { closeColorPop(colorPop, true); return true; }
       if (fly && !panel.hidden) { closeFly(); return true; }
-      if (panel.hidden || view === 'main') { view = 'main'; closeFly(false); return false; }
-      go('main'); return true;
+      closeFly(false);
+      return false;
     },
     persist,
   };

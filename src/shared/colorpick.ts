@@ -1,6 +1,6 @@
 // The Reading guide's any-color picker (its panel and the popup): a saturation and
 // brightness square, a hue slider and the color code. The same parts as Appearance's
-// "Customize colors" picker.
+// Custom colors picker.
 import { hexToHsv, hsvToHex, isHex } from './colors';
 import { glideOnPress } from './press';
 
