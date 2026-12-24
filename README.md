@@ -33,7 +33,7 @@ Click the Lucid icon to open it.
 
 The article in your own font, size and colors, without ads or clutter. Images, diagrams and captions stay in place; click an image to see it full size.
 
-- **The header** runs across the top, with reading progress on its top edge and the logo on the left. It holds Read aloud, Reading guide, Appearance and Reading settings. Highlights & notes joins them once the article has a highlight.
+- **The header** runs across the top, with reading progress on its top edge and the logo on the left. It holds Read aloud, Appearance, Reading guide, Reading settings, Print or save as PDF, and Full screen. Highlights & notes joins them once the article has a highlight.
 - **Appearance:** presets (Classic, Night, Compact, Dyslexia, Bionic reading, Large print), themes, text size, line height, letter spacing, font and custom colors. You can save your own theme.
 - **Reading settings:** show or hide images, videos and links, plus read-aloud and accessibility options.
 - **Outline** opens from the handle on the left or with `M`.

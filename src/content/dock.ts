@@ -12,7 +12,7 @@ import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
-import { isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { printReader, isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { guideDim, isRulerOn, onGuideDim, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
@@ -607,14 +607,13 @@ function currentPreset(): string {
 }
 
 // On the page: the tools that work there (Reading view first, as the way in).
-// In reading view's header: the same tools in the same order, then Text
-// settings (with presets); Reading view itself is the header's close button.
+// In reading view's header: the same tools and Appearance; Reading view itself is the header's close button.
 function list(): Item[] {
   const all = allItems();
   const cfg = settings!.dock;
   const byKey = new Map(all.map((it) => [it.key, it]));
   // Reading view's header always has the same four, as designed: the read-aloud
-  // player, Reading guide, Appearance, Settings, Full screen (then ×). Outline & notes has its own handle.
+  // player, Appearance, Reading guide (user's order, 2026-12-24), Settings, Print, Full screen (then ×). Outline & notes has its own handle.
   if (rail) {
     const guide = byKey.get('ruler')!;
     const aa = byKey.get('aa')!;
@@ -623,7 +622,8 @@ function list(): Item[] {
     const notes: Item[] = n ? [{ key: 'notes', name: `Highlights & notes (${n})`, icon: ICONS.highlighter, badge: n, on: () => isHighlightsOpen(), run: () => toggleHighlights() }] : [];
     const full: Item[] = document.fullscreenEnabled ? [{ key: 'fullscreen', name: isFullScreen() ? 'Exit full screen' : 'Full screen',
       icon: isFullScreen() ? ICONS.exitFullScreen : ICONS.fullScreen, on: () => isFullScreen(), run: () => toggleFullScreen() }] : [];
-    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!, ...full];
+    const print: Item = { key: 'print', name: 'Print or save as PDF', icon: ICONS.print, on: () => false, run: () => printReader() };
+    return [byKey.get('listen')!, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, { ...guide, icon: ICONS.lineGuide }, ...notes, byKey.get('settings')!, print, ...full];
   }
   // Dock settings were removed from Settings: every tool shows, in the standard order.
   void cfg;
@@ -673,9 +673,12 @@ function foldForHeader(all: Item[]): { shown: Item[]; folded: Item[] } {
   const need = (xs: Item[]) => xs.reduce((n, x) => n + (x.key === 'listen' ? 4.75 : 1), 0);
   const slots = (window.innerWidth - 32) / 44 - 1; // minus close
   if (need(all) <= slots) return { shown: all, folded: [] };
-  // Full screen is the first to go: a window just too narrow for it keeps every other tool in view.
-  const rest = all.filter((x) => x.key !== 'fullscreen');
-  if (need(rest) <= slots) return { shown: rest, folded: [] };
+  // Full screen is the first to go, then Print (Ctrl+P
+  // still prints), so a window just too narrow for them keeps every reading tool in view.
+  const but = (...keys: string[]) => all.filter((x) => !keys.includes(x.key));
+  if (need(but('fullscreen')) <= slots) return { shown: but('fullscreen'), folded: [] };
+  const reading = but('fullscreen', 'print');
+  if (need(reading) <= slots) return { shown: reading, folded: [] };
   const tools = all.filter((x) => x.key !== 'settings');
   let room = Math.max(0, slots - 2); // room for Settings and More
   let keep = 0;

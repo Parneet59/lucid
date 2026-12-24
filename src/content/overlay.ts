@@ -23,6 +23,7 @@ import { reloadPageHighlights } from './pagehl';
 import { pageTools } from './pagetools';
 import { SidePanel } from './sidepanel';
 import { HL_LIST_CSS } from './hllist';
+import { PRINT_CSS, printArticle, readyToPrint } from './print';
 import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { aiHintSeen, aiOn, markAiHintSeen, onAiChange, onAiHintSeen } from './aiswitch';
@@ -102,7 +103,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   // Everything lives in a shadow root so page CSS can't leak in and ours can't leak out.
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
   const root = host.attachShadow({ mode: 'open' });
-  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + RESUME_BAR_CSS + HL_LIST_CSS + MOTION_CSS + BIG_CURSOR_CSS }));
+  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + RESUME_BAR_CSS + HL_LIST_CSS + MOTION_CSS + BIG_CURSOR_CSS + PRINT_CSS }));
   watchMotion(host);
 
   const scroller = document.createElement('div');
@@ -225,6 +226,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   document.body.inert = true;
   dismissUndo();
   document.documentElement.appendChild(host);
+  readyToPrint(true);
   raiseDock();
   void showRail(); // reading view: the header replaces the dock
   pageTools()?.dismissBar();
@@ -289,6 +291,10 @@ export function toggleListen(): void {
 
 export function listenRestart(): void {
   tools?.restart();
+}
+
+export function printReader(): void {
+  void printArticle(host?.shadowRoot?.querySelector<HTMLElement>('.lucid-body'));
 }
 
 export function listenStop(): void {
@@ -496,6 +502,7 @@ export function closeOverlay(): void {
   wentFull = false;
   host.remove();
   host = null;
+  readyToPrint(false);
   document.body.inert = bodyWasInert;
   dismissUndo();
   state = null;
