@@ -3,12 +3,14 @@ import type { HighlightStore } from './highlights';
 import { tintRgb } from '../shared/settings';
 import { ICONS } from './icons';
 import { removeHighlight } from './undo';
+import { articleKey } from './nav';
+import { downloadMarkdown, highlightsMarkdown, markdownFileName } from './exportmd';
 import { EASE, glideHeight, reducedMotion } from './motion';
 
 // The highlights list in "Outline & notes": each quote jumps to its place,
 // with its note, and buttons to add or edit the note, or remove it.
-// (Color is changed from the selection toolbar.)
-export function highlightList(store: HighlightStore, jump: (id: string) => void, emptyText: string): HTMLElement {
+// (Color is changed from the selection toolbar.) Export as Markdown stays in view under them.
+export function highlightList(store: HighlightStore, jump: (id: string) => void, emptyText: string, title: () => string): HTMLElement {
   const list = store.all();
   if (!list.length) return h('p', { class: 'lucid-note lucid-hl-empty' }, emptyText);
   const ol = h('ol', { class: 'lucid-hl-list' });
@@ -71,7 +73,21 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
     li.append(body, actions);
     ol.append(li);
   }
-  return ol;
+  return h('div', { class: 'lucid-hl-pane' }, ol, h('div', { class: 'lucid-hl-foot' }, exportButton(store, title)));
+}
+
+function exportButton(store: HighlightStore, title: () => string): HTMLElement {
+  const label = h('span', { role: 'status' }, 'Export as Markdown');
+  const icon = h('span', { class: 'lucid-hl-export-icon', 'aria-hidden': 'true' }, iconNode(ICONS.download));
+  let timer = 0;
+  const say = (text: string, svg: string) => { label.textContent = text; icon.replaceChildren(iconNode(svg)); };
+  return h('button', { type: 'button', class: 'lucid-hl-export', 'data-act': 'export', title: 'Download these highlights and notes as a .md file', onclick: () => {
+    const name = title();
+    downloadMarkdown(markdownFileName(name), highlightsMarkdown(name, articleKey(), store.all()));
+    say('Exported', ICONS.check);
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => say('Export as Markdown', ICONS.download), 2000);
+  } }, icon, label);
 }
 
 // Styles shared by the reading view and the page panel (both use these classes).
@@ -105,4 +121,15 @@ export const HL_LIST_CSS = `
 .lucid-hl-edit .lucid-hl-actions { justify-content: flex-end; gap: 4px; margin: 6px 0 0; }
 .lucid-hl-edit .lucid-note-input { width: 100%; box-sizing: border-box; font: 13px/1.45 var(--ui-font); padding: 8px; border-radius: 6px; border: 1px solid var(--ui-outline, var(--ui-border)); background: var(--ui-surface); color: var(--ui-fg); resize: vertical; }
 .lucid-hl-empty { padding: 8px 0; }
+/* Fills the tab, so the export button sits at the panel's bottom edge and stays there while a long list scrolls. */
+.lucid-hl-pane { display: flex; flex-direction: column; min-height: 100%; }
+.lucid-hl-foot { position: sticky; bottom: -20px; z-index: 1; margin: auto -16px -20px; padding: 12px 16px; background: var(--ui-surface); border-top: 1px solid var(--ui-border); }
+.lucid-hl-pane > .lucid-hl-list { padding-bottom: 20px; }
+.lucid-hl-list :is(button, textarea), .lucid-hl-list > li { scroll-margin-bottom: 72px; } /* clear of the export button */
+.lucid-hl-export { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 36px; cursor: pointer;
+  border: 1px solid var(--ui-outline, var(--ui-border)); border-radius: 6px; font: 500 13px/1.3 var(--ui-font); color: var(--ui-fg); transition: background-color .18s cubic-bezier(.22,.61,.36,1); }
+.lucid-hl-export:hover { background: var(--ui-hover); }
+.lucid-hl-export:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lucid-hl-export-icon { display: grid; }
+.lucid-hl-export-icon svg { width: 16px; height: 16px; }
 `;

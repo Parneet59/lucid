@@ -34,7 +34,7 @@ export class SidePanel {
   private mode: Mode = 'overlay';
   private modeBtn: HTMLElement;
 
-  constructor(private scroller: HTMLElement, private map: ArticleMap, private highlights: Highlights, private onToggle: () => void) {
+  constructor(private scroller: HTMLElement, private map: ArticleMap, private highlights: Highlights, private title: string, private onToggle: () => void) {
     map.el.hidden = false;
     this.tabBtns = h('div', { class: 'lucid-side-btns' });
     new ResizeObserver(() => this.placeInd(false)).observe(this.tabBtns); // the font may arrive after the first paint
@@ -109,7 +109,6 @@ export class SidePanel {
     }
     change();
     this.scroller.classList.toggle('lucid-side-open', this.isOpen());
-    this.scroller.classList.toggle('lucid-side-beside', this.isOpen());
     this.scroller.classList.toggle('lucid-side-push', this.isOpen() && this.mode === 'push');
     if (at && before) {
       // The same share of the paragraph stays above the line, so a rewrapped one doesn't jump.
@@ -162,7 +161,7 @@ export class SidePanel {
     }
     const fill = () => this.content.replaceChildren(this.tab === 'contents'
       ? this.map.el
-      : highlightList(this.highlights, (id) => this.jump(id), 'No highlights yet. Select text and press Highlight (h). Click a highlight to add a note.'));
+      : highlightList(this.highlights, (id) => this.jump(id), 'No highlights yet. Select text and press Highlight (h). Click a highlight to add a note.', () => this.title));
     if (from === 'highlights' && this.tab === 'highlights') glideList(() => [...this.content.querySelectorAll<HTMLElement>('[data-hl-item]')], (el) => el.dataset.hlItem, fill);
     else fill();
   }

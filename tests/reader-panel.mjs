@@ -45,7 +45,7 @@ const run = async (scheme) => {
     await shot('reader-right-edge', { x: 1300, y: 200, width: 60, height: 300 });
   }
   const hb = await D.locator('.player').boundingBox(); await shot('reader-player', { x: hb.x - 16, y: hb.y - 8, width: hb.width + 32, height: hb.height + 16 }); await D.locator('[data-dock="listen-toggle"]').click();
-  await R.locator('.lucid-scroller').evaluate((e) => { e.scrollTop = 2600; }); await wait(500); await shot('reader-band'); await shot('reader-band-zoom', { x: 0, y: 30, width: 700, height: 60 });
+  await R.locator('.lucid-scroller').evaluate((e) => { e.scrollTop = 2600; }); await wait(500); await shot('reader-band'); await shot('reader-band-zoom', { x: 0, y: 0, width: 700, height: 60 });
   await send({ type: 'lucid:panel', tab: 'contents' }); await wait(500); await page.mouse.move(900, 500); await shot('reader-float');
   if (mode === 'after') {
     const c0 = await col(); const topText = () => R.locator('.lucid-body').evaluate((b) => { const p = [...b.querySelectorAll('p')].find((x) => x.getBoundingClientRect().bottom > 64); return [p.textContent.slice(0, 3), Math.round(p.getBoundingClientRect().top)]; });

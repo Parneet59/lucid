@@ -12,7 +12,7 @@ import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
-import { isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isSideQuiet, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { guideDim, isRulerOn, onGuideDim, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
@@ -60,9 +60,8 @@ const CSS = `
 .dock.h { flex-direction: row; }
 .dock.h.left { flex-direction: row-reverse; }
 
-/* Reading view: a fixed header across the top, in the reader's own colors.
-   No logo; the tools sit on the right. Seamless with the page at the top;
-   a soft fade under it once the article scrolls beneath. */
+/* Reading view: a fixed header across the top, in the reader's own colors: Lucid's logo on the left,
+   the tools on the right, a thin line under it (user, 2026-12-24). The panels open below it. */
 .brand { display: none; }
 .dock.rail {
   left: 0 !important; right: 0 !important; top: 0 !important; bottom: auto !important; height: ${HEADER}px;
@@ -71,14 +70,19 @@ const CSS = `
   /* The tools keep Lucid's own colors whatever the reading theme; only the bar behind them matches the page. */
   --fg: #1e293b; --border: #d1d5db; --ring: #7f8793; --accent: #4f46e5; --accent-soft: #e0e7ff;
   --hover: #eef2ff; --btn-bg: #ffffff;
-  background: var(--bar-bg, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: none; isolation: isolate; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-.dock.rail::after {
-  content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 4px); height: 18px; /* below the progress band, so it doesn't wash it out */ pointer-events: none;
-  background: var(--bar-bg, var(--surface)); -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent);
-  opacity: 0; transition: opacity .2s ease, box-shadow .22s ease;
-}
-.dock.rail.scrolled::after { opacity: 1; }
+/* The bar's color starts under the reading progress, which sits on the window's top edge (user, 2026-12-24). */
+.dock.rail::before { content: ""; position: absolute; inset: 4px 0 0; z-index: -1; pointer-events: none; background: var(--bar-bg, var(--surface)); }
+.dock.rail::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; z-index: -1; pointer-events: none; background: var(--bar-line, var(--border)); }
+/* The popup's lockup: the mark as tall as the capitals, on the text baseline. */
+.dock.rail .brand { display: inline-flex; align-items: baseline; gap: .22em; flex: none; margin-right: auto; padding-top: 2px; color: var(--bar-fg, var(--fg));
+  font: 700 20px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; letter-spacing: -.035em; user-select: none; cursor: default; transition: color .22s ease; }
+.dock.rail .brand svg { display: block; height: .932em; width: auto; flex: none; }
+.dock.rail.dimmed .brand { color: #e5e7eb; }
+/* Less room: just the mark, then only the tools. */
+.dock.rail.mark-only .brand b { display: none; }
+.dock.rail.no-brand .brand { display: none; }
 .dock.rail .dot { display: none; }
 .dock.rail .items { gap: 8px; overflow: visible; align-items: center; }
 .dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
@@ -92,7 +96,7 @@ const CSS = `
 .dock.rail .tool > button.more:hover, .dock.rail .tool > button.more.open { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #fff); }
 .dock.rail .tool > button.more svg { width: 9px; height: 9px; }
 .dock.rail .items button[data-dock="notes"] { position: relative; }
-.dock.rail .items .badge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #4f46e5; color: #fff; font: 600 10px/16px 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; text-align: center; pointer-events: none; }
+.dock.rail .items .badge { position: absolute; top: -2px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #4f46e5; color: #fff; font: 600 10px/16px 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; text-align: center; pointer-events: none; }
 .dock.rail .items button.close { border-color: var(--border); margin-left: 2px; color: var(--fg); }
 /* Read aloud as one pill: start over, previous, play/pause, next, speed. Same button, icon and gap throughout. */
 .dock.rail .player { display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
@@ -106,12 +110,12 @@ const CSS = `
 /* Play/pause is the circled icon (user's pick); a touch larger, so its inner glyph matches the others. */
 .dock.rail .player button[data-dock="listen-toggle"] svg { width: 22px; height: 22px; }
 .dock.rail .player button.rate { width: 40px; padding: 0; font: 600 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-/* Focus window: the bar and its fade darken by the same amount as the page around the window (ruler.ts),
+/* Focus window: the bar and its line darken by the same amount as the page around the window (ruler.ts),
    so the two read as one surface and only the window is lit. The tools turn dark with it; their fill is
    dark enough for light icons at the lightest dimming on a white page. */
-.dock.rail, .dock.rail::after { box-shadow: inset 0 0 0 100px rgba(0,0,0,var(--dim, 0)); }
-.dock.rail { transition: opacity .2s cubic-bezier(.22,.61,.36,1), box-shadow .22s ease; }
-.dock.rail.gliding { transition: left .32s cubic-bezier(.32,.72,0,1), box-shadow .22s ease; }
+.dock.rail::before, .dock.rail::after { box-shadow: inset 0 0 0 100px rgba(0,0,0,var(--dim, 0)); }
+.dock.rail { transition: opacity .2s cubic-bezier(.22,.61,.36,1); }
+.dock.rail::before { transition: box-shadow .22s ease; }
 .dock.rail .player { transition: background-color .22s ease, color .22s ease, box-shadow .22s ease; }
 .dock.rail.dimmed {
   --fg: #e5e7eb; --border: rgba(255,255,255,.2); --ring: #a5b4fc; --accent: #c7d2fe; --accent-fg: #1e1b4b;
@@ -122,7 +126,7 @@ const CSS = `
 .dock.rail.dimmed .player button:hover, .dock.rail.dimmed .player button:focus-visible, .dock.rail.dimmed .player button[aria-expanded="true"] { background: rgba(165,180,252,.24); }
 .dock.rail.dimmed .tool > button.more { background: #1f2937; }
 .dock.rail.dimmed.blend-btn .items > button:not(.on), .dock.rail.dimmed.blend-btn .items > .tool > button:not(.on):not(.more) { box-shadow: none; }
-.dock.rail.snap, .dock.rail.snap *, .dock.rail.snap::after { transition: none !important; }
+.dock.rail.snap, .dock.rail.snap *, .dock.rail.snap::before, .dock.rail.snap::after { transition: none !important; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 10px 24px -4px rgba(0,0,0,.18); }
 .dot {
   all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD + 0}px; height: ${SIZE - 2 * PAD + 0}px; flex: none; border-radius: 50%;
@@ -443,9 +447,8 @@ function setRail(on: boolean): void {
   dock.classList.toggle('rail', on);
   if (on) hello?.classList.remove('show'); // the dock's hello doesn't belong to the header
   setHeaderSpace(on);
-  if (!on) dock.classList.remove('scrolled');
   showDim(guideDim(), false);
-  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--fg', '--border', '--ring', '--accent', '--accent-soft', 'left']) dock.style.removeProperty(v);
+  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--bar-fg', '--bar-line', '--fg', '--border', '--ring', '--accent', '--accent-soft', 'left']) dock.style.removeProperty(v);
   closeMenu();
   closeSettings();
   hideTip();
@@ -470,7 +473,9 @@ async function build(asRail: boolean): Promise<void> {
   dot.innerHTML = markSvg(22, 'mark'); // Lucid's mark
   items = h('div', { class: 'items', role: 'toolbar', 'aria-label': 'Lucid' });
   items.addEventListener('click', quietTips, true);
-  dock = h('div', { class: asRail ? 'dock rail' : 'dock' }, dot, h('span', { class: 'brand' }, 'Lucid'), items);
+  const brand = h('span', { class: 'brand' }, h('b', {}, 'Lucid'));
+  brand.insertAdjacentHTML('afterbegin', markSvg(19).replace(/viewBox="[^"]*"/, 'viewBox="87 77 317 336"')); // trimmed to the mark, as in the popup
+  dock = h('div', { class: asRail ? 'dock rail' : 'dock' }, dot, brand, items);
   tip = h('div', { class: 'tip', role: 'tooltip' });
   menu = h('div', { class: 'menu', id: 'lucid-dock-menu', role: 'menu', hidden: true });
   menu.addEventListener('keydown', onGuideKey);
@@ -1403,7 +1408,7 @@ function clampPos(p: DockPos): DockPos {
 function place(): void {
   if (!host) return;
   const W = window.innerWidth, H = window.innerHeight;
-  if (rail) { placeRail(W, H); return; }
+  if (rail) { placeRail(W); return; }
   const c = clampPos(pos);
   // Lie flat near the top or bottom edge, stand up near the sides.
   const flat = Math.min(c.y, H - c.y) < Math.min(c.x, W - c.x);
@@ -1436,24 +1441,19 @@ function place(): void {
 }
 
 // The header spans the window; its contents line up with the text column.
-let glideTimer = 0;
-const SIDE_W = 300; // reading view's side panel (styles.ts .lucid-side)
-function placeRail(W: number, _H: number): void {
+function placeRail(W: number): void {
   dock.classList.remove('left', 'up');
   dock.classList.add('h');
-  void W;
-  watchReaderScroll();
   const c = readerPalette();
-  if (c) dock.style.setProperty('--bar-bg', c.bg); // the bar matches the page; the tools keep their own look
-  // The Outline & highlights panel runs from the very top (user): the bar starts beside it.
-  // As the panel slides in or out, the bar's edge moves with it.
-  const left = isSideOpen() ? `${SIDE_W}px` : '0px', was = dock.style.getPropertyValue('left');
-  if (was && was !== left && !isSideQuiet() && !reducedMotion()) {
-    dock.classList.add('gliding');
-    window.clearTimeout(glideTimer);
-    glideTimer = window.setTimeout(() => dock.classList.remove('gliding'), 340);
+  if (c) { // the bar matches the page; the tools keep their own look
+    dock.style.setProperty('--bar-bg', c.bg);
+    dock.style.setProperty('--bar-fg', c.fg);
+    dock.style.setProperty('--bar-line', c.line);
   }
-  dock.style.setProperty('left', left, 'important');
+  // The logo gives way before the tools do. The room left for it also has to take Turn off guide (ruler.ts).
+  const room = W - 32 - items.offsetWidth;
+  dock.classList.toggle('mark-only', room < 264);
+  dock.classList.toggle('no-brand', room < 80);
   // When the page is close to the tools' own colors (Blue vs the lavender pill, white pages vs the
   // white buttons), they take a border and a soft shadow so they stay distinct (user, 2026-12-12).
   const bg = c ? rgbOf(c.bg) : null;
@@ -1485,19 +1485,6 @@ const colorDistance = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1]
 // Popovers sit beside the dot on the dock, and under Settings in the header (no dot there).
 function anchorEl(): HTMLElement {
   return rail ? (items.querySelector<HTMLElement>('[data-dock="settings"]') ?? dock) : dot;
-}
-
-// The soft fade under the header shows only once the article has scrolled under it.
-let watchedScroller: HTMLElement | null = null;
-function watchReaderScroll(): void {
-  const sc = readerScroller();
-  if (!sc) return;
-  const sync = () => dock?.classList.toggle('scrolled', rail && sc.scrollTop > 2);
-  if (sc !== watchedScroller) {
-    watchedScroller = sc;
-    sc.addEventListener('scroll', sync, { passive: true });
-  }
-  sync();
 }
 
 async function loadPos(): Promise<DockPos> {

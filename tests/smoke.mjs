@@ -1767,11 +1767,11 @@ try {
       flat: d.classList.contains('h'), ht: Math.round(r.height), top: Math.round(r.top), menuTop: Math.round(host.shadowRoot.querySelector('.menu').getBoundingClientRect().top), bottom: Math.round(r.bottom),
       center: Math.round(r.left + r.width / 2), colCenter: Math.round(col.left + col.width / 2), vw: innerWidth,
       brand: d.querySelector('.brand') && getComputedStyle(d.querySelector('.brand')).display !== 'none' ? d.querySelector('.brand').textContent : null,
-      bg: getComputedStyle(d).backgroundColor, readerBg: getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller')).backgroundColor,
+      bg: getComputedStyle(d, '::before').backgroundColor, readerBg: getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller')).backgroundColor,
       buttonBorder: getComputedStyle(d.querySelector('.items [data-dock="ruler"]')).borderTopWidth,
       dotShown: getComputedStyle(d.querySelector('.dot')).display !== 'none',
       closeRight: Math.round(d.querySelector('[data-dock="hide"]').getBoundingClientRect().right),
-      scrolled: d.classList.contains('scrolled'), fade: getComputedStyle(d, '::after').opacity,
+      line: getComputedStyle(d, '::after').height, brandLeft: Math.round(d.querySelector('.brand').getBoundingClientRect().left),
       st: document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').scrollTop,
       articleTop: Math.round(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-title').getBoundingClientRect().top),
       closeLabel: d.querySelector('[data-dock="hide"]').getAttribute('aria-label'),
@@ -1781,10 +1781,10 @@ try {
     };
   });
   const rl = await railInfo();
-  check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht === 52 && !rl.brand && !rl.dotShown && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
+  check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht === 52 && rl.brand === 'Lucid' && rl.brandLeft === 16 && !rl.dotShown && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
     && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close Reader View' && rl.arrows === 0 && rl.labels.join('|') === 'Reading guide|Appearance|Reading settings|Full screen|Close Reader View' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
-    && !rl.scrolled && rl.fade === '0',
-    `reading view: a compact header with no logo; on the right exactly the player, Reading guide, Appearance, Settings, Full screen and close, no option arrows; seamless at the top (${JSON.stringify(rl)})`);
+    && rl.line === '1px',
+    `reading view: a compact header with the logo on the left; on the right exactly the player, Reading guide, Appearance, Settings, Full screen and close, no option arrows; a thin line under it (${JSON.stringify(rl)})`);
   await page.screenshot({ path: 'test-results/reader-header.png' });
   // Appearance opens the themes, text and presets panel just under the header; the sun lights up.
   await dockClick('aa');
@@ -1830,8 +1830,8 @@ try {
   await page.evaluate(() => document.getElementById('lucid-guide-off-host').shadowRoot.querySelector('button').click());
   await page.waitForTimeout(200);
   const off2 = { ruler: !!(await page.$('#lucid-ruler-host')), btn: await offBtn(), reader: !!(await page.$('#lucid-reader-host')), on: await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').classList.contains('on')) };
-  check(off1 && off1.label === 'Turn off guide' && off1.text === 'Turn off guide' && off1.l <= 16 && off1.t <= 12 && !gd4.off && off2.reader && !off2.ruler && !off2.btn && !off2.on,
-    `while the guide is on, a top-left button turns it off (${JSON.stringify({ off1, off2 })})`);
+  check(off1 && off1.label === 'Turn off guide' && off1.text === 'Turn off guide' && off1.l > 89 && off1.l < 120 && off1.t <= 12 && !gd4.off && off2.reader && !off2.ruler && !off2.btn && !off2.on,
+    `while the guide is on, a button by the logo turns it off (${JSON.stringify({ off1, off2 })})`);
   check(appear.open && appear.top >= 52 && appear.on, `Appearance opens under the header and shows as on (${JSON.stringify(appear)})`);
   check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.filter((r) => r !== 'Position' && r !== 'Color').join('|').replace(/Tint strength|Dimming/, '*') === 'Show guide|Width|Height|*|Follow cursor' && gd1.styles.join('|') === 'Tinted line|Focus window' && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),
     `the Reading guide button turns the guide on and opens its settings under the header, above the guide (${JSON.stringify(gd1)})`);
@@ -1885,8 +1885,8 @@ try {
   await page.mouse.wheel(0, -120);
   await page.waitForTimeout(400);
   const railUp = await railInfo();
-  check(railDown.top === 0 && railDown.bottom === 52 && !railDown.faded && railDown.scrolled && railDown.fade === '1' && railUp.top === 0 && railUp.scrolled,
-    `the header stays put while you scroll; a soft fade under it shows once the article scrolls beneath (${JSON.stringify([railDown, railUp].map((x) => x && [x.top, x.bottom, x.scrolled, x.fade, x.st]))})`);
+  check(railDown.top === 0 && railDown.bottom === 52 && !railDown.faded && railDown.line === '1px' && railUp.top === 0 && railUp.bottom === 52,
+    `the header stays put while you scroll, with its thin line (${JSON.stringify([railDown, railUp].map((x) => x && [x.top, x.bottom, x.line, x.st]))})`);
   await page.screenshot({ path: 'test-results/reader-header-scrolled.png' });
   await page.screenshot({ path: 'test-results/reader-toolbar.png' });
   // A phone-width window (or a big zoom) folds what doesn't fit into a More menu.
@@ -2723,7 +2723,7 @@ try {
     const after = await rp(() => {
       const root = document.getElementById('lucid-reader-host').shadowRoot;
       const dr = document.getElementById('lucid-dock-host').shadowRoot;
-      return { size: getComputedStyle(root.querySelector('.lucid-body p')).fontSize, theme: root.querySelector('.lucid-scroller').dataset.theme, header: getComputedStyle(dr.querySelector('.dock')).backgroundColor,
+      return { size: getComputedStyle(root.querySelector('.lucid-body p')).fontSize, theme: root.querySelector('.lucid-scroller').dataset.theme, header: getComputedStyle(dr.querySelector('.dock'), '::before').backgroundColor,
         gear: getComputedStyle(dr.querySelector('[data-dock="settings"]')).backgroundColor, gearFg: getComputedStyle(dr.querySelector('[data-dock="settings"]')).color };
     });
     check(parseFloat(after.size) > parseFloat(size0) && after.theme === 'dark' && after.header === 'rgb(31, 33, 37)' && after.gear === 'rgb(255, 255, 255)' && after.gearFg === 'rgb(30, 41, 59)', `size and theme change live; the header bar matches the page but its tools keep their own colors (${size0} -> ${JSON.stringify(after)})`);

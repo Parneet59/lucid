@@ -9,6 +9,7 @@ import { h, headingText, iconNode } from './dom';
 import { EASE, GLIDE, glideList, leave, MOTION_CSS, reducedMotion, scrollBehavior, watchMotion } from './motion';
 import { highlightList, HL_LIST_CSS } from './hllist';
 import { articleRoot, pageHighlights, type PageHighlights } from './pagehl';
+import { cleanTitle } from './extract';
 import { ICONS } from './icons';
 import { uiChanged } from './events';
 import { READER_CSS } from './styles';
@@ -281,7 +282,7 @@ function render(): void {
   }
   const fill = () => content.replaceChildren(tab === 'contents'
     ? outline()
-    : highlightList(store!, jumpTo, 'No highlights yet. Select text on the page (or in Reader View) and press Highlight.'));
+    : highlightList(store!, jumpTo, 'No highlights yet. Select text on the page (or in Reader View) and press Highlight.', () => cleanTitle(document.title, document)));
   if (from === 'highlights' && tab === 'highlights') glideList(() => [...content.querySelectorAll<HTMLElement>('[data-hl-item]')], (el) => el.dataset.hlItem, fill);
   else fill();
   if (tab === 'contents') onScroll();

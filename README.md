@@ -33,7 +33,7 @@ Click the Lucid icon to open it.
 
 The article in your own font, size and colors, without ads or clutter. Images, diagrams and captions stay in place; click an image to see it full size.
 
-- **The header** holds Read aloud, Reading guide, Appearance and Reading settings. Highlights & notes joins them once the article has a highlight.
+- **The header** runs across the top, with reading progress on its top edge and the logo on the left. It holds Read aloud, Reading guide, Appearance and Reading settings. Highlights & notes joins them once the article has a highlight.
 - **Appearance:** presets (Classic, Night, Compact, Dyslexia, Bionic reading, Large print), themes, text size, line height, letter spacing, font and custom colors. You can save your own theme.
 - **Reading settings:** show or hide images, videos and links, plus read-aloud and accessibility options.
 - **Outline** opens from the handle on the left or with `M`.
@@ -50,7 +50,7 @@ The floating toolbar sits at the edge of the page as a dot. Click it for Reader 
 - **Read aloud** reads the article from where you are and highlights each paragraph. The player has previous, play or pause, next, speed and voice.
 - **Reading guide** keeps your eye on the line. **Tinted line** puts a strip of color, in any color, on the line you're reading; **Focus window** dims everything except the part you're reading. Each has its own width and height. It can follow the cursor or stay put. Turned on in Reader View, it goes off when you exit; turned on from the web page, it stays on.
 - **Outline & notes** shows the article's sections and your progress, and lists your highlights and notes.
-- **Highlights** come in five colors, can carry a note, and come back when you return to the article, in Reader View and on the page.
+- **Highlights** come in five colors, can carry a note, and come back when you return to the article, in Reader View and on the page. **Export as Markdown** in the Highlights tab downloads them as a `.md` file.
 
 ### Selected text
 

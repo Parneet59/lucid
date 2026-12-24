@@ -58,6 +58,7 @@ export const ICONS = {
   chevronRight: chevron('right'),
   back: chevron('left'),
   copy: ph('copy'),
+  download: ph('download-simple'),
   sound: ph('speaker-high'),
   stopSq: ph('stop'),
   listen: ph('speaker-high'),

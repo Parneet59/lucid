@@ -216,7 +216,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   const offActs = onUiChange(syncActs);
   offUi = () => { offActs(); offHint(); offAi(); };
   body.before(acts, hint, kp.el);
-  side = new SidePanel(scroller, map, tools.highlights, () => { readingRefresh?.(); uiChanged(); railFollow(); });
+  side = new SidePanel(scroller, map, tools.highlights, article.title, () => { readingRefresh?.(); uiChanged(); railFollow(); });
   scroller.append(side.el, side.handle);
   void side.restore();
 
@@ -297,10 +297,6 @@ export function listenStop(): void {
 
 export function listenSkip(d: number): void {
   tools?.skipParagraph(d);
-}
-
-export function readerScroller(): HTMLElement | null {
-  return host?.shadowRoot?.querySelector<HTMLElement>('.lucid-scroller') ?? null;
 }
 
 export function setListenRate(rate: number): void {
@@ -444,7 +440,6 @@ export function readerPanelTab(): 'contents' | 'highlights' | null {
 }
 
 // Shown or hidden without a slide (as Reader View opens).
-export function isSideQuiet(): boolean { return !!side?.el.classList.contains('lucid-side-quiet'); }
 
 export function closeReaderSide(): void {
   side?.toggle(false, false);

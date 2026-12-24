@@ -83,7 +83,7 @@ try {
   const slide = await during(R, '.lucid-side', left, () => page.keyboard.press('m'));
   check(distinct(slide) > 5 && slide.at(-1) === 0 && Math.min(...slide.filter((x) => x !== null)) < -150, `the side panel slides in (${distinct(slide)} positions)`);
   const bar = await during(D, '.dock', left, () => page.keyboard.press('m'));
-  check(distinct(bar) > 5 && bar.at(-1) === 0, `the header moves back with it (${distinct(bar)} positions)`);
+  check(distinct(bar) === 1 && bar[0] === 0, `the header stays put above it (${distinct(bar)} positions)`);
   check(await reader.locator('.lucid-side').isHidden(), 'the side panel is gone after it slides out');
   // Highlight three passages.
   for (let i = 0; i < 3; i++) {

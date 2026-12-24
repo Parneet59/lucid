@@ -380,10 +380,10 @@ export const READER_CSS = `
 
 
 /* ---------- progress + outline ---------- */
-/* Clear but calm (user, 2026-12-21): 4px in the theme's accent on a faint track. The header's fade starts below it (dock.ts). */
+/* Clear but calm (user, 2026-12-21): 4px in the theme's accent on a faint track,
+   flush with the window's top edge (user, 2026-12-24); the header leaves room for it (dock.ts). */
 .lucid-progress { position: sticky; top: 0; z-index: 2; height: 4px; background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
 .lucid-progress-fill { height: 100%; width: 0; background: var(--accent); opacity: .85; border-radius: 0 4px 4px 0; transition: width .2s ease; }
-.lucid-side-beside .lucid-progress { margin-left: 300px; } /* all of it shows beside the panel */
 .lucid-map { font: 13px/1.4 var(--ui-font); }
 .lucid-map-head { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 4px 8px; }
 .lucid-map-head strong { font-weight: 600; }
@@ -424,7 +424,6 @@ export const READER_CSS = `
 :host([data-reduce-motion]) .lucid-side[hidden] { opacity: 0; }
 @starting-style { :host([data-reduce-motion]) .lucid-side:not([hidden]) { opacity: 0; } }
 .lucid-side.lucid-side-quiet { transition: none; }
-.lucid-side-gliding .lucid-progress { transition: margin-left .32s cubic-bezier(.32,.72,0,1); }
 /* Pushed aside: the article centers in the room beside the panel. Too narrow for that, the panel floats. */
 @media (min-width: 1000px) { .lucid-side-push .lucid-main { margin-left: 300px; } }
 @media (max-width: 999.98px) { .lucid-side-head .lucid-side-mode { display: none; } }
@@ -437,8 +436,7 @@ export const READER_CSS = `
 /* Header bar at the top (reading view with the dock off). */
 .lucid-has-header { scroll-padding-top: 64px; }
 .lucid-has-header .lucid-article { padding-top: 76px; }
-.lucid-has-header .lucid-progress { top: 52px; }
-.lucid-has-header .lucid-side { top: 0; } /* from the very top, beside the header (user) */
+.lucid-has-header .lucid-side { top: 52px; } /* under the header (user, 2026-12-24) */
 .lucid-has-header .lucid-panel:not(.lucid-panel-docked) { top: 64px; left: auto; right: 8px; max-height: calc(100vh - 72px); max-width: calc(100vw - 16px); }
 .lucid-panel.lucid-appearance { z-index: 5; }
 .lucid-panel.lucid-appearance:focus { outline: none; } /* focused only as it opens; its controls show their own ring */

@@ -188,6 +188,8 @@ svg.g { display: none; }
   button.bar { width: 36px; }
   .t, svg.x { display: none; } svg.g { display: block; width: 20px; height: 20px; }
 }
+button.bar.small { width: 36px; padding: 0; justify-content: center; }
+button.small :is(.t, svg.x) { display: none; } button.small svg.g { display: block; width: 20px; height: 20px; }
 `;
 
 function mountOffButton(): void {
@@ -206,8 +208,8 @@ function mountOffButton(): void {
   document.documentElement.appendChild(offHost);
 }
 
-// Top left, or beside the Outline & Highlights panel while that's open, so it never covers
-// the panel's tabs. With no room between the panel and the header's tools it steps aside:
+// Top left: beside the logo in reading view's header, or beside the page's Outline & Highlights panel
+// while that's open, so it never covers its tabs. Short of room it shrinks to its icon, then steps aside:
 // the header's Reading guide button still turns the guide off.
 let offFrame = 0;
 function placeOffButton(): void {
@@ -216,14 +218,18 @@ function placeOffButton(): void {
     const b = offHost?.shadowRoot?.querySelector('button');
     if (!b) return;
     const inside = (id: string, sel: string) => document.getElementById(id)?.shadowRoot?.querySelector<HTMLElement>(sel);
-    const panel = inside('lucid-reader-host', '.lucid-side:not([hidden])') ?? inside('lucid-page-panel-host', '.panel');
+    const panel = inside('lucid-page-panel-host', '.panel');
     const header = inside('lucid-dock-host', '.dock.rail [data-dock]');
+    const logo = header && inside('lucid-dock-host', '.dock.rail .brand')?.getBoundingClientRect();
     b.classList.toggle('bar', !!header);
-    const left = (header ? 16 : 12) + (panel?.offsetWidth ?? 0);
+    const left = header ? (logo?.width ? Math.round(logo.right) + 16 : 16) : 12 + (panel?.offsetWidth ?? 0);
     b.style.left = `${left}px`;
     if (!b.classList.contains('placed')) { void b.offsetWidth; b.classList.add('placed'); }
     const tools = header?.getBoundingClientRect().left ?? window.innerWidth;
-    b.style.visibility = panel && left + b.offsetWidth + 8 > tools ? 'hidden' : '';
+    b.classList.remove('small');
+    const fits = () => left + b.offsetWidth + 8 <= tools;
+    b.classList.toggle('small', !!header && !fits());
+    b.style.visibility = (header || panel) && !fits() ? 'hidden' : '';
   });
 }
 
