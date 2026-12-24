@@ -251,6 +251,13 @@ export function toolbarTones(t: ThemeColors, dim = 0): ToolbarTones {
   return { fill, ink, hover, hoverInk: readable(ink, hover, extreme, 4.5), bare: own, accent: tint, accentInk: readable(tint, fill, extreme, 4.5), onAccent: page };
 }
 
+// The frame around a section about to be removed (user, 2026-12-24): the truest red that stands out from the page,
+// lighter on dark pages and deeper on light or colored ones. A page close to red itself gets the clearest shade there is.
+const REDS = ['#dc2626', '#ef4444', '#b91c1c', '#f87171', '#991b1b', '#fca5a5', '#7f1d1d', '#fecaca', '#450a0a'];
+export function removeRed(bg: string): string {
+  return REDS.find((c) => contrast(c, bg) >= 4.5) ?? REDS.find((c) => contrast(c, bg) >= 3) ?? REDS.reduce((a, b) => (contrast(b, bg) > contrast(a, bg) ? b : a));
+}
+
 // Every color the reading view and its panels use, from the three a theme sets.
 export function themeVars(t: ThemeColors): Record<string, string> {
   const { bg, fg, accent } = t;
@@ -264,7 +271,7 @@ export function themeVars(t: ThemeColors): Record<string, string> {
     '--ui-soft': mix(bg, fg, 0.05), '--accent': link, '--accent-soft': alpha(accent, dark ? 0.2 : 0.13),
     '--ui-shadow': dark ? '0 18px 44px rgba(0,0,0,.5)' : '0 18px 44px rgba(15,23,42,.14), 0 2px 6px rgba(15,23,42,.06)',
     '--bar': dark ? mix(bg, '#ffffff', 0.12) : '#111827', '--bar-fg': dark ? mix(fg, '#ffffff', 0.4) : '#f9fafb',
-    '--sel': alpha(accent, dark ? 0.38 : 0.26),
+    '--sel': alpha(accent, dark ? 0.38 : 0.26), '--remove': removeRed(bg),
     // The selection toolbar takes the theme's colors (user, 2026-12-15): on a light page
     // it's drawn in the page's own text color; on a dark one it's a lifted surface of the
     // page with a fine edge, so it never sinks into the background. Text stays at 4.5:1.

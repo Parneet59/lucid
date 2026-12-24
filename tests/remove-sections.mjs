@@ -43,6 +43,21 @@ try {
   const got = [await hover('#two'), await hover('#list li:last-child'), await hover('#hA'), await hover('#three')];
   check(got.join('|') === 'two|list|hA|three', `pointing outlines one section; a list goes whole (${got.join('|')})`);
   await page.screenshot({ path: `${out}/pointing.png` });
+  // The frame: red, nothing inside it, and clear on every theme's page, custom ones too (user, 2026-12-24).
+  const custom = [['#cc0000', '#ffffff'], ['#808080', '#000000'], ['#0b3d2e', '#f0fff0'], ['#ffd6d6', '#2b0a0a'], ['#e11d48', '#ffffff']].map(([bg, fg], i) => ({ id: `c${i}`, name: `C${i}`, bg, fg, accent: '#4f46e5' }));
+  const frames = [];
+  for (const theme of ['light', 'dark', 'sepia', 'yellow', 'blue', 'contrast', 'lowlight', 'lowdark', ...custom.map((c) => c.id)]) {
+    await sw.evaluate((appearance) => chrome.storage.local.set({ appearance }), { theme, custom }); await page.waitForTimeout(900); await page.mouse.move(5, 400); await hover('#three');
+    frames.push(await at('three').evaluate((e, theme) => {
+      const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const cs = getComputedStyle(e), bg = getComputedStyle(e.closest('.lucid-scroller')).backgroundColor, [x, y] = [lum(cs.outlineColor), lum(bg)].sort((m, n) => n - m);
+      const [r, g, b] = cs.outlineColor.match(/\d+/g).map(Number);
+      return { theme, bg, ratio: +((x + 0.05) / (y + 0.05)).toFixed(2), red: r > g * 1.1 && r > b * 1.1, only: cs.outlineStyle === 'solid' && cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.boxShadow === 'none' };
+    }, theme));
+    await page.screenshot({ path: `${out}/frame-${theme}.png`, clip: { x: 260, y: 560, width: 760, height: 250 } });
+  }
+  check(new Set(frames.map((f) => f.bg)).size === frames.length && frames.every((f) => f.red && f.only && f.ratio >= (f.theme[0] === 'c' && f.theme.length === 2 ? 3 : 4.5)), `only a red frame, clear on every theme (${frames.map((f) => `${f.theme} ${f.ratio}${f.red && f.only ? '' : ' BAD'}`).join(', ')})`);
+  await sw.evaluate(() => chrome.storage.local.set({ appearance: { theme: 'default', custom: [] } })); await page.waitForTimeout(900);
   const cap = await hover('#fig figcaption'); check(cap === 'fig', `a picture goes with its caption (${cap})`);
   await R.evaluate((h) => { h.shadowRoot.querySelector('.lucid-scroller').scrollTop = 0; });
   // Removing: frames

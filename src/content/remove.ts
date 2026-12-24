@@ -1,6 +1,7 @@
 // Remove distractions (user, 2026-12-24): turn it on, point at a section of the article and click to take it out.
 // Sections are only hidden, so highlights and notes in them are safe: Undo and Bring all back return them, and so does
-// closing Reader View. Nothing is saved, and the original page isn't touched.
+// closing Reader View. Nothing is saved, and the original page isn't touched. The section pointed at gets a red frame and
+// nothing else; the red suits the theme's background (user, 2026-12-24).
 import { h, iconNode } from './dom';
 import { uiChanged } from './events';
 import { ICONS } from './icons';
@@ -13,7 +14,7 @@ export const REMOVE_CSS = `
 .${REMOVED} { display: none !important; }
 .lucid-removing { overflow-anchor: none; }
 .lucid-removing .lucid-body, .lucid-removing .lucid-body * { cursor: pointer !important; user-select: none; -webkit-user-select: none; }
-.lucid-body .lucid-remove-at { outline: 2px dashed var(--accent) !important; outline-offset: 6px; border-radius: 4px; --tint: color-mix(in srgb, var(--accent) 8%, transparent); background-color: var(--tint); box-shadow: 0 0 0 6px var(--tint); }
+.lucid-body .lucid-remove-at { outline: 2px solid var(--remove) !important; outline-offset: 6px; border-radius: 4px; }
 .lucid-remove-bar { position: fixed; top: 64px; left: 16px; right: 16px; width: fit-content; margin: 0 auto; z-index: 4; box-sizing: border-box;
   display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 16px; border-radius: 8px;
   background: #1e293b; color: #f8fafc; border: 1px solid #475569; box-shadow: 0 10px 30px rgba(0,0,0,.25);
@@ -277,7 +278,7 @@ export class SectionRemover {
     for (let i = 0; i < n; i++) {
       const x = (i + Math.random()) / n, size = 2.5 + Math.random() * 4;
       const dot = document.createElement('i');
-      dot.style.cssText = `left:${x * 100}%;top:${Math.random() * 100}%;width:${size}px;height:${size}px;background:${i % 3 ? 'var(--accent)' : 'var(--fg)'}`;
+      dot.style.cssText = `left:${x * 100}%;top:${Math.random() * 100}%;width:${size}px;height:${size}px;background:${i % 3 ? 'var(--remove)' : 'var(--fg)'}`;
       box.append(dot);
       const dx = 16 + Math.random() * 44, dy = -(14 + Math.random() * 50);
       dot.animate([
