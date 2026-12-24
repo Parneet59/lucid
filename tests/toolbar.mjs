@@ -42,8 +42,9 @@ try {
   check(Math.max(...sizes) - Math.min(...sizes) <= 1.2, `the icons are drawn the same size (${drawn.map((d) => `${d.k} ${d.size}`).join(', ')})`);
   check(new Set(drawn.map((d) => d.line)).size === 1 && drawn[0].line === '1.5px non-scaling-stroke' && playerLine === '1.5px', `one line thickness, the player included (${drawn[0].line}, ${playerLine})`);
   check(drawn.slice(1).every((d, i) => d.mid - drawn[i].mid === 40), `evenly spaced (${drawn.slice(1).map((d, i) => d.mid - drawn[i].mid)})`);
-  const first = drawn[0].l - a[0].r, between = drawn.slice(1).map((d, i) => d.l - drawn[i].r);
-  check(Math.abs(first - between.reduce((x, y) => x + y) / between.length) <= 4, `the player is as far from the first icon as the icons are from each other (${first.toFixed(1)}; ${between.map((x) => x.toFixed(1))})`);
+  const dots = await dock.locator('[data-dock="listen-more"] svg').evaluate((v) => Math.max(...[...v.querySelectorAll('path, circle')].map((p) => p.getBoundingClientRect().right)));
+  const first = drawn[0].l - dots, between = drawn.slice(1).map((d, i) => d.l - drawn[i].r);
+  check(Math.abs(first - between.reduce((x, y) => x + y) / between.length) <= 2, `the player's last icon is as far from the first tool as the tools are from each other (${first.toFixed(1)}; ${between.map((x) => x.toFixed(1))})`);
 
   const lum = (c) => { const f = c.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
   const ratio = (x, y) => { const [p, q] = [lum(x), lum(y)].sort((m, n) => n - m); return (p + .05) / (q + .05); };
@@ -125,7 +126,7 @@ try {
     const r = await row(), over = r.slice(1).some((x, i) => x.l < r[i].r);
     if (w === 360) { await tool('more').click(); await page.mouse.move(200, 700); await page.waitForTimeout(350); const yes = await square('more'); await page.keyboard.press('Escape'); await page.mouse.move(200, 700); await page.waitForTimeout(350); check(yes && !(await css('more')).bg.startsWith('rgb('), 'More tools gets the square while its menu is open'); }
     await page.screenshot({ path: path.join(out, `narrow-${w}.png`), clip: { x: 0, y: 0, width: w, height: 60 } });
-    const g = new Set(r.slice(1).map((x, i) => (r[i].k === 'listen' ? -8 : 0) + x.l - r[i].r)); check(!over && g.size === 1 && r[0].l >= 0 && r.at(-1).r <= w, `${w}px: everything fits, evenly (${[...g]}px; ${r.map((x) => x.k).join()}; ${r[0].l} to ${r.at(-1).r})`);
+    const g = new Set(r.slice(1).map((x, i) => x.l - r[i].r)); check(!over && g.size === 1 && r[0].l >= 0 && r.at(-1).r <= w, `${w}px: everything fits, evenly (${[...g]}px; ${r.map((x) => x.k).join()}; ${r[0].l} to ${r.at(-1).r})`);
   }
   check(errors.length === 0, `no errors on the page (${errors.join(' | ')})`);
 } catch (e) { check(false, String(e)); }

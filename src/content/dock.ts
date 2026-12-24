@@ -82,10 +82,10 @@ const CSS = `
 .dock.rail.no-brand .brand { display: none; }
 .dock.rail .dot { display: none; }
 /* Only the player has a box; the tools are bare icons (user, 2026-12-24: the boxes were heavy next to the text).
-   Every icon shows about 16px of drawing, 24px from the next, and all have the same 1.5px line. The last one's
+   Every icon shows about 16px of drawing, 24px from the next, and all have the same 1.5px line. The player
+   keeps the same 4px gap, so its ⋯ is 24px from Appearance too (user, 2026-12-24). The last one's
    36px button reaches 8px into the bar's padding, so the × itself sits near the edge like the logo does. */
 .dock.rail .items { gap: 4px; overflow: visible; align-items: center; margin-right: -8px; }
-.dock.rail .items > .player { margin-right: 8px; }
 .dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
 /* Hover is a rounded square like the player's box (user, 2026-12-24). The clear border is an edge in Windows high contrast. */
 .dock.rail .items button { position: relative; border-radius: 8px; border: 1px solid transparent; color: var(--t-bare); background: transparent; transition: background-color .15s ease, color .15s ease; }
