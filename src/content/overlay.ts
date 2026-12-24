@@ -28,7 +28,8 @@ import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { aiHintSeen, aiOn, markAiHintSeen, onAiChange, onAiHintSeen } from './aiswitch';
 import { ICONS } from './icons';
-import { besideRect, closeHeaderPopup, closeSettingsWindow, dockAnchor, focusHeaderTool, headerLine, openFullSettings, isFlat, isRailShown, isSettingsOpen, raiseDock, railFollow, readerGone, showRail } from './dock';
+import { readerKeyOf } from '../shared/readerkeys';
+import { runReaderKey, besideRect, closeHeaderPopup, closeSettingsWindow, dockAnchor, focusHeaderTool, headerLine, openFullSettings, isFlat, isRailShown, isSettingsOpen, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
 import { isDarkBg, loadAppearance, onAppearanceChanged, resolveTheme, saveAppearance, themeVars, type Appearance } from '../shared/colors';
 
@@ -714,6 +715,9 @@ function onKeyDown(e: KeyboardEvent): void {
     return;
   }
   if (isSettingsOpen()) return;
+  const field = (e.composedPath()[0] as HTMLElement)?.matches?.('textarea, select, [contenteditable], input:not([type=range], [type=radio], [type=checkbox])');
+  const tool = field || host?.shadowRoot?.querySelector('.lucid-lightbox:not([inert])') ? null : readerKeyOf(e);
+  if (tool) { e.preventDefault(); e.stopPropagation(); void runReaderKey(tool); return; }
   const typing = (e.composedPath()[0] as HTMLElement)?.matches?.('input, textarea, select, [contenteditable], [role=slider]');
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (tools?.hasSelection() && tools.handleKey(e.key)) {

@@ -303,14 +303,14 @@ await pg.evaluate(() => document.getElementById('lucid-page-panel-host').shadowR
 const op = await ctx.newPage(); watch(op);
 await op.setViewportSize({ width: 1280, height: 720 });
 await op.goto(`${ext}/options.html`); await wait(op, 900);
-const so = () => op.evaluate(() => ({ on: document.getElementById('ai-on').checked, body: !document.getElementById('ai-body').hidden,
+const so = () => op.evaluate(() => ({ on: document.getElementById('ai-on').checked, body: !document.getElementById('ai-body').hidden, lang: !!document.getElementById('lang').offsetHeight,
   nav: [...document.querySelectorAll('nav.side [data-pane]')].filter((b) => !b.hidden).map((b) => b.textContent).join('|') }));
 let st = await so();
-check(!st.on && !st.body && !/Language & instructions/.test(st.nav), `Settings with AI off: switch off, AI sections hidden (${JSON.stringify(st)})`);
+check(!st.on && !st.body && !st.lang, `Settings with AI off: switch off, AI sections hidden (${JSON.stringify(st)})`);
 await op.screenshot({ path: path.join(out, '21-settings-ai-off.png') });
 await op.click('#ai-on'); await wait(op, 500);
 st = await so();
-check(st.on && st.body && /Language & instructions/.test(st.nav), `turning it on in Settings shows them again (${JSON.stringify(st)})`);
+check(st.on && st.body && st.lang, `turning it on in Settings shows them again (${JSON.stringify(st)})`);
 await op.screenshot({ path: path.join(out, '20-settings-ai-on.png') });
 pp = await openPopup(tab);
 const back2 = await pp.evaluate(() => ({ ai: document.getElementById('ai').checked }));

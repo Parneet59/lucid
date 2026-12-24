@@ -259,7 +259,7 @@ async function initLang(): Promise<void> {
   sel.addEventListener('change', () => void saveTranslateTo(sel.value));
 }
 
-const TAB_ICONS: Record<string, string> = { ai: 'sparkle', instructions: 'translate', voice: 'speaker-high', a11y: 'person-arms-spread', sites: 'globe', privacy: 'shield-check', shortcuts: 'keyboard', about: 'info' };
+const TAB_ICONS: Record<string, string> = { ai: 'sparkle', voice: 'speaker-high', a11y: 'person-arms-spread', sites: 'globe', privacy: 'shield-check', shortcuts: 'keyboard', about: 'info' };
 
 // The tabs: one shows at a time. Up and Down move between them, as Tab goes on into the chosen one.
 function initTabs(): void {
@@ -291,7 +291,6 @@ function initTabs(): void {
       choose(to.dataset.pane!);
     });
   }
-  // Language & instructions comes and goes with AI tools: the tint follows its tab.
   new ResizeObserver(place).observe(thumb.parentElement!);
   const v = document.getElementById('version');
   if (v) v.textContent = chrome.runtime.getManifest().version;

@@ -58,14 +58,14 @@ try {
   check(!(await o.isChecked('#p-forget')) && await o.isChecked('#v-forget') && !kept.forgetKeysOnClose && kept.forgetVoiceKeysOnClose, `turning the AI one off leaves the voice one on (${JSON.stringify(kept)})`);
   await tab('voice'); await o.selectOption('#voice-provider', 'openai'); await o.waitForTimeout(600);
   const nav = await o.locator('nav.side button').allTextContents();
-  check(nav.join('|') === 'AI tools|Language & instructions|Voice & audio|Accessibility|Site access|Privacy & data|Keyboard shortcuts|About', `the side nav (${nav.join('|')})`);
-  await tab('instructions'); await o.selectOption('#lang', 'German'); await o.selectOption('#ai-lang', 'French'); await o.waitForTimeout(300);
+  check(nav.join('|') === 'AI tools|Voice & audio|Accessibility|Site access|Privacy & data|Keyboard shortcuts|About', `the side nav (${nav.join('|')})`);
+  await tab('ai'); await o.selectOption('#lang', 'German'); await o.selectOption('#ai-lang', 'French'); await o.waitForTimeout(300);
   check((await sw.evaluate(async () => (await chrome.storage.local.get('translateTo')).translateTo)) === 'German' && await o.inputValue('#ai-lang') === 'French', 'both languages save from their new place');
   await tab('a11y'); await o.check('#a-links [value="underline"]'); await o.waitForTimeout(500);
   check(await o.isChecked('#a-links [value="underline"]') && await pick('underline').isChecked() && await look() === 'auto underline', 'Links in Settings and in Reader View follow each other');
-  for (const p of ['a11y', 'ai', 'instructions', 'voice', 'sites']) { await tab(p); await o.locator(`#pane-${p}`).screenshot({ path: path.join(out, `${p}.png`) }); }
+  for (const p of ['a11y', 'ai', 'voice', 'sites']) { await tab(p); await o.locator(`#pane-${p}`).screenshot({ path: path.join(out, `${p}.png`) }); }
   await tab('ai'); await o.click('#ai-on'); await o.waitForTimeout(600);
-  check(!(await o.isVisible('nav.side [data-pane="instructions"]')) && await o.isVisible('nav.side [data-pane="voice"]'), 'AI tools off hides Language & instructions');
+  check(!(await o.isVisible('#lang')) && !(await o.isVisible('#instr-list')) && await o.isVisible('nav.side [data-pane="voice"]'), 'AI tools off hides the languages and instructions too');
   check(errors.length === 0, `no errors (${errors.join(' | ')})`);
 } catch (e) { check(false, String(e)); }
 await ctx.close(); server.close();

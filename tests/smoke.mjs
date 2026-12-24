@@ -1456,10 +1456,10 @@ try {
   const optKeyHint = await opts.getAttribute('#key', 'placeholder');
   // In a full tab the side nav shows one tab at a time and marks it.
   await opts.setViewportSize({ width: 1180, height: 800 });
-  await opts.click('nav.side [data-pane="instructions"]');
+  await opts.click('nav.side [data-pane="voice"]');
   await opts.waitForTimeout(900);
   const tabNav = await opts.evaluate(() => ({ shown: [...document.querySelectorAll('.pane')].filter((p) => p.offsetHeight).map((p) => p.id).join(), on: document.querySelector('nav.side button.on')?.dataset.pane }));
-  check(tabNav.shown === 'pane-instructions' && tabNav.on === 'instructions', `in a full tab, the side nav shows that tab alone and marks it (${JSON.stringify(tabNav)})`);
+  check(tabNav.shown === 'pane-voice' && tabNav.on === 'voice', `in a full tab, the side nav shows that tab alone and marks it (${JSON.stringify(tabNav)})`);
   await opts.click('nav.side [data-pane="ai"]');
   check(optErrors.length === 0 && optKey === '' && optKeyHint === 'Saved key ••••test', `options page shows a saved key only as its last four characters (${optKeyHint}; ${optErrors.join('; ')})`);
   // Keys are out of storage.local (which content scripts can read); old ones were moved.
@@ -2301,9 +2301,8 @@ try {
     titles: [...document.querySelectorAll('.pane h2')].map((h) => h.textContent),
   }));
   check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 1
-    && embedded.titles.join('|') === 'AI tools|Language & instructions|Voice & audio|Accessibility|Site access|Privacy & data|Keyboard shortcuts|About' && embedded.navShown,
+    && embedded.titles.join('|') === 'AI tools|Voice & audio|Accessibility|Site access|Privacy & data|Keyboard shortcuts|About' && embedded.navShown,
     `Settings opens in the dock as a panel with its tabs on the left, one shown at a time (${JSON.stringify(embedded?.titles)}, ${embedded?.visible} shown)`);
-  await frame.click('nav.side [data-pane="instructions"]');
   await frame.selectOption('#lang', 'German');
   await page.waitForTimeout(300);
   const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo']); return [x.translateTo]; });

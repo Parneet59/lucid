@@ -12,7 +12,8 @@ import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
-import { printReader, isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { keyText, type ReaderKey } from '../shared/readerkeys';
+import { closeReaderSide, openReaderPanel, readerPanelTab, printReader, isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { guideDim, isRulerOn, onGuideDim, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
@@ -643,11 +644,11 @@ function list(): Item[] {
     const aa = byKey.get('aa')!;
     // Highlights & notes shows once this article has one, so marked text is always one click away.
     const n = highlightCount();
-    const notes: Item[] = n ? [{ key: 'notes', name: `Highlights & notes (${n})`, icon: ICONS.highlighter, badge: n, on: () => isHighlightsOpen(), run: () => toggleHighlights() }] : [];
-    const full: Item[] = document.fullscreenEnabled ? [{ key: 'fullscreen', name: isFullScreen() ? 'Exit full screen' : 'Full screen',
+    const notes: Item[] = n ? [{ key: 'notes', name: `Highlights & notes (${n})`, hint: keyText('highlights'), icon: ICONS.highlighter, badge: n, on: () => isHighlightsOpen(), run: () => toggleHighlights() }] : [];
+    const full: Item[] = document.fullscreenEnabled ? [{ key: 'fullscreen', name: isFullScreen() ? 'Exit full screen' : 'Full screen', hint: keyText('fullscreen'),
       icon: isFullScreen() ? ICONS.exitFullScreen : ICONS.fullScreen, on: () => isFullScreen(), run: () => toggleFullScreen() }] : [];
     const print: Item = { key: 'print', name: 'Print or save as PDF', icon: ICONS.print, on: () => false, run: () => printReader() };
-    return [byKey.get('listen')!, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, { ...guide, icon: ICONS.lineGuide }, ...notes, print, ...full, byKey.get('settings')!];
+    return [byKey.get('listen')!, { ...aa, name: 'Appearance', hint: keyText('appearance'), icon: ICONS.sun }, { ...guide, icon: ICONS.lineGuide }, ...notes, print, ...full, byKey.get('settings')!];
   }
   // Dock settings were removed from Settings: every tool shows, in the standard order.
   void cfg;
@@ -672,7 +673,7 @@ async function listenNow(): Promise<void> {
 function allItems(): Item[] {
   const st = lState();
   return [
-    { key: 'read', name: isOpen() ? 'Back to the original page' : 'Reader View', hint: 'Alt+Shift+R', icon: ICONS.read, on: () => isOpen(),
+    { key: 'read', name: isOpen() ? 'Back to the original page' : 'Reader View', hint: 'Alt+Shift+V', icon: ICONS.read, on: () => isOpen(),
       run: async () => { if (isOpen()) closeOverlay(); else await openWith(); } },
     { key: 'listen', name: st === 'playing' ? 'Pause reading aloud' : st === 'paused' ? 'Resume reading aloud' : 'Read aloud',
       icon: st === 'playing' ? ICONS.pause : ICONS.listen, on: () => lState() !== null, run: () => listenNow() },
@@ -684,7 +685,7 @@ function allItems(): Item[] {
     { key: 'aa', name: 'Text settings & presets', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
       run: () => toggleTypography() },
     // In reading view the gear opens Reading settings; elsewhere, Lucid's Settings.
-    { key: 'settings', name: rail ? 'Reading settings' : 'Settings', hint: rail ? 'Content, read aloud, motion' : 'AI, voices, translate', icon: ICONS.settings,
+    { key: 'settings', name: rail ? 'Reading settings' : 'Settings', hint: rail ? keyText('settings') : 'AI, voices, translate', icon: ICONS.settings,
       on: () => (rail && isReadingSettingsOpen()) || !settingsBox.hidden, run: () => (rail ? toggleReadingSettings() : toggleSettings()) },
   ];
 }
@@ -735,12 +736,12 @@ function toggleFoldMenu(anchor: HTMLElement): void {
 // One icon family (Phosphor Regular, 18px), 28px buttons, 4px padding on every side.
 function playerPill(): HTMLElement {
   const st = lState();
-  const btn = (key: string, label: string, icon: string, fn: () => void, disabled = false) => {
+  const btn = (key: string, label: string, icon: string, fn: () => void, disabled = false, hint?: string) => {
     const b = h('button', { type: 'button', 'data-dock': key, 'aria-label': label }) as HTMLButtonElement;
     b.innerHTML = icon;
     b.disabled = disabled;
     b.addEventListener('click', fn);
-    b.addEventListener('mouseenter', () => showTip(b, label));
+    b.addEventListener('mouseenter', () => showTip(b, label, hint));
     b.addEventListener('mouseleave', () => hideTip());
     return b;
   };
@@ -762,9 +763,9 @@ function playerPill(): HTMLElement {
   more.addEventListener('mouseleave', () => hideTip());
   return h('div', { class: 'player', role: 'group', 'aria-label': 'Read aloud', 'data-dock': 'listen', 'data-state': st ?? 'stopped' },
     btn('listen-restart', 'Start from the beginning', ICONS.restart, () => { listenRestart(); render(); }),
-    btn('listen-prev', 'Previous paragraph', ICONS.prev, () => { listenSkip(-1); }, st === null),
-    btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pauseCircle : ICONS.playCircle, () => void listenNow()),
-    btn('listen-next', 'Next paragraph', ICONS.next, () => { listenSkip(1); }, st === null),
+    btn('listen-prev', 'Previous paragraph', ICONS.prev, () => { listenSkip(-1); }, st === null, keyText('previous')),
+    btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pauseCircle : ICONS.playCircle, () => void listenNow(), false, keyText('listen')),
+    btn('listen-next', 'Next paragraph', ICONS.next, () => { listenSkip(1); }, st === null, keyText('next')),
     rate,
     more);
 }
@@ -1063,6 +1064,22 @@ function destroyGuideControls(): void {
 }
 
 // Puts the keyboard on one of the header's buttons (a panel it opened has just closed).
+// Reader View's shortcuts (shared/readerkeys.ts): the same as clicking each tool.
+export async function runReaderKey(k: ReaderKey): Promise<void> {
+  const panel = (tab: 'contents' | 'highlights') => (readerPanelTab() === tab ? closeReaderSide() : openReaderPanel(tab));
+  switch (k) {
+    case 'help': return openSettingsWindow('shortcuts');
+    case 'outline': return panel('contents');
+    case 'highlights': return panel('highlights');
+    case 'appearance': toggleTypography(); if (!isTypographyOpen()) focusHeaderTool('aa'); return;
+    case 'settings': toggleReadingSettings(); if (!isReadingSettingsOpen()) focusHeaderTool('settings'); return;
+    case 'fullscreen': return toggleFullScreen();
+    case 'listen': return listenNow();
+    case 'next': return listenSkip(1);
+    case 'previous': return listenSkip(-1);
+  }
+}
+
 export function focusHeaderTool(key: string): void {
   if (!isUp()) return;
   (items.querySelector<HTMLElement>(`[data-dock="${key}"]`) ?? items.querySelector<HTMLElement>('[data-dock="more"]'))?.focus({ preventScroll: true });
@@ -1238,7 +1255,7 @@ function onOutside(e: Event): void {
 // The popup's gear (user, 2026-12-18): the same Settings window, on the page. Without the
 // floating toolbar or Reader View it opens on its own ("solo"), and the host goes away again when it closes.
 let solo = false;
-export async function openSettingsWindow(): Promise<void> {
+export async function openSettingsWindow(pane?: string): Promise<void> {
   if (isOpen() && !isUp()) await showRail();
   if (!isUp()) {
     if (showing || document.getElementById(HOST_ID)) return;
@@ -1247,7 +1264,7 @@ export async function openSettingsWindow(): Promise<void> {
     dock.style.display = 'none';
   }
   closeHeaderPopup();
-  if (settingsBox.hidden) await toggleSettings();
+  if (settingsBox.hidden) await toggleSettings(pane);
 }
 
 function endSolo(): void {
@@ -1256,7 +1273,7 @@ function endSolo(): void {
   if (dock) dock.style.display = '';
 }
 
-async function toggleSettings(): Promise<void> {
+async function toggleSettings(pane?: string): Promise<void> {
   if (!settingsBox.hidden) { closeSettings(); return; }
   closeMenu();
   hideTip();
@@ -1269,7 +1286,7 @@ async function toggleSettings(): Promise<void> {
   const tab = h('button', { type: 'button', 'aria-label': 'Open settings in a tab', title: 'Open in a tab' });
   tab.innerHTML = ICONS.external;
   tab.addEventListener('click', () => { void chrome.runtime.sendMessage({ type: 'lucid:openOptions' }); closeSettings(); render(); });
-  settingsFrame = h('iframe', { title: 'Lucid settings', allow: 'language-model', src: chrome.runtime.getURL(`options.html?embed=1#${res.token}`) }) as HTMLIFrameElement;
+  settingsFrame = h('iframe', { title: 'Lucid settings', allow: 'language-model', src: chrome.runtime.getURL(`options.html?embed=1${pane ? `&pane=${pane}` : ''}#${res.token}`) }) as HTMLIFrameElement;
   // The keyboard starts in it.
   settingsFrame.addEventListener('load', () => settingsFrame?.focus({ preventScroll: true }), { once: true });
   closeOthers();

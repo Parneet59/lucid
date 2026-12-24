@@ -53,7 +53,7 @@
   "commands": {
     "toggle-reader": {
       "suggested_key": {
-        "default": "Alt+Shift+R"
+        "default": "Alt+Shift+V"
       },
       "description": "Turn Reader View on or off"
     },

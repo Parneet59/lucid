@@ -183,10 +183,18 @@
     .keys > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 6px 0; }
     .keys dd { flex: none; margin: 0; color: var(--muted); }
     .keys kbd { color: var(--fg); }
-    .letters-off div[data-letter], .letters-off dl[data-letter] > div { opacity: .5; }
-    .letters-note { margin-top: 12px; }
-    .letters-note button.link { font-size: 13px; }
-    .pane > .keys + .row, .card + .row { margin-top: 16px; }
+    .keys kbd + kbd { margin-left: 4px; }
+    .keys .or { margin: 0 6px; font-size: 13px; }
+    .any { display: inline-block; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }
+    .keys dt .any { margin-left: 8px; }
+    .keys-top { display: flex; gap: 8px; }
+    .keys-top input { flex: 1; min-width: 0; }
+    .keys-top button { flex: none; }
+    #keys-list .note { margin-top: 2px; }
+    #keys-list .note button.link { font-size: 13px; }
+    #keys-list .off { opacity: .55; }
+    #keys-none:not(:empty) { margin-top: 24px; }
+    .card + .row { margin-top: 16px; }
     .credits { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
     .credits li + li { margin-top: 4px; }
     .credits-more { margin-top: 8px; }
@@ -310,7 +318,6 @@
       <div class="tabs" role="tablist" aria-orientation="vertical" aria-label="Settings">
         <div class="thumb" aria-hidden="true"></div>
         <button type="button" role="tab" id="t-ai" data-pane="ai" aria-controls="pane-ai" title="AI tools"><span>AI tools</span></button>
-        <button type="button" role="tab" id="t-instructions" data-pane="instructions" aria-controls="pane-instructions" title="Language &amp; instructions"><span>Language &amp; instructions</span></button>
         <button type="button" role="tab" id="t-voice" data-pane="voice" aria-controls="pane-voice" title="Voice &amp; audio"><span>Voice &amp; audio</span></button>
         <button type="button" role="tab" id="t-a11y" data-pane="a11y" aria-controls="pane-a11y" title="Accessibility"><span>Accessibility</span></button>
         <button type="button" role="tab" id="t-sites" data-pane="sites" aria-controls="pane-sites" title="Site access"><span>Site access</span></button>
@@ -359,13 +366,7 @@
         </div>
         <div id="status" role="status"></div>
       </div>
-      </div>
-    </section>
-
-    <!-- Both languages only affect AI, so they sit here (user, 2026-12-24). -->
-    <section class="pane" id="pane-instructions" role="tabpanel" aria-labelledby="h-instructions" hidden>
-      <h2 id="h-instructions">Language &amp; instructions</h2>
-      <p class="desc">How AI tools answer you.</p>
+      <!-- Languages and instructions only affect AI, so they sit here, not in a tab of their own (user, 2026-12-24). -->
       <div class="card">
         <h3>Language</h3>
         <div class="setting"><div class="text"><label for="lang">Translate into</label></div><select id="lang"></select></div>
@@ -377,6 +378,7 @@
         <div class="instr" id="instr-list"></div>
       </div>
       <div id="i-status" role="status"></div>
+      </div>
     </section>
 
     <section class="pane" id="pane-voice" role="tabpanel" aria-labelledby="h-voice" hidden>
@@ -472,29 +474,13 @@
 
     <section class="pane" id="pane-shortcuts" role="tabpanel" aria-labelledby="h-shortcuts" hidden>
       <h2 id="h-shortcuts">Keyboard shortcuts</h2>
-      <h3 class="group">Anywhere</h3>
-      <dl class="keys">
-        <div><dt>Open or close Reader View</dt><dd data-command="toggle-reader"><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd></dd></div>
-        <div><dt>Turn the reading guide on or off</dt><dd data-command="toggle-ruler"><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>L</kbd></dd></div>
-      </dl>
-      <div class="row"><button type="button" id="shortcut-edit">Change these in Chrome</button></div>
-      <h3 class="group">In Reader View</h3>
-      <dl class="keys">
-        <div data-letter><dt>Open or close the Outline and Highlights panel</dt><dd><kbd>M</kbd></dd></div>
-        <div><dt>Close what's open, then Reader View</dt><dd><kbd>Esc</kbd></dd></div>
-      </dl>
-      <h3 class="group">With text selected</h3>
-      <dl class="keys" data-letter>
-        <div data-ai><dt>Explain, or define a single word</dt><dd><kbd>E</kbd></dd></div>
-        <div data-ai><dt>Simplify</dt><dd><kbd>S</kbd></dd></div>
-        <div data-ai><dt>Summarize a long selection</dt><dd><kbd>U</kbd></dd></div>
-        <div data-ai><dt>Ask a question</dt><dd><kbd>A</kbd></dd></div>
-        <div data-ai><dt>Translate</dt><dd><kbd>T</kbd></dd></div>
-        <div><dt>Highlight</dt><dd><kbd>H</kbd></dd></div>
-        <div><dt>Read aloud from here</dt><dd><kbd>L</kbd></dd></div>
-        <div><dt>Add or edit a note on a highlight</dt><dd><kbd>N</kbd></dd></div>
-      </dl>
-      <p class="note letters-note"><span id="letters-state">Single-letter shortcuts are on.</span> <button type="button" class="link" id="letters-go">Change in Accessibility</button></p>
+      <p class="desc">These work while Reader View is open. The ones marked <span class="any">Any page</span> work everywhere, and Chrome lets you change them.</p>
+      <div class="keys-top">
+        <input type="search" id="keys-find" placeholder="Search shortcuts" aria-label="Search shortcuts" autocomplete="off" spellcheck="false" />
+        <button type="button" id="shortcut-edit">Change in Chrome</button>
+      </div>
+      <div id="keys-list"></div>
+      <p class="note" id="keys-none" role="status"></p>
     </section>
 
     <section class="pane" id="pane-about" role="tabpanel" aria-labelledby="h-about" hidden>

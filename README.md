@@ -91,12 +91,19 @@ Read aloud uses the best voice your browser has. For premium voices, add an **Op
 
 | Shortcut | Action |
 | --- | --- |
-| `Alt` `Shift` `R` | Open or close Reader View |
+| `Alt` `Shift` `V` | Open or close Reader View |
 | `Alt` `Shift` `L` | Reading guide on or off |
-| `M` | Outline & notes (Reader View) |
+| `Alt` `Shift` `O`, or `M` | Outline (Reader View) |
+| `Alt` `Shift` `H` | Highlights and notes (Reader View) |
+| `Alt` `Shift` `S` | Appearance (Reader View) |
+| `Alt` `Shift` `G` | Reading settings (Reader View) |
+| `Alt` `Shift` `F` | Full screen (Reader View) |
+| `Alt` `Shift` `E` | Read aloud, pause or resume (Reader View) |
+| `Alt` `Shift` `J` / `K` | Next / previous paragraph while listening (Reader View) |
+| `Alt` `Shift` `/` | Show keyboard shortcuts (Reader View) |
 | `Esc` | Close a panel or Reader View |
 
-Change them at `chrome://extensions/shortcuts`.
+Change the first two at `chrome://extensions/shortcuts`.
 
 ## Develop
 
@@ -120,4 +127,4 @@ When you add a package that ends up in the build, add its license to `CREDITS` i
 
 ## Credits
 
-Lucid uses the fonts Inter, Atkinson Hyperlegible and OpenDyslexic (SIL Open Font License 1.1), Hugeicons (MIT), Mozilla Readability (Apache 2.0), and Zag and Floating UI (MIT). The build writes every license to `dist/licenses.txt`, and **Settings → Shortcuts & about** links to it.
+Lucid uses the fonts Inter, Atkinson Hyperlegible and OpenDyslexic (SIL Open Font License 1.1), Hugeicons (MIT), Mozilla Readability (Apache 2.0), and Zag and Floating UI (MIT). The build writes every license to `dist/licenses.txt`, and **Settings → About** links to it.
