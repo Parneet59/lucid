@@ -28,7 +28,7 @@ import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { aiHintSeen, aiOn, markAiHintSeen, onAiChange, onAiHintSeen } from './aiswitch';
 import { ICONS } from './icons';
-import { besideRect, closeHeaderPopup, dockAnchor, focusHeaderTool, openFullSettings, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
+import { besideRect, closeHeaderPopup, dockAnchor, focusHeaderTool, headerLine, openFullSettings, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
 import { isDarkBg, loadAppearance, onAppearanceChanged, resolveTheme, saveAppearance, themeVars, type Appearance } from '../shared/colors';
 
@@ -109,6 +109,8 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   const scroller = document.createElement('div');
   scroller.className = 'lucid-scroller';
   scroller.tabIndex = -1;
+  headerLine(false);
+  scroller.addEventListener('scroll', () => headerLine(scroller.scrollTop > 0), { passive: true });
 
   ensureFonts();
   const articleEl = renderArticle(article);

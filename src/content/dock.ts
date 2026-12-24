@@ -62,7 +62,7 @@ const CSS = `
 .dock.h.left { flex-direction: row-reverse; }
 
 /* Reading view: a fixed header across the top, in the reader's own colors: Lucid's logo on the left,
-   the tools on the right, a thin line under it (user, 2026-12-24). The panels open below it. */
+   the tools on the right, a thin line under it once the page is scrolled (user, 2026-12-24). The panels open below it. */
 .brand { display: none; }
 .dock.rail {
   left: 0 !important; right: 0 !important; top: 0 !important; bottom: auto !important; height: ${HEADER}px;
@@ -75,7 +75,8 @@ const CSS = `
 }
 /* The bar's color starts under the reading progress, which sits on the window's top edge (user, 2026-12-24). */
 .dock.rail::before { content: ""; position: absolute; inset: 2px 0 0; z-index: -1; pointer-events: none; background: var(--bar-bg, var(--surface)); }
-.dock.rail::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; z-index: -1; pointer-events: none; background: var(--bar-line, var(--border)); }
+.dock.rail::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; z-index: -1; pointer-events: none; background: var(--bar-line, var(--border)); opacity: 0; transition: opacity .2s ease; }
+.dock.rail.scrolled::after { opacity: 1; }
 /* Just the mark, no name (user, 2026-12-24); with no room for it, only the tools. */
 .dock.rail .brand { display: block; flex: none; margin-right: auto; }
 .dock.rail .brand svg { display: block; height: 24px; width: auto; }
@@ -436,6 +437,13 @@ export function railFollow(): void {
   if (isUp() && rail) place();
 }
 
+// The line under the header shows only while the article is scrolled under it.
+let scrolled = false;
+export function headerLine(on: boolean): void {
+  scrolled = on;
+  dock?.classList.toggle('scrolled', on);
+}
+
 // Reading view closed: the header goes, and the dock comes back if it was up.
 export function readerGone(): void {
   if (!isUp() || !rail) return;
@@ -447,6 +455,7 @@ function setRail(on: boolean): void {
   rail = on;
   hovering = false; // the dock just moved out from under the mouse
   dock.classList.toggle('rail', on);
+  dock.classList.toggle('scrolled', on && scrolled);
   if (on) hello?.classList.remove('show'); // the dock's hello doesn't belong to the header
   setHeaderSpace(on);
   showDim(guideDim(), false);

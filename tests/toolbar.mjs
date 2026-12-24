@@ -29,6 +29,14 @@ try {
   const row = () => dock.locator('.items').evaluate((e) => [...e.children].filter((x) => getComputedStyle(x).display !== 'none').map((x) => { const r = x.getBoundingClientRect(); return { k: x.dataset.dock ?? 'line', l: Math.round(r.left), r: Math.round(r.right), h: r.height }; }));
   const a = await row();
   check(a.map((x) => x.k).join() === 'listen,aa,ruler,notes,print,fullscreen,settings,hide', `the order (${a.map((x) => x.k).join()})`);
+  // The line under the bar: not at the top, only once the article is scrolled under it.
+  const line = () => dock.locator('.dock').evaluate((e) => +getComputedStyle(e, '::after').opacity);
+  const scroll = async (y) => { await page.evaluate((y) => { document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').scrollTop = y; }, y); };
+  const lineTop = await line(); await scroll(300); await page.waitForTimeout(100); const lineMid = await line(); await page.waitForTimeout(400);
+  const lineDown = await line(); await page.screenshot({ path: path.join(out, 'line-scrolled.png') });
+  await scroll(0); await page.waitForTimeout(500);
+  check(lineTop === 0 && lineMid > 0 && lineMid < 1 && lineDown === 1 && (await line()) === 0, `the line under the bar fades in once you scroll, and out at the top (${lineTop}, ${lineMid.toFixed(2)}, ${lineDown}, ${await line()})`);
+  await page.screenshot({ path: path.join(out, 'line-top.png') });
   // What's drawn, not the buttons around it: size, line and the space between one icon and the next.
   const drawn = await dock.locator('.items > button').evaluateAll((all) => all.map((b) => {
     const v = b.querySelector('svg'), k = v.getBoundingClientRect().width / 24, o = v.getBoundingClientRect(); let l = 99, r = 0, t = 99, m = 0;
