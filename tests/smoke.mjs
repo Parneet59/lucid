@@ -2301,7 +2301,7 @@ try {
     titles: [...document.querySelectorAll('.pane h2')].map((h) => h.textContent),
   }));
   check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 1
-    && embedded.titles.join('|') === 'AI tools|Language & instructions|Voice & audio|Accessibility|Site access|Privacy & data|Shortcuts & about' && embedded.navShown,
+    && embedded.titles.join('|') === 'AI tools|Language & instructions|Voice & audio|Accessibility|Site access|Privacy & data|Keyboard shortcuts|About' && embedded.navShown,
     `Settings opens in the dock as a panel with its tabs on the left, one shown at a time (${JSON.stringify(embedded?.titles)}, ${embedded?.visible} shown)`);
   await frame.click('nav.side [data-pane="instructions"]');
   await frame.selectOption('#lang', 'German');

@@ -170,11 +170,23 @@
     ul.sites li .host { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
     ul.sites li .what { color: var(--muted); font-size: 13px; }
     ul.sites:empty::before { content: attr(data-empty); color: var(--muted); font-size: 13px; display: block; padding: 4px 0; }
-    table.keys { width: 100%; border-collapse: collapse; }
-    table.keys td { padding: 6px 0; vertical-align: top; }
-    table.keys td:last-child { text-align: right; white-space: nowrap; padding-left: 16px; }
-    .pane > table.keys + .row, .card + .row { margin-top: 16px; }
-    .credits-h { font-size: inherit; font-weight: 600; margin-top: 28px; }
+    /* Informational tabs (Privacy & data, Keyboard shortcuts, About): small group headings, then rows with a line between. */
+    h3.group { margin-top: 28px; color: var(--muted); font-size: 13px; line-height: 18px; font-weight: 600; }
+    .pane > h2 + h3.group { margin-top: 4px; }
+    h3.group + .card { margin-top: 12px; }
+    dl.facts, dl.keys { margin: 0; }
+    .facts > div { padding: 14px 0; }
+    .facts > div + div, .keys > div + div { border-top: 1px solid var(--line); }
+    .facts dt { font-weight: 600; }
+    .facts dd { margin: 4px 0 0; max-width: 68ch; color: var(--muted); line-height: 21px; text-wrap: pretty; }
+    .keys { padding-top: 4px !important; }
+    .keys > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 6px 0; }
+    .keys dd { flex: none; margin: 0; color: var(--muted); }
+    .keys kbd { color: var(--fg); }
+    .letters-off div[data-letter], .letters-off dl[data-letter] > div { opacity: .5; }
+    .letters-note { margin-top: 12px; }
+    .letters-note button.link { font-size: 13px; }
+    .pane > .keys + .row, .card + .row { margin-top: 16px; }
     .credits { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
     .credits li + li { margin-top: 4px; }
     .credits-more { margin-top: 8px; }
@@ -303,7 +315,8 @@
         <button type="button" role="tab" id="t-a11y" data-pane="a11y" aria-controls="pane-a11y" title="Accessibility"><span>Accessibility</span></button>
         <button type="button" role="tab" id="t-sites" data-pane="sites" aria-controls="pane-sites" title="Site access"><span>Site access</span></button>
         <button type="button" role="tab" id="t-privacy" data-pane="privacy" aria-controls="pane-privacy" title="Privacy &amp; data"><span>Privacy &amp; data</span></button>
-        <button type="button" role="tab" id="t-about" data-pane="about" aria-controls="pane-about" title="Shortcuts &amp; about"><span>Shortcuts &amp; about</span></button>
+        <button type="button" role="tab" id="t-shortcuts" data-pane="shortcuts" aria-controls="pane-shortcuts" title="Keyboard shortcuts"><span>Keyboard shortcuts</span></button>
+        <button type="button" role="tab" id="t-about" data-pane="about" aria-controls="pane-about" title="About"><span>About</span></button>
       </div>
     </nav>
     <main class="panes">
@@ -427,11 +440,23 @@
 
     <section class="pane" id="pane-privacy" role="tabpanel" aria-labelledby="h-privacy" hidden>
       <h2 id="h-privacy">Privacy &amp; data</h2>
-      <p class="desc">Everything Lucid saves stays in this browser and isn't synced.</p>
-      <div class="card">
-        <h3>AI and your text</h3>
-        <p class="note" id="p-ai">Text goes only to the AI provider you chose. Built-in AI keeps it on this device.</p>
-      </div>
+      <!-- Plain words for what the code does (user's reference, 2026-12-24). Keep in step with PRIVACY.md. -->
+      <h3 class="group">What stays on this device</h3>
+      <dl class="facts">
+        <div><dt>Reading</dt><dd>Lucid prepares articles on this device. It doesn't send the pages you read, or their addresses, anywhere unless you use an AI tool or an online voice.</dd></div>
+        <div><dt>Highlights, notes and settings</dt><dd>Saved in this browser only, along with your reading places and article summaries. They aren't synced or uploaded. You can export an article's highlights from the Highlights tab.</dd></div>
+        <div><dt>API keys</dt><dd>Kept on this device and sent only to the service they belong to. Websites can't read them. They aren't encrypted, so on a shared computer turn on “Forget AI key when Chrome closes” and “Forget voice keys when Chrome closes”.</dd></div>
+      </dl>
+      <h3 class="group">What is sent when you use it</h3>
+      <dl class="facts">
+        <div><dt>AI tools</dt><dd>Your browser's built-in AI keeps the text on this device. Any other AI service you set up gets the text you selected and the text around it, the article's title, your question and your AI instructions. Summarizing an article sends its text and address.</dd></div>
+        <div><dt>Read aloud</dt><dd>Some browser voices work on this device. Others, such as Google and Natural voices, are online, and their provider gets the text being read. Automatic may pick an online voice. OpenAI and ElevenLabs voices, which need your key, also get the text.</dd></div>
+      </dl>
+      <h3 class="group">What Lucid never collects</h3>
+      <dl class="facts">
+        <div><dt>No account, ads or analytics</dt><dd>Lucid has no server of its own and no tracking. Nobody at Lucid can see what you read, highlight or ask.</dd></div>
+      </dl>
+      <h3 class="group">Your data</h3>
       <div class="card">
         <div class="setting"><div class="text"><label for="p-remember">Remember my place in articles</label><span>Offers to pick up where you left off</span></div><input type="checkbox" class="switch" id="p-remember" /></div>
         <details class="more"><summary>Clear data</summary><div class="body">
@@ -445,20 +470,42 @@
       <div id="p-status" role="status"></div>
     </section>
 
+    <section class="pane" id="pane-shortcuts" role="tabpanel" aria-labelledby="h-shortcuts" hidden>
+      <h2 id="h-shortcuts">Keyboard shortcuts</h2>
+      <h3 class="group">Anywhere</h3>
+      <dl class="keys">
+        <div><dt>Open or close Reader View</dt><dd data-command="toggle-reader"><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd></dd></div>
+        <div><dt>Turn the reading guide on or off</dt><dd data-command="toggle-ruler"><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>L</kbd></dd></div>
+      </dl>
+      <div class="row"><button type="button" id="shortcut-edit">Change these in Chrome</button></div>
+      <h3 class="group">In Reader View</h3>
+      <dl class="keys">
+        <div data-letter><dt>Open or close the Outline and Highlights panel</dt><dd><kbd>M</kbd></dd></div>
+        <div><dt>Close what's open, then Reader View</dt><dd><kbd>Esc</kbd></dd></div>
+      </dl>
+      <h3 class="group">With text selected</h3>
+      <dl class="keys" data-letter>
+        <div data-ai><dt>Explain, or define a single word</dt><dd><kbd>E</kbd></dd></div>
+        <div data-ai><dt>Simplify</dt><dd><kbd>S</kbd></dd></div>
+        <div data-ai><dt>Summarize a long selection</dt><dd><kbd>U</kbd></dd></div>
+        <div data-ai><dt>Ask a question</dt><dd><kbd>A</kbd></dd></div>
+        <div data-ai><dt>Translate</dt><dd><kbd>T</kbd></dd></div>
+        <div><dt>Highlight</dt><dd><kbd>H</kbd></dd></div>
+        <div><dt>Read aloud from here</dt><dd><kbd>L</kbd></dd></div>
+        <div><dt>Add or edit a note on a highlight</dt><dd><kbd>N</kbd></dd></div>
+      </dl>
+      <p class="note letters-note"><span id="letters-state">Single-letter shortcuts are on.</span> <button type="button" class="link" id="letters-go">Change in Accessibility</button></p>
+    </section>
+
     <section class="pane" id="pane-about" role="tabpanel" aria-labelledby="h-about" hidden>
-      <h2 id="h-about">Shortcuts &amp; about</h2>
+      <h2 id="h-about">About</h2>
       <p class="desc">Lucid <span id="version"></span> · Clear pages. Clearer thinking.</p>
-      <table class="keys">
-        <tr><td>Open or close Reader View</td><td><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd></td></tr>
-        <tr><td>Reading guide on or off</td><td><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>L</kbd></td></tr>
-        <tr><td>Outline and highlights (Reader View)</td><td><kbd>M</kbd></td></tr>
-        <tr><td>On selected text: Explain (Define), Simplify, Summarize, Ask</td><td><kbd>E</kbd> (<kbd>D</kbd>) <kbd>S</kbd> <kbd>U</kbd> <kbd>A</kbd></td></tr>
-        <tr><td>On selected text: Read aloud, Highlight, Translate</td><td><kbd>L</kbd> <kbd>H</kbd> <kbd>T</kbd></td></tr>
-        <tr><td>Close a panel or Reader View</td><td><kbd>Esc</kbd></td></tr>
-      </table>
-      <p class="note" style="margin-top:8px">You can turn off the single-letter shortcuts in Accessibility.</p>
-      <div class="row" style="margin-top:16px"><button type="button" id="shortcut-edit">Change shortcuts in Chrome</button></div>
-      <h3 class="credits-h">Credits</h3>
+      <dl class="facts">
+        <div><dt>What Lucid does</dt><dd>Turns web pages into clean articles you can read, listen to, highlight and ask about.</dd></div>
+        <div><dt>Your original pages</dt><dd>Reader View opens over the page. Close it and the page is as it was.</dd></div>
+        <div><dt>AI answers</dt><dd>AI can make mistakes. Check anything important against the article.</dd></div>
+      </dl>
+      <h3 class="group">Credits</h3>
       <ul class="credits">
         <li>Fonts: Inter, Atkinson Hyperlegible and OpenDyslexic, under the SIL Open Font License 1.1</li>
         <li>Icons: Hugeicons, under the MIT License</li>

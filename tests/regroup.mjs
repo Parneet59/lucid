@@ -58,7 +58,7 @@ try {
   check(!(await o.isChecked('#p-forget')) && await o.isChecked('#v-forget') && !kept.forgetKeysOnClose && kept.forgetVoiceKeysOnClose, `turning the AI one off leaves the voice one on (${JSON.stringify(kept)})`);
   await tab('voice'); await o.selectOption('#voice-provider', 'openai'); await o.waitForTimeout(600);
   const nav = await o.locator('nav.side button').allTextContents();
-  check(nav.join('|') === 'AI tools|Language & instructions|Voice & audio|Accessibility|Site access|Privacy & data|Shortcuts & about', `the side nav (${nav.join('|')})`);
+  check(nav.join('|') === 'AI tools|Language & instructions|Voice & audio|Accessibility|Site access|Privacy & data|Keyboard shortcuts|About', `the side nav (${nav.join('|')})`);
   await tab('instructions'); await o.selectOption('#lang', 'German'); await o.selectOption('#ai-lang', 'French'); await o.waitForTimeout(300);
   check((await sw.evaluate(async () => (await chrome.storage.local.get('translateTo')).translateTo)) === 'German' && await o.inputValue('#ai-lang') === 'French', 'both languages save from their new place');
   await tab('a11y'); await o.check('#a-links [value="underline"]'); await o.waitForTimeout(500);

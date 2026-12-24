@@ -5,6 +5,7 @@ import { initInstructions } from './instructions';
 import { initSites } from './sites';
 import { initPrivacy, initForgetKeys } from './privacy';
 import { initAiTools } from './aitools';
+import { initShortcuts } from './shortcuts';
 import { enhanceSelect } from './listbox';
 import { LANGUAGES, PROVIDERS, baseUrlOf, insecureUrl, builtInAiName, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 import { maskKey } from '../shared/secrets';
@@ -258,7 +259,7 @@ async function initLang(): Promise<void> {
   sel.addEventListener('change', () => void saveTranslateTo(sel.value));
 }
 
-const TAB_ICONS: Record<string, string> = { ai: 'sparkle', instructions: 'translate', voice: 'speaker-high', a11y: 'person-arms-spread', sites: 'globe', privacy: 'shield-check', about: 'info' };
+const TAB_ICONS: Record<string, string> = { ai: 'sparkle', instructions: 'translate', voice: 'speaker-high', a11y: 'person-arms-spread', sites: 'globe', privacy: 'shield-check', shortcuts: 'keyboard', about: 'info' };
 
 // The tabs: one shows at a time. Up and Down move between them, as Tab goes on into the chosen one.
 function initTabs(): void {
@@ -314,10 +315,10 @@ async function main(): Promise<void> {
   }
   initTabs();
   initPrivacy();
+  void initShortcuts();
   initForgetKeys();
   // (Voices can be slow to load: don't hold the page for more than a moment.)
   await Promise.race([Promise.allSettled([init(), initAiTools(), initLang(), initVoices(), initReading(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);
-  document.getElementById('shortcut-edit')?.addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
   if (document.documentElement.classList.contains('embed')) watchTyped();
 }
 

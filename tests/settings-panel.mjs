@@ -24,7 +24,7 @@ try {
   const frame = () => page.frames().find((f) => f.url().includes('options.html?embed=1'));
   const open = async () => { await dock.locator('.items > [data-dock="settings"]').click(); await reader.locator('[data-k="all-settings"]').click(); await page.waitForTimeout(1300); };
   const shown = () => dock.locator('.settings').evaluate((e) => !e.hidden);
-  const TABS = ['ai', 'instructions', 'voice', 'a11y', 'sites', 'privacy', 'about'];
+  const TABS = ['ai', 'instructions', 'voice', 'a11y', 'sites', 'privacy', 'shortcuts', 'about'];
   await send({ type: 'lucid:open' }); await open();
   let f = frame();
   const g = await dock.evaluate((h) => { const r = h.shadowRoot, b = r.querySelector('.settings').getBoundingClientRect(); return { l: b.left, r: innerWidth - b.right, t: b.top, b: innerHeight - b.bottom, w: b.width, dim: getComputedStyle(r.querySelector('.scrim')).backgroundColor, top: document.elementFromPoint(20, 400)?.id }; });
@@ -40,7 +40,7 @@ try {
   // The keyboard: arrows move between the tabs, Esc closes, the gear has the focus again.
   await f.focus('.tabs .on'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(100);
   const first = (await look()).panes[0]; await page.keyboard.press('End'); const last = (await look()).panes[0];
-  check(first === 'AI tools' && last === 'Shortcuts & about', `arrow keys move between tabs (${first}, ${last})`);
+  check(first === 'AI tools' && last === 'About', `arrow keys move between tabs (${first}, ${last})`);
   // Nothing behind can be used meanwhile.
   const top = await reader.evaluate((h) => h.shadowRoot.querySelector('.lucid-scroller').scrollTop);
   await page.mouse.move(60, 500); await page.mouse.wheel(0, 500); await page.waitForTimeout(300);
@@ -85,6 +85,15 @@ try {
   await o.click('[data-pane="ai"]'); await o.click('#ai-on'); await o.waitForTimeout(700); await o.click('[data-pane="voice"]'); await o.waitForTimeout(500);
   const t = await o.evaluate(() => [document.querySelector('.tabs .thumb').getBoundingClientRect().top - document.querySelector('.tabs .on').getBoundingClientRect().top, document.querySelector('[data-pane="instructions"]').hidden]);
   check(Math.abs(t[0]) < 1 && t[1], `with AI off its second tab goes and the tint stays on the chosen one (${t})`);
+  // Keyboard shortcuts shows what works now: Chrome's own keys, no AI rows with AI off, single letters on or off.
+  await o.click('[data-pane="shortcuts"]'); await o.waitForTimeout(300);
+  const keys = () => o.evaluate(() => ({ cmd: document.querySelector('[data-command="toggle-reader"]').textContent, ai: [...document.querySelectorAll('#pane-shortcuts [data-ai]')].filter((x) => x.offsetHeight).length, note: document.querySelector('#letters-state').textContent, off: document.querySelector('#pane-shortcuts').classList.contains('letters-off') }));
+  const real = await o.evaluate(async () => (await chrome.commands.getAll()).find((c) => c.name === 'toggle-reader').shortcut);
+  const k1 = await keys(); await o.click('#letters-go'); const at = await o.evaluate(() => document.activeElement.id); await o.click('#a-letters');
+  await o.click('[data-pane="ai"]'); await o.click('#ai-on'); await o.waitForTimeout(500); await o.click('[data-pane="shortcuts"]'); await o.waitForTimeout(300); const k2 = await keys();
+  check(k1.cmd === (real ? real.split('+').join(' ') : 'Not set') && k1.ai === 0 && !k1.off && at === 'a-letters' && k2.ai === 5 && k2.off && / off\./.test(k2.note), `shortcuts follow Chrome, AI tools and the letters switch (${real}; ${JSON.stringify(k1)}; ${at}; ${JSON.stringify(k2)})`);
+  await o.click('[data-pane="privacy"]'); await o.waitForTimeout(400);
+  await o.locator('#pane-privacy').evaluate((e) => { e.scrollTop = e.scrollHeight; }); await o.waitForTimeout(200); await o.screenshot({ path: `${out}/privacy-end.png` });
   check(errors.length === 0, `no errors (${errors.join(' | ')})`);
 } catch (e) { check(false, String(e)); }
 await ctx.close(); server.close();
