@@ -1755,7 +1755,7 @@ try {
     await page.waitForTimeout(100);
   }
   // Reading view: no dock, a header with every tool (the page's tools in the same order, then Text settings).
-  const dockTools = ['listen', 'listen-restart', 'listen-prev', 'listen-toggle', 'listen-next', 'rate', 'listen-more', 'aa', 'ruler', 'settings', 'print', 'fullscreen', 'hide'];
+  const dockTools = ['listen', 'listen-restart', 'listen-prev', 'listen-toggle', 'listen-next', 'rate', 'listen-more', 'aa', 'ruler', 'print', 'fullscreen', 'settings', 'hide'];
   const railInfo = () => page.evaluate(() => {
     const host = document.getElementById('lucid-dock-host');
     const d = host?.shadowRoot.querySelector('.dock');
@@ -1782,9 +1782,9 @@ try {
   });
   const rl = await railInfo();
   check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht === 52 && rl.brand === 'Lucid' && rl.brandLeft === 16 && !rl.dotShown && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
-    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close Reader View' && rl.arrows === 0 && rl.labels.join('|') === 'Appearance|Reading guide|Reading settings|Print or save as PDF|Full screen|Close Reader View' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
+    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close Reader View' && rl.arrows === 0 && rl.labels.join('|') === 'Appearance|Reading guide|Print or save as PDF|Full screen|Reading settings|Close Reader View' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
     && rl.line === '1px',
-    `reading view: a compact header with the logo on the left; on the right exactly the player, Appearance, Reading guide, Settings, Print, Full screen and close, no option arrows; a thin line under it (${JSON.stringify(rl)})`);
+    `reading view: a compact header with the logo on the left; on the right exactly the player, Appearance, Reading guide, Print, Full screen, Settings and close, no option arrows; a thin line under it (${JSON.stringify(rl)})`);
   await page.screenshot({ path: 'test-results/reader-header.png' });
   // Appearance opens the themes, text and presets panel just under the header; the sun lights up.
   await dockClick('aa');
@@ -2726,7 +2726,7 @@ try {
       return { size: getComputedStyle(root.querySelector('.lucid-body p')).fontSize, theme: root.querySelector('.lucid-scroller').dataset.theme, header: getComputedStyle(dr.querySelector('.dock'), '::before').backgroundColor,
         gear: getComputedStyle(dr.querySelector('[data-dock="settings"]')).backgroundColor, gearFg: getComputedStyle(dr.querySelector('[data-dock="settings"]')).color };
     });
-    check(parseFloat(after.size) > parseFloat(size0) && after.theme === 'dark' && after.header === 'rgb(31, 33, 37)' && after.gear === 'rgb(255, 255, 255)' && after.gearFg === 'rgb(30, 41, 59)', `size and theme change live; the header bar matches the page but its tools keep their own colors (${size0} -> ${JSON.stringify(after)})`);
+    check(parseFloat(after.size) > parseFloat(size0) && after.theme === 'dark' && after.header === 'rgb(31, 33, 37)' && after.gear === 'rgba(0, 0, 0, 0)' && after.gearFg === 'rgb(225, 227, 229)', `size and theme change live; the header bar and its plain icons match the page (${size0} -> ${JSON.stringify(after)})`);
     await pc.screenshot({ path: 'test-results/reader-header-night.png' });
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-theme-choice="default"]').click());
     await rp(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance [data-k="size-reset"]').click());

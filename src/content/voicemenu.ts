@@ -106,7 +106,8 @@ export function toggleVoiceMenu(anchor: HTMLElement, container: HTMLElement | Sh
     const vw = window.innerWidth, vh = window.innerHeight;
     const left = Math.max(8, Math.min(vw - r.width - 8, a.right - r.width));
     // Below the button when it fits (the header player), else above it (the page player at the bottom).
-    const top = a.bottom + 6 + r.height <= vh - 8 ? a.bottom + 6 : Math.max(8, a.top - 6 - r.height);
+    const gap = anchor.closest('.rail') ? 16 : 6; // clear of the header's bottom line
+    const top = a.bottom + gap + r.height <= vh - 8 ? a.bottom + gap : Math.max(8, a.top - 6 - r.height);
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     const above = top < a.top;

@@ -20,6 +20,7 @@ import { COMFY_LINE, DEFAULT_DOCK, LIMITS, PAGE_WIDTHS, THEMES, TINTS, loadSetti
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
 import { radioGroup, slider, switchRow, SLATE_GUIDE_CSS, ZAG_CSS, type Control } from './zag';
+import { contrast, isDarkBg, mix } from '../shared/colors';
 import { ensureFonts } from './fonts';
 
 // The floating dock: a dot you can put anywhere in the window. It stays fully
@@ -82,22 +83,29 @@ const CSS = `
 .dock.rail .dot { display: none; }
 .dock.rail .items { gap: 8px; overflow: visible; align-items: center; }
 .dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
-.dock.rail .items button { border-radius: 8px; border: 1px solid var(--border); color: var(--fg); background: var(--btn-bg); }
-.dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--hover); border-color: var(--ring, var(--border)); }
-.dock.rail .items button.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
-.dock.rail .items button.on:hover { background: #c7d2fe; }
+/* Plain icons in the page's own text color: a pastel blue only under the pointer, and a soft fill on a tool
+   that's on (user, 2026-12-24). The button stays 36px; its clear border is an edge in Windows high contrast. */
+.dock.rail { --tint: #e8edff; --tint-on: #e0e7ff; --tint-fg: #4f46e5; }
+.dock.rail.on-dark { --tint: rgba(165,180,252,.16); --tint-on: rgba(165,180,252,.24); --tint-fg: #c7d2fe; }
+.dock.rail.blend-pill { --tint: rgba(255,255,255,.6); --tint-on: #ffffff; } /* a blue page: white shows, blue doesn't */
+.dock.rail .items > button { border-radius: 8px; border: 1px solid transparent; color: var(--bar-ink, var(--bar-fg, var(--fg))); background: transparent; transition: background-color .15s ease, color .15s ease; }
+.dock.rail .items > button:hover { background: var(--tint); color: var(--tint-fg); }
+.dock.rail .items > button.on, .dock.rail .items > button.on:hover { background: var(--tint-on); color: var(--tint-fg); }
+.dock.rail .items > button:focus-visible { outline: 2px solid var(--tint-fg); outline-offset: 0; }
 .dock.rail .items button svg { width: 18px; height: 18px; }
-.dock.rail .sep { display: none; }
+/* Groups, a little apart: the player, the page's look and marks, then printing and settings; a line before ×. */
+.dock.h.rail .sep { width: 1px; height: 20px; margin: 0 4px; background: color-mix(in srgb, var(--bar-ink, var(--bar-fg, var(--fg))) 24%, transparent); }
+.dock.rail .items > .player, .dock.rail .items > .group-end { margin-right: 8px; }
+.dock.rail.tight .items > * { margin: 0; }
+.dock.h.rail.tight .sep { display: none; }
 .dock.rail .tool > button.more { width: 14px; height: 14px; right: -4px; bottom: -4px; border: 1px solid var(--border); border-radius: 50%; background: var(--bar-bg, var(--surface)); color: var(--fg); box-shadow: none; }
 .dock.rail .tool > button.more:hover, .dock.rail .tool > button.more.open { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #fff); }
 .dock.rail .tool > button.more svg { width: 9px; height: 9px; }
 .dock.rail .items button[data-dock="notes"] { position: relative; }
 .dock.rail .items .badge { position: absolute; top: -2px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #4f46e5; color: #fff; font: 600 10px/16px 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; text-align: center; pointer-events: none; }
-.dock.rail .items button.close { border-color: var(--border); margin-left: 2px; color: var(--fg); }
 /* Read aloud as one pill: start over, previous, play/pause, next, speed. Same button, icon and gap throughout. */
 .dock.rail .player { display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
 .dock.rail.blend-pill .player { background: #fff; box-shadow: inset 0 0 0 1px var(--border), 0 1px 2px rgba(15,23,42,.08); }
-.dock.rail.blend-btn .items > button:not(.on), .dock.rail.blend-btn .items > .tool > button:not(.on):not(.more) { box-shadow: 0 1px 2px rgba(15,23,42,.08); }
 .dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; color: var(--accent); background: transparent; }
 .dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: rgba(79,70,229,.12); border-color: transparent; }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
@@ -116,12 +124,13 @@ const CSS = `
 .dock.rail.dimmed {
   --fg: #e5e7eb; --border: rgba(255,255,255,.2); --ring: #a5b4fc; --accent: #c7d2fe; --accent-fg: #1e1b4b;
   --accent-soft: #3730a3; --hover: #312e81; --btn-bg: rgba(0,0,0,.45);
+  --tint: rgba(165,180,252,.15); --tint-on: rgba(165,180,252,.28); --tint-fg: #ffffff; --bar-ink: #ffffff;
 }
-.dock.rail.dimmed .items button.on:hover { background: #4338ca; }
+/* A white page dimmed only a little is a middle gray, where dark icons are the readable ones. */
+.dock.rail.dimmed.gray { --tint: rgba(255,255,255,.3); --tint-on: rgba(255,255,255,.42); --tint-fg: #1e1b4b; --bar-ink: #000000; }
 .dock.rail.dimmed .player { background: var(--btn-bg); box-shadow: inset 0 0 0 1px var(--border); }
 .dock.rail.dimmed .player button:hover, .dock.rail.dimmed .player button:focus-visible, .dock.rail.dimmed .player button[aria-expanded="true"] { background: rgba(165,180,252,.24); }
 .dock.rail.dimmed .tool > button.more { background: #1f2937; }
-.dock.rail.dimmed.blend-btn .items > button:not(.on), .dock.rail.dimmed.blend-btn .items > .tool > button:not(.on):not(.more) { box-shadow: none; }
 .dock.rail.snap, .dock.rail.snap *, .dock.rail.snap::before, .dock.rail.snap::after { transition: none !important; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 10px 24px -4px rgba(0,0,0,.18); }
 .dot {
@@ -444,7 +453,7 @@ function setRail(on: boolean): void {
   if (on) hello?.classList.remove('show'); // the dock's hello doesn't belong to the header
   setHeaderSpace(on);
   showDim(guideDim(), false);
-  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--bar-line', '--fg', '--border', '--ring', '--accent', '--accent-soft', 'left']) dock.style.removeProperty(v);
+  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--bar-fg', '--bar-line', '--fg', '--border', '--ring', '--accent', '--accent-soft', 'left']) dock.style.removeProperty(v);
   closeMenu();
   closeSettings();
   hideTip();
@@ -613,7 +622,7 @@ function list(): Item[] {
   const cfg = settings!.dock;
   const byKey = new Map(all.map((it) => [it.key, it]));
   // Reading view's header always has the same four, as designed: the read-aloud
-  // player, Appearance, Reading guide (user's order, 2026-12-24), Settings, Print, Full screen (then ×). Outline & notes has its own handle.
+  // player, Appearance, Reading guide (user's order, 2026-12-24), Highlights, Print, Full screen, Settings (then ×). Outline & notes has its own handle.
   if (rail) {
     const guide = byKey.get('ruler')!;
     const aa = byKey.get('aa')!;
@@ -623,7 +632,7 @@ function list(): Item[] {
     const full: Item[] = document.fullscreenEnabled ? [{ key: 'fullscreen', name: isFullScreen() ? 'Exit full screen' : 'Full screen',
       icon: isFullScreen() ? ICONS.exitFullScreen : ICONS.fullScreen, on: () => isFullScreen(), run: () => toggleFullScreen() }] : [];
     const print: Item = { key: 'print', name: 'Print or save as PDF', icon: ICONS.print, on: () => false, run: () => printReader() };
-    return [byKey.get('listen')!, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, { ...guide, icon: ICONS.lineGuide }, ...notes, byKey.get('settings')!, print, ...full];
+    return [byKey.get('listen')!, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, { ...guide, icon: ICONS.lineGuide }, ...notes, print, ...full, byKey.get('settings')!];
   }
   // Dock settings were removed from Settings: every tool shows, in the standard order.
   void cfg;
@@ -797,6 +806,8 @@ function render(): void {
     more.addEventListener('mouseleave', () => hideTip());
     buttons.push(more);
   }
+  // The last tool before Print, Full screen and Settings ends its group.
+  if (rail) buttons[buttons.findIndex((b) => ['print', 'fullscreen', 'settings'].includes(b.dataset.dock ?? '')) - 1]?.classList.add('group-end');
   items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
   for (const b of items.querySelectorAll('button')) b.addEventListener('mouseleave', leftTip);
   markGuideTrigger();
@@ -1446,18 +1457,29 @@ function placeRail(W: number): void {
   const c = readerPalette();
   if (c) { // the bar matches the page; the tools keep their own look
     dock.style.setProperty('--bar-bg', c.bg);
+    dock.style.setProperty('--bar-fg', c.fg);
     dock.style.setProperty('--bar-line', c.line);
   }
   // The logo gives way before the tools do. The room left for it also has to take Turn off guide (ruler.ts).
+  // With no room to spare, the gaps between groups close first.
+  dock.classList.remove('tight');
+  dock.classList.toggle('tight', items.scrollWidth > W - 32 || items.offsetWidth > W - 32);
   const room = W - 32 - items.offsetWidth;
   dock.classList.toggle('no-brand', room < 84);
-  // When the page is close to the tools' own colors (Blue vs the lavender pill, white pages vs the
-  // white buttons), they take a border and a soft shadow so they stay distinct (user, 2026-12-12).
+  // When the page is close to the tools' own colors (Blue vs the lavender pill), the pill
+  // turns white with a border, so it stays distinct (user, 2026-12-12).
   const bg = c ? rgbOf(c.bg) : null;
   dock.classList.toggle('blend-pill', !!bg && colorDistance(bg, [0xe0, 0xe7, 0xff]) < 30);
-  dock.classList.toggle('blend-btn', !!bg && colorDistance(bg, [0xff, 0xff, 0xff]) < 24);
+  dock.classList.toggle('on-dark', !!c && isDarkBg(c.bg));
+  inkForDim();
   if (!msg.hidden) placeBeside(msg, anchorEl());
   if (settingsBox && !settingsBox.hidden) placeSettings();
+}
+
+// White icons on the dimmed header, unless what's under them is still too light for white.
+function inkForDim(): void {
+  const dim = dock.style.getPropertyValue('--dim'), bg = dock.style.getPropertyValue('--bar-bg');
+  dock.classList.toggle('gray', !!dim && isHex(bg) && contrast(mix(bg, '#000000', Number(dim)), '#ffffff') < 4.6);
 }
 
 // The header darkens with the page around the Focus window. `animate`: glide with the guide's own
@@ -1468,6 +1490,7 @@ function showDim(dim: string | null, animate: boolean): void {
   if (!animate) dock.classList.add('snap');
   dock.classList.toggle('dimmed', on);
   if (on) dock.style.setProperty('--dim', dim); else dock.style.removeProperty('--dim');
+  inkForDim();
   if (!animate) { void dock.offsetWidth; dock.classList.remove('snap'); }
 }
 
