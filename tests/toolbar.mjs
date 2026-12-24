@@ -40,14 +40,14 @@ try {
   const far = (x, y) => Math.max(...x.map((v, i) => Math.abs(v - y[i])));
   const look = async (name, act = () => {}) => {
     await act(); await page.mouse.move(500, 600); await page.waitForTimeout(350);
-    const plain = await px('settings'), border = await tool('settings').evaluate((e) => getComputedStyle(e).borderTopColor), fg = await ink('settings');
+    const plain = await px('settings'), border = await tool('settings').evaluate((e) => getComputedStyle(e).borderTopColor), flat = await dock.locator('.items > button').evaluateAll((b) => b.every((e) => getComputedStyle(e).boxShadow === 'none')), fg = await ink('settings');
     await tool('settings').hover(); await page.waitForTimeout(300);
     const hover = await px('settings'), hoverFg = await ink('settings');
     await page.screenshot({ path: path.join(out, `${name}.png`), clip: { x: 0, y: 0, width: 1280, height: 110 } });
     await page.mouse.move(500, 600); await page.waitForTimeout(150);
     const ok = { box: !/, 0\)$/.test(border), icon: +ratio(fg, plain).toFixed(1), tint: far(hover, plain), hoverIcon: +ratio(hoverFg, hover).toFixed(1) };
     // (Icons need 3:1; 4.5 is for text.)
-    check(ok.box && ok.icon >= 4.5 && ok.tint >= 6 && ok.hoverIcon >= 4, `${name}: a box, a readable icon, a tint under the pointer (${JSON.stringify(ok)})`);
+    check(flat && ok.box && ok.icon >= 4.5 && ok.tint >= 6 && ok.hoverIcon >= 4, `${name}: a flat box, a readable icon, a tint under the pointer (${JSON.stringify(ok)})`);
     return plain;
   };
   for (const t of ['light', 'dark', 'sepia', 'yellow', 'blue', 'contrast', 'lowlight', 'lowdark']) await look(t, () => set({ appearance: { theme: t, custom: [] } }));

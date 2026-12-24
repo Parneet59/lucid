@@ -100,7 +100,6 @@ const CSS = `
 /* Read aloud as one pill: start over, previous, play/pause, next, speed. Same button, icon and gap throughout. */
 .dock.rail .player { display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
 .dock.rail.blend-pill .player { background: #fff; box-shadow: inset 0 0 0 1px var(--border), 0 1px 2px rgba(15,23,42,.08); }
-.dock.rail.blend-btn .items > button:not(.on), .dock.rail.blend-btn .items > .tool > button:not(.on):not(.more) { box-shadow: 0 1px 2px rgba(15,23,42,.08); }
 .dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; color: var(--accent); background: transparent; }
 .dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: rgba(79,70,229,.12); border-color: transparent; }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
@@ -124,7 +123,6 @@ const CSS = `
 .dock.rail.dimmed .player { background: var(--btn-bg); box-shadow: inset 0 0 0 1px var(--border); }
 .dock.rail.dimmed .player button:hover, .dock.rail.dimmed .player button:focus-visible, .dock.rail.dimmed .player button[aria-expanded="true"] { background: rgba(165,180,252,.24); }
 .dock.rail.dimmed .tool > button.more { background: #1f2937; }
-.dock.rail.dimmed.blend-btn .items > button:not(.on), .dock.rail.dimmed.blend-btn .items > .tool > button:not(.on):not(.more) { box-shadow: none; }
 .dock.rail.snap, .dock.rail.snap *, .dock.rail.snap::before, .dock.rail.snap::after { transition: none !important; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 10px 24px -4px rgba(0,0,0,.18); }
 .dot {
@@ -1457,11 +1455,10 @@ function placeRail(W: number): void {
   dock.classList.toggle('tight', items.scrollWidth > W - 32 || items.offsetWidth > W - 32);
   const room = W - 32 - items.offsetWidth;
   dock.classList.toggle('no-brand', room < 84);
-  // When the page is close to the tools' own colors (Blue vs the lavender pill, white pages vs the
-  // white buttons), they take a border and a soft shadow so they stay distinct (user, 2026-12-12).
+  // When the page is close to the tools' own colors (Blue vs the lavender pill), the pill
+  // turns white with a border, so it stays distinct (user, 2026-12-12). The boxes have no shadow (user, 2026-12-24).
   const bg = c ? rgbOf(c.bg) : null;
   dock.classList.toggle('blend-pill', !!bg && colorDistance(bg, [0xe0, 0xe7, 0xff]) < 30);
-  dock.classList.toggle('blend-btn', !!bg && colorDistance(bg, [0xff, 0xff, 0xff]) < 24);
   if (!msg.hidden) placeBeside(msg, anchorEl());
   if (settingsBox && !settingsBox.hidden) placeSettings();
 }
