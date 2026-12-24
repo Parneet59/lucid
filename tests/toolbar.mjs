@@ -1,4 +1,4 @@
-// Reader View's toolbar: the order, boxes in the page's own tone an equal gap apart, a pastel tint under the pointer, the fill on a
+// Reader View's toolbar: the order, lavender boxes on white and the theme's own tint elsewhere, an equal gap apart, a stronger tint under the pointer, the fill on a
 // tool that's on, the keyboard's ring, in every theme and with the Focus window. Screenshots in test-results/toolbar.
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -49,6 +49,9 @@ try {
     const ok = { box: far(plain, bar), icon: +ratio(fg, plain).toFixed(1), tint: far(hover, plain), hoverIcon: +ratio(hoverFg, hover).toFixed(1) };
     // (Icons need 3:1; 4.5 is for text.)
     check(flat && ok.box >= 5 && ok.icon >= 4.4 && ok.tint >= 6 && ok.hoverIcon >= 4.4, `${name}: a flat box, a readable icon, a tint under the pointer (${JSON.stringify(ok)})`);
+    if (name === 'light') check(plain.join() === '224,231,255' && hover.join() === '199,210,254' && fg.join() === '79,70,229', `a white page has Lucid's lavender and indigo (${plain} | ${hover} | ${fg})`);
+    if (['sepia', 'yellow', 'lowlight', 'lowdark', 'custom-faint'].includes(name)) check(plain[0] > plain[2] && hover[0] > hover[2] + 10, `${name}: a warm page keeps warm boxes and hover, no purple (${plain} | ${hover})`);
+    if (name === 'custom-mint') check(plain[1] > plain[0] && hover[1] > hover[2], `${name}: green boxes and hover (${plain} | ${hover})`);
     return plain;
   };
   for (const t of ['light', 'dark', 'sepia', 'yellow', 'blue', 'contrast', 'lowlight', 'lowdark']) await look(t, () => set({ appearance: { theme: t, custom: [] } }));

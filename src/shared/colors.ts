@@ -210,25 +210,46 @@ function sidePanel(bg: string, fg: string, accent: string, dark: boolean): Recor
   };
 }
 
-// Reader View's toolbar in the page's own tones (user, 2026-12-24): each box a shade off the page, icons in its
-// text color, a tool that's on reversed. `dim` is how much the Focus window darkens the page (0 to 1). Made
-// from any page, custom colors included: icons keep 4.5:1 on every state, whatever the page's own contrast.
-export function toolbarTones(bg: string, fg: string, dim = 0): { fill: string; ink: string; hover: string; hoverInk: string; on: string; onHover: string; onInk: string } {
+// Reader View's toolbar (user, 2026-12-24). On a white page it's Lucid's own lavender and indigo. On any other,
+// the boxes, the hover and a tool that's on are stronger and stronger tints of a color from the theme itself.
+// `dim` is how much the Focus window darkens the page (0 to 1). Works from any page, custom colors included:
+// icons keep 4.5:1 on every state, whatever the page's own contrast.
+export interface ToolbarTones { fill: string; ink: string; hover: string; hoverInk: string; on: string; onHover: string; onInk: string }
+const chroma = (c: string) => { const [, a, b] = oklab(c); return Math.hypot(a, b); };
+const hueApart = (x: string, y: string) => { // degrees
+  const [, a, b] = oklab(x), [, c, d] = oklab(y);
+  const h = Math.abs(Math.atan2(b, a) - Math.atan2(d, c)) * 180 / Math.PI;
+  return Math.min(h, 360 - h);
+};
+const COLORED = 0.012;
+const isWhitePage = (bg: string) => luminance(bg) > 0.9 && chroma(bg) < COLORED;
+
+// The color the toolbar is tinted with. The theme's accent, unless it's from another color family than the page
+// (Soft light's is purple on beige): then the text color, or a deeper version of the page's own.
+function toolbarTint({ bg, fg, accent }: ThemeColors): string {
+  if (chroma(bg) < COLORED) return chroma(fg) > 0.1 ? fg : accent; // black, gray: High contrast is its yellow text
+  const near = [accent, fg].find((c) => chroma(c) >= COLORED && hueApart(c, bg) <= 50);
+  if (near) return near;
+  const [h] = hexToHsv(bg);
+  return isDarkBg(bg) ? hsvToHex(h, 0.45, 0.85) : hsvToHex(h, 0.7, 0.45);
+}
+
+export function toolbarTones(t: ThemeColors, dim = 0): ToolbarTones {
+  const { bg, fg } = t;
+  if (!dim && isWhitePage(bg)) return { fill: '#e0e7ff', ink: '#4f46e5', hover: '#c7d2fe', hoverInk: '#4338ca', on: '#4f46e5', onHover: '#4338ca', onInk: '#ffffff' };
   const page = mix(bg, '#000000', dim);
   const extreme = contrast('#ffffff', page) >= contrast('#000000', page) ? '#ffffff' : '#000000';
   const other = extreme === '#ffffff' ? '#000000' : '#ffffff';
   // The page's text color, or its background once the page is dimmed under it.
   const own = [fg, bg].find((c) => contrast(c, page) >= 4.5) ?? readable(fg, page, extreme, 4.5);
-  // A shade toward the icons, unless a mid-tone page leaves no room for that: then away from them.
-  let fill = mix(page, own, isDarkBg(page) ? 0.11 : 0.07);
-  if (contrast(extreme, fill) < 4.6) fill = mix(page, other, 0.12);
+  const tint = readable(isWhitePage(bg) ? '#a5b4fc' : toolbarTint(t), page, extreme, 4.5);
+  // Tints, unless a mid-tone page leaves the icons no room for that: then steps away from the icons.
+  let fill = mix(page, tint, 0.2), hover = mix(page, tint, 0.36);
+  if (contrast(extreme, hover) < 4.6) { fill = mix(page, other, 0.14); hover = mix(page, other, 0.32); }
   const ink = readable(own, fill, extreme, 4.5);
-  // A pastel of Lucid's indigo; on a page too close to it, a plain step away from the icons.
-  const hover = [mix(page, '#6366f1', 0.2), mix(fill, '#6366f1', 0.2)].find((c) => contrast(extreme, c) >= 4.5 && colorDistance(c, fill) >= 0.04)
-    ?? mix(fill, other, 0.25);
-  let on = mix(page, ink, 0.88);
-  if (contrast(other, on) < 4.5) on = extreme;
-  return { fill, ink, hover, hoverInk: readable(ink, hover, extreme, 4.5), on, onHover: mix(on, on === extreme ? other : extreme, 0.12), onInk: readable(page, on, other, 4.6) };
+  const on = contrast(other, tint) >= 4.5 ? tint : extreme;
+  const onHover = mix(on, on === extreme ? other : extreme, 0.14);
+  return { fill, ink, hover, hoverInk: readable(ink, hover, extreme, 4.5), on, onHover, onInk: readable(page, on === extreme ? onHover : on, other, 4.6) };
 }
 
 // Every color the reading view and its panels use, from the three a theme sets.

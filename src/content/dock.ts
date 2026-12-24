@@ -20,7 +20,7 @@ import { COMFY_LINE, DEFAULT_DOCK, LIMITS, PAGE_WIDTHS, THEMES, TINTS, loadSetti
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
 import { radioGroup, slider, switchRow, SLATE_GUIDE_CSS, ZAG_CSS, type Control } from './zag';
-import { toolbarTones } from '../shared/colors';
+import { toolbarTones, type ThemeColors } from '../shared/colors';
 import { ensureFonts } from './fonts';
 
 // The floating dock: a dot you can put anywhere in the window. It stays fully
@@ -84,7 +84,7 @@ const CSS = `
 /* One gap between everything, the player and × included (user, 2026-12-24); closer only when the window is narrow. */
 .dock.rail .items { gap: 12px; overflow: visible; align-items: center; }
 .dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
-/* Page tone (user, 2026-12-24): boxes a shade off the page, no outline. The clear border is an edge in Windows high contrast. */
+/* Boxes tinted from the theme (toolbarTones), no outline (user, 2026-12-24). The clear border is an edge in Windows high contrast. */
 .dock.rail .items button { border-radius: 8px; border: 1px solid transparent; color: var(--t-ink); background: var(--t-fill); transition: background-color .15s ease, color .15s ease; }
 .dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--t-hover); color: var(--t-hover-ink); }
 .dock.rail .items > button:focus-visible { outline: 2px solid var(--t-ink); outline-offset: 2px; }
@@ -1460,10 +1460,10 @@ function placeRail(W: number): void {
 
 // The tools' colors, from the page's (built-in or custom) and how far the Focus window dims it.
 const TONES = ['--t-fill', '--t-ink', '--t-hover', '--t-hover-ink', '--t-on', '--t-on-hover', '--t-on-ink'];
-let railColors: { bg: string; fg: string } | null = null;
+let railColors: ThemeColors | null = null;
 function tone(): void {
   if (!rail || !railColors) return;
-  const t = toolbarTones(railColors.bg, railColors.fg, Number(dock.style.getPropertyValue('--dim')) || 0);
+  const t = toolbarTones(railColors, Number(dock.style.getPropertyValue('--dim')) || 0);
   [t.fill, t.ink, t.hover, t.hoverInk, t.on, t.onHover, t.onInk].forEach((v, i) => dock.style.setProperty(TONES[i], v));
 }
 
