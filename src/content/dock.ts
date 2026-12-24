@@ -13,7 +13,7 @@ import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
 import { keyText, type ReaderKey } from '../shared/readerkeys';
-import { closeReaderSide, openReaderPanel, readerPanelTab, printReader, isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { closeReaderSide, openReaderPanel, readerPanelTab, printReader, toggleRemoving, isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { guideDim, isRulerOn, onGuideDim, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
@@ -1073,6 +1073,7 @@ export async function runReaderKey(k: ReaderKey): Promise<void> {
     case 'highlights': return panel('highlights');
     case 'appearance': toggleTypography(); if (!isTypographyOpen()) focusHeaderTool('aa'); return;
     case 'settings': toggleReadingSettings(); if (!isReadingSettingsOpen()) focusHeaderTool('settings'); return;
+    case 'remove': return toggleRemoving();
     case 'fullscreen': return toggleFullScreen();
     case 'listen': return listenNow();
     case 'next': return listenSkip(1);

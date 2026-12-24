@@ -476,6 +476,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       toast.dataset.voice = speaker.label;
       for (let i = this.index; i < this.queue.length; i++) {
         if (this.runToken !== token) return;
+        if (this.queue[i].block?.closest('.lucid-removed')) continue; // taken out since it started (remove.ts)
         this.index = i;
         this.markReading(this.queue[i].block);
         this.updatePlayer();
@@ -512,7 +513,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   private allBlocks(within: HTMLElement = this.body): HTMLElement[] {
     // On the original page, skip what isn't shown (menus, hidden text) and Lucid's own UI.
-    return [...within.querySelectorAll<HTMLElement>(BLOCK)].filter((el) => !el.parentElement?.closest(BLOCK)
+    return [...within.querySelectorAll<HTMLElement>(BLOCK)].filter((el) => !el.parentElement?.closest(BLOCK) && !el.closest('.lucid-removed')
       && (this.root instanceof ShadowRoot ? true : el.getClientRects().length > 0 && !el.closest('nav, header, footer, aside, [aria-hidden="true"], [id^="lucid-"]')));
   }
 

@@ -24,7 +24,8 @@ import { pageTools } from './pagetools';
 import { SidePanel } from './sidepanel';
 import { HL_LIST_CSS } from './hllist';
 import { PRINT_CSS, printArticle, readyToPrint } from './print';
-import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
+import { beforeShow, onBeforeShow, onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
+import { REMOVE_CSS, SectionRemover } from './remove';
 import { KeyPoints } from './keypoints';
 import { aiHintSeen, aiOn, markAiHintSeen, onAiChange, onAiHintSeen } from './aiswitch';
 import { ICONS } from './icons';
@@ -58,6 +59,7 @@ let readingBack: (() => boolean) | null = null;
 let offContent: (() => void) | null = null;
 let columnWatch: ResizeObserver | null = null;
 let keyPoints: KeyPoints | null = null;
+let remover: SectionRemover | null = null;
 let offUi: (() => void) | null = null;
 // Colors are separate from text settings: one choice for every article.
 let appearance: Appearance = { theme: 'default', custom: [] };
@@ -104,7 +106,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   // Everything lives in a shadow root so page CSS can't leak in and ours can't leak out.
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
   const root = host.attachShadow({ mode: 'open' });
-  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + RESUME_BAR_CSS + HL_LIST_CSS + MOTION_CSS + BIG_CURSOR_CSS + PRINT_CSS }));
+  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + RESUME_BAR_CSS + HL_LIST_CSS + MOTION_CSS + BIG_CURSOR_CSS + REMOVE_CSS + PRINT_CSS }));
   watchMotion(host);
 
   const scroller = document.createElement('div');
@@ -153,6 +155,8 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
     setOutline: (on) => (on ? side?.show('contents') : side?.toggle(false)),
     applyContent,
     openAllSettings: () => openFullSettings(),
+    removed: () => remover?.count() ?? 0,
+    removeSections: () => startRemoving(),
     lang: () => article.lang || document.documentElement.lang || navigator.language,
   });
   rs.setOnHide(() => { uiChanged(); focusHeaderTool('settings'); });
@@ -179,6 +183,8 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   offScheme = () => scheme.removeEventListener('change', onScheme);
 
   tools = SelectionTools.forReader(root, scroller, body, article.title);
+  remover = new SectionRemover(scroller, body, () => map?.update(), () => focusHeaderTool('settings'));
+  onBeforeShow((el) => remover?.reveal(el));
   // Click an image or diagram to see it full size, or press Enter or Space on it.
   makeImagesReachable(body);
   body.addEventListener('click', (e) => {
@@ -295,6 +301,21 @@ export function toggleListen(): void {
 
 export function listenRestart(): void {
   tools?.restart();
+}
+
+// Remove distractions (remove.ts): click sections of the article to take them out.
+function startRemoving(): void {
+  tools?.closeCard();
+  tools?.dismissBar();
+  remover?.start();
+}
+
+export function toggleRemoving(): void {
+  if (remover?.isOn()) { remover.stop(); return; }
+  toggleReadingSettings(false);
+  toggleTypography(false);
+  closeHeaderPopup();
+  startRemoving();
 }
 
 export function printReader(): void {
@@ -489,6 +510,9 @@ export function closeOverlay(): void {
   panelEl = null;
   tools?.destroy();
   tools = null;
+  remover?.stop();
+  remover = null;
+  onBeforeShow(null);
   keyPoints?.destroy();
   keyPoints = null;
   offUi?.();
@@ -706,6 +730,7 @@ function onKeyDown(e: KeyboardEvent): void {
     // Esc closes the innermost thing first (a deliberate close, like the card's ×).
     if (tools?.hasCard()) tools.closeCard();
     else if (tools?.dismissBar()) return;
+    else if (remover?.isOn() && !isTypographyOpen() && !isReadingSettingsOpen()) remover.stop();
     else if (tools?.isSpeaking()) tools.stopReading();
     else if (isTypographyOpen()) { if (!panelBack?.()) { toggleTypography(false); focusHeaderTool('aa'); } }
     else if (isReadingSettingsOpen()) { if (!readingBack?.()) { toggleReadingSettings(false); focusHeaderTool('settings'); } }
@@ -718,6 +743,7 @@ function onKeyDown(e: KeyboardEvent): void {
   const field = (e.composedPath()[0] as HTMLElement)?.matches?.('textarea, select, [contenteditable], input:not([type=range], [type=radio], [type=checkbox])');
   const tool = field || host?.shadowRoot?.querySelector('.lucid-lightbox:not([inert])') ? null : readerKeyOf(e);
   if (tool) { e.preventDefault(); e.stopPropagation(); void runReaderKey(tool); return; }
+  if (!field && remover?.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
   const typing = (e.composedPath()[0] as HTMLElement)?.matches?.('input, textarea, select, [contenteditable], [role=slider]');
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (tools?.hasSelection() && tools.handleKey(e.key)) {
@@ -747,6 +773,7 @@ function hardenLinks(root: HTMLElement): void {
         const sc = root.closest<HTMLElement>('.lucid-scroller');
         if (!target || !sc) return;
         e.preventDefault();
+        beforeShow(target);
         sc.scrollTo({ top: target.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 96, behavior: scrollBehavior() });
       });
       continue;

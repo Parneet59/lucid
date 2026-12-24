@@ -7,6 +7,7 @@ import { highlightList } from './hllist';
 // Below this width the panel can't sit beside the text (matches the CSS): it always floats there.
 const NARROW = 1000;
 import { ICONS } from './icons';
+import { beforeShow } from './events';
 
 const OPEN_KEY = 'sideOpen';
 // Floats over the article, or pushes it aside: one choice for every article (articles all look alike here,
@@ -169,6 +170,7 @@ export class SidePanel {
   private jump(id: string): void {
     const mark = this.highlights.marks(id)[0];
     if (!mark) return;
+    beforeShow(mark);
     const top = mark.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop - this.scroller.clientHeight / 3;
     this.scroller.scrollTo({ top, behavior: scrollBehavior() });
     mark.classList.add('lucid-hl-flash');

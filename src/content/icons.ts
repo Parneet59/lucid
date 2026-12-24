@@ -67,6 +67,7 @@ export const ICONS = {
   prev: ph('skip-back'),
   next: ph('skip-forward'),
   restart: ph('arrow-counter-clockwise'),
+  broom: ph('broom'), // Remove distractions
   spark: ph('sparkle'),
   trash: ph('trash'),
   print: ph('printer'),

@@ -14,6 +14,8 @@ export interface ReadingHooks {
   setOutline: (on: boolean) => void;
   applyContent: (c: ReadingContent) => void; // shows the change at once (it's saved too)
   openAllSettings: () => void;
+  removed: () => number; // sections taken out of the article
+  removeSections: () => void;
   lang: () => string;
 }
 
@@ -187,6 +189,14 @@ export function buildReadingSettings(hooks: ReadingHooks): {
       seg);
   }
 
+  // Starts Remove distractions and gets out of its way (here rather than on the toolbar: user, 2026-12-24).
+  function removeRow(): HTMLElement {
+    const n = hooks.removed();
+    return h('button', { type: 'button', class: 'lucid-ap-row lucid-rs-two', 'data-k': 'remove', onclick: () => { close(); hooks.removeSections(); } }, iconEl(ICONS.broom),
+      h('span', { class: 'lucid-rs-text' }, h('span', { class: 'lucid-ap-label' }, 'Remove distractions'), h('span', { class: 'lucid-rs-note' }, 'Click parts of the article to take them out')),
+      ...(n ? [h('span', { class: 'lucid-ap-value' }, `${n} removed`)] : []));
+  }
+
   function menuRow(k: Fly, icon: string, label: string, value: string): HTMLElement {
     const open = fly === k;
     const b = h('button', { type: 'button', class: `lucid-ap-row${open ? ' open' : ''}`, 'data-k': k, 'aria-haspopup': 'true', 'aria-expanded': String(open), onclick: (e: Event) => toggleFly(k, e) },
@@ -215,6 +225,7 @@ export function buildReadingSettings(hooks: ReadingHooks): {
         toggleRow('images', ICONS.image, 'Show images', '', content.images, (on) => setContent({ images: on })),
         toggleRow('videos', ICONS.video, 'Show videos', '', content.videos, (on) => setContent({ videos: on })),
         linksRow(),
+        removeRow(),
       ),
       // Voice and Voice highlighting moved to the read-aloud player's ⋯ menu (user, 2026-12-22).
       section('lucid-rs-a11y', 'Accessibility', '',

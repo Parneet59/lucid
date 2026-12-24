@@ -12,6 +12,11 @@ export function uiChanged(): void {
   for (const fn of listeners) fn();
 }
 
+// A place in the article is about to be scrolled to (a highlight, a footnote): if it was taken out, it comes back first (remove.ts).
+let show: ((el: Element) => void) | null = null;
+export function onBeforeShow(fn: ((el: Element) => void) | null): void { show = fn; }
+export function beforeShow(el: Element): void { show?.(el); }
+
 // Only one popup open at a time: whoever opens one says so, and the others
 // (the dock's menus and panels, the full text panel, selection cards) close.
 export type PopupOwner = 'dock' | 'text' | 'card' | 'reading';

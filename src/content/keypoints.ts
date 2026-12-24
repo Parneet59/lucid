@@ -1,4 +1,5 @@
 import { ICONS } from './icons';
+import { beforeShow } from './events';
 // Summary: "In brief" plus 4–6 bullets for skimming the whole article.
 // Uses the reader's own AI key (like Explain). Each bullet jumps to the
 // paragraph it comes from. Saved per article, so it costs one call.
@@ -84,7 +85,7 @@ export class KeyPoints {
     let out = '';
     this.blocks.forEach((b, i) => {
       if (out.length > MAX_CHARS) return;
-      const t = (b.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const t = b.closest('.lucid-removed') ? '' : (b.textContent ?? '').replace(/\s+/g, ' ').trim();
       if (t) out += `[${i + 1}] ${t}\n`;
     });
     return out.slice(0, MAX_CHARS);
@@ -221,6 +222,7 @@ export class KeyPoints {
   }
 
   private jump(el: HTMLElement): void {
+    beforeShow(el);
     if (this.jumpTo) { this.jumpTo(el); window.setTimeout(() => flash(el), 350); return; }
     const top = el.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop - 80;
     this.scroller.scrollTo({ top, behavior: scrollBehavior() });

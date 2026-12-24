@@ -1680,7 +1680,7 @@ try {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const p = root.querySelector('.lucid-reading-settings');
     return { open: !p.hidden, top: Math.round(p.getBoundingClientRect().top), sections: [...p.querySelectorAll('h3')].map((x) => x.textContent),
-      rows: [...p.querySelectorAll('.lucid-ap-row')].map((x) => x.querySelector('.lucid-ap-label').textContent + (x.querySelector('input') ? (x.querySelector('input').checked ? ':on' : ':off') : '=' + (x.querySelector('.lucid-ap-value') ?? x.parentElement.querySelector('label:has(:checked)')).textContent)) };
+      rows: [...p.querySelectorAll('.lucid-ap-row')].map((x) => x.querySelector('.lucid-ap-label').textContent + (x.querySelector('input') ? (x.querySelector('input').checked ? ':on' : ':off') : '=' + (x.querySelector('.lucid-ap-value') ?? x.parentElement.querySelector('.lucid-rs-seg label:has(:checked)'))?.textContent)) };
   });
   if (await sideIsOpen()) await sideBtn('.lucid-side-close');
   await dockClick('settings');
@@ -1695,7 +1695,7 @@ try {
   const rs2 = await rsState();
   d1 = await dockState();
   check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Accessibility'
-    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Links=Underlined|Big cursor:off|Reduce motion:off',
+    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Links=Underlined|Remove distractions=undefined|Big cursor:off|Reduce motion:off',
     `the gear opens Reading settings under the header: Content, Accessibility (voice moved to the player's ⋯) (${JSON.stringify(rs0)})`);
   check(sideOpen && rs1.rows[0] === 'Show outline:on' && rs2.rows[0] === 'Show outline:off' && !d1.items.includes('panel'), `Show outline shows the outline; hiding it from the outline itself updates the switch (${rs2.rows[0]})`);
   await page.screenshot({ path: 'test-results/reading-settings.png' });

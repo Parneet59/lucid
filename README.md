@@ -48,6 +48,7 @@ The floating toolbar sits at the edge of the page as a dot. Click it for Reader 
 ### Reading tools
 
 - **Read aloud** reads the article from where you are and highlights each paragraph. The player has previous, play or pause, next, speed and voice.
+- **Remove distractions**, in Reading settings: click any part of the article to take it out. **Undo** and **Bring all back** return it, and so does closing Reader View.
 - **Reading guide** keeps your eye on the line. **Tinted line** puts a strip of color, in any color, on the line you're reading; **Focus window** dims everything except the part you're reading. Each has its own width and height. It can follow the cursor or stay put. Turned on in Reader View, it goes off when you exit; turned on from the web page, it stays on.
 - **Outline & notes** shows the article's sections and your progress, and lists your highlights and notes.
 - **Highlights** come in five colors, can carry a note, and come back when you return to the article, in Reader View and on the page. **Export as Markdown** in the Highlights tab downloads them as a `.md` file.
