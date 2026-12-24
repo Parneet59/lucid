@@ -111,7 +111,7 @@ Second line with **bold**
   }
   await page.setViewportSize({ width: 1280, height: 860 }); await page.keyboard.press('m'); await page.waitForTimeout(500);
   const bar = await page.evaluate(() => { const d = document.getElementById('lucid-dock-host').shadowRoot, r = document.getElementById('lucid-reader-host').shadowRoot; const b = (x) => x.getBoundingClientRect(); return { bar: b(d.querySelector('.dock.rail')).toJSON(), logo: b(d.querySelector('.brand')).left, side: b(r.querySelector('.lucid-side')).top, tools: b(d.querySelector('.items')).right }; });
-  check(bar.bar.left === 0 && bar.bar.width === 1280 && bar.bar.bottom === 52 && bar.side === 52 && bar.logo === 16 && bar.tools === 1264, `logo left, tools right, the panel starts under the bar (${JSON.stringify([bar.logo, bar.tools, bar.side])})`);
+  check(bar.bar.left === 0 && bar.bar.width === 1280 && bar.bar.bottom === 52 && bar.side === 52 && bar.logo === 16 && bar.tools === 1272, `logo left, tools right, the panel starts under the bar (${JSON.stringify([bar.logo, bar.tools, bar.side])})`);
   // Turn off guide sits beside the logo, clear of the tools, at every width.
   await send({ type: 'lucid:ruler', on: true });
   for (const W of [1280, 700, 560, 480]) {

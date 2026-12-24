@@ -81,30 +81,35 @@ const CSS = `
 .dock.rail .brand svg { display: block; height: 24px; width: auto; }
 .dock.rail.no-brand .brand { display: none; }
 .dock.rail .dot { display: none; }
-/* One gap between everything, the player and × included (user, 2026-12-24); closer only when the window is narrow. */
-.dock.rail .items { gap: 12px; overflow: visible; align-items: center; }
+/* Only the player has a box; the tools are bare icons (user, 2026-12-24: the boxes were heavy next to the text).
+   Every icon shows about 16px of drawing, 24px from the next, and all have the same 1.5px line. The last one's
+   36px button reaches 8px into the bar's padding, so the × itself sits near the edge like the logo does. */
+.dock.rail .items { gap: 4px; overflow: visible; align-items: center; margin-right: -8px; }
+.dock.rail .items > .player { margin-right: 8px; }
 .dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
-/* Boxes tinted from the theme (toolbarTones), no outline (user, 2026-12-24). The clear border is an edge in Windows high contrast. */
-.dock.rail .items button { border-radius: 8px; border: 1px solid transparent; color: var(--t-ink); background: var(--t-fill); transition: background-color .15s ease, color .15s ease; }
-.dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--t-hover); color: var(--t-hover-ink); }
-.dock.rail .items > button:focus-visible { outline: 2px solid var(--t-ink); outline-offset: 2px; }
-.dock.rail .items button.on { background: var(--t-on); color: var(--t-on-ink); }
-.dock.rail .items button.on:hover { background: var(--t-on-hover); }
-.dock.rail .items button svg { width: 18px; height: 18px; }
-.dock.rail.tight .items { gap: 8px; }
+/* The clear border is an edge in Windows high contrast. */
+.dock.rail .items button { position: relative; border-radius: 50%; border: 1px solid transparent; color: var(--t-bare); background: transparent; transition: background-color .15s ease, color .15s ease; }
+.dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--t-fill); color: var(--t-accent-ink); }
+.dock.rail .items > button:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 0; }
+/* On: the accent color and a small dot, nothing that pulls the eye while reading. */
+.dock.rail .items > button.on { color: var(--t-accent); }
+.dock.rail .items > button.on:hover, .dock.rail .items > button.on:focus-visible { color: var(--t-accent-ink); }
+.dock.rail .items > button.on::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.dock.rail .items button svg { width: 20px; height: 20px; }
+.dock.rail .items button svg [stroke] { stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+/* These are drawn smaller inside their 24px square than the others. */
+.dock.rail .items > :is([data-dock="ruler"], [data-dock="fullscreen"], [data-dock="hide"]) svg { width: 22px; height: 22px; }
 .dock.rail .sep { display: none; }
 .dock.rail .tool > button.more { width: 14px; height: 14px; right: -4px; bottom: -4px; border: 1px solid var(--border); border-radius: 50%; background: var(--bar-bg, var(--surface)); color: var(--fg); box-shadow: none; }
 .dock.rail .tool > button.more:hover, .dock.rail .tool > button.more.open { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #fff); }
 .dock.rail .tool > button.more svg { width: 9px; height: 9px; }
-.dock.rail .items button[data-dock="notes"] { position: relative; }
-.dock.rail .items .badge { position: absolute; top: -2px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #4f46e5; color: #fff; font: 600 10px/16px 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; text-align: center; pointer-events: none; }
+.dock.rail .items .badge { position: absolute; top: -1px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #4f46e5; color: #fff; font: 600 10px/16px 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; text-align: center; pointer-events: none; }
 /* Read aloud as one pill: start over, previous, play/pause, next, speed. Same button, icon and gap throughout. */
 .dock.rail .player { display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; box-sizing: border-box; border-radius: 8px; background: var(--t-fill); color: var(--t-ink); }
 .dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; color: inherit; background: transparent; }
 .dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: var(--t-hover); color: var(--t-hover-ink); }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; color: inherit; background: transparent; }
 .dock.rail .player button[aria-expanded="true"] { background: var(--t-hover); color: var(--t-hover-ink); }
-.dock.rail .player button svg { width: 18px; height: 18px; }
 /* Play/pause is the circled icon (user's pick); a touch larger, so its inner glyph matches the others. */
 .dock.rail .player button[data-dock="listen-toggle"] svg { width: 22px; height: 22px; }
 .dock.rail .player button.rate { width: 40px; padding: 0; font: 600 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
@@ -667,9 +672,9 @@ function allItems(): Item[] {
 // last ones fold into a More menu. Settings and close always stay.
 function foldForHeader(all: Item[]): { shown: Item[]; folded: Item[] } {
   if (!rail) return { shown: all, folded: [] };
-  // 44px a button (with its gap); the read-aloud pill is about 4¾ of those (208px with its ⋯ button).
-  const need = (xs: Item[]) => xs.reduce((n, x) => n + (x.key === 'listen' ? 4.75 : 1), 0);
-  const slots = (window.innerWidth - 32) / 44 - 1; // minus close
+  // 40px a button (with its gap); the read-aloud pill, 208px and its margin, is 5½ of those.
+  const need = (xs: Item[]) => xs.reduce((n, x) => n + (x.key === 'listen' ? 5.5 : 1), 0);
+  const slots = (window.innerWidth - 20) / 40 - 1; // minus close
   if (need(all) <= slots) return { shown: all, folded: [] };
   // Full screen is the first to go, then Print (Ctrl+P
   // still prints), so a window just too narrow for them keeps every reading tool in view.
@@ -1448,9 +1453,6 @@ function placeRail(W: number): void {
     dock.style.setProperty('--bar-line', c.line);
   }
   // The logo gives way before the tools do. The room left for it also has to take Turn off guide (ruler.ts).
-  // With no room to spare, the tools sit closer first.
-  dock.classList.remove('tight');
-  dock.classList.toggle('tight', items.scrollWidth > W - 32 || items.offsetWidth > W - 32);
   const room = W - 32 - items.offsetWidth;
   dock.classList.toggle('no-brand', room < 84);
   tone();
@@ -1459,12 +1461,12 @@ function placeRail(W: number): void {
 }
 
 // The tools' colors, from the page's (built-in or custom) and how far the Focus window dims it.
-const TONES = ['--t-fill', '--t-ink', '--t-hover', '--t-hover-ink', '--t-on', '--t-on-hover', '--t-on-ink'];
+const TONES = ['--t-fill', '--t-ink', '--t-hover', '--t-hover-ink', '--t-bare', '--t-accent', '--t-accent-ink'];
 let railColors: ThemeColors | null = null;
 function tone(): void {
   if (!rail || !railColors) return;
   const t = toolbarTones(railColors, Number(dock.style.getPropertyValue('--dim')) || 0);
-  [t.fill, t.ink, t.hover, t.hoverInk, t.on, t.onHover, t.onInk].forEach((v, i) => dock.style.setProperty(TONES[i], v));
+  [t.fill, t.ink, t.hover, t.hoverInk, t.bare, t.accent, t.accentInk].forEach((v, i) => dock.style.setProperty(TONES[i], v));
 }
 
 // The header darkens with the page around the Focus window. `animate`: glide with the guide's own

@@ -1,4 +1,4 @@
-// Reader View's toolbar: the order, lavender boxes on white and the theme's own tint elsewhere, an equal gap apart, a stronger tint under the pointer, the fill on a
+// Reader View's toolbar: the order, bare icons of one size and line, evenly spaced, next to the player's box; the theme's accent under the pointer and on a
 // tool that's on, the keyboard's ring, in every theme and with the Focus window. Screenshots in test-results/toolbar.
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -29,8 +29,20 @@ try {
   const row = () => dock.locator('.items').evaluate((e) => [...e.children].filter((x) => getComputedStyle(x).display !== 'none').map((x) => { const r = x.getBoundingClientRect(); return { k: x.dataset.dock ?? 'line', l: Math.round(r.left), r: Math.round(r.right), h: r.height }; }));
   const a = await row();
   check(a.map((x) => x.k).join() === 'listen,aa,ruler,notes,print,fullscreen,settings,hide', `the order (${a.map((x) => x.k).join()})`);
-  const gaps = a.slice(1).map((x, i) => x.l - a[i].r);
-  check(gaps.join() === '12,12,12,12,12,12,12' && a.at(-1).r === 1264 && a.filter((x) => !/listen|line/.test(x.k)).every((x) => x.r - x.l === 36 && x.h === 36), `one gap between everything, each button 36px (${gaps})`);
+  // What's drawn, not the buttons around it: size, line and the space between one icon and the next.
+  const drawn = await dock.locator('.items > button').evaluateAll((all) => all.map((b) => {
+    const v = b.querySelector('svg'), k = v.getBoundingClientRect().width / 24, o = v.getBoundingClientRect(); let l = 99, r = 0, t = 99, m = 0;
+    for (const p of v.querySelectorAll('path, circle, rect, line')) { const g = p.getBBox(); l = Math.min(l, g.x); r = Math.max(r, g.x + g.width); t = Math.min(t, g.y); m = Math.max(m, g.y + g.height); }
+    const cs = [...v.querySelectorAll('[stroke]')].map((p) => `${getComputedStyle(p).strokeWidth} ${getComputedStyle(p).vectorEffect}`);
+    return { k: b.dataset.dock, size: +(Math.max(r - l, m - t) * k).toFixed(1), l: o.left + l * k, r: o.left + r * k, mid: b.getBoundingClientRect().left + 18, line: [...new Set(cs)].join() };
+  }));
+  const playerLine = await dock.locator('.player svg [stroke]').evaluateAll((all) => [...new Set(all.map((p) => getComputedStyle(p).strokeWidth))].join());
+  const sizes = drawn.filter((d) => d.k !== 'hide').map((d) => d.size);
+  check(Math.max(...sizes) - Math.min(...sizes) <= 1.2, `the icons are drawn the same size (${drawn.map((d) => `${d.k} ${d.size}`).join(', ')})`);
+  check(new Set(drawn.map((d) => d.line)).size === 1 && drawn[0].line === '1.5px non-scaling-stroke' && playerLine === '1.5px', `one line thickness, the player included (${drawn[0].line}, ${playerLine})`);
+  check(drawn.slice(1).every((d, i) => d.mid - drawn[i].mid === 40), `evenly spaced (${drawn.slice(1).map((d, i) => d.mid - drawn[i].mid)})`);
+  const first = drawn[0].l - a[0].r, between = drawn.slice(1).map((d, i) => d.l - drawn[i].r);
+  check(Math.abs(first - between.reduce((x, y) => x + y) / between.length) <= 4, `the player is as far from the first icon as the icons are from each other (${first.toFixed(1)}; ${between.map((x) => x.toFixed(1))})`);
 
   const lum = (c) => { const f = c.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
   const ratio = (x, y) => { const [p, q] = [lum(x), lum(y)].sort((m, n) => n - m); return (p + .05) / (q + .05); };
@@ -47,11 +59,11 @@ try {
     await page.screenshot({ path: path.join(out, `${name}.png`), clip: { x: 0, y: 0, width: 1280, height: 110 } });
     await page.mouse.move(500, 600); await page.waitForTimeout(150);
     const ok = { box: far(plain, bar), icon: +ratio(fg, plain).toFixed(1), tint: far(hover, plain), hoverIcon: +ratio(hoverFg, hover).toFixed(1) };
-    // (Icons need 3:1; 4.5 is for text.)
-    check(flat && ok.box >= 5 && ok.icon >= 4.4 && ok.tint >= 6 && ok.hoverIcon >= 4.4, `${name}: a flat box, a readable icon, a tint under the pointer (${JSON.stringify(ok)})`);
-    if (name === 'light') check(plain.join() === '224,231,255' && hover.join() === '199,210,254' && fg.join() === '79,70,229', `a white page has Lucid's lavender and indigo (${plain} | ${hover} | ${fg})`);
-    if (['sepia', 'yellow', 'lowlight', 'lowdark', 'custom-faint'].includes(name)) check(plain[0] > plain[2] && hover[0] > hover[2] + 10, `${name}: a warm page keeps warm boxes and hover, no purple (${plain} | ${hover})`);
-    if (name === 'custom-mint') check(plain[1] > plain[0] && hover[1] > hover[2], `${name}: green boxes and hover (${plain} | ${hover})`);
+    check(flat && ok.box === 0 && ok.icon >= 4.4 && ok.tint >= 6 && ok.hoverIcon >= 4.4, `${name}: no box, a readable icon, an accent under the pointer (${JSON.stringify(ok)})`);
+    const player = (await dock.locator('.player').evaluate((e) => getComputedStyle(e).backgroundColor)).match(/\d+/g).map(Number);
+    if (name === 'light') check(player.join() === '224,231,255' && hover.join() === '224,231,255' && hoverFg.join() === '79,70,229', `a white page has Lucid's lavender and indigo (${player} | ${hover} | ${hoverFg})`);
+    if (['sepia', 'yellow', 'lowlight', 'lowdark', 'custom-faint'].includes(name)) check(player[0] > player[2] && hover[0] > hover[2] && hoverFg[0] > hoverFg[2], `${name}: a warm page keeps a warm player and hover, no purple (${player} | ${hover} | ${hoverFg})`);
+    if (name === 'custom-mint') check(player[1] > player[0] && hover[1] > hover[2], `${name}: a green player and hover (${player} | ${hover})`);
     return plain;
   };
   for (const t of ['light', 'dark', 'sepia', 'yellow', 'blue', 'contrast', 'lowlight', 'lowdark']) await look(t, () => set({ appearance: { theme: t, custom: [] } }));
@@ -60,7 +72,9 @@ try {
     await look(`custom-${n}`, () => set({ appearance: { theme: 'draft', custom: [], draft: { bg, fg, accent: '#4f46e5' } } }));
   await set({ appearance: { theme: 'light', custom: [] } });
   await tool('aa').click(); await page.mouse.move(500, 700); await page.waitForTimeout(400);
-  check(far(await px('aa'), await px('settings')) >= 15, 'a tool that is on keeps a soft fill');
+  const isOn = (k) => tool(k).evaluate((e) => { const d = getComputedStyle(e, '::after'); return d.width === '4px' && d.backgroundColor === getComputedStyle(e).color; });
+  check(await isOn('aa') && !(await isOn('settings')) && far(await ink('aa'), await ink('settings')) > 40, 'a tool that is on takes the accent and a dot');
+  await page.screenshot({ path: path.join(out, 'on.png'), clip: { x: 0, y: 0, width: 1280, height: 110 } });
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await tool('print').focus(); await page.keyboard.press('Tab'); await page.waitForTimeout(200);
   const ring = await tool('fullscreen').evaluate((e) => { const c = getComputedStyle(e); return [e.matches(':focus-visible'), c.outlineStyle, c.outlineWidth]; });
@@ -69,7 +83,7 @@ try {
   await tool('ruler').click(); await page.waitForTimeout(500);
   await dock.locator('.menu .seg label').nth(1).click(); await page.waitForTimeout(500); await page.keyboard.press('Escape');
   await look('focus-window');
-  check(far(await px('ruler'), await px('settings')) >= 15, 'Focus window: Reading guide shows it is on');
+  check(await isOn('ruler'), 'Focus window: Reading guide shows it is on');
   const dimTo = (dimness) => async () => { const o = (await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings)); await set({ settings: { ...o, ruler: { ...o.ruler, dimness } } }); };
   for (const d of [10, 20, 30, 40, 50]) await look(`focus-window-${d}`, dimTo(d));
   await dimTo(70)();
@@ -78,7 +92,7 @@ try {
     await page.setViewportSize({ width: w, height: 860 }); await page.waitForTimeout(450);
     const r = await row(), over = r.slice(1).some((x, i) => x.l < r[i].r);
     await page.screenshot({ path: path.join(out, `narrow-${w}.png`), clip: { x: 0, y: 0, width: w, height: 60 } });
-    const g = new Set(r.slice(1).map((x, i) => x.l - r[i].r)); check(!over && g.size === 1 && r[0].l >= 0 && r.at(-1).r <= w, `${w}px: everything fits, evenly (${[...g]}px; ${r.map((x) => x.k).join()}; ${r[0].l} to ${r.at(-1).r})`);
+    const g = new Set(r.slice(1).map((x, i) => (r[i].k === 'listen' ? -8 : 0) + x.l - r[i].r)); check(!over && g.size === 1 && r[0].l >= 0 && r.at(-1).r <= w, `${w}px: everything fits, evenly (${[...g]}px; ${r.map((x) => x.k).join()}; ${r[0].l} to ${r.at(-1).r})`);
   }
   check(errors.length === 0, `no errors on the page (${errors.join(' | ')})`);
 } catch (e) { check(false, String(e)); }
