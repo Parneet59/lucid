@@ -4,8 +4,7 @@ import { requestOrigins } from './permissions';
 import { setStatus } from './status';
 
 // Site access: Lucid on every site, the sites that always open in reading view,
-// saved text settings (everywhere, per site, per page) and the extra access
-// Lucid was given (websites and AI services).
+// and the extra access Lucid was given (websites and AI services).
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const AI_HOSTS: Record<string, string> = {
@@ -57,34 +56,6 @@ export async function initSites(): Promise<void> {
   };
   renderAuto(await loadSettings());
   onSettingsChanged(renderAuto);
-
-  // Saved text settings, most general first. Removing one lets the next one apply.
-  const text = $<HTMLUListElement>('s-text');
-  const short = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
-  const renderText = (s: Settings) => {
-    const rows: HTMLLIElement[] = [];
-    if (s.defaultTypography) rows.push(item('Everywhere', 'Your default', 'Reset', async () => {
-      await updateSettings((x) => { delete x.defaultTypography; });
-      setStatus(st, "Text is back to Lucid's defaults.", 'ok');
-    }));
-    for (const h of Object.keys(s.siteRules).filter((k) => s.siteRules[k].typography || s.siteRules[k].presetId).sort()) {
-      rows.push(item(h, 'Whole site', 'Remove', async () => {
-        await updateSettings((x) => { const r = x.siteRules[h]; if (!r) return; delete r.typography; delete r.presetId; if (!r.autoOpen) delete x.siteRules[h]; });
-        setStatus(st, `Text settings for ${h} removed.`, 'ok');
-      }));
-    }
-    for (const u of Object.keys(s.pageTypography).reverse()) {
-      const li = item(short(u), 'One page', 'Remove', async () => {
-        await updateSettings((x) => { delete x.pageTypography[u]; });
-        setStatus(st, 'Text settings for that page removed.', 'ok');
-      });
-      li.querySelector('.host')!.setAttribute('title', u);
-      rows.push(li);
-    }
-    text.replaceChildren(...rows);
-  };
-  renderText(await loadSettings());
-  onSettingsChanged(renderText);
 
   const perms = $<HTMLUListElement>('s-perms');
   const required = new Set((chrome.runtime.getManifest().host_permissions ?? []).map(String));

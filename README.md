@@ -83,7 +83,7 @@ Read aloud uses the best voice your browser has. For premium voices, add an **Op
 
 - Keys stay on this device. They are never synced and are only sent to the provider you choose.
 - Websites and Lucid's on-page scripts can't read them. Every AI and voice request is made by Lucid's background worker.
-- Keys aren't encrypted at rest. **Settings → Privacy & data → Forget keys when Chrome closes** keeps them in memory only.
+- Keys aren't encrypted at rest. **Forget AI key when Chrome closes** (Settings → AI tools) and **Forget voice keys when Chrome closes** (Settings → Voice & audio) keep them in memory only.
 - An AI request sends the selected text, the paragraphs around it, and the article's title and address.
 - Highlights, notes and reading places are stored on this device only.
 

@@ -913,6 +913,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-panel.lucid-appearance .lucid-ap-row { min-height: 44px; padding-top: 4px; padding-bottom: 4px; gap: 12px; }
 /* Rows with a subtext (user, 2026-12-16: they looked cramped): the same 12px above and below the text as a
    one-line row has, and the icon lines up with the title, not the middle of both lines. The switch stays centered. */
+.lucid-panel.lucid-appearance .lucid-ap-row[hidden] { display: none; }
 .lucid-panel.lucid-appearance .lucid-ap-row.lucid-rs-two { padding-top: 10px; padding-bottom: 10px; align-items: flex-start; }
 .lucid-panel.lucid-appearance .lucid-rs-two .lucid-ap-icon { height: 18px; }
 .lucid-panel.lucid-appearance .lucid-rs-two > input { align-self: center; }

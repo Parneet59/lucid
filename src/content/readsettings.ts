@@ -5,7 +5,8 @@ import {
 } from '../shared/voices';
 import { createSpeaker, shortName, type Speaker } from './speaker';
 import { voiceChoices, type VoiceChoice } from './voicelist';
-import { systemReducedMotion } from './motion';
+import { reducedMotion, systemReducedMotion } from './motion';
+import { showRow } from '../shared/rowmotion';
 import { h, iconNode } from './dom';
 import { ICONS } from './icons';
 
@@ -180,13 +181,23 @@ export function buildReadingSettings(hooks: ReadingHooks): {
   function mainView(): Node[] {
     const reduced = motion === 'reduce' || (motion === 'system' && systemReducedMotion());
     const all = h('button', { type: 'button', class: 'lucid-link lucid-rs-all', 'data-k': 'all-settings', onclick: () => { close(); hooks.openAllSettings(); } }, 'All settings');
+    // Part of Show links, so it sits under it and folds away when links are off (user, 2026-12-24).
+    const underlineRow = toggleRow('underline', ICONS.underline, 'Underline links', 'Makes links easy to spot without color', underline, (on) => {
+      underline = on;
+      void updateSettings((s) => { s.underlineLinks = on; });
+    });
+    underlineRow.hidden = underlineRow.inert = !content.links;
     return [
       head(),
       section('lucid-rs-content', 'Content', '',
         toggleRow('outline', ICONS.outline, 'Show outline', '', hooks.outlineOn(), (on) => hooks.setOutline(on)),
         toggleRow('images', ICONS.image, 'Show images', '', content.images, (on) => setContent({ images: on })),
         toggleRow('videos', ICONS.video, 'Show videos', '', content.videos, (on) => setContent({ videos: on })),
-        toggleRow('links', ICONS.link, 'Show links', 'Off shows links as plain text', content.links, (on) => setContent({ links: on })),
+        toggleRow('links', ICONS.link, 'Show links', 'Off shows links as plain text', content.links, (on) => {
+          setContent({ links: on });
+          showRow(underlineRow, on, !reducedMotion());
+        }),
+        underlineRow,
       ),
       // Voice and Voice highlighting moved to the read-aloud player's ⋯ menu (user, 2026-12-22).
       section('lucid-rs-a11y', 'Accessibility', '',
@@ -198,10 +209,6 @@ export function buildReadingSettings(hooks: ReadingHooks): {
           motion = on ? 'reduce' : 'full';
           void updateSettings((s) => { s.motion = motion; });
           soon();
-        }),
-        toggleRow('underline', ICONS.underline, 'Underline links', 'Makes links easy to spot without color', underline, (on) => {
-          underline = on;
-          void updateSettings((s) => { s.underlineLinks = on; });
         }),
       ),
       h('div', { class: 'lucid-rs-foot' }, all),

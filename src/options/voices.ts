@@ -57,6 +57,8 @@ async function fillVoices(): Promise<void> {
     // Remove only once there's a saved key to remove.
     (box.querySelector('.tts-remove') as HTMLElement).hidden = !keys[box.dataset.provider as TtsProvider];
   }
+  // One switch for both voice keys: there while a key can be entered, or one is saved.
+  reveal($('voice-forget'), provider !== 'browser' || !!keys.openai || !!keys.elevenlabs);
   const row = $('voice-row');
 
   if (provider !== 'browser') {

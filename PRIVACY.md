@@ -20,7 +20,7 @@ Lucid keeps the following in Chrome’s extension storage on your computer. It i
 - **Highlights and notes,** with the address of the page they belong to.
 - **Reading places,** so Lucid can offer to take you back to where you stopped.
 - **Article summaries** you asked for, so they don’t need to be made again. Lucid keeps the most recent 100.
-- **API keys** you add for an AI or voice service. Keys are not encrypted on disk. If you turn on *Forget keys when Chrome closes*, Lucid keeps them in memory only and they are gone when Chrome closes.
+- **API keys** you add for an AI or voice service. Keys are not encrypted on disk. If you turn on *Forget AI key when Chrome closes* or *Forget voice keys when Chrome closes*, Lucid keeps those keys in memory only and they are gone when Chrome closes.
 - **Recent AI answers,** held in memory for the current browser session only, so going back to one doesn’t ask the service again.
 
 ## What Lucid sends, and to whom

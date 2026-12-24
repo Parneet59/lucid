@@ -152,7 +152,6 @@
     ul.sites li { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
     ul.sites li .host { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
     ul.sites li .what { color: var(--muted); font-size: 13px; }
-    ul.sites#s-text { max-height: 320px; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; }
     ul.sites:empty::before { content: attr(data-empty); color: var(--muted); font-size: 13px; display: block; padding: 4px 0; }
     table.keys { width: 100%; border-collapse: collapse; }
     table.keys td { padding: 6px 0; vertical-align: top; }
@@ -301,10 +300,9 @@
     <nav class="side" aria-label="Settings sections">
       <div class="group" id="g-ai">AI</div>
       <button type="button" data-pane="ai">AI tools</button>
-      <button type="button" data-pane="instructions">AI instructions</button>
+      <button type="button" data-pane="instructions">Language &amp; instructions</button>
       <div class="group">Reading</div>
       <button type="button" data-pane="voice">Voice &amp; audio</button>
-      <button type="button" data-pane="lang">Language</button>
       <button type="button" data-pane="a11y">Accessibility</button>
       <div class="group">General</div>
       <button type="button" data-pane="sites">Site access</button>
@@ -337,7 +335,7 @@
             <input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-get key-kept" />
             <p class="note" id="key-get">Get your key at <a id="key-link" target="_blank" rel="noopener"></a></p>
             <p class="note" id="key-kept">Kept on this device and sent only to the provider you choose.</p>
-            <div class="setting forget"><div class="text"><label for="p-forget">Forget keys when Chrome closes</label><span>You'll enter them again next time</span></div><input type="checkbox" class="switch" id="p-forget" /></div>
+            <div class="setting forget"><div class="text"><label for="p-forget">Forget AI key when Chrome closes</label><span>You'll enter it again next time</span></div><input type="checkbox" class="switch" id="p-forget" /></div>
           </div>
           <div class="field">
             <label for="model" id="model-label">Model</label>
@@ -355,10 +353,20 @@
       </div>
     </section>
 
+    <!-- Both languages only affect AI, so they sit here (user, 2026-12-24). -->
     <section class="pane" id="pane-instructions" aria-labelledby="h-instructions">
-      <h2 id="h-instructions">AI instructions</h2>
-      <p class="desc">Optional. Tell Lucid how you like each kind of answer.</p>
-      <div class="card instr" id="instr-list"></div>
+      <h2 id="h-instructions">Language &amp; instructions</h2>
+      <p class="desc">How AI tools answer you.</p>
+      <div class="card">
+        <h3>Language</h3>
+        <div class="setting"><div class="text"><label for="lang">Translate into</label></div><select id="lang"></select></div>
+        <div class="setting"><div class="text"><label for="ai-lang">AI answers in</label></div><select id="ai-lang"></select></div>
+      </div>
+      <div class="card">
+        <h3>Instructions</h3>
+        <p class="note">Optional. Tell Lucid how you like each kind of answer.</p>
+        <div class="instr" id="instr-list"></div>
+      </div>
       <div id="i-status" role="status"></div>
     </section>
 
@@ -379,6 +387,7 @@
           <p class="note" id="get-elevenlabs">Get your key at <a target="_blank" rel="noopener" href="https://elevenlabs.io/app/settings/api-keys">elevenlabs.io/app/settings/api-keys</a></p>
           <div class="row"><button type="button" class="tts-save primary">Save</button><button type="button" class="tts-remove">Remove</button></div>
         </div>
+        <div class="setting" id="voice-forget" hidden><div class="text"><label for="v-forget">Forget voice keys when Chrome closes</label><span>Covers your OpenAI and ElevenLabs voice keys</span></div><input type="checkbox" class="switch" id="v-forget" /></div>
         <div id="tts-status" role="status"></div>
         <div class="setting" id="voice-row"><div class="text"><label for="voice">Voice</label></div><select id="voice"></select></div>
         <div class="setting"><div class="text"><label for="rate">Speed</label></div><select id="rate"></select></div>
@@ -388,15 +397,7 @@
       </div>
     </section>
 
-    <section class="pane" id="pane-lang" aria-labelledby="h-lang">
-      <h2 id="h-lang">Language</h2>
-      <div class="card">
-        <div class="setting"><div class="text"><label for="lang">Translate into</label></div><select id="lang"></select></div>
-        <div class="setting"><div class="text"><label for="ai-lang">AI answers in</label></div><select id="ai-lang"></select></div>
-      </div>
-    </section>
-
-    <!-- Accessibility (user, 2026-12-18): the same three settings as Reader View's Reading settings, same stored values, plus single-letter shortcuts. -->
+    <!-- Accessibility (user, 2026-12-18): Big cursor, Reduce motion and Underline links are in Reader View's Reading settings too, same stored values; plus single-letter shortcuts. -->
     <section class="pane" id="pane-a11y" aria-labelledby="h-a11y">
       <h2 id="h-a11y">Accessibility</h2>
       <div class="card">
@@ -417,11 +418,6 @@
         <h3>Always open in Reader View</h3>
         <p class="note">Add a site from the Lucid icon's menu.</p>
         <ul class="sites" id="s-auto" data-empty="No sites yet."></ul>
-      </div>
-      <div class="card">
-        <h3>Saved text settings</h3>
-        <p class="note">Text size, font and spacing you set in Reader View. The most specific one applies.</p>
-        <ul class="sites" id="s-text" data-empty="Nothing saved yet."></ul>
       </div>
       <div class="card">
         <details class="more" id="s-perms-box"><summary>Website permissions<span class="sub">What Lucid can reach</span></summary><div class="body">

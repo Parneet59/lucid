@@ -126,7 +126,18 @@ check(!(await opts.locator('#pane-privacy #p-forget').count()) && await opts.isV
 await opts.click('label[for="p-forget"]').catch(() => opts.check('#p-forget'));
 await opts.waitForTimeout(500);
 const sess = await sessionAll();
-check(await idbKey('ai') === null && sess['secret:ai'] === 'sk-ant-new-key-4321' && sess['secret:tts:openai'] === 'sk-voice-9876', 'forget-on-close keeps keys only in session memory');
+check(await idbKey('ai') === null && sess['secret:ai'] === 'sk-ant-new-key-4321' && !sess['secret:tts:openai'] && await idbKey('tts:openai') === 'sk-voice-9876', 'forgetting the AI key keeps it only in session memory, and leaves the voice key saved');
+{ // The voice keys have a switch of their own, by their key field (user, 2026-12-24).
+  const vis = () => opts.isVisible('#v-forget');
+  const withKey = await vis();
+  await opts.click('#v-forget'); await opts.waitForTimeout(500);
+  const on = await sessionAll();
+  const text = await opts.innerText('#tts-status');
+  await opts.locator('#pane-voice').screenshot({ path: path.join(out, '06c-voice-forget-on.png') });
+  check(withKey && on['secret:tts:openai'] === 'sk-voice-9876' && await idbKey('tts:openai') === null && /voice keys will be forgotten/.test(text), `the voice keys' own switch keeps them only in session memory (${text})`);
+  await opts.click('#v-forget'); await opts.waitForTimeout(500);
+  check(await idbKey('tts:openai') === 'sk-voice-9876' && !(await sessionAll())['secret:tts:openai'] && (await sessionAll())['secret:ai'] === 'sk-ant-new-key-4321', 'turning it off saves the voice key again, and the AI key is still only in memory');
+}
 await opts.locator('#pane-ai').screenshot({ path: path.join(out, '06-ai-forget-on.png') });
 const ok2 = await explain();
 check(/calm answer from Claude/.test(ok2), 'answers still work with keys in memory');
@@ -137,7 +148,7 @@ check(await idbKey('ai') === 'sk-ant-new-key-4321' && !(await sessionAll())['sec
 { // Built-in AI takes no key, so the switch goes with the key field.
   const prev = await opts.inputValue('#provider');
   await opts.evaluate(() => { const s = document.getElementById('provider'); s.value = 'chrome'; s.dispatchEvent(new Event('change')); });
-  await opts.waitForTimeout(200);
+  await opts.waitForTimeout(500);
   check(!(await opts.isVisible('#p-forget')), 'the forget switch is hidden for the built-in AI (no key)');
   await opts.locator('#pane-ai').screenshot({ path: path.join(out, '06b-ai-builtin-no-switch.png') });
   await opts.evaluate((v) => { const s = document.getElementById('provider'); s.value = v; s.dispatchEvent(new Event('change')); }, prev);

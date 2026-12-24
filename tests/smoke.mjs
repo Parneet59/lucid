@@ -1456,10 +1456,10 @@ try {
   const optKeyHint = await opts.getAttribute('#key', 'placeholder');
   // In a full tab the side nav jumps to a section and marks it.
   await opts.setViewportSize({ width: 1180, height: 800 });
-  await opts.click('nav.side [data-pane="lang"]');
+  await opts.click('nav.side [data-pane="instructions"]');
   await opts.waitForTimeout(900);
-  const tabNav = await opts.evaluate(() => ({ top: Math.round(document.getElementById('pane-lang').getBoundingClientRect().top), on: document.querySelector('nav.side button.on')?.dataset.pane }));
-  check(tabNav.top >= 0 && tabNav.top <= 40 && tabNav.on === 'lang', `in a full tab, the side nav jumps to a section and marks it (${JSON.stringify(tabNav)})`);
+  const tabNav = await opts.evaluate(() => ({ top: Math.round(document.getElementById('pane-instructions').getBoundingClientRect().top), on: document.querySelector('nav.side button.on')?.dataset.pane }));
+  check(tabNav.top >= 0 && tabNav.top <= 40 && tabNav.on === 'instructions', `in a full tab, the side nav jumps to a section and marks it (${JSON.stringify(tabNav)})`);
   await opts.evaluate(() => window.scrollTo(0, 0));
   check(optErrors.length === 0 && optKey === '' && optKeyHint === 'Saved key ••••test', `options page shows a saved key only as its last four characters (${optKeyHint}; ${optErrors.join('; ')})`);
   // Keys are out of storage.local (which content scripts can read); old ones were moved.
@@ -1692,7 +1692,7 @@ try {
   const rs2 = await rsState();
   d1 = await dockState();
   check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Accessibility'
-    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Show links:on|Big cursor:off|Reduce motion:off|Underline links:on',
+    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Show links:on|Underline links:on|Big cursor:off|Reduce motion:off',
     `the gear opens Reading settings under the header: Content, Accessibility (voice moved to the player's ⋯) (${JSON.stringify(rs0)})`);
   check(sideOpen && rs1.rows[0] === 'Show outline:on' && rs2.rows[0] === 'Show outline:off' && !d1.items.includes('panel'), `Show outline shows the outline; hiding it from the outline itself updates the switch (${rs2.rows[0]})`);
   await page.screenshot({ path: 'test-results/reading-settings.png' });
@@ -2300,34 +2300,16 @@ try {
     navShown: !!document.querySelector('nav.side')?.offsetHeight,
     titles: [...document.querySelectorAll('.pane h2')].map((h) => h.textContent),
   }));
-  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 8
-    && embedded.titles.join('|') === 'AI tools|AI instructions|Voice & audio|Language|Accessibility|Site access|Privacy & data|Shortcuts & about' && !embedded.navShown,
+  check(embedded?.embed && embedded.hasKey && embedded.hasVoice && embedded.visible === 7
+    && embedded.titles.join('|') === 'AI tools|Language & instructions|Voice & audio|Accessibility|Site access|Privacy & data|Shortcuts & about' && !embedded.navShown,
     `Settings opens in the dock as one panel-style page, every section, no side nav (${JSON.stringify(embedded?.titles)}, ${embedded?.visible} shown)`);
-  await frame.evaluate(() => document.getElementById('pane-lang').scrollIntoView());
+  await frame.evaluate(() => document.getElementById('pane-instructions').scrollIntoView());
   await frame.selectOption('#lang', 'German');
   await page.waitForTimeout(300);
   const fromFrame = await sw.evaluate(async () => { const x = await chrome.storage.local.get(['translateTo']); return [x.translateTo]; });
   check(fromFrame[0] === 'German' && !!(await frame.$('#pane-a11y')), `changes in dock settings are saved, and All settings has Accessibility (user, 2026-12-18) (${fromFrame.join(', ')})`);
-  // Saved text settings are listed under Site access, and each can be removed there.
-  await sw.evaluate(async () => {
-    const { settings } = await chrome.storage.local.get('settings');
-    settings.underlineLinks = true;
-    settings.defaultTypography = { ...settings.presets[0].typography, font: 'verdana' };
-    settings.siteRules['example.com'] = { typography: { ...settings.presets[0].typography }, autoOpen: true };
-    settings.pageTypography = { 'https://news.example/story': { ...settings.presets[0].typography } };
-    await chrome.storage.local.set({ settings, translateTo: 'English' });
-  });
-  await page.waitForTimeout(300);
-  const textRows = () => frame.$$eval('#s-text li', (li) => li.map((l) => `${l.querySelector('.host').textContent}:${l.querySelector('.what').textContent}`).join('|'));
-  const txt0 = await textRows();
-  await frame.click('#s-text button[aria-label="Remove example.com"]');
-  await frame.click('#s-text button[aria-label="Reset Everywhere"]');
-  await page.waitForTimeout(300);
-  const txt1 = await textRows();
-  const txtAfter = await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); return { def: !!settings.defaultTypography, site: !!settings.siteRules['example.com']?.typography, auto: !!settings.siteRules['example.com']?.autoOpen }; });
-  check(txt0 === 'Everywhere:Your default|example.com:Whole site|news.example/story:One page' && txt1 === 'news.example/story:One page' && !txtAfter.def && !txtAfter.site && txtAfter.auto,
-    `Site access lists saved text settings and removes them one by one (${txt0} -> ${txt1}, ${JSON.stringify(txtAfter)})`);
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.siteRules = {}; settings.pageTypography = {}; await chrome.storage.local.set({ settings }); });
+  await sw.evaluate(() => chrome.storage.local.set({ translateTo: 'English' }));
+  check(!(await frame.$('#s-text')) && !/Saved text settings/.test(await frame.innerText('#pane-sites')), 'Site access has no Saved text settings (user, 2026-12-24)');
   await page.screenshot({ path: 'test-results/dock-settings.png' });
   // What a website could read from the open dock: the settings frame's address with its token.
   const leakedSrc = await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.settings iframe')?.src);
