@@ -183,14 +183,6 @@
     .add-row button { flex: none; }
     .add-site .note { margin-top: 6px; }
     @media (max-width: 420px) { .add-row { flex-wrap: wrap; } .add-row input { flex-basis: 100%; } #s-auto li .what { display: none; } }
-    #s-suggest h4 { margin: 14px 0 2px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--muted); }
-    #s-suggest ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
-    #s-suggest li { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--line); }
-    #s-suggest li > div { flex: 1; min-width: 0; padding: 6px 0; }
-    #s-suggest .name { display: block; font-weight: 500; line-height: 20px; }
-    #s-suggest .what { display: block; color: var(--muted); font-size: 13px; line-height: 18px; }
-    #s-suggest .added button.link { color: var(--muted); cursor: default; text-decoration: none; }
-    @media (max-width: 720px) { #s-suggest ul { grid-template-columns: 1fr; } }
     ul.sites:empty::before { content: attr(data-empty); color: var(--muted); font-size: 13px; display: block; padding: 4px 0; }
     /* Informational tabs (Privacy & data, Keyboard shortcuts, About): small group headings, then rows with a line between. */
     h3.group { margin-top: 28px; color: var(--muted); font-size: 13px; line-height: 18px; font-weight: 600; }
@@ -449,7 +441,7 @@
       <!-- Laid out after the user's reference (2026-12-24), without its main switch, address test and suggestions. -->
       <h3 class="group">Open articles automatically</h3>
       <p class="about-text">Lucid opens Reader View for you on the sites you choose. It only opens pages that look like articles, and skips home and section pages. The list stays on this device.</p>
-      <ul class="sites" id="s-auto" aria-label="Sites that open in Reader View" data-empty="No sites yet. Add one here, or pick from the suggestions below."></ul>
+      <ul class="sites" id="s-auto" aria-label="Sites that open in Reader View" data-empty="No sites yet. Add one here, or from the Lucid icon's menu."></ul>
       <button type="button" class="with-icon" id="s-add" aria-expanded="false" aria-controls="s-add-form">Add a site</button>
       <form id="s-add-form" class="add-site" novalidate hidden>
         <label for="s-add-host">Site</label>
@@ -469,9 +461,6 @@
           <ul class="sites" id="s-perms" data-empty="No extra access granted."></ul>
         </div></details>
       </div>
-      <h3 class="group">Suggestions</h3>
-      <p class="about-text">Nothing here is on until you add it and allow it in Chrome. A blog or newsletter on its own web address needs adding by itself.</p>
-      <div id="s-suggest"></div>
     </section>
 
     <section class="pane" id="pane-privacy" role="tabpanel" aria-labelledby="h-privacy" hidden>

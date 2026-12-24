@@ -2,7 +2,6 @@ import { loadSettings, onSettingsChanged, updateSettings } from '../shared/setti
 import { ALL_SITES, autoOpenRule, isDockEverywhere, mayRunOn, originPattern, setDockEverywhere, siteHosts } from '../shared/autoopen';
 import { ph } from '../shared/hugeicons';
 import { requestOrigins } from './permissions';
-import { SUGGESTIONS, type Suggestion } from './suggestions';
 import { setStatus } from './status';
 
 // Site access: Lucid on every site, the sites that always open in reading view,
@@ -13,7 +12,10 @@ const AI_HOSTS: Record<string, string> = {
   'api.anthropic.com': 'Claude', 'api.openai.com': 'OpenAI', 'generativelanguage.googleapis.com': 'Gemini',
   'api.elevenlabs.io': 'ElevenLabs voices',
 };
-const ALL_SUGGESTED = SUGGESTIONS.flatMap((g) => g.sites);
+// Places where each blog or language has its own address (name.substack.com): adding one takes in all of them.
+const WIDE: Record<string, string> = {
+  '*.wikipedia.org': 'Every language', '*.substack.com': 'Newsletters on substack.com', '*.medium.com': 'Blogs on medium.com', '*.wordpress.com': 'Blogs on wordpress.com',
+};
 const nameOf = (host: string) => host.replace(/^\*\./, ''); // "*.substack.com" reads as substack.com
 const hostOf = (pattern: string) => pattern.replace(/^[^:]+:\/\//, '').replace(/\/.*$/, '');
 
@@ -74,7 +76,7 @@ export async function initSites(): Promise<void> {
     const may = await Promise.all(hosts.map(mayRunOn));
     if (turn !== drawn) return; // a newer list is on its way
     auto.replaceChildren(...hosts.map((h, i) => {
-      const li = item(nameOf(h), ALL_SUGGESTED.find((s) => s.host === h)?.note ?? '', 'Remove', async () => {
+      const li = item(nameOf(h), WIDE[h] ?? '', 'Remove', async () => {
         await updateSettings((x) => { const r = x.siteRules[h]; if (!r) return; delete r.autoOpen; if (!r.presetId && !r.typography) delete x.siteRules[h]; });
         setStatus(st, `${nameOf(h)} will open as a normal page.`, 'ok');
         addBtn.focus();
@@ -90,17 +92,13 @@ export async function initSites(): Promise<void> {
       li.append(lost);
       return li;
     }));
-    markAdded();
   };
   // Asks Chrome for one site (and its www. twin).
   const askFor = async (host: string): Promise<boolean> => {
     const granted = await requestOrigins(siteHosts(host).map(originPattern));
     if (granted === true) return true;
     if (granted === 'unsupported') openInTab(host);
-    else {
-      setStatus(st, `Chrome didn't give permission, so Lucid won't open by itself on ${nameOf(host)}.`, 'err');
-      st.scrollIntoView({ block: 'nearest' }); // the suggestions are further down
-    }
+    else setStatus(st, `Chrome didn't give permission, so Lucid won't open by itself on ${nameOf(host)}.`, 'err');
     return false;
   };
   const addSite = async (host: string): Promise<boolean> => {
@@ -138,7 +136,8 @@ export async function initSites(): Promise<void> {
     e.preventDefault();
     const typed = hostFrom(input.value);
     // "substack.com" means the blogs there, each on its own address.
-    const host = typed && (ALL_SUGGESTED.find((s) => s.host === `*.${typed.replace(/^www\./, '')}`)?.host ?? typed);
+    const wide = `*.${typed?.replace(/^www\./, '')}`;
+    const host = wide in WIDE ? wide : typed;
     const wrong = !host ? 'Enter a site, such as nytimes.com.'
       : /^(chromewebstore|chrome)\.google\.com$/.test(host) ? "Chrome doesn't let extensions run on this site."
         : autoOpenRule(settings.siteRules, nameOf(host)) === host || autoOpenRule(settings.siteRules, host) ? `Lucid already opens articles on ${nameOf(host)}.` : '';
@@ -146,39 +145,10 @@ export async function initSites(): Promise<void> {
     if (await addSite(host)) showForm(false);
   });
 
-  // Suggestions: each one is off until it's added and Chrome allows it. An added one stays in place, marked.
-  const suggested: { s: Suggestion; row: HTMLElement; b: HTMLButtonElement }[] = [];
-  const markAdded = () => {
-    for (const { s, row, b } of suggested) {
-      const on = !!settings.siteRules[autoOpenRule(settings.siteRules, s.host) ?? '']?.autoOpen;
-      row.classList.toggle('added', on);
-      b.textContent = on ? 'Added' : 'Add';
-      b.setAttribute('aria-label', on ? `${s.name}, added` : `Add ${s.name}`);
-      b.setAttribute('aria-disabled', String(on)); // it keeps the keyboard's place, so not "disabled"
-    }
-  };
-  for (const { group, sites } of SUGGESTIONS) {
-    const title = Object.assign(document.createElement('h4'), { textContent: group });
-    const list = document.createElement('ul');
-    list.setAttribute('aria-label', group);
-    for (const s of sites) {
-      const row = document.createElement('li'), text = document.createElement('div'), b = document.createElement('button');
-      text.append(Object.assign(document.createElement('span'), { className: 'name', textContent: s.name }),
-        Object.assign(document.createElement('span'), { className: 'what', textContent: s.note ?? s.host.replace(/^www\./, '') }));
-      Object.assign(b, { type: 'button', className: 'link' });
-      b.addEventListener('click', () => { if (b.getAttribute('aria-disabled') !== 'true') void addSite(s.host); });
-      row.append(text, b);
-      list.append(row);
-      suggested.push({ s, row, b });
-    }
-    $('s-suggest').append(title, list);
-  }
   await renderAuto();
   onSettingsChanged((s) => { settings = s; void renderAuto(); });
   const asked = new URLSearchParams(location.search).get('add');
-  const pick = suggested.find(({ s }) => s.host === asked);
-  if (pick) { pick.b.focus(); pick.b.scrollIntoView({ block: 'center' }); }
-  else if (asked) { showForm(true); input.value = asked; }
+  if (asked) { showForm(true); input.value = nameOf(asked); }
 
   const perms = $<HTMLUListElement>('s-perms');
   const required = new Set((chrome.runtime.getManifest().host_permissions ?? []).map(String));

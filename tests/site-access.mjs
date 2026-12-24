@@ -49,19 +49,11 @@ try {
   await o.evaluate(() => { answer = 'throw'; }); const [t] = await Promise.all([ctx.waitForEvent('page'), add('bbc.co.uk')]); await t.waitForTimeout(1200);
   check(/pane=sites&add=bbc\.co\.uk/.test(t.url()) && await t.inputValue('#s-add-host') === 'bbc.co.uk', "where Chrome can't ask, a full tab opens with the site filled in"); await t.close();
   await o.evaluate(() => { answer = true; }); await add('bbc.co.uk'); await add('en.wikipedia.org');
-  // Suggestions
-  const sug = (n) => o.locator('#s-suggest li', { has: o.locator('.name', { hasText: new RegExp(`^${n}$`) }) }).locator('button');
-  const names = await o.locator('#s-suggest .name').allTextContents();
-  check(names.length === 16 && ['Wikipedia', 'Substack', 'Medium'].every((n) => names.includes(n)) && (await rows()).length === 3, `16 suggestions, none on by itself (${names})`);
-  await sug('Wikipedia').click(); await o.waitForTimeout(300);
-  check((await rows()).join('|').includes('wikipedia.orgEvery language') && !(await rows()).join().includes('en.wikipedia') && await sug('Wikipedia').textContent() === 'Added' && (await o.evaluate(() => asked.at(-1).join())) === '*://*.wikipedia.org/*', `a suggestion is added once Chrome allows it, and takes over from the narrower one (${(await rows()).join('|')})`);
-  await add('medium.com'); check((await o.evaluate(() => asked.at(-1).join())) === '*://*.medium.com/*' && await sug('Medium').textContent() === 'Added', 'typing medium.com means the blogs there too');
-  await add('someone.medium.com'); check(/already/.test(await msg()), 'one of its blogs is already covered'); await o.keyboard.press('Escape');
-  await o.locator('#s-suggest').scrollIntoViewIfNeeded(); await o.locator('#s-suggest li').last().scrollIntoViewIfNeeded(); await o.screenshot({ path: `${out}/suggestions.png` });
-  await o.click('[aria-label="Remove medium.com"]'); await o.waitForTimeout(300);
-  check(await sug('Medium').textContent() === 'Add', 'Remove offers it again');
-  await o.evaluate(() => { answer = 'throw'; }); const [t2] = await Promise.all([ctx.waitForEvent('page'), sug('Substack').click()]); await t2.waitForTimeout(1200);
-  check(await t2.evaluate(() => document.activeElement.getAttribute('aria-label')) === 'Add Substack', "where Chrome can't ask, the full tab puts you on the same suggestion"); await t2.close(); await o.evaluate(() => { answer = true; });
+  // Wikipedia, Substack, Medium and WordPress.com give each language or blog its own address
+  await add('wikipedia.org');
+  check((await rows()).join('|').includes('wikipedia.orgEvery language') && !(await rows()).join().includes('en.wikipedia') && (await o.evaluate(() => asked.at(-1).join())) === '*://*.wikipedia.org/*', `wikipedia.org means every language, and takes over from the narrower one (${(await rows()).join('|')})`);
+  await add('de.wikipedia.org'); check(/already/.test(await msg()), 'one of them is already covered'); await o.keyboard.press('Escape');
+  check(!/Suggest/i.test(await o.textContent('#pane-sites')), 'no suggestions (user, 2026-12-24)');
   // Which pages open by themselves, in the page's own words
   const w = await ctx.newPage(); await w.evaluate(`globalThis.chrome ??= {}; chrome.storage ??= { onChanged: { addListener() {} } }; ${iife}; globalThis.Lucid = Lucid`);
   const list = (path, body, head = '') => w.evaluate(([p, b, h]) => { const d = new DOMParser().parseFromString(`<head>${h}</head>${b}`, 'text/html'); const u = new URL(p, 'https://x.com'); return Lucid.isListPage(d, u); }, [path, body, head]);
