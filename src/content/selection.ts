@@ -115,6 +115,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.cleanup.push(onAiChange((on) => {
       if (!on && this.card && !this.card.classList.contains('lucid-note-card')) this.closeCard();
       if (!this.bar.hidden && this.bar.dataset.mode === 'selection') this.showSelectionBar();
+      else if (!this.bar.hidden && this.bar.dataset.hl) this.showMarkBar(this.bar.dataset.hl);
     }));
     // Keep the selection when pressing toolbar buttons.
     this.bar.addEventListener('mousedown', (e) => e.preventDefault());
@@ -201,7 +202,9 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   hasCard(): boolean { return this.card !== null; }
   isSpeaking(): boolean { return this.speaking !== null; }
-  hasSelection(): boolean { return this.pending !== null; }
+  hasSelection(): boolean { return this.target() !== null; }
+  // What the toolbar's tools work on: the selected text, or the highlight that was clicked.
+  private target(): { text: string; range: Range } | null { return this.pending ?? (this.barWithCard ? this.cardSel : null) ?? (this.bar.hidden ? null : this.markSel); }
   barShown(): boolean { return !this.bar.hidden; }
 
   // Esc: put the selection toolbar away (and drop the selection) if it's up.
@@ -215,17 +218,19 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   // Keyboard shortcuts while text is selected (the same letters the toolbar's tooltips show).
   handleKey(key: string): boolean {
-    if (!this.pending || !letterKeysOn()) return false;
+    const sel = this.target();
+    if (!sel || !letterKeysOn()) return false;
     const map: Record<string, () => void> = {
       e: () => this.explain(), d: () => this.explain(), s: () => this.ask('simplify'), a: () => this.openAsk(),
       l: () => this.readAloud(), r: () => this.readAloud(), h: () => void this.highlight(), t: () => this.ask('translate'),
     };
-    if (wordCount(this.pending.text) >= SUMMARY_WORDS) map.u = () => this.ask('summarize');
+    if (wordCount(sel.text) >= SUMMARY_WORDS) map.u = () => this.ask('summarize');
     if (!aiOn()) for (const k of ['e', 'd', 's', 'a', 't', 'u']) delete map[k];
     if (this.bar.dataset.mode === 'mark' && this.bar.dataset.hl) {
       const id = this.bar.dataset.hl;
       map.h = () => {}; // already highlighted
       map.n = () => this.editNote(id);
+      if (!this.pending) { delete map.l; delete map.r; }
     }
     const fn = map[key];
     if (!fn) return false;
@@ -235,7 +240,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   // Explain, or Define when the selection is a single word.
   explain(): void {
-    const sel = this.pending ?? this.cardSel;
+    const sel = this.target() ?? this.cardSel;
     if (!sel) return;
     this.ask(singleWord(sel.text) ? 'define' : 'explain');
   }
@@ -245,13 +250,13 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   // The toolbar stays open on the other side of the text, with this action marked; picking
   // another action swaps the answer in the same place (user, 2026-12-22).
   ask(action: AiAction): void {
-    const sel = this.pending ?? this.cardSel;
+    const sel = this.target() ?? this.cardSel;
     if (!sel) return;
     const { text, range } = sel;
     const keepSide = this.card && this.cardSel?.text === text ? this.cardAnchor?.side : undefined;
     this.closeCard(true);
     this.cardSel = { text, range };
-    if (this.bar.hidden || this.bar.dataset.mode !== 'selection' || !this.barRange) {
+    if (this.bar.hidden || !this.barRange) {
       this.pending = { text, range };
       this.showSelectionBar(true);
     }
@@ -279,7 +284,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     if (!this.pending) return;
     const range = this.pending.range;
     const existing = this.highlights.idCovering(range);
-    if (existing) { this.showMarkBar(existing, true); return; }
+    if (existing) { this.showMarkBar(existing); return; }
     this.clearSelection();
     const id = await this.highlights.add(range);
     // Offer the note right away; ignoring the bar keeps a plain highlight.
@@ -682,6 +687,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   private hideBar(): void {
     this.bar.hidden = true;
     this.barRange = null;
+    this.markSel = null;
     this.barWithCard = false;
     delete this.bar.dataset.away;
     this.syncGuide();
@@ -726,7 +732,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     // Selecting text that's already highlighted: offer that highlight's
     // actions (color, note, remove), not Highlight again.
     const hid = this.highlights.idCovering(range);
-    if (hid && this.highlights.rangeOf(hid)) this.showMarkBar(hid, true);
+    if (hid && this.highlights.rangeOf(hid)) this.showMarkBar(hid);
     else this.showSelectionBar();
   }
 
@@ -764,60 +770,72 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const text = this.pending?.text ?? '';
     // The card for this very selection is open and its toolbar is up already.
     if (!force && this.card && this.card.dataset.text === text && this.barWithCard && !this.bar.hidden) return;
-    const word = singleWord(text);
-    const long = wordCount(text) >= SUMMARY_WORDS;
     this.bar.dataset.mode = 'selection';
     delete this.bar.dataset.hl;
+    this.markSel = null;
     markAiHintSeen();
     const listen = this.button('Read aloud', 'l', 'Read aloud from here', () => this.readAloud(), 'listen', TOOL_ICONS.listen);
     const mark = this.button('Highlight', 'h', 'Highlight; add a note if you like', () => void this.highlight(), 'highlight', TOOL_ICONS.highlight);
     // AI tools off: only the two actions that don't need AI.
-    if (!aiOn()) this.bar.replaceChildren(listen, mark);
-    else this.bar.replaceChildren(
-      word
-        ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
-        : this.button('Explain', 'e', 'Explain in context, with follow-up questions', () => this.explain(), 'explain', TOOL_ICONS.explain),
-      // A long passage: Summarize takes Simplify's place, so the row keeps six buttons (S still simplifies).
-      long
-        ? this.button('Summarize', 'u', 'The main idea of this passage', () => this.ask('summarize'), 'summarize', TOOL_ICONS.summarize)
-        : this.button('Simplify', 's', 'Rewrite in shorter, clearer sentences', () => this.ask('simplify'), 'simplify', TOOL_ICONS.simplify),
-      this.button('Ask', 'a', 'Ask your own question about this text', () => this.openAsk(), 'ask', TOOL_ICONS.ask),
-      listen,
-      mark,
-      this.button('Translate', 't', this.translateTo ? `Translate to ${this.translateTo}` : 'Translate', () => this.ask('translate'), 'translate', TOOL_ICONS.translate),
-    );
+    const [explain, shorter, ask, translate] = this.aiButtons(text);
+    if (!explain) this.bar.replaceChildren(listen, mark);
+    else this.bar.replaceChildren(explain, shorter, ask, listen, mark, translate);
     if (aiOn()) warmAi();
     this.bar.hidden = false;
     this.syncGuide();
     this.placeBar();
   }
 
-  // Actions for an existing highlight: color, note, remove; the last two are icons, and Read aloud
-  // isn't here (user, 2026-12-24). (And Explain, when it was reached by selecting its text).
-  private showMarkBar(id: string, selected = false): void {
+  // The tools for a piece of text, the same on new text and on a highlight. None with AI tools off.
+  private aiButtons(text: string): HTMLButtonElement[] {
+    if (!aiOn()) return [];
+    return [
+      singleWord(text)
+        ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
+        : this.button('Explain', 'e', 'Explain in context, with follow-up questions', () => this.explain(), 'explain', TOOL_ICONS.explain),
+      // A long passage: Summarize takes Simplify's place, so the row keeps six buttons (S still simplifies).
+      wordCount(text) >= SUMMARY_WORDS
+        ? this.button('Summarize', 'u', 'The main idea of this passage', () => this.ask('summarize'), 'summarize', TOOL_ICONS.summarize)
+        : this.button('Simplify', 's', 'Rewrite in shorter, clearer sentences', () => this.ask('simplify'), 'simplify', TOOL_ICONS.simplify),
+      this.button('Ask', 'a', 'Ask your own question about this text', () => this.openAsk(), 'ask', TOOL_ICONS.ask),
+      this.button('Translate', 't', this.translateTo ? `Translate to ${this.translateTo}` : 'Translate', () => this.ask('translate'), 'translate', TOOL_ICONS.translate),
+    ];
+  }
+
+  // The highlight whose toolbar is up: what its tools work on when it was clicked, not selected.
+  private markSel: { text: string; range: Range } | null = null;
+
+  // Actions for an existing highlight (user, 2026-12-24): its colors, then note and remove as icons, then the
+  // tools for its text. No Read aloud here.
+  private showMarkBar(id: string): void {
     const whole = this.highlights.rangeOf(id);
     if (!whole) return;
     const hasNote = !!this.highlights.noteFor(id);
     const current = this.highlights.colorOf(id);
+    this.markSel = { text: whole.toString().replace(/\s+/g, ' ').trim(), range: whole };
+    const text = (this.pending ?? this.markSel).text;
     const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight color' }, ...TINTS.map((t) => {
       const b = h('button', {
         type: 'button', role: 'radio', class: `lucid-sw${t.id === current ? ' on' : ''}`, 'data-color': t.id, title: t.name, 'aria-label': t.name, 'aria-checked': String(t.id === current),
-        onclick: () => { void this.highlights.setColor(id, t.id).then(() => this.showMarkBar(id, selected)); },
+        onclick: () => { void this.highlights.setColor(id, t.id).then(() => this.showMarkBar(id)); },
       });
       b.style.setProperty('--c', t.rgb);
       return b;
     }));
-    const word = selected && this.pending && singleWord(this.pending.text);
+    const tools = this.aiButtons(text);
     this.bar.replaceChildren(
       colors,
-      this.iconButton(hasNote ? 'Edit note' : 'Add note', selected ? 'n' : '', () => this.editNote(id), 'note', TOOL_ICONS.note),
-      ...(selected && this.pending && aiOn() ? [word
-        ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
-        : this.button('Explain', 'e', 'Explain in context', () => this.explain(), 'explain', TOOL_ICONS.explain)] : []),
-      this.iconButton('Remove highlight', '', () => { void removeHighlight(this.highlights, id, { focus: !!this.bar.querySelector(':focus-visible') }); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight', TOOL_ICONS.remove),
+      h('span', { class: 'lucid-bar-group' },
+        this.iconButton(hasNote ? 'Edit note' : 'Add note', 'n', () => this.editNote(id), 'note', TOOL_ICONS.note),
+        this.iconButton('Remove highlight', '', () => { this.closeCard(); void removeHighlight(this.highlights, id, { focus: !!this.bar.querySelector(':focus-visible') }); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight', TOOL_ICONS.remove)),
+      ...(tools.length ? [h('span', { class: 'lucid-bar-group lucid-bar-tools' }, ...tools)] : []),
     );
     this.bar.dataset.mode = 'mark';
     this.bar.dataset.hl = id;
+    // An open answer about this text keeps its button marked; one about other text is on its own now.
+    if (this.card && this.barWithCard && this.cardSel?.text === text) this.markBarAction(this.card.dataset.action ?? null);
+    else this.barWithCard = false;
+    if (tools.length) warmAi();
     this.bar.hidden = false;
     this.syncGuide();
     this.placeBar(whole);

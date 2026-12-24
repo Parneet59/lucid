@@ -527,6 +527,10 @@ mark.lucid-hl { --hl: 255, 226, 90; background: var(--hl-c, rgba(var(--hl), var(
 [data-color="yellow"] { --hl-c: var(--hl-yellow); } [data-color="green"] { --hl-c: var(--hl-green); }
 [data-color="blue"] { --hl-c: var(--hl-blue); } [data-color="pink"] { --hl-c: var(--hl-pink); } [data-color="purple"] { --hl-c: var(--hl-purple); }
 .lucid-swatches { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 6px; margin-right: 2px; border-right: 1px solid rgba(255,255,255,.16); }
+.lucid-bar-group { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.lucid-bar-tools { margin-left: 5px; padding-left: 6px; }
+.lucid-bar-tools::before { content: ""; position: absolute; left: 0; top: 50%; height: 18px; margin-top: -9px; border-left: 1px solid rgba(255,255,255,.16); }
+@media (max-width: 620px) { .lucid-bar-tools { margin-left: 0; padding-left: 0; } .lucid-bar-tools::before { display: none; } .lucid-selbar[data-mode="mark"] { max-width: min(376px, calc(100vw - 16px)); } } /* they go on a row of their own */
 .lucid-selbar .lucid-sw { width: 18px; height: 18px; padding: 0; border-radius: 50%; background: rgb(var(--c)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
 .lucid-selbar .lucid-sw:hover, .lucid-selbar .lucid-sw.on, .lucid-selbar .lucid-sw:focus-visible { background: rgb(var(--c)); } /* the chosen one too, not .on's tint */
 .lucid-selbar .lucid-sw.on { box-shadow: 0 0 0 2px var(--bar), 0 0 0 4px #fff; }
