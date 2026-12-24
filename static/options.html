@@ -169,6 +169,28 @@
     ul.sites li { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
     ul.sites li .host { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
     ul.sites li .what { color: var(--muted); font-size: 13px; }
+    #s-auto { margin-top: 12px; }
+    #s-auto li { min-height: 44px; flex-wrap: wrap; gap: 0 12px; }
+    #s-auto li + li { border-top: 1px solid var(--line); }
+    ul.sites li .lost { order: 9; flex-basis: 100%; display: flex; align-items: center; gap: 6px; margin-bottom: 2px; font-size: 13px; line-height: 18px; color: var(--warn); }
+    ul.sites li .lost svg { flex: none; width: 16px; height: 16px; }
+    button.with-icon { display: inline-flex; align-items: center; gap: 8px; padding-left: 10px; }
+    button.with-icon svg { width: 18px; height: 18px; }
+    #s-add { margin-top: 12px; }
+    .add-site { margin-top: 12px; }
+    .add-row { display: flex; gap: 8px; }
+    .add-row input { flex: 1; min-width: 0; }
+    .add-row button { flex: none; }
+    .add-site .note { margin-top: 6px; }
+    @media (max-width: 420px) { .add-row { flex-wrap: wrap; } .add-row input { flex-basis: 100%; } #s-auto li .what { display: none; } }
+    #s-suggest h4 { margin: 14px 0 2px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--muted); }
+    #s-suggest ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+    #s-suggest li { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--line); }
+    #s-suggest li > div { flex: 1; min-width: 0; padding: 6px 0; }
+    #s-suggest .name { display: block; font-weight: 500; line-height: 20px; }
+    #s-suggest .what { display: block; color: var(--muted); font-size: 13px; line-height: 18px; }
+    #s-suggest .added button.link { color: var(--muted); cursor: default; text-decoration: none; }
+    @media (max-width: 720px) { #s-suggest ul { grid-template-columns: 1fr; } }
     ul.sites:empty::before { content: attr(data-empty); color: var(--muted); font-size: 13px; display: block; padding: 4px 0; }
     /* Informational tabs (Privacy & data, Keyboard shortcuts, About): small group headings, then rows with a line between. */
     h3.group { margin-top: 28px; color: var(--muted); font-size: 13px; line-height: 18px; font-weight: 600; }
@@ -424,22 +446,32 @@
 
     <section class="pane" id="pane-sites" role="tabpanel" aria-labelledby="h-sites" hidden>
       <h2 id="h-sites">Site access</h2>
-      <p class="desc">Where Lucid runs and opens by itself.</p>
+      <!-- Laid out after the user's reference (2026-12-24), without its main switch, address test and suggestions. -->
+      <h3 class="group">Open articles automatically</h3>
+      <p class="about-text">Lucid opens Reader View for you on the sites you choose. It only opens pages that look like articles, and skips home and section pages. The list stays on this device.</p>
+      <ul class="sites" id="s-auto" aria-label="Sites that open in Reader View" data-empty="No sites yet. Add one here, or pick from the suggestions below."></ul>
+      <button type="button" class="with-icon" id="s-add" aria-expanded="false" aria-controls="s-add-form">Add a site</button>
+      <form id="s-add-form" class="add-site" novalidate hidden>
+        <label for="s-add-host">Site</label>
+        <div class="add-row">
+          <input id="s-add-host" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nytimes.com" aria-describedby="s-add-note s-status" />
+          <button type="submit" class="primary">Add</button>
+          <button type="button" id="s-add-cancel">Cancel</button>
+        </div>
+        <p class="note" id="s-add-note">Type a site or paste a page's address. Chrome then asks you to allow Lucid there.</p>
+      </form>
+      <div id="s-status" role="status"></div>
+      <h3 class="group">Where Lucid runs</h3>
       <div class="card">
-        <div class="setting"><div class="text"><label for="s-everywhere">Lucid on every site</label><span>Off: Lucid runs only after you click its icon.</span></div><input type="checkbox" class="switch" id="s-everywhere" /></div>
-      </div>
-      <div class="card">
-        <h3>Always open in Reader View</h3>
-        <p class="note">Add a site from the Lucid icon's menu.</p>
-        <ul class="sites" id="s-auto" data-empty="No sites yet."></ul>
-      </div>
-      <div class="card">
+        <div class="setting"><div class="text"><label for="s-everywhere">Lucid on every site</label><span>Off: Lucid runs only on the sites above and where you click its icon.</span></div><input type="checkbox" class="switch" id="s-everywhere" /></div>
         <details class="more" id="s-perms-box"><summary>Website permissions<span class="sub">What Lucid can reach</span></summary><div class="body">
           <p class="note">Lucid asks before reaching a site or AI service. Removing access turns off what needs it.</p>
           <ul class="sites" id="s-perms" data-empty="No extra access granted."></ul>
         </div></details>
       </div>
-      <div id="s-status" role="status"></div>
+      <h3 class="group">Suggestions</h3>
+      <p class="about-text">Nothing here is on until you add it and allow it in Chrome. A blog or newsletter on its own web address needs adding by itself.</p>
+      <div id="s-suggest"></div>
     </section>
 
     <section class="pane" id="pane-privacy" role="tabpanel" aria-labelledby="h-privacy" hidden>

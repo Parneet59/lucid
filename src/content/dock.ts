@@ -1283,15 +1283,12 @@ async function toggleSettings(pane?: string): Promise<void> {
   const close = h('button', { type: 'button', 'aria-label': 'Close settings', title: 'Close' });
   close.innerHTML = ICONS.close;
   close.addEventListener('click', dismissSettings);
-  const tab = h('button', { type: 'button', 'aria-label': 'Open settings in a tab', title: 'Open in a tab' });
-  tab.innerHTML = ICONS.external;
-  tab.addEventListener('click', () => { void chrome.runtime.sendMessage({ type: 'lucid:openOptions' }); closeSettings(); render(); });
   settingsFrame = h('iframe', { title: 'Lucid settings', allow: 'language-model', src: chrome.runtime.getURL(`options.html?embed=1${pane ? `&pane=${pane}` : ''}#${res.token}`) }) as HTMLIFrameElement;
   // The keyboard starts in it.
   settingsFrame.addEventListener('load', () => settingsFrame?.focus({ preventScroll: true }), { once: true });
   closeOthers();
   modal(true); // before the frame goes in: moving a frame reloads it
-  settingsBox.replaceChildren(h('header', {}, tab, close), settingsFrame);
+  settingsBox.replaceChildren(h('header', {}, close), settingsFrame);
   scrim.hidden = settingsBox.hidden = false;
   dock.classList.remove('faded');
 }

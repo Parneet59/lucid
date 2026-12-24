@@ -14,7 +14,6 @@ export const ICONS = {
   text: ph('text-t'),
   outline: ph('list-bullets'),
   settings: ph('gear-six'),
-  external: ph('arrow-square-out'),
   fullScreen: ph('full-screen'),
   exitFullScreen: ph('exit-full-screen'),
   sidebar: ph('sidebar-simple'),

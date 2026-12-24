@@ -29,6 +29,7 @@ try {
   let f = frame();
   const g = await dock.evaluate((h) => { const r = h.shadowRoot, b = r.querySelector('.settings').getBoundingClientRect(); return { l: b.left, r: innerWidth - b.right, t: b.top, b: innerHeight - b.bottom, w: b.width, dim: getComputedStyle(r.querySelector('.scrim')).backgroundColor, top: document.elementFromPoint(20, 400)?.id }; });
   check(Math.abs(g.l - g.r) <= 1 && Math.abs(g.t - g.b) <= 1 && g.w === 960 && /0\.5\)/.test(g.dim) && g.top === 'lucid-dock-host', `a panel in the middle over the dimmed article (${JSON.stringify(g)})`);
+  check(await dock.locator('.settings header button').evaluateAll((l) => l.map((b) => b.title).join()) === 'Close', 'only Close in the corner (user, 2026-12-24)');
   const look = () => f.evaluate(() => ({ tabs: [...document.querySelectorAll('.tabs button')].map((b) => [b.textContent, !!b.querySelector('svg path'), b.getAttribute('aria-selected')]), panes: [...document.querySelectorAll('.pane')].filter((p) => p.offsetHeight).map((p) => p.querySelector('h2').textContent) }));
   for (const k of TABS) {
     await f.click(`[data-pane="${k}"]`); await page.waitForTimeout(450);

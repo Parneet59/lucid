@@ -25,7 +25,7 @@ After pulling changes, run `npm run build` again and press the reload arrow on L
 
 Click the Lucid icon to open it.
 
-- **Reader View:** **Start reading** opens the article on its own. **Always on this site** opens it automatically next time.
+- **Reader View:** **Start reading** opens the article on its own. **Always on this site** opens it automatically next time. **Settings → Site access** lists those sites, adds more and suggests some. Home and section pages are left alone.
 - **Tools:** switches for **Read aloud**, **Reading guide**, **Outline** and **AI tools**. The Reading guide card also holds its options.
 - **Floating toolbar** (top right) shows or hides Lucid's toolbar on the page. The gear opens Settings.
 

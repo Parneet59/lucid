@@ -11,7 +11,7 @@ Lucid has no account and no server of its own. It prepares articles on your devi
 
 When you open Reader View, Lucid takes the article from the page you are on and lays it out on your device. It does not send the page or its address to us. Pictures and videos in the article still load from the websites that host them, as they do on the original page.
 
-Lucid does nothing on a page until you open it there or turn on one of its tools. It starts by itself only where you asked it to, with **Always on this site** or **Lucid on every site**.
+Lucid does nothing on a page until you open it there or turn on one of its tools. It starts by itself only where you asked it to, with **Always on this site**, a site you added in **Settings → Site access**, or **Lucid on every site**.
 
 ## What Lucid keeps on your device
 

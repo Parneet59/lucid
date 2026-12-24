@@ -5,7 +5,7 @@ import { GUIDE_LABELS, guideHint, guideRows, heightKey, widthKey, widthText, typ
 import { glideOnClick, setRange, valueOf } from './tween';
 import { showRow } from '../shared/rowmotion';
 import { guideRgb, isHex, loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
-import { originPattern } from '../shared/autoopen';
+import { autoOpenRule, originPattern } from '../shared/autoopen';
 import { ph } from '../shared/hugeicons';
 
 // What you see when you click the Lucid icon (user's pick, 2026-12-15): a Reader View
@@ -52,7 +52,7 @@ let cantRunWhy = '';
 let aiReady = true; // false: AI tools are on but no AI can answer yet
 
 const hasArticle = () => !!page?.article || !!page?.open;
-const ruleOn = () => !!settings.siteRules[host]?.autoOpen;
+const ruleOn = () => !!autoOpenRule(settings.siteRules, host);
 
 async function init(): Promise<void> {
   settings = await loadSettings();
@@ -239,13 +239,18 @@ always.addEventListener('change', async () => {
     statusEl.textContent = 'Chrome permission was declined, so Lucid will ask again next time.';
     return;
   }
+  const wide = want ? undefined : autoOpenRule(settings.siteRules, host);
   settings = await updateSettings((s) => {
-    const rule = (s.siteRules[host] ??= {});
-    if (want) rule.autoOpen = true; else delete rule.autoOpen;
-    if (!rule.presetId && !rule.typography && !rule.autoOpen) delete s.siteRules[host];
+    if (want) { (s.siteRules[host] ??= {}).autoOpen = true; return; }
+    for (let key = autoOpenRule(s.siteRules, host); key; key = autoOpenRule(s.siteRules, host)) {
+      const rule = s.siteRules[key];
+      delete rule.autoOpen;
+      if (!rule.presetId && !rule.typography) delete s.siteRules[key];
+    }
   });
   // (The background re-registers the auto-open script when settings change.)
   render();
+  if (wide?.startsWith('*.')) statusEl.textContent = `Turned off for all of ${wide.slice(2)}.`;
 });
 
 // Read aloud: the switch starts or stops it.

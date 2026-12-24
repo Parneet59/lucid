@@ -31,6 +31,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 chrome.runtime.onInstalled.addListener(() => void syncAutoOpenScripts());
 chrome.runtime.onStartup.addListener(() => void syncAutoOpenScripts());
 chrome.permissions.onRemoved.addListener(() => void syncAutoOpenScripts());
+chrome.permissions.onAdded.addListener(() => void syncAutoOpenScripts());
 onSettingsChanged(() => void syncAutoOpenScripts());
 
 // ---------- Explain selection ----------

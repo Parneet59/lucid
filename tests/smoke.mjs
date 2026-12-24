@@ -18,7 +18,7 @@ manifest.host_permissions = ['<all_urls>'];
 manifest.permissions.push('tabs');
 writeFileSync(path.join(dist, 'manifest.json'), JSON.stringify(manifest));
 const server = http.createServer((req, res) => {
-  const file = req.url === '/' ? 'article.html' : req.url.slice(1);
+  const file = req.url === '/' || req.url === '/?p=1' ? 'article.html' : req.url.slice(1);
   let data;
   try { data = readFileSync(path.join('tests/fixtures', file)); } catch { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': file.endsWith('.svg') ? 'image/svg+xml' : 'text/html' });
@@ -384,13 +384,16 @@ try {
     await chrome.storage.local.set({ settings });
   });
   await page.waitForTimeout(300);
-  await page.reload();
+  await page.reload(); await page.waitForTimeout(700);
+  check(!(await page.$('#lucid-reader-host')), 'auto-open leaves a home page alone (user, 2026-12-24)');
+  await page.goto(`${url}?p=1`);
   const auto = await page.waitForSelector('#lucid-reader-host', { timeout: 3000 }).then(() => true, () => false);
   check(auto, 'auto-open opens the reader on page load');
   await page.screenshot({ path: 'test-results/reader-panel.png' });
+  await page.goto(url); // back to the address the rest of this test uses
+  await page.waitForTimeout(300);
 
   // --- Part 3: reading aids ---
-  await send({ type: 'lucid:close' });
   await page.waitForTimeout(100);
   const dys = await send({ type: 'lucid:applyPreset', presetId: 'dyslexia' });
   const fontOk = await page.evaluate(async () => {
