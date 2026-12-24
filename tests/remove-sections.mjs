@@ -52,7 +52,7 @@ try {
       const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
       const cs = getComputedStyle(e), bg = getComputedStyle(e.closest('.lucid-scroller')).backgroundColor, [x, y] = [lum(cs.outlineColor), lum(bg)].sort((m, n) => n - m);
       const [r, g, b] = cs.outlineColor.match(/\d+/g).map(Number);
-      return { theme, bg, ratio: +((x + 0.05) / (y + 0.05)).toFixed(2), red: r > g * 1.1 && r > b * 1.1, only: cs.outlineStyle === 'solid' && cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.boxShadow === 'none' };
+      return { theme, bg, ratio: +((x + 0.05) / (y + 0.05)).toFixed(2), red: r > g * 1.1 && r > b * 1.1, only: cs.outlineStyle === 'dotted' && cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.boxShadow === 'none' };
     }, theme));
     await page.screenshot({ path: `${out}/frame-${theme}.png`, clip: { x: 260, y: 560, width: 760, height: 250 } });
   }
@@ -75,7 +75,15 @@ try {
   check(ctx.pages().length === pages && await R.locator('.lucid-lightbox').count() === 0 && await gone('linked') && await gone('fig'), 'clicking a link or a picture removes its section instead of opening it');
   await page.screenshot({ path: `${out}/removed.png` });
   check((await bar.locator('button:visible').allTextContents()).join() === 'Undo,Bring all back,Done', 'Undo and Bring all back appear');
-  await bar.getByText('Undo').click(); await settle(); check(!(await gone('fig')) && await gone('linked'), 'Undo returns the last one');
+  // Coming back: the section fades in, and nothing colors its background (user, 2026-12-24).
+  const back = async (button, id) => {
+    await bar.getByText(button).click();
+    return at(id).evaluate(async (e) => { const o = []; let clean = true; for (let i = 0; i < 40; i++) { const c = getComputedStyle(e); o.push(+c.opacity); clean &&= c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.boxShadow === 'none' && c.maskImage === 'none' && !e.className.includes('flash'); await new Promise((r) => setTimeout(r, 15)); } return clean && o[0] < 0.5 && o.at(-1) === 1 && o.every((x, i) => !i || x >= o[i - 1]); });
+  };
+  const fades = [await back('Undo', 'fig')]; await settle(); check(!(await gone('fig')) && await gone('linked'), 'Undo returns the last one');
+  await at('fig').click(); await settle(); fades.push(await back('Bring all back', 'linked')); await settle();
+  check(fades.every(Boolean), `Undo and Bring all back only fade sections in, with no color behind them (${fades})`);
+  await at('list').click(); await settle(); await at('linked').click(); await settle();
   await page.keyboard.press('Control+z'); await settle(); check(!(await gone('linked')) && await gone('list'), 'so does Ctrl+Z');
   const y1 = await at('three').evaluate((e) => { const b = e.previousElementSibling.previousElementSibling; return e.getBoundingClientRect().top - b.getBoundingClientRect().top; });
   await bar.getByText('Undo').click(); await settle();

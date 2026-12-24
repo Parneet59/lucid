@@ -224,8 +224,8 @@ export function buildReadingSettings(hooks: ReadingHooks): {
         toggleRow('outline', ICONS.outline, 'Show outline', '', hooks.outlineOn(), (on) => hooks.setOutline(on)),
         toggleRow('images', ICONS.image, 'Show images', '', content.images, (on) => setContent({ images: on })),
         toggleRow('videos', ICONS.video, 'Show videos', '', content.videos, (on) => setContent({ videos: on })),
-        linksRow(),
         removeRow(),
+        linksRow(),
       ),
       // Voice and Voice highlighting moved to the read-aloud player's ⋯ menu (user, 2026-12-22).
       section('lucid-rs-a11y', 'Accessibility', '',

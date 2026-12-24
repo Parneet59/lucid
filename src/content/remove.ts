@@ -1,12 +1,11 @@
 // Remove distractions (user, 2026-12-24): turn it on, point at a section of the article and click to take it out.
 // Sections are only hidden, so highlights and notes in them are safe: Undo and Bring all back return them, and so does
-// closing Reader View. Nothing is saved, and the original page isn't touched. The section pointed at gets a red frame and
+// closing Reader View. Nothing is saved, and the original page isn't touched. The section pointed at gets a dotted red frame and
 // nothing else; the red suits the theme's background (user, 2026-12-24).
 import { h, iconNode } from './dom';
 import { uiChanged } from './events';
 import { ICONS } from './icons';
 import { EASE, GLIDE, reducedMotion, scrollBehavior } from './motion';
-import { flash } from './nav';
 
 export const REMOVED = 'lucid-removed';
 
@@ -14,7 +13,7 @@ export const REMOVE_CSS = `
 .${REMOVED} { display: none !important; }
 .lucid-removing { overflow-anchor: none; }
 .lucid-removing .lucid-body, .lucid-removing .lucid-body * { cursor: pointer !important; user-select: none; -webkit-user-select: none; }
-.lucid-body .lucid-remove-at { outline: 2px solid var(--remove) !important; outline-offset: 6px; border-radius: 4px; }
+.lucid-body .lucid-remove-at { outline: 2px dotted var(--remove) !important; outline-offset: 6px; border-radius: 4px; }
 .lucid-remove-bar { position: fixed; top: 64px; left: 16px; right: 16px; width: fit-content; margin: 0 auto; z-index: 4; box-sizing: border-box;
   display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 16px; border-radius: 8px;
   background: #1e293b; color: #f8fafc; border: 1px solid #475569; box-shadow: 0 10px 30px rgba(0,0,0,.25);
@@ -205,7 +204,7 @@ export class SectionRemover {
     const still = reducedMotion();
     const anim = still
       ? el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out', fill: 'forwards' })
-      : el.animate(sweep(true), { duration: SWEEP_MS, easing: 'ease-in-out', fill: 'forwards' });
+      : el.animate(SWEEP, { duration: SWEEP_MS, easing: 'ease-in-out', fill: 'forwards' });
     if (!still) this.dust(el);
     this.going.set(el, anim);
     anim.onfinish = gone;
@@ -220,13 +219,13 @@ export class SectionRemover {
       this.going.delete(el);
       going?.cancel();
       if (el.classList.contains(REMOVED)) this.glide(el, () => el.classList.remove(REMOVED));
+      // It only fades in, with no color behind it (user, 2026-12-24).
       if (reducedMotion()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
-      else el.animate(sweep(false), { duration: SWEEP_MS, delay: 60, easing: 'ease-in-out', fill: 'backwards' });
+      else el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 80, easing: 'ease-out', fill: 'backwards' });
     }
     if (show && els[0]) {
       const r = els[0].getBoundingClientRect();
       if (r.top < 110 || r.top > this.scroller.clientHeight - 80) this.scroller.scrollBy({ top: r.top - this.scroller.clientHeight / 3, behavior: scrollBehavior() });
-      flash(els[0]);
     }
     this.changed();
   }
@@ -292,9 +291,5 @@ export class SectionRemover {
   }
 }
 
-// A soft edge that passes over the section from left to right: it's gone behind it, or back.
-function sweep(out: boolean): Keyframe[] {
-  const mask = `linear-gradient(90deg, ${out ? 'transparent 40%, #000 60%' : '#000 40%, transparent 60%'})`;
-  const at = (x: string) => ({ maskImage: mask, maskSize: '300% 100%', maskRepeat: 'no-repeat', maskPosition: `${x} 0` });
-  return [at('100%'), at('0%')];
-}
+// A soft edge that passes over the section from left to right: it's gone behind it.
+const SWEEP: Keyframe[] = ['100% 0', '0% 0'].map((maskPosition) => ({ maskImage: 'linear-gradient(90deg, transparent 40%, #000 60%)', maskSize: '300% 100%', maskRepeat: 'no-repeat', maskPosition }));
