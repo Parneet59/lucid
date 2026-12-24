@@ -210,6 +210,27 @@ function sidePanel(bg: string, fg: string, accent: string, dark: boolean): Recor
   };
 }
 
+// Reader View's toolbar in the page's own tones (user, 2026-12-24): each box a shade off the page, icons in its
+// text color, a tool that's on reversed. `dim` is how much the Focus window darkens the page (0 to 1). Made
+// from any page, custom colors included: icons keep 4.5:1 on every state, whatever the page's own contrast.
+export function toolbarTones(bg: string, fg: string, dim = 0): { fill: string; ink: string; hover: string; hoverInk: string; on: string; onHover: string; onInk: string } {
+  const page = mix(bg, '#000000', dim);
+  const extreme = contrast('#ffffff', page) >= contrast('#000000', page) ? '#ffffff' : '#000000';
+  const other = extreme === '#ffffff' ? '#000000' : '#ffffff';
+  // The page's text color, or its background once the page is dimmed under it.
+  const own = [fg, bg].find((c) => contrast(c, page) >= 4.5) ?? readable(fg, page, extreme, 4.5);
+  // A shade toward the icons, unless a mid-tone page leaves no room for that: then away from them.
+  let fill = mix(page, own, isDarkBg(page) ? 0.11 : 0.07);
+  if (contrast(extreme, fill) < 4.6) fill = mix(page, other, 0.12);
+  const ink = readable(own, fill, extreme, 4.5);
+  // A pastel of Lucid's indigo; on a page too close to it, a plain step away from the icons.
+  const hover = [mix(page, '#6366f1', 0.2), mix(fill, '#6366f1', 0.2)].find((c) => contrast(extreme, c) >= 4.5 && colorDistance(c, fill) >= 0.04)
+    ?? mix(fill, other, 0.25);
+  let on = mix(page, ink, 0.88);
+  if (contrast(other, on) < 4.5) on = extreme;
+  return { fill, ink, hover, hoverInk: readable(ink, hover, extreme, 4.5), on, onHover: mix(on, on === extreme ? other : extreme, 0.12), onInk: readable(page, on, other, 4.6) };
+}
+
 // Every color the reading view and its panels use, from the three a theme sets.
 export function themeVars(t: ThemeColors): Record<string, string> {
   const { bg, fg, accent } = t;

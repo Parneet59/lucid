@@ -15,19 +15,13 @@ await sw.evaluate(async () => { const { settings } = await chrome.storage.local.
 const page = await ctx.newPage(); await page.goto(url);
 await sw.evaluate(async (u) => { const t = (await chrome.tabs.query({})).find((x) => x.url === u); await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content.js'] }); await chrome.tabs.sendMessage(t.id, { type: 'lucid:open' }); }, url);
 await page.waitForTimeout(900);
-const res = [];
 for (const t of ['default', 'light', 'dark', 'yellow', 'blue', 'contrast', 'lowlight', 'lowdark', 'sepia']) {
   await sw.evaluate(async (t) => chrome.storage.local.set({ appearance: { theme: t, custom: [] } }), t); await page.waitForTimeout(500);
-  const info = await page.evaluate(() => { const d = document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock'); const r = d.getBoundingClientRect(); return { cls: [...d.classList].filter((c) => c.startsWith('blend')).join(' '), x: r.right - 400, y: r.top }; });
-  res.push(`${t}: ${info.cls || '-'}`);
   await page.screenshot({ path: `${out}/${t}.png`, clip: { x: 1280 - 400, y: 0, width: 400, height: 56 } });
 }
-// Custom colors (Customize colors): a lavender page and a white page are measured the same way.
+// Custom colors (Customize colors): the tools take their tones from these too.
 for (const [name, bg] of [['custom-lavender', '#dde4fc'], ['custom-white', '#fdfdfd'], ['custom-mint', '#d9f2e6']]) {
   await sw.evaluate(async (bg) => chrome.storage.local.set({ appearance: { theme: 'draft', custom: [], draft: { bg, fg: '#1e1e1e', accent: '#4f46e5' } } }), bg); await page.waitForTimeout(500);
-  const cls = await page.evaluate(() => [...document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock').classList].filter((c) => c.startsWith('blend')).join(' '));
-  res.push(`${name} ${bg}: ${cls || '-'}`);
   await page.screenshot({ path: `${out}/${name}.png`, clip: { x: 1280 - 400, y: 0, width: 400, height: 56 } });
 }
-console.log(res.join('\n'));
 await ctx.close(); server.close();

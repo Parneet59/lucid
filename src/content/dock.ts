@@ -20,6 +20,7 @@ import { COMFY_LINE, DEFAULT_DOCK, LIMITS, PAGE_WIDTHS, THEMES, TINTS, loadSetti
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
 import { radioGroup, slider, switchRow, SLATE_GUIDE_CSS, ZAG_CSS, type Control } from './zag';
+import { toolbarTones } from '../shared/colors';
 import { ensureFonts } from './fonts';
 
 // The floating dock: a dot you can put anywhere in the window. It stays fully
@@ -67,7 +68,7 @@ const CSS = `
   left: 0 !important; right: 0 !important; top: 0 !important; bottom: auto !important; height: ${HEADER}px;
   padding: 0 16px; gap: 8px; align-items: center; justify-content: flex-end; border-radius: 0;
   border: 0; box-shadow: none; transform: none !important;
-  /* The tools keep Lucid's own colors whatever the reading theme; only the bar behind them matches the page. */
+  /* For the panels that open from the bar. The bar's own tools take the page's tones (--t-*, toolbarTones). */
   --fg: #1e293b; --border: #d1d5db; --ring: #7f8793; --accent: #4f46e5; --accent-soft: #e0e7ff;
   --hover: #eef2ff; --btn-bg: #ffffff;
   background: none; isolation: isolate; -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -83,11 +84,12 @@ const CSS = `
 /* One gap between everything, the player and × included (user, 2026-12-24); closer only when the window is narrow. */
 .dock.rail .items { gap: 12px; overflow: visible; align-items: center; }
 .dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
-.dock.rail .items button { border-radius: 8px; border: 1px solid var(--border); color: var(--fg); background: var(--btn-bg); transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
-.dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--hover); border-color: #a5b4fc; }
-.dock.rail .items > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.dock.rail .items button.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
-.dock.rail .items button.on:hover { background: #c7d2fe; }
+/* Page tone (user, 2026-12-24): boxes a shade off the page, no outline. The clear border is an edge in Windows high contrast. */
+.dock.rail .items button { border-radius: 8px; border: 1px solid transparent; color: var(--t-ink); background: var(--t-fill); transition: background-color .15s ease, color .15s ease; }
+.dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--t-hover); color: var(--t-hover-ink); }
+.dock.rail .items > button:focus-visible { outline: 2px solid var(--t-ink); outline-offset: 2px; }
+.dock.rail .items button.on { background: var(--t-on); color: var(--t-on-ink); }
+.dock.rail .items button.on:hover { background: var(--t-on-hover); }
 .dock.rail .items button svg { width: 18px; height: 18px; }
 .dock.rail.tight .items { gap: 8px; }
 .dock.rail .sep { display: none; }
@@ -96,32 +98,27 @@ const CSS = `
 .dock.rail .tool > button.more svg { width: 9px; height: 9px; }
 .dock.rail .items button[data-dock="notes"] { position: relative; }
 .dock.rail .items .badge { position: absolute; top: -2px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #4f46e5; color: #fff; font: 600 10px/16px 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; text-align: center; pointer-events: none; }
-.dock.rail .items button.close { border-color: var(--border); color: var(--fg); }
 /* Read aloud as one pill: start over, previous, play/pause, next, speed. Same button, icon and gap throughout. */
-.dock.rail .player { display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
-.dock.rail.blend-pill .player { background: #fff; box-shadow: inset 0 0 0 1px var(--border), 0 1px 2px rgba(15,23,42,.08); }
-.dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; color: var(--accent); background: transparent; }
-.dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: rgba(79,70,229,.12); border-color: transparent; }
-.dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
-.dock.rail .player button[aria-expanded="true"] { background: rgba(79,70,229,.16); }
+.dock.rail .player { display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; box-sizing: border-box; border-radius: 8px; background: var(--t-fill); color: var(--t-ink); }
+.dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; color: inherit; background: transparent; }
+.dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: var(--t-hover); color: var(--t-hover-ink); }
+.dock.rail .player button:disabled { opacity: .4; cursor: default; color: inherit; background: transparent; }
+.dock.rail .player button[aria-expanded="true"] { background: var(--t-hover); color: var(--t-hover-ink); }
 .dock.rail .player button svg { width: 18px; height: 18px; }
 /* Play/pause is the circled icon (user's pick); a touch larger, so its inner glyph matches the others. */
 .dock.rail .player button[data-dock="listen-toggle"] svg { width: 22px; height: 22px; }
 .dock.rail .player button.rate { width: 40px; padding: 0; font: 600 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 /* Focus window: the bar and its line darken by the same amount as the page around the window (ruler.ts),
-   so the two read as one surface and only the window is lit. The tools turn dark with it; their fill is
-   dark enough for light icons at the lightest dimming on a white page. */
+   so the two read as one surface and only the window is lit. The tools' tones are made
+   for the dimmed page (toolbarTones). */
 .dock.rail::before, .dock.rail::after { box-shadow: inset 0 0 0 100px rgba(0,0,0,var(--dim, 0)); }
 .dock.rail { transition: opacity .2s cubic-bezier(.22,.61,.36,1); }
 .dock.rail::before { transition: box-shadow .22s ease; }
-.dock.rail .player { transition: background-color .22s ease, color .22s ease, box-shadow .22s ease; }
+.dock.rail .player { transition: background-color .22s ease, color .22s ease; }
 .dock.rail.dimmed {
   --fg: #e5e7eb; --border: rgba(255,255,255,.2); --ring: #a5b4fc; --accent: #c7d2fe; --accent-fg: #1e1b4b;
   --accent-soft: #3730a3; --hover: #312e81; --btn-bg: rgba(0,0,0,.45);
 }
-.dock.rail.dimmed .items button.on:hover { background: #4338ca; }
-.dock.rail.dimmed .player { background: var(--btn-bg); box-shadow: inset 0 0 0 1px var(--border); }
-.dock.rail.dimmed .player button:hover, .dock.rail.dimmed .player button:focus-visible, .dock.rail.dimmed .player button[aria-expanded="true"] { background: rgba(165,180,252,.24); }
 .dock.rail.dimmed .tool > button.more { background: #1f2937; }
 .dock.rail.snap, .dock.rail.snap *, .dock.rail.snap::before, .dock.rail.snap::after { transition: none !important; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 10px 24px -4px rgba(0,0,0,.18); }
@@ -445,7 +442,7 @@ function setRail(on: boolean): void {
   if (on) hello?.classList.remove('show'); // the dock's hello doesn't belong to the header
   setHeaderSpace(on);
   showDim(guideDim(), false);
-  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--bar-line', '--fg', '--border', '--ring', '--accent', '--accent-soft', 'left']) dock.style.removeProperty(v);
+  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--bar-line', ...TONES, '--fg', '--border', '--ring', '--accent', '--accent-soft', 'left']) dock.style.removeProperty(v);
   closeMenu();
   closeSettings();
   hideTip();
@@ -1445,7 +1442,8 @@ function placeRail(W: number): void {
   dock.classList.remove('left', 'up');
   dock.classList.add('h');
   const c = readerPalette();
-  if (c) { // the bar matches the page; the tools keep their own look
+  if (c) { // the bar matches the page
+    railColors = c;
     dock.style.setProperty('--bar-bg', c.bg);
     dock.style.setProperty('--bar-line', c.line);
   }
@@ -1455,12 +1453,18 @@ function placeRail(W: number): void {
   dock.classList.toggle('tight', items.scrollWidth > W - 32 || items.offsetWidth > W - 32);
   const room = W - 32 - items.offsetWidth;
   dock.classList.toggle('no-brand', room < 84);
-  // When the page is close to the tools' own colors (Blue vs the lavender pill), the pill
-  // turns white with a border, so it stays distinct (user, 2026-12-12). The boxes have no shadow (user, 2026-12-24).
-  const bg = c ? rgbOf(c.bg) : null;
-  dock.classList.toggle('blend-pill', !!bg && colorDistance(bg, [0xe0, 0xe7, 0xff]) < 30);
+  tone();
   if (!msg.hidden) placeBeside(msg, anchorEl());
   if (settingsBox && !settingsBox.hidden) placeSettings();
+}
+
+// The tools' colors, from the page's (built-in or custom) and how far the Focus window dims it.
+const TONES = ['--t-fill', '--t-ink', '--t-hover', '--t-hover-ink', '--t-on', '--t-on-hover', '--t-on-ink'];
+let railColors: { bg: string; fg: string } | null = null;
+function tone(): void {
+  if (!rail || !railColors) return;
+  const t = toolbarTones(railColors.bg, railColors.fg, Number(dock.style.getPropertyValue('--dim')) || 0);
+  [t.fill, t.ink, t.hover, t.hoverInk, t.on, t.onHover, t.onInk].forEach((v, i) => dock.style.setProperty(TONES[i], v));
 }
 
 // The header darkens with the page around the Focus window. `animate`: glide with the guide's own
@@ -1471,16 +1475,9 @@ function showDim(dim: string | null, animate: boolean): void {
   if (!animate) dock.classList.add('snap');
   dock.classList.toggle('dimmed', on);
   if (on) dock.style.setProperty('--dim', dim); else dock.style.removeProperty('--dim');
+  tone();
   if (!animate) { void dock.offsetWidth; dock.classList.remove('snap'); }
 }
-
-function rgbOf(c: string): [number, number, number] | null {
-  const hex = c.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-  if (hex) { const x = hex[1].length === 3 ? hex[1].split('').map((d) => d + d).join('') : hex[1]; return [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16)) as [number, number, number]; }
-  const m = c.match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/);
-  return m ? [+m[1], +m[2], +m[3]] : null;
-}
-const colorDistance = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 // Popovers sit beside the dot on the dock, and under Settings in the header (no dot there).
 function anchorEl(): HTMLElement {

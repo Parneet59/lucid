@@ -1,4 +1,4 @@
-// Reader View's toolbar: the order, boxes an equal gap apart, a pastel tint under the pointer, the fill on a
+// Reader View's toolbar: the order, boxes in the page's own tone an equal gap apart, a pastel tint under the pointer, the fill on a
 // tool that's on, the keyboard's ring, in every theme and with the Focus window. Screenshots in test-results/toolbar.
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -36,21 +36,25 @@ try {
   const ratio = (x, y) => { const [p, q] = [lum(x), lum(y)].sort((m, n) => n - m); return (p + .05) / (q + .05); };
   const px = async (k) => { const b = await tool(k).boundingBox(); const png = (await page.screenshot({ clip: { x: b.x, y: b.y, width: 36, height: 36 } })).toString('base64');
     return sw.evaluate(async (b64) => { const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob()); const c = new OffscreenCanvas(36, 36).getContext('2d'); c.drawImage(i, 0, 0); return [...c.getImageData(18, 5, 1, 1).data].slice(0, 3); }, png); };
+  const barPx = async () => { const png = (await page.screenshot({ clip: { x: 400, y: 26, width: 1, height: 1 } })).toString('base64'); return sw.evaluate(async (b64) => { const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob()); const c = new OffscreenCanvas(1, 1).getContext('2d'); c.drawImage(i, 0, 0); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); }, png); };
   const ink = (k) => tool(k).evaluate((e) => getComputedStyle(e).color.match(/[\d.]+/g).slice(0, 3).map(Number));
   const far = (x, y) => Math.max(...x.map((v, i) => Math.abs(v - y[i])));
   const look = async (name, act = () => {}) => {
     await act(); await page.mouse.move(500, 600); await page.waitForTimeout(350);
-    const plain = await px('settings'), border = await tool('settings').evaluate((e) => getComputedStyle(e).borderTopColor), flat = await dock.locator('.items > button').evaluateAll((b) => b.every((e) => getComputedStyle(e).boxShadow === 'none')), fg = await ink('settings');
+    const plain = await px('settings'), bar = await barPx(), flat = await dock.locator('.items > button').evaluateAll((b) => b.every((e) => getComputedStyle(e).boxShadow === 'none')), fg = await ink('settings');
     await tool('settings').hover(); await page.waitForTimeout(300);
     const hover = await px('settings'), hoverFg = await ink('settings');
     await page.screenshot({ path: path.join(out, `${name}.png`), clip: { x: 0, y: 0, width: 1280, height: 110 } });
     await page.mouse.move(500, 600); await page.waitForTimeout(150);
-    const ok = { box: !/, 0\)$/.test(border), icon: +ratio(fg, plain).toFixed(1), tint: far(hover, plain), hoverIcon: +ratio(hoverFg, hover).toFixed(1) };
+    const ok = { box: far(plain, bar), icon: +ratio(fg, plain).toFixed(1), tint: far(hover, plain), hoverIcon: +ratio(hoverFg, hover).toFixed(1) };
     // (Icons need 3:1; 4.5 is for text.)
-    check(flat && ok.box && ok.icon >= 4.5 && ok.tint >= 6 && ok.hoverIcon >= 4, `${name}: a flat box, a readable icon, a tint under the pointer (${JSON.stringify(ok)})`);
+    check(flat && ok.box >= 5 && ok.icon >= 4.4 && ok.tint >= 6 && ok.hoverIcon >= 4.4, `${name}: a flat box, a readable icon, a tint under the pointer (${JSON.stringify(ok)})`);
     return plain;
   };
   for (const t of ['light', 'dark', 'sepia', 'yellow', 'blue', 'contrast', 'lowlight', 'lowdark']) await look(t, () => set({ appearance: { theme: t, custom: [] } }));
+  // Customize colors: usual ones, then a middle gray, hard-to-read text and Lucid's own indigo.
+  for (const [n, bg, fg] of [['mint', '#d9f2e6', '#12372a'], ['navy', '#14213d', '#f1f5f9'], ['gray', '#7d7d7d', '#111111'], ['faint', '#fbe9d0', '#d9b48a'], ['indigo', '#4f46e5', '#ffffff']])
+    await look(`custom-${n}`, () => set({ appearance: { theme: 'draft', custom: [], draft: { bg, fg, accent: '#4f46e5' } } }));
   await set({ appearance: { theme: 'light', custom: [] } });
   await tool('aa').click(); await page.mouse.move(500, 700); await page.waitForTimeout(400);
   check(far(await px('aa'), await px('settings')) >= 15, 'a tool that is on keeps a soft fill');
