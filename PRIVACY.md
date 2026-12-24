@@ -1,7 +1,7 @@
 
 # Lucid privacy policy
 
-Last updated: December 22, 2026
+Last updated: December 24, 2026
 
 Lucid is a Chrome extension made by Parneet Kaur Saini. It makes web pages easier to read. This policy explains what Lucid keeps, what it sends and where.
 
@@ -31,6 +31,7 @@ Lucid only sends something when you use one of these features. Nothing is sent i
 
 - the text you selected, the paragraphs around it, and the article’s title and web address;
 - any question you type, and earlier messages in the same answer card;
+- the AI instructions you wrote in Settings, and the language you chose for answers or translations;
 - for an article summary, the article’s text (up to about 40,000 characters).
 
 It goes to the AI service you picked in Settings:
@@ -41,7 +42,7 @@ It goes to the AI service you picked in Settings:
 
 To make the first answer faster, Lucid may open a connection to your chosen AI service just before you use it. This sends no text and no key.
 
-**Read aloud.** With your browser’s own voices, text is spoken by your browser and Lucid sends nothing. Some browser voices are online voices run by the browser’s maker, and that maker’s policy applies to them. If you add a key for a **premium voice** from OpenAI or ElevenLabs, the text being read is sent to that company to turn into speech.
+**Read aloud.** With your browser’s own voices, text is spoken by your browser and Lucid sends nothing. Some browser voices are online voices run by the browser’s maker, and that maker’s policy applies to them. The *Automatic* voice picks the best voice your browser has, which may be an online one. If you add a key for a **premium voice** from OpenAI or ElevenLabs, the text being read is sent to that company to turn into speech. Once you save an ElevenLabs key, Lucid also asks ElevenLabs for your list of voices when it shows the voice choices. That request carries your key and no text.
 
 **Your API keys** are sent only to the service they belong to, with each request. Web pages and Lucid’s on-page scripts cannot read them, because every request is made by Lucid’s background worker.
 
