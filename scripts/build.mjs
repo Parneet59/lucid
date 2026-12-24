@@ -1,6 +1,7 @@
 // Bundles each entry point into dist/ and copies static files.
 // Content scripts can't be ES modules, so everything is built as IIFE.
 import * as esbuild from 'esbuild';
+import { writePrivacy } from './privacy.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const watch = process.argv.includes('--watch');
@@ -11,6 +12,7 @@ const dev = watch || process.argv.includes('--dev');
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist', { recursive: true });
 cpSync('static', 'dist', { recursive: true });
+writePrivacy();
 
 // Reader fonts (OFL-1.1), served to pages as web-accessible resources.
 const FONTS = {
@@ -28,7 +30,7 @@ for (const [pkg, variants] of Object.entries(FONTS)) {
 }
 
 // Licenses for everything shipped in dist/: the fonts above, the icons, and the libraries esbuild bundles.
-// Written to dist/licenses.txt, which Settings → Shortcuts & about links to. When a bundled package is
+// Written to dist/licenses.txt, which Settings → About links to. When a bundled package is
 // added, add it here (scripts/licenses/ holds texts for packages that don't ship their own).
 const CREDITS = [
   ['Inter', '@fontsource/inter'],

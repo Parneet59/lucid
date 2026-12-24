@@ -197,7 +197,9 @@
     .card + .row { margin-top: 16px; }
     .credits { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
     .credits li + li { margin-top: 4px; }
-    .credits-more { margin-top: 8px; }
+    .about-name { font-size: 16px; line-height: 24px; font-weight: 600; }
+    .about-text { max-width: 68ch; margin-top: 4px; color: var(--muted); line-height: 21px; text-wrap: pretty; }
+    .links { margin-top: 16px; color: var(--muted); }
 
     /* Status and message blocks: green done, blue info, amber needs you, red failed. Icon + words. */
     #status, #voice-status, #tts-status, #rd-status, #s-status, #p-status, #i-status { font-size: 13px; }
@@ -458,6 +460,7 @@
       <dl class="facts">
         <div><dt>No account, ads or analytics</dt><dd>Lucid has no server of its own and no tracking. Nobody at Lucid can see what you read, highlight or ask.</dd></div>
       </dl>
+      <p class="links"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
       <h3 class="group">Your data</h3>
       <div class="card">
         <div class="setting"><div class="text"><label for="p-remember">Remember my place in articles</label><span>Offers to pick up where you left off</span></div><input type="checkbox" class="switch" id="p-remember" /></div>
@@ -485,12 +488,12 @@
 
     <section class="pane" id="pane-about" role="tabpanel" aria-labelledby="h-about" hidden>
       <h2 id="h-about">About</h2>
-      <p class="desc">Lucid <span id="version"></span> · Clear pages. Clearer thinking.</p>
-      <dl class="facts">
-        <div><dt>What Lucid does</dt><dd>Turns web pages into clean articles you can read, listen to, highlight and ask about.</dd></div>
-        <div><dt>Your original pages</dt><dd>Reader View opens over the page. Close it and the page is as it was.</dd></div>
-        <div><dt>AI answers</dt><dd>AI can make mistakes. Check anything important against the article.</dd></div>
-      </dl>
+      <!-- Name and version, what's new, and the policy (user's reference, 2026-12-24). The policy is Lucid's own copy, made from PRIVACY.md. -->
+      <p class="about-name">Lucid <span id="version"></span></p>
+      <p class="about-text">Clear pages. Clearer thinking.</p>
+      <h3 class="group">What's new</h3>
+      <p class="about-text">The first release: clean articles in your own colors and text, reading aloud, a reading guide, highlights and notes you can export, AI tools that explain, simplify and translate, and keyboard shortcuts throughout.</p>
+      <p class="links"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="licenses.txt" target="_blank" rel="noopener">Licenses</a></p>
       <h3 class="group">Credits</h3>
       <ul class="credits">
         <li>Fonts: Inter, Atkinson Hyperlegible and OpenDyslexic, under the SIL Open Font License 1.1</li>
@@ -498,7 +501,6 @@
         <li>Article extraction: Mozilla Readability, under the Apache License 2.0</li>
         <li>Controls: Zag and Floating UI, under the MIT License</li>
       </ul>
-      <p class="credits-more"><a href="licenses.txt" target="_blank" rel="noopener">All licenses</a></p>
     </section>
     </main>
   </div>

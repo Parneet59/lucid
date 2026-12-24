@@ -4,95 +4,94 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lucid privacy policy</title>
-<meta name="description" content="What the Lucid Chrome extension keeps, what it sends and where.">
+<meta name="description" content="What the Lucid Chrome extension keeps on your device, what it sends and the choices you have.">
+<!-- Made from PRIVACY.md by scripts/privacy.mjs: change that file, then run npm run build. -->
 <style>
-  :root { color-scheme: light dark; --ink:#1e293b; --muted:#475569; --bg:#fbfbfd; --accent:#4f46e5; --rule:#e2e8f0; }
-  @media (prefers-color-scheme: dark) { :root { --ink:#e5e7eb; --muted:#9ca3af; --bg:#16181d; --accent:#a5b4fc; --rule:#2a2f3a; } }
+  @font-face { font-family: "Lucid Inter"; font-weight: 400; src: url("fonts/inter-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Lucid Inter"; font-weight: 600; src: url("fonts/inter-latin-600-normal.woff2") format("woff2"); }
+  :root { color-scheme: light dark; --fg: #1e293b; --muted: #5d6573; --bg: #fff; --accent: #4f46e5; --line: #e5e7eb; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e2e8f0; --muted: #9ca3af; --bg: #0f172a; --accent: #a5b4fc; --line: #334155; } }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
-  main { max-width: 42rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
-  h1 { font-size: 2rem; line-height:1.2; margin: 0 0 .25rem; letter-spacing:-.01em; }
-  h2 { font-size: 1.2rem; margin: 2.25rem 0 .5rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
-  p, li { margin: .5rem 0; }
-  ul { padding-left: 1.25rem; }
-  .date { color: var(--muted); margin: 0 0 1.5rem; }
-  a { color: var(--accent); }
-  .short { background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: 12px; padding: .75rem 1.25rem; }
-  .short h2 { border: 0; margin-top: .5rem; padding-top: 0; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.65 "Lucid Inter", Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 43rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+  svg { display: block; height: 28px; width: auto; margin-bottom: 1.25rem; }
+  h1 { font-size: 1.875rem; line-height: 1.25; font-weight: 600; letter-spacing: -.015em; margin: 0; }
+  h2 { font-size: 1.1875rem; line-height: 1.4; font-weight: 600; margin: 2.5rem 0 .5rem; scroll-margin-top: 1.5rem; }
+  p { margin: .75rem 0; }
+  strong { font-weight: 600; }
+  ul { margin: .75rem 0; padding-left: 1.25rem; }
+  li { margin: .4rem 0; }
+  .date { color: var(--muted); margin: .25rem 0 1.5rem; }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+  nav { margin: 1.75rem 0 0; padding: 1rem 0; border: solid var(--line); border-width: 1px 0; font-size: .9375rem; }
+  nav ul { columns: 2; column-gap: 2rem; list-style: none; margin: 0; padding: 0; }
+  nav li { margin: 0; padding: .2rem 0; break-inside: avoid; }
+  nav a { text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  @media (max-width: 480px) { nav ul { columns: 1; } }
 </style>
 </head>
 <body>
 <main>
+<svg viewBox="87 77 317 336" width="18" height="19" aria-hidden="true" focusable="false"><path d="M141.381 409.945C134.006 410.348 126.813 410.76 119.545 409.185C108.857 406.765 99.5807 400.223 93.765 391.005C85.6261 378.368 87.0986 365.413 87.1122 351.148L87.1321 317.198L87.1286 208.762L87.1266 132.702L87.092 112.97C87.0757 107.53 86.7326 99.7554 88.0179 94.5789C91.0408 83.3579 104.518 75.8614 115.802 78.5471C125.378 80.8266 128.519 85.9271 133.581 93.3534C136.211 97.1496 138.822 100.959 141.413 104.781L166.523 141.143C169.487 145.381 172.98 149.128 175.958 153.327C178.212 156.504 180.295 159.878 182.515 163.088L210.068 202.855C217.704 213.927 225.309 225.047 233.001 236.085C234.941 238.871 236.681 242.376 238.634 245.264C241.008 248.775 243.506 252.131 245.742 255.73C249.014 251.358 253.279 243.789 255.484 238.732C268.77 208.293 311.814 203.89 330.411 231.755C333.113 235.802 335.331 240.836 337.844 245.057C342.782 253.392 347.684 261.82 352.68 270.113L383.724 322.148C389.002 331.123 394.348 339.688 399.245 348.958C403.654 357.298 402.898 359.405 403.45 368.123C404.458 384.03 395.815 396.925 382.345 405.06C378.569 407.34 373.031 408.79 368.628 409.738C367.572 410.765 361.258 411.615 359.619 411.608L203.309 411.54C194.732 411.495 185.817 411.415 177.257 411.66C166.878 411.958 158.082 413.78 147.841 410.04C145.789 409.945 143.456 409.97 141.381 409.945Z" fill="#4F46E5"/><path d="M245.742 255.73C249.013 251.359 253.278 243.789 255.484 238.732C268.77 208.294 311.814 203.891 330.41 231.755C333.113 235.802 335.331 240.836 337.844 245.057C342.781 253.392 347.684 261.82 352.68 270.113L383.723 322.148C389.001 331.123 394.347 339.688 399.245 348.958C403.653 357.298 402.897 359.405 403.449 368.123C404.457 384.03 395.814 396.925 382.344 405.06C378.569 407.34 373.031 408.79 368.627 409.738C367.571 410.765 361.257 411.615 359.619 411.608L203.309 411.54C194.732 411.495 185.817 411.415 177.256 411.66C166.878 411.958 158.081 413.78 147.84 410.04C145.789 409.945 143.455 409.97 141.381 409.945C142.311 409.758 144.475 409.675 145.527 409.61C147.55 407.08 150.426 406.07 153.052 404.143C156.611 401.388 161.461 397.995 164.095 394.325C169.892 386.25 175.777 377.73 180.727 369.13C184.885 362.328 188.318 354.305 192.563 347.63C197.954 339.15 202.838 330.783 207.54 321.893C209.456 318.648 211.762 315.583 213.66 312.333C222.123 297.843 229.818 282.958 238.883 268.828C241.285 265.085 243.589 259.79 245.742 255.73Z" fill="#818CF8"/></svg>
 <h1>Lucid privacy policy</h1>
 <p class="date">Last updated: December 24, 2026</p>
-<p>Lucid is a Chrome extension made by Parneet Kaur Saini. It makes web pages easier to read. This policy explains what Lucid keeps, what it sends and where.</p>
-
-<section class="short">
-<h2>The short version</h2>
+<p>Lucid is a Chrome extension made by Parneet Kaur Saini. In this policy, “we” means Parneet Kaur Saini and “you” means anyone who uses Lucid. It explains what Lucid keeps on your device, what it sends when you use certain tools, and the choices you have.</p>
+<p>Lucid has no account and no server of its own. It prepares articles on your device, and it sends text to another service only when you use an AI tool or an online voice.</p>
+<nav aria-label="On this page"><ul><li><a href="#reading-articles">Reading articles</a></li><li><a href="#what-lucid-keeps-on-your-device">What Lucid keeps on your device</a></li><li><a href="#ai-tools">AI tools</a></li><li><a href="#read-aloud">Read aloud</a></li><li><a href="#your-api-keys">Your API keys</a></li><li><a href="#other-companies">Other companies</a></li><li><a href="#chrome-web-store-data-disclosures">Chrome Web Store data disclosures</a></li><li><a href="#permissions">Permissions</a></li><li><a href="#your-choices">Your choices</a></li><li><a href="#children">Children</a></li><li><a href="#changes-to-this-policy">Changes to this policy</a></li><li><a href="#contact">Contact</a></li></ul></nav>
+<h2 id="reading-articles">Reading articles</h2>
+<p>When you open Reader View, Lucid takes the article from the page you are on and lays it out on your device. It does not send the page or its address to us. Pictures and videos in the article still load from the websites that host them, as they do on the original page.</p>
+<p>Lucid does nothing on a page until you open it there or turn on one of its tools. It starts by itself only where you asked it to, with <strong>Always on this site</strong> or <strong>Lucid on every site</strong>.</p>
+<h2 id="what-lucid-keeps-on-your-device">What Lucid keeps on your device</h2>
+<p>Lucid saves the following in Chrome on this device. It does not sync to your other devices, and we cannot see it.</p>
 <ul>
-  <li>Lucid has no account, no server of its own, no analytics and no ads. We never see your reading, your notes or your keys.</li>
-  <li>Your settings, highlights, notes and reading places stay in Chrome on your device.</li>
-  <li>Text leaves your device only when you use an AI tool or a premium voice, and only to the service you chose.</li>
-  <li>We do not sell your data, share it with advertisers or use it for anything other than the feature you asked for.</li>
+  <li><strong>Settings:</strong> your themes, text and presets, reading guide, voice and shortcut choices, AI instructions and languages, and the sites where Lucid opens by itself.</li>
+  <li><strong>Highlights and notes:</strong> the text you marked, your notes, and the address of the page they belong to.</li>
+  <li><strong>Reading places:</strong> where you stopped in an article, with its address, for up to 300 articles.</li>
+  <li><strong>Article summaries:</strong> the summaries you asked for, for up to 100 articles, so they do not have to be made again.</li>
+  <li><strong>API keys:</strong> the keys you add for an AI or voice service.</li>
 </ul>
-</section>
-
-<h2>What Lucid stores on your device</h2>
-<p>Lucid keeps the following in Chrome’s extension storage on your computer. It is not synced to other devices, and we cannot see it.</p>
+<p>Recent AI answers are held in memory only and reused for up to 30 minutes, so that repeating a question does not send it again. They are gone when Chrome closes.</p>
+<h2 id="ai-tools">AI tools</h2>
+<p>The AI tools are Explain, Define, Simplify, Summarize, Ask, Translate and the article summary. Nothing is sent until you use one of them. What happens next depends on the AI you chose in Settings.</p>
+<p><strong>Your browser’s built-in AI</strong> works on your device, and the text stays there.</p>
+<p><strong>Claude, OpenAI, Gemini or a custom service</strong> receives the request directly from Lucid, with your own API key. A request about selected text includes that text, the text around it, the heading of its section, the article’s title, any question you type and the earlier messages in the same conversation. An article summary includes the article’s title, its address and up to about 40,000 characters of its text. Either kind also includes the instructions and languages you set for AI answers.</p>
+<p>Lucid may open a connection to your chosen service shortly before you use it, so that the first answer comes sooner. That connection carries no text and no key.</p>
+<h2 id="read-aloud">Read aloud</h2>
+<p>Some browser voices work on your device. Others are online voices, such as Chrome’s Google voices, and their provider receives the text being read. <strong>Automatic</strong> picks the best voice your browser offers, which may be an online one.</p>
+<p>If you add a key for OpenAI or ElevenLabs and choose one of their voices, Lucid sends that company the text being read. When you have saved an ElevenLabs key, Lucid also asks ElevenLabs for your list of voices when it shows the voice choices. That request carries your key and no text.</p>
+<h2 id="your-api-keys">Your API keys</h2>
+<p>Lucid keeps each key on your device and sends it only to the service it belongs to. Websites cannot read your keys, and neither can the parts of Lucid that run inside web pages.</p>
+<p>Keys are not encrypted on your device. On a shared computer, turn on <strong>Forget AI key when Chrome closes</strong> and <strong>Forget voice keys when Chrome closes</strong>. Lucid then holds the keys in memory only, and they are gone when Chrome closes.</p>
+<h2 id="other-companies">Other companies</h2>
+<p>Anthropic, OpenAI, Google, ElevenLabs, your browser’s maker and any custom service you add handle what they receive under their own terms and privacy policies. We do not choose them for you, and we do not receive a copy of what you send them. To have something deleted there, contact that company.</p>
+<h2 id="chrome-web-store-data-disclosures">Chrome Web Store data disclosures</h2>
+<p>These are the kinds of data Lucid handles, using the Chrome Web Store’s terms.</p>
 <ul>
-  <li><strong>Your settings:</strong> themes, text size, presets, reading guide and voice choices, and the sites where you asked Lucid to open by itself.</li>
-  <li><strong>Highlights and notes,</strong> with the address of the page they belong to.</li>
-  <li><strong>Reading places,</strong> so Lucid can offer to take you back to where you stopped.</li>
-  <li><strong>Article summaries</strong> you asked for, so they don’t need to be made again. Lucid keeps the most recent 100.</li>
-  <li><strong>API keys</strong> you add for an AI or voice service. Keys are not encrypted on disk. If you turn on <em>Forget AI key when Chrome closes</em> or <em>Forget voice keys when Chrome closes</em>, Lucid keeps those keys in memory only and they are gone when Chrome closes.</li>
-  <li><strong>Recent AI answers,</strong> held in memory for the current browser session only, so going back to one doesn’t ask the service again.</li>
+  <li><strong>Website content:</strong> article text, for Reader View, highlights, summaries, AI tools and reading aloud.</li>
+  <li><strong>Web history:</strong> the addresses of pages with a highlight, a reading place, a summary or their own text settings, kept on your device. The address of an article goes to your AI service when you ask for its summary.</li>
+  <li><strong>Authentication information:</strong> the API keys you add.</li>
+  <li><strong>User activity:</strong> your reading places, kept on your device.</li>
 </ul>
-
-<h2>What Lucid sends, and to whom</h2>
-<p>Lucid only sends something when you use one of these features. Nothing is sent in the background.</p>
-<p><strong>AI tools</strong> (Explain, Define, Simplify, Summarize, Ask, Translate and the article summary). Lucid sends:</p>
+<p>Lucid uses this data only for the feature you are using. We do not receive it, so no one at Lucid can read it. We do not sell it, use it for advertising, or use it to decide credit or lending. We do not collect analytics, and Lucid does not track what you click or type.</p>
+<p>Lucid’s use of information follows the <a href="https://developer.chrome.com/docs/webstore/program-policies/policies" target="_blank" rel="noopener">Chrome Web Store User Data Policy</a>, including the Limited Use requirements.</p>
+<h2 id="permissions">Permissions</h2>
+<p>Lucid works on the page where you open it. Chrome asks you before Lucid can start by itself on a site or reach a custom AI service. You can take that access back at any time in <strong>Settings → Site access</strong>.</p>
+<h2 id="your-choices">Your choices</h2>
 <ul>
-  <li>the text you selected, the paragraphs around it, and the article’s title and web address;</li>
-  <li>any question you type, and earlier messages in the same answer card;</li>
-  <li>the AI instructions you wrote in Settings, and the language you chose for answers or translations;</li>
-  <li>for an article summary, the article’s text (up to about 40,000 characters).</li>
+  <li><strong>See your highlights:</strong> open the Highlights tab in an article, and export them as a Markdown file if you want a copy.</li>
+  <li><strong>Clear your data:</strong> <strong>Settings → Privacy &amp; data</strong> clears highlights and notes, reading places, saved text settings, API keys, or everything at once.</li>
+  <li><strong>Turn off AI:</strong> the <strong>AI tools</strong> switch in Settings removes the AI tools from Lucid.</li>
+  <li><strong>Remove Lucid:</strong> removing it from Chrome deletes everything it saved on your device.</li>
 </ul>
-<p>It goes to the AI service you picked in Settings:</p>
-<ul>
-  <li><strong>Chrome’s built-in AI:</strong> the text stays on your device and is processed by Chrome itself.</li>
-  <li><strong>Anthropic (Claude), OpenAI or Google (Gemini):</strong> sent with your own API key. That company’s own privacy policy and terms then apply.</li>
-  <li><strong>A custom service</strong> you add, such as OpenRouter or a model running on your own computer: sent to the address you entered.</li>
-</ul>
-<p>To make the first answer faster, Lucid may open a connection to your chosen AI service just before you use it. This sends no text and no key.</p>
-<p><strong>Read aloud.</strong> With your browser’s own voices, text is spoken by your browser and Lucid sends nothing. Some browser voices are online voices run by the browser’s maker, and that maker’s policy applies to them. The <em>Automatic</em> voice picks the best voice your browser has, which may be an online one. If you add a key for a <strong>premium voice</strong> from OpenAI or ElevenLabs, the text being read is sent to that company to turn into speech. Once you save an ElevenLabs key, Lucid also asks ElevenLabs for your list of voices when it shows the voice choices. That request carries your key and no text.</p>
-<p><strong>Your API keys</strong> are sent only to the service they belong to, with each request. Web pages and Lucid’s on-page scripts cannot read them, because every request is made by Lucid’s background worker.</p>
-
-<h2>What Lucid does not do</h2>
-<ul>
-  <li>It does not collect browsing history, track what you click or type, or build a profile of you.</li>
-  <li>It does not read or change a page until you open Reader View or turn on a tool, or until you ask it to open by itself on a site.</li>
-  <li>It does not run code downloaded from the internet. All of Lucid’s code ships inside the extension.</li>
-  <li>It does not sell, rent or transfer your data, use it for ads, or use it to decide credit or lending.</li>
-</ul>
-
-<h2>Permissions</h2>
-<p>Lucid asks for the least access it needs. It works on the page you are on when you click it. Access to a site on its own is asked for only when you choose <em>Always on this site</em> or <em>Lucid on every site</em>, or add a custom AI service or the ElevenLabs voice service. You can take any of these back in Chrome’s extension settings.</p>
-
-<h2>Deleting your data</h2>
-<ul>
-  <li><strong>Settings → Privacy &amp; data</strong> clears highlights and notes, reading places, saved text settings, API keys, or everything at once.</li>
-  <li>Removing Lucid from Chrome deletes everything it stored.</li>
-  <li>What you already sent to an AI or voice service is held under that service’s policy. Contact them to have it deleted.</li>
-</ul>
-
-<h2>Children</h2>
-<p>Lucid is not aimed at children under 13 and does not knowingly collect their data.</p>
-
-<h2>Changes to this policy</h2>
-<p>If Lucid starts handling data in a new way, we will update this page, change the date at the top and tell you inside Lucid before the change takes effect.</p>
-
-<h2>Contact</h2>
-<p>Questions about privacy: <a href="mailto:parneet.saini3@gmail.com">parneet.saini3@gmail.com</a>.</p>
+<p>Because your data stays with you, we have nothing of yours to look up, correct or delete.</p>
+<h2 id="children">Children</h2>
+<p>Lucid is not aimed at children under 13, and we do not knowingly collect their data.</p>
+<h2 id="changes-to-this-policy">Changes to this policy</h2>
+<p>If Lucid starts to handle data in a new way, we will update this policy, change the date at the top and tell you inside Lucid before the change takes effect.</p>
+<h2 id="contact">Contact</h2>
+<p>If you have a question about privacy, write to <a href="mailto:parneet.saini3@gmail.com">parneet.saini3@gmail.com</a>.</p>
 </main>
 </body>
 </html>
