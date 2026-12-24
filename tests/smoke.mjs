@@ -1182,7 +1182,7 @@ try {
   }));
   check(sideEdit.note === 'Key claim, edited' && sideButtons.swatches === 0 && sideButtons.acts.join() === 'Edit note,Delete highlight', `side panel edits a highlight's note; just Edit note and Delete, no color dots (${JSON.stringify({ ...sideEdit, ...sideButtons })})`);
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [data-tab="outline"], .lucid-side [data-tab="map"]')?.click());
-  // Selecting already-highlighted text offers Remove/note/color, not a second highlight.
+  // Selecting already-highlighted text brings the AI tools; Highlight there opens its colors, note and remove, not a second highlight.
   await shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     root.querySelector('.lucid-toast')?.remove();
@@ -1192,12 +1192,16 @@ try {
     m.parentElement.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   });
   await page.waitForTimeout(150);
+  const again = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-selbar button')].map((b) => b.dataset.action).join());
+  check(again.includes('ask') && again.includes('translate') && again.includes('highlight'), `selecting highlighted text again brings the tools (${again})`);
+  await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar [data-action="highlight"]').click());
+  await page.waitForTimeout(150);
   const reselect = await shadow(() => {
     const bar = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar');
     return { mode: bar.dataset.mode, hidden: bar.hidden, buttons: [...bar.querySelectorAll('button')].map((b) => b.dataset.action || b.dataset.color || b.textContent) };
   });
-  check(!reselect.hidden && reselect.mode === 'mark' && reselect.buttons.includes('remove-highlight') && reselect.buttons.includes('note') && reselect.buttons.includes('green') && !reselect.buttons.includes('highlight'),
-    `selecting highlighted text again offers Remove, note and colors (${JSON.stringify(reselect)})`);
+  check(!reselect.hidden && reselect.mode === 'mark' && reselect.buttons.includes('remove-highlight') && reselect.buttons.includes('note') && reselect.buttons.includes('green') && !reselect.buttons.includes('highlight') && !reselect.buttons.includes('ask'),
+    `Highlight on highlighted text offers only Remove, note and colors (${JSON.stringify(reselect)})`);
   await shadow(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-selbar .lucid-sw[data-color="green"]').click());
   await page.waitForTimeout(300);
   const recolor = await shadow(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('mark.lucid-hl')].map((m) => m.dataset.color));
@@ -1680,7 +1684,7 @@ try {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
     const p = root.querySelector('.lucid-reading-settings');
     return { open: !p.hidden, top: Math.round(p.getBoundingClientRect().top), sections: [...p.querySelectorAll('h3')].map((x) => x.textContent),
-      rows: [...p.querySelectorAll('.lucid-ap-row')].map((x) => x.querySelector('.lucid-ap-label').textContent + (x.querySelector('input') ? (x.querySelector('input').checked ? ':on' : ':off') : '=' + (x.querySelector('.lucid-ap-value') ?? x.parentElement.querySelector('.lucid-rs-seg label:has(:checked)'))?.textContent)) };
+      rows: [...p.querySelectorAll('.lucid-ap-row')].map((x) => x.querySelector('.lucid-ap-label').textContent + (x.querySelector('input') ? (x.querySelector('input').checked ? ':on' : ':off') : '=' + (x.querySelector('.lucid-ap-value') ?? x.parentElement.querySelector(':scope > .lucid-rs-seg label:has(:checked)'))?.textContent)) };
   });
   if (await sideIsOpen()) await sideBtn('.lucid-side-close');
   await dockClick('settings');

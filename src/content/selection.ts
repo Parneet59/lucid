@@ -115,7 +115,6 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.cleanup.push(onAiChange((on) => {
       if (!on && this.card && !this.card.classList.contains('lucid-note-card')) this.closeCard();
       if (!this.bar.hidden && this.bar.dataset.mode === 'selection') this.showSelectionBar();
-      else if (!this.bar.hidden && this.bar.dataset.hl) this.showMarkBar(this.bar.dataset.hl);
     }));
     // Keep the selection when pressing toolbar buttons.
     this.bar.addEventListener('mousedown', (e) => e.preventDefault());
@@ -133,7 +132,11 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       // Clicks and typing in the toolbar, cards and panels aren't selections.
       if (target && setup.isOwnUi(target)) return;
       const pt = e instanceof MouseEvent ? { x: e.clientX, y: e.clientY } : undefined;
-      window.setTimeout(() => this.onSelection(e.type === 'mouseup' ? target : undefined, pt), 0);
+      window.setTimeout(() => {
+        // A key let go with nothing selected (H just now, say) leaves a highlight's toolbar up.
+        if (e.type === 'keyup' && this.onMark() && !this.currentRange()) return;
+        this.onSelection(e.type === 'mouseup' ? target : undefined, pt);
+      }, 0);
     };
     on(setup.events, 'mouseup', check);
     on(setup.events, 'keyup', check);
@@ -202,9 +205,11 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   hasCard(): boolean { return this.card !== null; }
   isSpeaking(): boolean { return this.speaking !== null; }
-  hasSelection(): boolean { return this.target() !== null; }
-  // What the toolbar's tools work on: the selected text, or the highlight that was clicked.
-  private target(): { text: string; range: Range } | null { return this.pending ?? (this.barWithCard ? this.cardSel : null) ?? (this.bar.hidden ? null : this.markSel); }
+  hasSelection(): boolean { return this.target() !== null || this.onMark() !== null; }
+  // What the toolbar's tools work on: the selected text, also while its answer is open.
+  private target(): { text: string; range: Range } | null { return this.pending ?? (this.barWithCard ? this.cardSel : null); }
+  // The highlight whose own toolbar is up.
+  private onMark(): string | null { return !this.bar.hidden && this.bar.dataset.mode === 'mark' ? this.bar.dataset.hl ?? null : null; }
   barShown(): boolean { return !this.bar.hidden; }
 
   // Esc: put the selection toolbar away (and drop the selection) if it's up.
@@ -218,20 +223,17 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   // Keyboard shortcuts while text is selected (the same letters the toolbar's tooltips show).
   handleKey(key: string): boolean {
+    if (!letterKeysOn()) return false;
+    const id = this.onMark();
+    if (id) { if (key !== 'n') return false; this.editNote(id); return true; } // only what its toolbar has
     const sel = this.target();
-    if (!sel || !letterKeysOn()) return false;
+    if (!sel) return false;
     const map: Record<string, () => void> = {
       e: () => this.explain(), d: () => this.explain(), s: () => this.ask('simplify'), a: () => this.openAsk(),
       l: () => this.readAloud(), r: () => this.readAloud(), h: () => void this.highlight(), t: () => this.ask('translate'),
     };
     if (wordCount(sel.text) >= SUMMARY_WORDS) map.u = () => this.ask('summarize');
     if (!aiOn()) for (const k of ['e', 'd', 's', 'a', 't', 'u']) delete map[k];
-    if (this.bar.dataset.mode === 'mark' && this.bar.dataset.hl) {
-      const id = this.bar.dataset.hl;
-      map.h = () => {}; // already highlighted
-      map.n = () => this.editNote(id);
-      if (!this.pending) { delete map.l; delete map.r; }
-    }
     const fn = map[key];
     if (!fn) return false;
     fn();
@@ -284,8 +286,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     if (!this.pending) return;
     const range = this.pending.range;
     const existing = this.highlights.idCovering(range);
-    if (existing) { this.showMarkBar(existing); return; }
     this.clearSelection();
+    if (existing) { this.showMarkBar(existing); return; }
     const id = await this.highlights.add(range);
     // Offer the note right away; ignoring the bar keeps a plain highlight.
     if (id) this.showMarkBar(id);
@@ -688,7 +690,6 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   private hideBar(): void {
     this.bar.hidden = true;
     this.barRange = null;
-    this.markSel = null;
     this.barWithCard = false;
     delete this.bar.dataset.away;
     this.syncGuide();
@@ -730,11 +731,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     }
     this.pending = { text, range };
     if (this.card && this.cardSel?.text !== text) { this.barWithCard = false; this.markBarAction(null); }
-    // Selecting text that's already highlighted: offer that highlight's
-    // actions (color, note, remove), not Highlight again.
-    const hid = this.highlights.idCovering(range);
-    if (hid && this.highlights.rangeOf(hid)) this.showMarkBar(hid);
-    else this.showSelectionBar();
+    // The tools for text come whenever text is selected, highlighted or not (user, 2026-12-24).
+    this.showSelectionBar();
   }
 
   // An icon and a label; the tooltip names the shortcut letter.
@@ -773,10 +771,10 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     if (!force && this.card && this.card.dataset.text === text && this.barWithCard && !this.bar.hidden) return;
     this.bar.dataset.mode = 'selection';
     delete this.bar.dataset.hl;
-    this.markSel = null;
     markAiHintSeen();
     const listen = this.button('Read aloud', 'l', 'Read aloud from here', () => this.readAloud(), 'listen', TOOL_ICONS.listen);
-    const mark = this.button('Highlight', 'h', 'Highlight; add a note if you like', () => void this.highlight(), 'highlight', TOOL_ICONS.highlight);
+    const marked = !!this.pending && !!this.highlights.idCovering(this.pending.range);
+    const mark = this.button('Highlight', 'h', marked ? 'Change its color or note, or remove it' : 'Highlight; add a note if you like', () => void this.highlight(), 'highlight', TOOL_ICONS.highlight);
     // AI tools off: only the two actions that don't need AI.
     const [explain, shorter, ask, translate] = this.aiButtons(text);
     if (!explain) this.bar.replaceChildren(listen, mark);
@@ -787,7 +785,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.placeBar();
   }
 
-  // The tools for a piece of text, the same on new text and on a highlight. None with AI tools off.
+  // The AI tools for the selected text. None with AI tools off.
   private aiButtons(text: string): HTMLButtonElement[] {
     if (!aiOn()) return [];
     return [
@@ -803,18 +801,13 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     ];
   }
 
-  // The highlight whose toolbar is up: what its tools work on when it was clicked, not selected.
-  private markSel: { text: string; range: Range } | null = null;
-
-  // Actions for an existing highlight (user, 2026-12-24): its colors, then note and remove as icons, then the
-  // tools for its text. No Read aloud here.
+  // Right after highlighting, or on clicking a highlight: its colors, then note and remove as icons, and nothing
+  // else (user, 2026-12-24). The tools for its text come when the text is selected again.
   private showMarkBar(id: string): void {
     const whole = this.highlights.rangeOf(id);
     if (!whole) return;
     const hasNote = !!this.highlights.noteFor(id);
     const current = this.highlights.colorOf(id);
-    this.markSel = { text: whole.toString().replace(/\s+/g, ' ').trim(), range: whole };
-    const text = (this.pending ?? this.markSel).text;
     const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight color' }, ...TINTS.map((t) => {
       const b = h('button', {
         type: 'button', role: 'radio', class: `lucid-sw${t.id === current ? ' on' : ''}`, 'data-color': t.id, title: t.name, 'aria-label': t.name, 'aria-checked': String(t.id === current),
@@ -823,20 +816,15 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       b.style.setProperty('--c', t.rgb);
       return b;
     }));
-    const tools = this.aiButtons(text);
     this.bar.replaceChildren(
       colors,
       h('span', { class: 'lucid-bar-group' },
         this.iconButton(hasNote ? 'Edit note' : 'Add note', 'n', () => this.editNote(id), 'note', TOOL_ICONS.note),
         this.iconButton('Remove highlight', '', () => { this.closeCard(); void removeHighlight(this.highlights, id, { focus: !!this.bar.querySelector(':focus-visible') }); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight', TOOL_ICONS.remove)),
-      ...(tools.length ? [h('span', { class: 'lucid-bar-group lucid-bar-tools' }, ...tools)] : []),
     );
     this.bar.dataset.mode = 'mark';
     this.bar.dataset.hl = id;
-    // An open answer about this text keeps its button marked; one about other text is on its own now.
-    if (this.card && this.barWithCard && this.cardSel?.text === text) this.markBarAction(this.card.dataset.action ?? null);
-    else this.barWithCard = false;
-    if (tools.length) warmAi();
+    this.barWithCard = false; // an open answer is on its own now
     this.bar.hidden = false;
     this.syncGuide();
     this.placeBar(whole);
