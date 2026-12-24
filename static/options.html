@@ -121,7 +121,7 @@
     input[type=range] { padding: 0; accent-color: var(--accent); border: 0; box-shadow: none !important; }
     output { color: var(--muted); font-weight: 400; margin-left: 6px; }
 
-    /* One choice of a few: the thumb slides to it, as in Reader View's Reading settings. */
+    /* One choice of a few: the thumb slides to it, as in Reader View's Appearance panel. */
     .seg { position: relative; flex: none; width: 300px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 8px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--border); }
     .seg .thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border: 1px solid transparent; border-radius: 6px; background: var(--card);
       box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--border); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .32s cubic-bezier(.32,.72,0,1); }
@@ -424,7 +424,7 @@
       </div>
     </section>
 
-    <!-- Accessibility (user, 2026-12-18): Big cursor, Reduce motion and Links are in Reader View's Reading settings too, same stored values; plus single-letter shortcuts. -->
+    <!-- Accessibility (user, 2026-12-18): Big cursor and Reduce motion are only here; Links is in Reader View's Appearance panel too, same stored values; plus single-letter shortcuts. -->
     <section class="pane" id="pane-a11y" role="tabpanel" aria-labelledby="h-a11y" hidden>
       <h2 id="h-a11y">Accessibility</h2>
       <div class="card">

@@ -25,7 +25,7 @@ try {
   const dock = page.locator('#lucid-dock-host'), tool = (k) => dock.locator(`.items > [data-dock="${k}"]`);
   const set = async (o) => { await sw.evaluate((o) => chrome.storage.local.set(o), o); await page.waitForTimeout(450); };
   await send({ type: 'lucid:open' });
-  const panel = page.locator('#lucid-reader-host .lucid-appearance:not(.lucid-reading-settings)');
+  const panel = page.locator('#lucid-reader-host .lucid-appearance');
   const look = () => sw.evaluate(async () => (await chrome.storage.local.get('appearance')).appearance);
   const pick = (id) => panel.locator(`[data-theme-choice="${id}"]`).click();
   const bg = () => page.evaluate(() => getComputedStyle(document.querySelector('#lucid-reader-host').shadowRoot.querySelector('.lucid-scroller')).backgroundColor);

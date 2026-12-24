@@ -108,11 +108,11 @@ try {
     await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.activeElement?.blur()); await page.waitForTimeout(250);
     check(yes && !(await square(k)) && (k !== 'ruler' || await running(k)), `${k}: a square while its panel is open, ${k === 'ruler' ? 'just the color while the guide is on' : 'gone after'}`);
   }
-  await tool('settings').click(); await page.locator('#lucid-reader-host').locator('[data-k="all-settings"]').click(); await page.mouse.move(300, 700); await page.waitForTimeout(900);
+  await tool('settings').click(); await page.mouse.move(300, 700); await page.waitForTimeout(900);
   const all = await square('settings');
   await page.screenshot({ path: path.join(out, 'open-all-settings.png') });
   await dock.locator('[aria-label="Close settings"]').click(); await page.mouse.move(300, 700); await page.waitForTimeout(400);
-  check(all && !(await square('settings')), 'the gear keeps its square while All settings is open');
+  check(all && !(await square('settings')), 'the gear keeps its square while Settings is open');
   await dock.locator('[data-dock="listen-more"]').click(); await page.mouse.move(500, 700); await page.waitForTimeout(400);
   check(await dock.locator('[data-dock="listen-more"]').evaluate((e) => getComputedStyle(e).backgroundColor) === 'rgb(79, 70, 229)', "the player's \u22ef too");
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);

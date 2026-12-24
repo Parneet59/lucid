@@ -4,7 +4,7 @@ import type { Article } from './extract';
 import { MOTION_CSS, scrollBehavior, watchMotion, leave } from './motion';
 import { READER_CSS } from './styles';
 import { buildControls, typographyVars, type ControlsState } from './controls';
-import { buildReadingSettings } from './readsettings';
+import { buildContentSection, type ContentSection } from './contentrows';
 import { loadContent, onContentChanged, type ReadingContent } from '../shared/reading';
 import { addWordAnchors } from './aids';
 import { ensureFonts } from './fonts';
@@ -30,7 +30,7 @@ import { KeyPoints } from './keypoints';
 import { aiHintSeen, aiOn, markAiHintSeen, onAiChange, onAiHintSeen } from './aiswitch';
 import { ICONS } from './icons';
 import { readerKeyOf } from '../shared/readerkeys';
-import { runReaderKey, besideRect, closeHeaderPopup, closeSettingsWindow, dockAnchor, focusHeaderTool, headerLine, openFullSettings, isFlat, isRailShown, isSettingsOpen, raiseDock, railFollow, readerGone, showRail } from './dock';
+import { runReaderKey, besideRect, closeHeaderPopup, closeSettingsWindow, dockAnchor, focusHeaderTool, headerLine, isFlat, isRailShown, isSettingsOpen, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
 import { isDarkBg, loadAppearance, onAppearanceChanged, resolveTheme, saveAppearance, themeVars, type Appearance } from '../shared/colors';
 
@@ -53,9 +53,7 @@ let resume: ResumeTracker | null = null;
 let tools: SelectionTools<Highlights> | null = null;
 let side: SidePanel | null = null;
 let panelEl: HTMLElement | null = null;
-let readingEl: HTMLElement | null = null;
-let readingRefresh: (() => void) | null = null;
-let readingBack: (() => boolean) | null = null;
+let contentRows: ContentSection | null = null;
 let offContent: (() => void) | null = null;
 let columnWatch: ResizeObserver | null = null;
 let keyPoints: KeyPoints | null = null;
@@ -121,6 +119,23 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
 
   map = new ArticleMap(scroller, body, article.title);
   map.setMinutes(Number(articleEl.querySelector<HTMLElement>('.lucid-time')?.dataset.minutes) || 0);
+  // What the article shows: Appearance's Content section.
+  const applyContent = (c: ReadingContent) => {
+    scroller.classList.toggle('lucid-hide-images', !c.images);
+    scroller.classList.toggle('lucid-hide-videos', !c.videos);
+    scroller.classList.toggle('lucid-hide-links', !c.links);
+  };
+  void loadContent().then(applyContent);
+  scroller.classList.toggle('lucid-plain-links', !settings.underlineLinks);
+  setBigCursor(settings.bigCursor);
+  offContent = onContentChanged(applyContent);
+  contentRows = buildContentSection({
+    outlineOn: () => !!side?.isOpen() && side.currentTab === 'contents',
+    setOutline: (on) => (on ? side?.show('contents') : side?.toggle(false)),
+    applyContent,
+    removed: () => remover?.count() ?? 0,
+    removeSections: () => { toggleTypography(false); startRemoving(); },
+  });
   // The dock replaces the old top bar; only the Aa panel from controls is used.
   const { panel, flyout, refresh, setOnHide, back, persist } = buildControls(state, (t) => { applyStyle(scroller, body, t); uiChanged(); }, {
     get: () => appearance,
@@ -131,7 +146,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
       window.clearTimeout(saveLookTimer);
       saveLookTimer = window.setTimeout(() => void saveAppearance(appearance), 250);
     },
-  });
+  }, contentRows);
   // Closed with its ×: the keyboard goes back to the button that opened it.
   setOnHide(() => { uiChanged(); focusHeaderTool('aa'); });
   refreshControls = refresh;
@@ -140,33 +155,9 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   panelEl = panel;
 
   // A main landmark for screen readers, holding the article.
-  // Reading settings (the header's gear): content, listening, motion.
-  const applyContent = (c: ReadingContent) => {
-    scroller.classList.toggle('lucid-hide-images', !c.images);
-    scroller.classList.toggle('lucid-hide-videos', !c.videos);
-    scroller.classList.toggle('lucid-hide-links', !c.links);
-  };
-  void loadContent().then(applyContent);
-  scroller.classList.toggle('lucid-plain-links', !settings.underlineLinks);
-  setBigCursor(settings.bigCursor);
-  offContent = onContentChanged(applyContent);
-  const rs = buildReadingSettings({
-    outlineOn: () => !!side?.isOpen() && side.currentTab === 'contents',
-    setOutline: (on) => (on ? side?.show('contents') : side?.toggle(false)),
-    applyContent,
-    openAllSettings: () => openFullSettings(),
-    removed: () => remover?.count() ?? 0,
-    removeSections: () => startRemoving(),
-    lang: () => article.lang || document.documentElement.lang || navigator.language,
-  });
-  rs.setOnHide(() => { uiChanged(); focusHeaderTool('settings'); });
-  readingEl = rs.panel;
-  panel.tabIndex = rs.panel.tabIndex = -1; // focused when they open
+  panel.tabIndex = -1; // focused when it opens
   window.addEventListener('pointerdown', onOutsidePanels, true);
-  readingRefresh = rs.refresh;
-  readingBack = rs.back;
-
-  scroller.append(map.progress, panel, flyout, rs.panel, rs.flyout, h('main', { class: 'lucid-main' }, articleEl));
+  scroller.append(map.progress, panel, flyout, h('main', { class: 'lucid-main' }, articleEl));
   root.appendChild(scroller);
   applyStyle(scroller, body, state.typography);
   // Another tab (or Settings) changed the colors.
@@ -183,7 +174,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   offScheme = () => scheme.removeEventListener('change', onScheme);
 
   tools = SelectionTools.forReader(root, scroller, body, article.title);
-  remover = new SectionRemover(scroller, body, () => map?.update(), () => focusHeaderTool('settings'));
+  remover = new SectionRemover(scroller, body, () => map?.update(), () => focusHeaderTool('aa'));
   onBeforeShow((el) => remover?.reveal(el));
   // Click an image or diagram to see it full size, or press Enter or Space on it.
   makeImagesReachable(body);
@@ -226,7 +217,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   const offActs = onUiChange(syncActs);
   offUi = () => { offActs(); offHint(); offAi(); };
   body.before(acts, hint, kp.el);
-  side = new SidePanel(scroller, map, tools.highlights, article.title, () => { readingRefresh?.(); uiChanged(); railFollow(); });
+  side = new SidePanel(scroller, map, tools.highlights, article.title, () => { contentRows?.refresh(); uiChanged(); railFollow(); });
   scroller.append(side.el, side.handle);
   void side.restore();
 
@@ -312,7 +303,6 @@ function startRemoving(): void {
 
 export function toggleRemoving(): void {
   if (remover?.isOn()) { remover.stop(); return; }
-  toggleReadingSettings(false);
   toggleTypography(false);
   closeHeaderPopup();
   startRemoving();
@@ -355,35 +345,21 @@ export function listenState(): 'playing' | 'paused' | null {
 export function isTypographyOpen(): boolean { return !!panelEl && !panelEl.hidden; }
 export function isSideOpen(): boolean { return !!side?.isOpen(); }
 
-// Another popup opened: the full text panel closes (and Reading settings).
+// Another popup opened: Appearance closes.
 onPopupOpened((who) => {
   if (who !== 'text' && panelEl && !panelEl.hidden) toggleTypography(false);
-  if (who !== 'reading' && readingEl && !readingEl.hidden) toggleReadingSettings(false);
 });
 
-// A click anywhere outside Appearance or Reading settings (and their side lists) closes
-// them, like Esc and their ×. Clicks on the header's own buttons are left to those buttons,
+// A click anywhere outside Appearance (and its side lists) closes
+// it, like Esc and its ×. Clicks on the header's own buttons are left to those buttons,
 // and a theme name being typed keeps Appearance open.
 function onOutsidePanels(e: Event): void {
   const path = e.composedPath();
   if (path.some((n) => n instanceof HTMLElement && (n.id === 'lucid-dock-host' || n.id === 'lucid-undo-host' || n.classList.contains('lucid-ap-fly')))) return;
   if (panelEl && !panelEl.hidden && !path.includes(panelEl)) {
-    const fly = host?.shadowRoot?.querySelector('.lucid-ap-fly:not(.lucid-rs-fly)');
+    const fly = host?.shadowRoot?.querySelector('.lucid-ap-fly');
     if (!hasTypedText(fly) && !hasTypedText(panelEl)) toggleTypography(false);
   }
-  if (readingEl && !readingEl.hidden && !path.includes(readingEl)) toggleReadingSettings(false);
-}
-
-export function isReadingSettingsOpen(): boolean { return !!readingEl && !readingEl.hidden; }
-
-export function toggleReadingSettings(force?: boolean): void {
-  if (!readingEl) return;
-  readingEl.hidden = force === undefined ? !readingEl.hidden : !force;
-  if (!readingEl.hidden) { popupOpened('reading'); readingRefresh?.(); placeTypography(readingEl, 'settings'); }
-  else readingBack?.();
-  readingRefresh?.();
-  uiChanged();
-  if (!readingEl.hidden) readingEl.focus({ preventScroll: true });
 }
 
 export function toggleTypography(force?: boolean): void {
@@ -399,8 +375,8 @@ export function toggleTypography(force?: boolean): void {
 
 // The full text panel sits beside the dock's Text button, on the side away
 // from the screen edge, so it reads as part of the dock.
-function placeTypography(el: HTMLElement, key = 'aa'): void {
-  const r = dockAnchor(key);
+function placeTypography(el: HTMLElement): void {
+  const r = dockAnchor('aa');
   if (!r) { el.style.left = ''; el.style.top = ''; el.style.maxHeight = ''; el.classList.remove('lucid-panel-docked'); return; }
   let { x, y } = besideRect(r, el.offsetWidth, el.offsetHeight, isFlat());
   // Under the header: always below it, scrolling inside if it's taller than the room left.
@@ -537,10 +513,9 @@ export function closeOverlay(): void {
   refreshControls = null;
   offContent?.();
   offContent = null;
-  readingEl = null;
+  contentRows?.destroy();
+  contentRows = null;
   window.removeEventListener('pointerdown', onOutsidePanels, true);
-  readingRefresh = null;
-  readingBack = null;
   persistTypography = null;
   document.documentElement.style.overflow = savedOverflow;
   window.removeEventListener('keydown', onKeyDown, true);
@@ -650,7 +625,6 @@ export function currentAppearance(): Appearance { return appearance; }
 // The window changed size: the open Appearance panel stays beside its button, on screen.
 function onWinResize(): void {
   if (panelEl && !panelEl.hidden) { placeTypography(panelEl); refreshControls?.(); }
-  if (readingEl && !readingEl.hidden) { placeTypography(readingEl, 'settings'); readingRefresh?.(); }
 }
 
 function onPageHide(): void {
@@ -730,10 +704,9 @@ function onKeyDown(e: KeyboardEvent): void {
     // Esc closes the innermost thing first (a deliberate close, like the card's ×).
     if (tools?.hasCard()) tools.closeCard();
     else if (tools?.dismissBar()) return;
-    else if (remover?.isOn() && !isTypographyOpen() && !isReadingSettingsOpen()) remover.stop();
+    else if (remover?.isOn() && !isTypographyOpen()) remover.stop();
     else if (tools?.isSpeaking()) tools.stopReading();
     else if (isTypographyOpen()) { if (!panelBack?.()) { toggleTypography(false); focusHeaderTool('aa'); } }
-    else if (isReadingSettingsOpen()) { if (!readingBack?.()) { toggleReadingSettings(false); focusHeaderTool('settings'); } }
     else if (closeHeaderPopup()) return;
     else if (side?.isOpen()) side.toggle(false, true); // like the panel's ×
     else closeOverlay();

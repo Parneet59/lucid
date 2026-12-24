@@ -33,8 +33,8 @@ try {
   await key('KeyO'); const a = await side(); await key('KeyH'); const b = await side(); await key('KeyH'); const c = await side();
   check(/outline/.test(a) && /highlights/.test(b) && c === '', `O and H open and close their tabs (${a}, ${b}, ${c || 'closed'})`);
   const on = (k) => dock.locator(`[data-dock="${k}"]`).getAttribute('aria-pressed');
-  const s0 = await on('aa'); await key('KeyS'); const s1 = await on('aa'); await key('KeyG'); const s2 = [await on('aa'), await on('settings')]; await key('KeyG'); const s3 = await on('settings');
-  check(s0 === 'false' && s1 === 'true' && s2.join() === 'false,true' && s3 === 'false', `S and G open Appearance and Reading settings, one at a time (${s0}, ${s1}, ${s2}, ${s3})`);
+  const s0 = await on('aa'); await key('KeyS'); const s1 = await on('aa'); await key('KeyG'); const s2 = [await on('aa'), await on('settings')]; await page.waitForTimeout(800); await page.keyboard.press('Escape'); await page.waitForTimeout(400); const s3 = await on('settings');
+  check(s0 === 'false' && s1 === 'true' && s2.join() === 'false,true' && s3 === 'false', `S and G open Appearance and Settings, one at a time (${s0}, ${s1}, ${s2}, ${s3})`);
   const focus = await dock.evaluate((h) => h.shadowRoot.activeElement?.dataset.dock);
   check(focus === 'settings', `closing puts the keyboard on its button (${focus})`);
   const st = () => dock.locator('.player').getAttribute('data-state');

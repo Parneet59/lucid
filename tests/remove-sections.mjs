@@ -1,4 +1,4 @@
-// Remove distractions (user, 2026-12-24): from Reading settings, click sections of the article to take them out; Undo,
+// Remove distractions (user, 2026-12-24): from Appearance, click sections of the article to take them out; Undo,
 // Bring all back; the keyboard; what's left out of the outline, read aloud and print. Pictures in test-results/remove-sections.
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -28,16 +28,16 @@ try {
   await send({ type: 'lucid:open' });
   const R = page.locator('#lucid-reader-host'), D = page.locator('#lucid-dock-host');
   const at = (id) => R.locator(`.lucid-body #${id}`), bar = R.locator('.lucid-remove-bar');
-  const start = async () => { await D.locator('[data-dock="settings"]').click(); await page.waitForTimeout(350); await R.locator('[data-k="remove"]').click(); await page.waitForTimeout(350); };
+  const start = async () => { await D.locator('[data-dock="aa"]').click(); await page.waitForTimeout(350); await R.locator('[data-k="remove"]').click(); await page.waitForTimeout(350); };
   const gone = (id) => at(id).evaluate((e) => !e.getClientRects().length);
   const outlined = () => R.evaluate((h) => [...h.shadowRoot.querySelectorAll('.lucid-remove-at')].map((e) => e.id || e.tagName).join());
   const settle = () => page.waitForTimeout(950);
   const order = await D.locator('.items > [data-dock]').evaluateAll((l) => l.map((x) => x.dataset.dock));
   check(!order.includes('remove'), 'no icon of its own on the toolbar (user, 2026-12-24)');
-  await D.locator('[data-dock="settings"]').click(); await page.waitForTimeout(350);
-  await R.locator('.lucid-reading-settings').screenshot({ path: `${out}/row.png` });
+  await D.locator('[data-dock="aa"]').click(); await page.waitForTimeout(350);
+  await R.locator('.lucid-ap-content').scrollIntoViewIfNeeded(); await R.locator('.lucid-appearance').screenshot({ path: `${out}/row.png` });
   await R.locator('[data-k="remove"]').click(); await page.waitForTimeout(350);
-  check(await R.locator('.lucid-reading-settings').isHidden() && /Click a section to remove it/.test(await bar.textContent()) && await bar.locator('button:visible').allTextContents().then((x) => x.join()) === 'Done', 'Reading settings closes, and a bar says what to do');
+  check(await R.locator('.lucid-appearance').isHidden() && /Click a section to remove it/.test(await bar.textContent()) && await bar.locator('button:visible').allTextContents().then((x) => x.join()) === 'Done', 'Appearance closes, and a bar says what to do');
   // Pointing
   const hover = async (sel) => { await R.locator(`.lucid-body ${sel}`).hover(); return outlined(); };
   const got = [await hover('#two'), await hover('#list li:last-child'), await hover('#hA'), await hover('#three')];
@@ -106,7 +106,7 @@ try {
   await page.keyboard.press('Alt+Shift+X'); await page.waitForTimeout(300); await at('hB').click(); await settle(); await at('four').click(); await settle(); await bar.getByText('Done').click(); await page.waitForTimeout(300);
   await page.emulateMedia({ media: 'print' }); check(await gone('four') && !(await gone('five')), "they're not on paper either"); await page.emulateMedia({ media: 'screen' });
   await at('toB').click(); await settle(); check(!(await gone('hB')) && await gone('four'), 'a link in the article to a removed part brings that part back');
-  await D.locator('[data-dock="settings"]').click(); await page.waitForTimeout(350); check(/2 removed/.test(await R.locator('[data-k="remove"]').textContent()), 'Reading settings says how many are out');
+  await D.locator('[data-dock="aa"]').click(); await page.waitForTimeout(350); check(/2 removed/.test(await R.locator('[data-k="remove"]').textContent()), 'Appearance says how many are out');
   await R.locator('[data-k="remove"]').click(); await page.waitForTimeout(350); await bar.getByText('Bring all back').click(); await settle();
   check(!(await gone('hA')) && !(await gone('four')), 'Bring all back');
   // Dark, narrow, reduced motion

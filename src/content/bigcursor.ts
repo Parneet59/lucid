@@ -1,4 +1,4 @@
-// Big cursor (Reading settings → Accessibility, user 2026-12-16): a larger pointer in
+// Big cursor (Settings → Accessibility, user 2026-12-16): a larger pointer in
 // Reader View, so it's easier to follow. The page's html gets a class while Reader View
 // is open with the setting on; Lucid's shadow-root UIs pick it up with :host-context.
 const ARROW = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 32 32"><path d="M7 3.5v21.5l5.6-5.2 3.7 8.4 3.8-1.6-3.7-8.3h7.6z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';

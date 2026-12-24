@@ -146,7 +146,7 @@ export async function initVoices(): Promise<void> {
   rateSel.replaceChildren(...RATES.map((r) => new Option(`${r}×`, String(r))));
   rateSel.value = String(RATES.includes(settings.rate) ? settings.rate : 1);
   rateSel.addEventListener('change', () => void saveVoiceSettings({ rate: Number(rateSel.value) }));
-  // The same choice as reading view's Reading settings → Voice highlighting.
+  // The same choice as in the read-aloud player's ⋯ menu.
   const hl = $<HTMLSelectElement>('v-highlight');
   hl.replaceChildren(...HIGHLIGHTS.map(([id, name, hint]) => { const o = new Option(name, id); o.title = hint; return o; }));
   hl.value = settings.highlight;
@@ -155,7 +155,7 @@ export async function initVoices(): Promise<void> {
     if (area !== 'local' || !c.voice) return;
     void loadVoiceSettings().then((v) => {
       hl.value = v.highlight; rateSel.value = String(v.rate);
-      // A voice picked elsewhere (reading view's Reading settings) brings its provider along.
+      // A voice picked elsewhere (the player's ⋯ menu) brings its provider along.
       if (providerOf(v.voice) !== provider && (v.voice || provider !== 'browser') && voiceSel.value !== v.voice) { provider = providerOf(v.voice); void fillVoices(); return; }
       if (voiceSel.value !== v.voice && [...voiceSel.options].some((o) => o.value === v.voice)) voiceSel.value = v.voice;
     });

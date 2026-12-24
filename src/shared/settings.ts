@@ -268,10 +268,12 @@ export function updateSettings(fn: (s: Settings) => void): Promise<Settings> {
   return run;
 }
 
-export function onSettingsChanged(cb: (s: Settings) => void): void {
-  chrome.storage.onChanged.addListener((changes, area) => {
+export function onSettingsChanged(cb: (s: Settings) => void): () => void {
+  const l = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
     if (area === 'local' && changes[KEY]) cb(normalize(changes[KEY].newValue as Partial<Settings> | undefined));
-  });
+  };
+  chrome.storage.onChanged.addListener(l);
+  return () => chrome.storage.onChanged.removeListener(l);
 }
 
 // Always keep built-ins present and current, keep user presets, fix bad ids.

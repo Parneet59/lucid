@@ -15,6 +15,7 @@ import { showRow } from '../shared/rowmotion';
 import { glideOnPress } from '../shared/press';
 import type { Spot } from './themeswap';
 import { showUndo } from './undo';
+import type { ContentSection } from './contentrows';
 
 export interface ControlsState {
   settings: Settings;
@@ -40,12 +41,13 @@ export { LINE_HEIGHTS, LETTER_SPACINGS, PAGE_WIDTHS };
 type Fly = 'font' | 'lineHeight' | 'letterSpacing' | 'pageWidth';
 
 // The Appearance panel, opened from the sun in reading view's header.
-// Two parts that don't touch each other: Color theme (colors only) and
-// Typography (font, size, spacing). Everything applies at once and is kept.
+// Three parts that don't touch each other: Color theme (colors only), Typography (font, size,
+// spacing) and Content (what the article shows). Everything applies at once and is kept.
 export function buildControls(
   state: ControlsState,
   apply: (t: Typography) => void,
   look: AppearanceHooks,
+  content: ContentSection,
 ): { panel: HTMLElement; flyout: HTMLElement; refresh: () => void; setOnHide: (fn: () => void) => void; back: () => boolean; persist: (now?: boolean) => void } {
   const panel = h('div', { class: 'lucid-panel lucid-appearance lucid-t2 lucid-slate', hidden: true, role: 'dialog', 'aria-label': 'Appearance' });
   // Font, Line height, Letter spacing and Page width open beside the panel.
@@ -149,7 +151,12 @@ export function buildControls(
     if (hasColors) folding = null;
     else if (hadColors) folding = seen ? old : null;
     if (!hasColors) { unfolding = null; colorPop = null; }
-    panel.replaceChildren(...mainView());
+    // Content stays where it is while the rest is redrawn around it, so its switches finish their glide.
+    const views = mainView(), at = views.indexOf(content.el);
+    for (const el of [...panel.children]) if (el !== content.el) el.remove();
+    if (content.el.parentNode !== panel) panel.append(content.el);
+    content.el.before(...views.slice(0, at));
+    content.el.after(...views.slice(at + 1));
     if (seen && shownTheme !== chosen) moveRing(shownTheme!, chosen);
     shownTheme = chosen;
     const now = panel.querySelector<HTMLElement>('.lucid-ap-cust');
@@ -225,20 +232,22 @@ export function buildControls(
     refresh();
   };
 
-  // Everything in this panel back to how Lucid comes: Auto colors and the standard text. Saved
+  // Everything in this panel back to how Lucid comes: Auto colors, the standard text and all content. Saved
   // themes stay in the list, and Undo brings the whole look back.
   const standard = (): Typography => ({ ...BUILT_IN_PRESETS[0].typography });
   const isStandard = () => {
     const d = standard(), t = state.typography;
-    return appearance().theme === DEFAULT_APPEARANCE.theme && (Object.keys(d) as (keyof Typography)[]).every((k) => k === 'theme' || d[k] === t[k]);
+    return appearance().theme === DEFAULT_APPEARANCE.theme && content.isStandard() && (Object.keys(d) as (keyof Typography)[]).every((k) => k === 'theme' || d[k] === t[k]);
   };
   const resetAll = (e: Event) => {
     const btn = e.currentTarget as HTMLElement;
     const byKey = btn.matches(':focus-visible');
     const was = { look: appearance(), type: { ...state.typography } };
     const put = (l: Appearance, t: Typography) => { closeFly(false); switchLook(l, btn.isConnected ? btn : null); setTypo(t); };
+    const contentBack = content.reset();
     put({ theme: DEFAULT_APPEARANCE.theme, custom: was.look.custom }, standard());
     showUndo('Appearance reset to default', () => {
+      contentBack();
       // Themes saved or deleted since stay as they are now.
       const custom = appearance().custom;
       const there = was.look.theme === 'draft' || BUILT_IN_THEMES.some((x) => x.id === was.look.theme) || custom.some((x) => x.id === was.look.theme);
@@ -318,8 +327,9 @@ export function buildControls(
         row('letterSpacing', ICONS.letterSpacing, 'Letter spacing', nameOf(LETTER_SPACINGS, t.letterSpacing), (e) => toggleFly('letterSpacing', e), true),
         row('pageWidth', ICONS.pageWidth, 'Page width', nameOf(PAGE_WIDTHS, t.width), (e) => toggleFly('pageWidth', e), true),
       ),
+      content.el,
       h('div', { class: 'lucid-ap-foot' },
-        h('button', { type: 'button', class: 'lucid-reset lucid-reset-all', 'data-k': 'reset-all', disabled: isStandard(), title: 'Colors and text go back to how Lucid comes', onclick: resetAll }, iconNode(ICONS.restart), 'Reset to default')),
+        h('button', { type: 'button', class: 'lucid-reset lucid-reset-all', 'data-k': 'reset-all', disabled: isStandard(), title: 'Colors, text and content go back to how Lucid comes', onclick: resetAll }, iconNode(ICONS.restart), 'Reset to default')),
     ];
   }
 
@@ -598,11 +608,12 @@ export function buildControls(
     if (!inside) closeColorPop(k, false);
   }, true);
 
+  content.onChange(() => { const b = findEl('[data-k="reset-all"]') as HTMLButtonElement | null; if (b) b.disabled = isStandard(); });
   refresh();
   return {
     panel,
     flyout,
-    refresh: () => { refresh(); },
+    refresh: () => { refresh(); content.refresh(); },
     setOnHide: (fn: () => void) => { onHide = fn; },
     // Esc: from a list back to the main view (true), or nothing to step back from (false).
     back: () => {

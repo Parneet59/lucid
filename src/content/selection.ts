@@ -593,7 +593,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     };
   }
 
-  // Reading settings → Voice highlighting.
+  // The player's ⋯ menu → Highlight while reading.
   private hl: VoiceHighlight = 'word';
   private voice = '';
 

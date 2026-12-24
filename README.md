@@ -33,9 +33,9 @@ Click the Lucid icon to open it.
 
 The article in your own font, size and colors, without ads or clutter. Images, diagrams and captions stay in place; click an image to see it full size.
 
-- **The header** runs across the top, with reading progress on its top edge and the logo on the left. It holds Read aloud, Appearance, Reading guide, Print or save as PDF, Full screen and Reading settings. Highlights & notes comes after Reading guide once the article has a highlight.
+- **The header** runs across the top, with reading progress on its top edge and the logo on the left. It holds Read aloud, Appearance, Reading guide, Print or save as PDF, Full screen and Settings. Highlights & notes comes after Reading guide once the article has a highlight.
 - **Appearance:** presets (Classic, Night, Compact, Dyslexia, Bionic reading, Large print), themes, text size, line height, letter spacing and font. Custom, the last theme, has your own background, text and link colors, and you can save it under a name.
-- **Reading settings:** show or hide images, videos and links, plus read-aloud and accessibility options.
+- **Settings** (the gear) opens over the article: AI tools, voices, accessibility (big cursor, reduce motion), site access, privacy and shortcuts.
 - **Outline** opens from the handle on the left or with `M`.
 - **Summary** under the headline gives a short overview of the article (needs AI).
 - **Pick up where you left off:** when you come back, a bar above the headline offers to jump to the paragraph you were reading.
@@ -48,7 +48,7 @@ The floating toolbar sits at the edge of the page as a dot. Click it for Reader 
 ### Reading tools
 
 - **Read aloud** reads the article from where you are and highlights each paragraph. The player has previous, play or pause, next, speed and voice.
-- **Remove distractions**, in Reading settings: click any part of the article to take it out. **Undo** and **Bring all back** return it, and so does closing Reader View.
+- **Remove distractions**, in Appearance: click any part of the article to take it out. **Undo** and **Bring all back** return it, and so does closing Reader View.
 - **Reading guide** keeps your eye on the line. **Tinted line** puts a strip of color, in any color, on the line you're reading; **Focus window** dims everything except the part you're reading. Each has its own width and height. It can follow the cursor or stay put. Turned on in Reader View, it goes off when you exit; turned on from the web page, it stays on.
 - **Outline & notes** shows the article's sections and your progress, and lists your highlights and notes.
 - **Highlights** come in five colors, can carry a note, and come back when you return to the article, in Reader View and on the page. **Export as Markdown** in the Highlights tab downloads them as a `.md` file.
@@ -97,7 +97,7 @@ Read aloud uses the best voice your browser has. For premium voices, add an **Op
 | `Alt` `Shift` `O`, or `M` | Outline (Reader View) |
 | `Alt` `Shift` `H` | Highlights and notes (Reader View) |
 | `Alt` `Shift` `S` | Appearance (Reader View) |
-| `Alt` `Shift` `G` | Reading settings (Reader View) |
+| `Alt` `Shift` `G` | Settings (Reader View) |
 | `Alt` `Shift` `F` | Full screen (Reader View) |
 | `Alt` `Shift` `E` | Read aloud, pause or resume (Reader View) |
 | `Alt` `Shift` `J` / `K` | Next / previous paragraph while listening (Reader View) |

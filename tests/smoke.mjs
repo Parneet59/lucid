@@ -147,7 +147,7 @@ try {
       sections: [...p.querySelectorAll('h3')].map((x) => x.textContent),
       themes: [...p.querySelectorAll('[data-theme-choice]')].map((b) => b.querySelector('.lucid-sw-name').textContent),
       active: p.querySelector('[data-theme-choice][aria-checked="true"]')?.dataset.themeChoice ?? null,
-      rows: [...p.querySelectorAll('.lucid-ap-row')].map((r) => `${r.querySelector('.lucid-ap-label')?.textContent}${r.querySelector('.lucid-ap-value')?.textContent ? '=' + r.querySelector('.lucid-ap-value').textContent : ''}`),
+      rows: [...p.querySelectorAll('.lucid-ap-type .lucid-ap-row')].map((r) => `${r.querySelector('.lucid-ap-label')?.textContent}${r.querySelector('.lucid-ap-value')?.textContent ? '=' + r.querySelector('.lucid-ap-value').textContent : ''}`),
       size: p.querySelector('.lucid-stepper')?.title, sizeShown: !!p.querySelector('output'), presets: p.querySelectorAll('[data-preset-choice]').length, save: !!p.querySelector('[data-act="save-prefs"]'),
       style: sc.getAttribute('style'), theme: sc.dataset.theme, tone: sc.dataset.tone, bg: getComputedStyle(sc).backgroundColor,
     };
@@ -160,7 +160,7 @@ try {
   await dockClick('aa');
   await page.waitForTimeout(150);
   let s0 = await apState();
-  check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Color theme'
+  check(s0.open && s0.title === 'Appearance' && s0.sections.join('|') === 'Color theme|Content'
     && s0.themes.join('|') === 'Auto|Light|Dark|Sepia|Yellow|Blue|High contrast|Soft light|Soft dark|Custom' && s0.active === 'default'
     && s0.rows.join('|') === 'Text size|Font=Serif|Line height=Standard|Letter spacing=Standard|Page width=Standard' && s0.size === '100%' && !s0.sizeShown && !s0.presets && !s0.save,
     `the sun opens Appearance: nine color themes (Auto on) and Custom, then text size, font, line height, letter spacing and page width (${JSON.stringify(s0)})`);
@@ -429,7 +429,7 @@ try {
   await dockClick('aa');
   await page.waitForTimeout(100);
   const aidRows = await shadow(() => { const p = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance'); return { more: !!p.querySelector('[data-k="more"]'), sliders: p.querySelectorAll('input[type=range]').length, h3: [...p.querySelectorAll('h3')].map((x) => x.textContent) }; });
-  check(!aidRows.more && !aidRows.sliders && aidRows.h3.join() === 'Color theme', `Appearance has no More text options and no Typography label (${JSON.stringify(aidRows)})`);
+  check(!aidRows.more && !aidRows.sliders && aidRows.h3.join() === 'Color theme,Content', `Appearance has no More text options and no Typography label (${JSON.stringify(aidRows)})`);
   await dockClick('aa');
   await page.screenshot({ path: 'test-results/reader-aids.png' });
 
@@ -1678,16 +1678,16 @@ try {
   const sideIsOpen = () => shadow(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side').hidden);
   // Outline & notes isn't in the header: the panel has its own collapse button and handle.
   const sideBtn = (sel) => shadow((sel) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(sel).click(), sel);
-  // Reading settings (the gear): Show outline turns the outline on and off; its own ‹ hides it too.
-  const rsRow = (k) => shadow((k) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-reading-settings [data-k="${k}"]`).click(), k);
+  // Appearance → Content: Show outline turns the outline on and off; its own ‹ hides it too.
+  const rsRow = (k) => shadow((k) => document.getElementById('lucid-reader-host').shadowRoot.querySelector(`.lucid-appearance [data-k="${k}"]`).click(), k);
   const rsState = () => shadow(() => {
     const root = document.getElementById('lucid-reader-host').shadowRoot;
-    const p = root.querySelector('.lucid-reading-settings');
+    const p = root.querySelector('.lucid-appearance');
     return { open: !p.hidden, top: Math.round(p.getBoundingClientRect().top), sections: [...p.querySelectorAll('h3')].map((x) => x.textContent),
-      rows: [...p.querySelectorAll('.lucid-ap-row')].map((x) => x.querySelector('.lucid-ap-label').textContent + (x.querySelector('input') ? (x.querySelector('input').checked ? ':on' : ':off') : '=' + (x.querySelector('.lucid-ap-value') ?? x.parentElement.querySelector(':scope > .lucid-rs-seg label:has(:checked)'))?.textContent)) };
+      rows: [...p.querySelectorAll('.lucid-ap-content .lucid-ap-row')].map((x) => x.querySelector('.lucid-ap-label').textContent + (x.querySelector('input') ? (x.querySelector('input').checked ? ':on' : ':off') : '=' + (x.querySelector('.lucid-ap-value') ?? x.parentElement.querySelector(':scope > .lucid-rs-seg label:has(:checked)'))?.textContent)) };
   });
   if (await sideIsOpen()) await sideBtn('.lucid-side-close');
-  await dockClick('settings');
+  await dockClick('aa');
   await page.waitForTimeout(150);
   const rs0 = await rsState();
   await rsRow('outline');
@@ -1698,11 +1698,11 @@ try {
   await page.waitForTimeout(300); // the panel redraws once the switch's glide has finished
   const rs2 = await rsState();
   d1 = await dockState();
-  check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Content|Accessibility'
-    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Remove distractions=undefined|Links=Underlined|Big cursor:off|Reduce motion:off',
-    `the gear opens Reading settings under the header: Content, Accessibility (voice moved to the player's ⋯) (${JSON.stringify(rs0)})`);
+  check(rs0.open && rs0.top >= 52 && rs0.sections.join('|') === 'Color theme|Content'
+    && rs0.rows.join('|') === 'Show outline:off|Show images:on|Show videos:on|Remove distractions=undefined|Links=Underlined',
+    `Appearance has a Content section under the header (${JSON.stringify(rs0)})`);
   check(sideOpen && rs1.rows[0] === 'Show outline:on' && rs2.rows[0] === 'Show outline:off' && !d1.items.includes('panel'), `Show outline shows the outline; hiding it from the outline itself updates the switch (${rs2.rows[0]})`);
-  await page.screenshot({ path: 'test-results/reading-settings.png' });
+  await page.screenshot({ path: 'test-results/appearance-content.png' });
   // Images, videos, links: hidden at once, and kept.
   await shadow(() => {
     const body = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body');
@@ -1727,11 +1727,11 @@ try {
   // Voice and Voice highlighting live in the read-aloud player's ⋯ menu now (tests/voice-menu.mjs).
   const escFly = await rsState();
   // Reduce motion: follows the system until switched; then it's Lucid's choice.
-  await rsRow('motion');
-  await page.waitForTimeout(200);
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.motion = 'reduce'; await chrome.storage.local.set({ settings }); });
+  await page.waitForTimeout(300);
   const mo = { attr: await page.evaluate(() => document.getElementById('lucid-reader-host').hasAttribute('data-reduce-motion')), kept: await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.motion) };
-  await rsRow('motion');
-  await page.waitForTimeout(150);
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.motion = 'full'; await chrome.storage.local.set({ settings }); });
+  await page.waitForTimeout(300);
   const moOff = await page.evaluate(() => document.getElementById('lucid-reader-host').hasAttribute('data-reduce-motion'));
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.motion = 'system'; await chrome.storage.local.set({ settings }); });
   await page.keyboard.press('Escape');
@@ -1741,22 +1741,19 @@ try {
   // Only one popup at a time: opening one closes the other.
   {
     const popups = () => page.evaluate(() => ({
-      text: !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance:not(.lucid-reading-settings)').hidden,
-      menu: !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-reading-settings').hidden,
+      text: !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance').hidden,
+      settings: !document.getElementById('lucid-dock-host').shadowRoot.querySelector('.settings').hidden,
     }));
-    const textOpen = await page.evaluate(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-appearance:not(.lucid-reading-settings)').hidden);
-    if (!textOpen) await dockClick('aa');
+    if (!(await popups()).text) await dockClick('aa');
     await page.waitForTimeout(100);
     const p1 = await popups();
     await dockClick('settings');
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(900);
     const p2 = await popups();
-    await dockClick('aa');
-    await page.waitForTimeout(100);
+    await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('.settings header [aria-label="Close settings"]').click());
+    await page.waitForTimeout(300);
     const p3 = await popups();
-    check(p1.text && p2.menu && !p2.text && p3.text && !p3.menu, `one popup at a time: Settings closes Appearance and back (${JSON.stringify([p1, p2, p3])})`);
-    await dockClick('aa');
-    await page.waitForTimeout(100);
+    check(p1.text && !p1.settings && p2.settings && !p2.text && !p3.text && !p3.settings, `the gear opens Settings itself and closes Appearance (${JSON.stringify([p1, p2, p3])})`);
   }
   // Reading view: no dock, a header with every tool (the page's tools in the same order, then Text settings).
   const dockTools = ['listen', 'listen-restart', 'listen-prev', 'listen-toggle', 'listen-next', 'rate', 'listen-more', 'aa', 'ruler', 'print', 'fullscreen', 'settings', 'hide'];
@@ -1786,7 +1783,7 @@ try {
   });
   const rl = await railInfo();
   check(rl?.rail && rl.top === 0 && rl.w === rl.vw && rl.ht === 52 && rl.brand === 'Lucid' && rl.brandLeft === 16 && !rl.dotShown && rl.bg === rl.readerBg && rl.buttonBorder !== '0px'
-    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close Reader View' && rl.arrows === 0 && rl.labels.join('|') === 'Appearance|Reading guide|Print or save as PDF|Full screen|Reading settings|Close Reader View' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
+    && rl.items.join(',') === dockTools.join(',') && rl.closeLabel === 'Close Reader View' && rl.arrows === 0 && rl.labels.join('|') === 'Appearance|Reading guide|Print or save as PDF|Full screen|Settings|Close Reader View' && rl.closeRight >= rl.vw - 20 && rl.articleTop > rl.bottom
     && rl.line === '1px',
     `reading view: a compact header with the logo on the left; on the right exactly the player, Appearance, Reading guide, Print, Full screen, Settings and close, no option arrows; a thin line under it (${JSON.stringify(rl)})`);
   await page.screenshot({ path: 'test-results/reader-header.png' });

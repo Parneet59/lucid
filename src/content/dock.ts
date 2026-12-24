@@ -13,7 +13,7 @@ import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
 import { keyText, type ReaderKey } from '../shared/readerkeys';
-import { closeReaderSide, openReaderPanel, readerPanelTab, printReader, toggleRemoving, isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { closeReaderSide, openReaderPanel, readerPanelTab, printReader, toggleRemoving, isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, listenSkip, listenRestart, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { guideDim, isRulerOn, onGuideDim, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
@@ -684,9 +684,9 @@ function allItems(): Item[] {
       run: async () => { if (isOpen()) toggleSide(); else await togglePagePanel(); } },
     { key: 'aa', name: 'Text settings & presets', icon: ICONS.text, on: () => isOpen() && isTypographyOpen(),
       run: () => toggleTypography() },
-    // In reading view the gear opens Reading settings; elsewhere, Lucid's Settings.
-    { key: 'settings', name: rail ? 'Reading settings' : 'Settings', hint: rail ? keyText('settings') : 'AI, voices, translate', icon: ICONS.settings,
-      on: () => (rail && isReadingSettingsOpen()) || !settingsBox.hidden, run: () => (rail ? toggleReadingSettings() : toggleSettings()) },
+    // Lucid's Settings, everywhere (user, 2026-12-24: Reader View had a panel of its own here first).
+    { key: 'settings', name: 'Settings', hint: rail ? keyText('settings') : 'AI, voices, translate', icon: ICONS.settings,
+      on: () => !settingsBox.hidden, run: () => toggleSettings() },
   ];
 }
 
@@ -1072,7 +1072,7 @@ export async function runReaderKey(k: ReaderKey): Promise<void> {
     case 'outline': return panel('contents');
     case 'highlights': return panel('highlights');
     case 'appearance': toggleTypography(); if (!isTypographyOpen()) focusHeaderTool('aa'); return;
-    case 'settings': toggleReadingSettings(); if (!isReadingSettingsOpen()) focusHeaderTool('settings'); return;
+    case 'settings': return run(() => toggleSettings());
     case 'remove': return toggleRemoving();
     case 'fullscreen': return toggleFullScreen();
     case 'listen': return listenNow();
@@ -1331,11 +1331,6 @@ export function closeSettingsWindow(): void {
 async function reloadSettings(): Promise<void> {
   const res = await chrome.runtime.sendMessage({ type: 'lucid:settingsToken' }) as { token?: string } | undefined;
   if (settingsFrame && res?.token) settingsFrame.src = chrome.runtime.getURL(`options.html?embed=1&r=${Date.now()}#${res.token}`);
-}
-
-// Lucid's full Settings (AI, voices, languages), from Reading settings' link.
-export function openFullSettings(): void {
-  if (settingsBox && settingsBox.hidden) void run(() => toggleSettings());
 }
 
 let settingsDirty = false;

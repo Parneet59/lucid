@@ -22,7 +22,7 @@ try {
   const send = async (msg) => { await sw.evaluate(async (m) => { const t = (await chrome.tabs.query({})).find((x) => x.url.startsWith('http://localhost')); await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content.js'] }); return chrome.tabs.sendMessage(t.id, m); }, msg); await page.waitForTimeout(600); };
   const dock = page.locator('#lucid-dock-host'), reader = page.locator('#lucid-reader-host');
   const frame = () => page.frames().find((f) => f.url().includes('options.html?embed=1'));
-  const open = async () => { await dock.locator('.items > [data-dock="settings"]').click(); await reader.locator('[data-k="all-settings"]').click(); await page.waitForTimeout(1300); };
+  const open = async () => { await dock.locator('.items > [data-dock="settings"]').click(); await page.waitForTimeout(1300); };
   const shown = () => dock.locator('.settings').evaluate((e) => !e.hidden);
   const TABS = ['ai', 'voice', 'a11y', 'sites', 'privacy', 'shortcuts', 'about'];
   await send({ type: 'lucid:open' }); await open();

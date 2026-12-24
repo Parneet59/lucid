@@ -19,10 +19,10 @@ try {
   const page = await ctx.newPage(); await page.goto(`http://localhost:${server.address().port}/`);
   await sw.evaluate(async () => { const t = (await chrome.tabs.query({})).find((x) => x.url.startsWith('http://localhost')); await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content.js'] }); await chrome.tabs.sendMessage(t.id, { type: 'lucid:open' }); });
   await page.waitForTimeout(700);
-  await page.locator('#lucid-dock-host').locator('.items > [data-dock="settings"]').click(); await page.waitForTimeout(500);
-  const panel = page.locator('#lucid-reader-host').locator('.lucid-reading-settings');
+  await page.locator('#lucid-dock-host').locator('.items > [data-dock="aa"]').click(); await page.waitForTimeout(500);
+  const panel = page.locator('#lucid-reader-host').locator('.lucid-ap-content');
   const rows = () => panel.locator('label .lucid-ap-label').allTextContents();
-  check((await rows()).join('|') === 'Show outline|Show images|Show videos|Big cursor|Reduce motion' && (await panel.locator('.lucid-rs-seg label').allTextContents()).join('|') === 'Hidden|Color only|Underlined', `Links is one row, the other switches as before (${(await rows()).join('|')})`);
+  check((await rows()).join('|') === 'Show outline|Show images|Show videos' && (await panel.locator('.lucid-rs-seg label').allTextContents()).join('|') === 'Hidden|Color only|Underlined', `Links is one row, the other switches as before (${(await rows()).join('|')})`);
   const pick = (id) => panel.locator(`[data-k="links-${id}"]`);
   const look = () => page.evaluate(() => { const a = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-body p a'), c = getComputedStyle(a); return `${c.pointerEvents} ${c.textDecorationLine}`; });
   const saved = () => sw.evaluate(async () => { const x = await chrome.storage.local.get(['settings', 'readingContent']); return [x.readingContent?.links ?? true, x.settings?.underlineLinks ?? true].join(); });
@@ -44,6 +44,16 @@ try {
   }
   await pick('hidden').focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400);
   check(await pick('color').isChecked() && await pick('color').evaluate((e) => e.getRootNode().activeElement === e), 'the arrow keys choose, and the keyboard stays there');
+
+  // Appearance's Reset to default covers its Content too, and Undo brings it back (user, 2026-12-24).
+  const box = page.locator('#lucid-reader-host .lucid-appearance'), reset = box.locator('[data-k="reset-all"]');
+  await pick('hidden').click(); await panel.locator('[data-k="images"]').click(); await page.waitForTimeout(500);
+  const state = async () => [await pick('underline').isChecked(), await panel.locator('[data-k="images"]').isChecked(), await reset.isDisabled()].join();
+  const r0 = await state(); await reset.click(); await page.waitForTimeout(700); const r1 = [await state(), await saved()].join();
+  await page.locator('#lucid-undo-host button').first().click(); await page.waitForTimeout(700); const r2 = await state();
+  check(r0 === 'false,false,false' && r1 === 'true,true,true,true,true' && r2 === 'false,false,false', `Reset to default covers Content, and Undo returns it (${r0} | ${r1} | ${r2})`);
+  await reset.click(); await page.waitForTimeout(500);
+  for (const h of [720, 1000]) { await page.setViewportSize({ width: 1280, height: h }); await page.waitForTimeout(400); await box.evaluate((e) => { e.scrollTop = 0; }); await page.screenshot({ path: path.join(out, `appearance-${h}.png`) }); await box.evaluate((e) => { e.scrollTop = 9999; }); await page.waitForTimeout(100); await page.screenshot({ path: path.join(out, `appearance-${h}-end.png`) }); }
 
   // Someone who had the old shared switch on: both are on, and each can then be changed alone.
   await sw.evaluate(() => chrome.storage.local.set({ forgetKeysOnClose: true }));

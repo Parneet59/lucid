@@ -22,7 +22,7 @@ const GROUPS: { name: string; letters?: boolean; list: Shortcut[] }[] = [
     { does: 'Highlights and notes', keys: keysOf('highlights') },
     { does: 'Appearance', keys: keysOf('appearance') },
     { does: 'Reading guide on or off', command: 'toggle-ruler' },
-    { does: 'Reading settings', keys: keysOf('settings') },
+    { does: 'Settings', keys: keysOf('settings') },
     { does: 'Remove distractions', keys: keysOf('remove') },
     { does: 'Full screen', keys: keysOf('fullscreen') },
     { does: 'Print or save as PDF', keys: [mod, 'P'] },

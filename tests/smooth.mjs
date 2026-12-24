@@ -63,7 +63,7 @@ try {
   await reader.locator('[data-k="size+"]').click(); await reader.locator('[data-k="font"]').click(); await page.waitForTimeout(350);
   await reader.locator('.lucid-ap-fly .lucid-ap-choice').nth(1).click(); await page.waitForTimeout(200);
   // From Font to Line height: the list glides over instead of jumping.
-  const fly = await during(R, '.lucid-ap-fly:not(.lucid-rs-fly)', top, () => reader.locator('[data-k="lineHeight"]').click());
+  const fly = await during(R, '.lucid-ap-fly', top, () => reader.locator('[data-k="lineHeight"]').click());
   check(distinct(fly) > 4 && !(await reader.locator('.lucid-ap-fly').first().isHidden()), `the side list glides to the next row (${distinct(fly)} positions)`);
   await shot('list'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   const size = () => reader.locator('.lucid-scroller').evaluate((s) => s.style.getPropertyValue('--lucid-size') + s.style.getPropertyValue('--lucid-font').slice(0, 12));

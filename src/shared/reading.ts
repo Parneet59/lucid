@@ -1,4 +1,4 @@
-// What reading view shows besides the text (Reading settings → Content).
+// What reading view shows besides the text (Appearance → Content).
 // The outline's own open/closed state lives with the side panel ('sideOpen').
 
 export interface ReadingContent { images: boolean; videos: boolean; links: boolean }

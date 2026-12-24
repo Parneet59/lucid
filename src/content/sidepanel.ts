@@ -17,7 +17,7 @@ type Mode = 'push' | 'overlay';
 type Tab = 'contents' | 'highlights';
 
 // "Outline & notes" in reading view: the article outline and this article's
-// highlights and notes. Shown or hidden from Reading settings → Show outline
+// highlights and notes. Shown or hidden from Appearance → Show outline
 // (off by default, remembered), the header's Highlights button or the M key.
 // Same look as the original page's panel (pagepanel.ts): full height under the
 // header, flush with the left edge, text tabs with a sliding underline.
@@ -78,7 +78,7 @@ export class SidePanel {
     this.layout(() => {
       this.el.hidden = force === undefined ? !this.el.hidden : !force;
     }, !quiet);
-    this.handle.hidden = true; // shown or hidden from Reading settings → Show outline (or M)
+    this.handle.hidden = true; // shown or hidden from Appearance → Show outline (or M)
     this.shown = this.isOpen() ? this.tab : null;
     if (this.isOpen()) requestAnimationFrame(() => { this.map.update(); this.placeInd(false); });
     if (remember) void chrome.storage.local.set({ [OPEN_KEY]: this.isOpen() });

@@ -1,7 +1,7 @@
 // The read-aloud player's "More" menu (user, 2026-12-22): the voice, how the text is
 // highlighted while it's read, and a way to add your own voice key (OpenAI or ElevenLabs,
 // in Settings → Voice). Shared by Reader View's header player and the web page's player;
-// these two choices no longer sit in Reading settings.
+// these two choices no longer sit in a settings panel.
 import { HIGHLIGHTS, loadVoiceSettings, saveVoiceSettings, ttsKeysSet, type VoiceHighlight } from '../shared/voices';
 import { ph } from '../shared/hugeicons';
 import { voiceChoices } from './voicelist';
@@ -10,7 +10,7 @@ import { leave } from './motion';
 
 const CSS = `
 .lucid-vmenu {
-  /* Lucid's slate panel colors, as in Reading settings and Appearance (styles.ts .lucid-t2.lucid-slate). */
+  /* Lucid's slate panel colors, as in Appearance (styles.ts .lucid-t2.lucid-slate). */
   --vm-bg: oklch(1 0 0); --vm-fg: oklch(0.2795 0.0368 260.0310); --vm-muted: oklch(0.5510 0.0234 264.3637);
   --vm-border: oklch(0.8717 0.0093 258.3382); --vm-hover: oklch(0.9299 0.0334 272.7879); --vm-track: oklch(0.9670 0.0029 264.5419);
   --vm-accent: oklch(0.5106 0.2301 276.9656);
@@ -28,7 +28,7 @@ const CSS = `
 }
 .lucid-vmenu * { box-sizing: border-box; }
 .lucid-vmenu button { all: unset; box-sizing: border-box; cursor: pointer; }
-/* Header: the same as Reading settings' (icon, 15px title, close, a line under it). */
+/* Header: the same as Appearance's (icon, 15px title, close, a line under it). */
 .lucid-vmenu .vm-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--vm-border); }
 .lucid-vmenu .vm-head .ic { display: grid; place-items: center; color: var(--vm-fg); }
 .lucid-vmenu .vm-head .ic svg { width: 20px; height: 20px; }

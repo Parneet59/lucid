@@ -19,7 +19,7 @@ export function beforeShow(el: Element): void { show?.(el); }
 
 // Only one popup open at a time: whoever opens one says so, and the others
 // (the dock's menus and panels, the full text panel, selection cards) close.
-export type PopupOwner = 'dock' | 'text' | 'card' | 'reading';
+export type PopupOwner = 'dock' | 'text' | 'card';
 const popupListeners = new Set<(who: PopupOwner) => void>();
 
 export function onPopupOpened(fn: (who: PopupOwner) => void): () => void {

@@ -106,7 +106,7 @@ await D((r) => r.querySelector('.dot').click()); await wait(page, 300);
 await send({ type: 'lucid:open' }); await wait(page, 900);
 const rail = (k) => D((r, k) => r.querySelector(`[data-dock="${k}"]`).click(), k).then(() => wait(page, 400));
 const shown = (sel) => R((r, sel) => { const e = r.querySelector(sel); return !!e && !e.hidden; }, sel);
-for (const [k, sel, name] of [['aa', '.lucid-appearance:not(.lucid-reading-settings)', 'Appearance'], ['settings', '.lucid-reading-settings', 'Reading settings']]) {
+for (const [k, sel, name] of [['aa', '.lucid-appearance', 'Appearance']]) {
   await rail(k);
   const x = await R((r, sel) => !!r.querySelector(`${sel} [data-k="close"]`), sel);
   await R((r, sel) => r.querySelector(`${sel} [data-k="close"]`).click(), sel); await wait(page, 400);
@@ -115,27 +115,27 @@ for (const [k, sel, name] of [['aa', '.lucid-appearance:not(.lucid-reading-setti
   await rail(k); await esc(); const byEsc = !(await shown(sel));
   check(x && byX && byOut && byEsc, `${name}: × ${x && byX}, outside ${byOut}, Esc ${byEsc}`);
 }
-// Reading settings → All settings opens over the article; × closes it (user's reference, 2026-12-24). Links lives in the panel.
-await rail('settings');
+// Links lives in Appearance; the gear opens Settings over the article, and × closes it (user, 2026-12-24).
+await rail('aa');
 const ul0 = await R((r) => ({ on: r.querySelector('[data-k="links-underline"]')?.checked, plain: r.querySelector('.lucid-scroller').classList.contains('lucid-plain-links') }));
 await R((r) => r.querySelector('[data-k="links-color"]').click()); await wait(page, 500);
 const ul1 = await R((r) => ({ on: r.querySelector('[data-k="links-underline"]')?.checked, plain: r.querySelector('.lucid-scroller').classList.contains('lucid-plain-links') }));
 await R((r) => r.querySelector('[data-k="links-underline"]').click()); await wait(page, 500);
-check(ul0.on === true && !ul0.plain && ul1.on === false && ul1.plain, `Reading settings: Links goes from Underlined to Color only in the panel (${JSON.stringify([ul0, ul1])})`);
-await R((r) => r.querySelector('[data-k="all-settings"]').click()); await wait(page, 1200);
+check(ul0.on === true && !ul0.plain && ul1.on === false && ul1.plain, `Appearance: Links goes from Underlined to Color only (${JSON.stringify([ul0, ul1])})`);
+await rail('settings'); await wait(page, 1200);
 const allHead = await D((r) => { const b = r.querySelector('.settings:not([hidden])'); return b ? { name: b.getAttribute('aria-label'), scrim: !r.querySelector('.scrim').hidden } : null; });
 await D((r) => r.querySelector('.settings header [aria-label="Close settings"]').click()); await wait(page, 600);
-const afterBack = { settings: await D((r) => !r.querySelector('.settings').hidden), panel: await shown('.lucid-reading-settings') };
-check(allHead?.name === 'Lucid settings' && allHead.scrim && !afterBack.settings && !afterBack.panel, `All settings opens over the dimmed article, and × closes it (${JSON.stringify({ allHead, afterBack })})`);
+const afterBack = { settings: await D((r) => !r.querySelector('.settings').hidden), panel: await shown('.lucid-appearance') };
+check(allHead?.name === 'Lucid settings' && allHead.scrim && !afterBack.settings && !afterBack.panel, `the gear opens Settings over the dimmed article, and × closes it (${JSON.stringify({ allHead, afterBack })})`);
 // Custom: a theme name being typed keeps Appearance open.
 await rail('aa');
-await R((r) => r.querySelector('.lucid-appearance:not(.lucid-reading-settings) [data-theme-choice="draft"]').click()); await wait(page, 500);
+await R((r) => r.querySelector('.lucid-appearance [data-theme-choice="draft"]').click()); await wait(page, 500);
 await R((r) => { const i = r.querySelector('[data-k="hex-bg"]'); i.value = 'fef3c7'; i.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(page, 300);
 await R((r) => { const i = r.querySelector('[data-k="theme-name"]'); i.value = 'My calm theme'; i.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(page, 100);
 await outside();
-const keptName = (await shown('.lucid-appearance:not(.lucid-reading-settings)')) && await R((r) => r.querySelector('[data-k="theme-name"]')?.value === 'My calm theme');
+const keptName = (await shown('.lucid-appearance')) && await R((r) => r.querySelector('[data-k="theme-name"]')?.value === 'My calm theme');
 await R((r) => { const i = r.querySelector('[data-k="theme-name"]'); i.value = ''; }); await outside();
-const closedNoName = !(await shown('.lucid-appearance:not(.lucid-reading-settings)'));
+const closedNoName = !(await shown('.lucid-appearance'));
 check(keptName && closedNoName, `Custom: typed theme name keeps it open ${keptName}; empty name closes ${closedNoName}`);
 await R((r) => r.querySelector('.lucid-appearance [data-k="close"]')); // reset draft not needed
 // Reading guide panel from the header

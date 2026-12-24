@@ -35,7 +35,7 @@ try {
   let leaked = '';
   for (let i = 0; i < 45; i++) { await page.keyboard.press('Tab'); if (await page.evaluate(() => document.body.contains(document.activeElement) && document.activeElement !== document.body)) leaked = await focus(); }
   check(!leaked, `Tab never lands on the hidden page (${leaked})`);
-  for (const [key, name] of [['aa', 'Appearance'], ['settings', 'Reading settings']]) {
+  for (const [key, name] of [['aa', 'Appearance']]) {
     const b = dock.locator(`[data-dock="${key}"]`), panel = reader.locator(`[role=dialog][aria-label="${name}"]`);
     await b.focus(); await page.keyboard.press('Enter'); await wait(350);
     check((await focus()).endsWith(name), `${name}: focus moves into the panel (${await focus()})`);

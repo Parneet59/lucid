@@ -5,7 +5,7 @@ import { loadAiLanguage, saveAiLanguage } from '../shared/aiprefs';
 import { setStatus } from './status';
 
 // Remember my place (Privacy) and Language (AI answers). Reading view's look, motion and
-// link underlines are set in reading view's own panels (Appearance, Reading settings).
+// link underlines are set in reading view's own panels (Appearance).
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export async function initReading(): Promise<void> {
@@ -24,11 +24,11 @@ export async function initReading(): Promise<void> {
     setStatus($('p-status'), remember.checked ? 'Lucid will remember your place.' : 'Places forgotten, and no new ones will be saved.', 'ok');
   });
 
-  // Accessibility: the same values as Reader View's Reading settings. Reduce motion shows on when
+  // Accessibility: used in Reader View and Lucid's own windows. Reduce motion shows on when
   // the system asks for less motion and Lucid follows it; switching it sets Lucid's own choice.
   const motion = $<HTMLInputElement>('a-motion'), cursor = $<HTMLInputElement>('a-cursor'), letters = $<HTMLInputElement>('a-letters');
   const sysReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-  // Links: Hidden, Color only or Underlined, the same choice as in Reading settings.
+  // Links: Hidden, Color only or Underlined, the same choice as in Appearance.
   const seg = $('a-links');
   let shown = (await loadContent()).links;
   seg.append(Object.assign(document.createElement('span'), { className: 'thumb' }), ...LINK_STYLES.map(([id, name]) => {

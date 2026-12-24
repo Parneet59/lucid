@@ -1,4 +1,4 @@
-// Settings → Accessibility: same values as Reader View's Reading settings; Reduce motion reaches Lucid's
+// Settings → Accessibility: same values as Reader View; Reduce motion reaches Lucid's
 // UI on the original page and the Settings page itself. Usage: node tests/a11y-settings.mjs [outDir]
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -35,16 +35,16 @@ await opt.click('#a-cursor'); await opt.check('#a-links [value="color"]'); await
 let s = await settings();
 check(s.bigCursor === true && s.underlineLinks === false, `Big cursor and Links: Color only are stored (${s.bigCursor}, ${s.underlineLinks})`);
 await opt.locator('#pane-a11y').screenshot({ path: path.join(out, 'settings-accessibility.png') });
-// Reader View's Reading settings shows the same values.
+// Reader View follows them: Links in Appearance, the bigger pointer and no motion.
 await send({ type: 'lucid:dock', on: false });
 await send({ type: 'lucid:open' }); await page.waitForTimeout(900);
-await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="settings"]').click()); await page.waitForTimeout(500);
-const rs = await page.evaluate(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const v = (k) => r.querySelector(`.lucid-rs-a11y [data-k="${k}"] input, .lucid-rs-a11y [data-k="${k}"]`); 
-  return ['cursor', 'motion', 'links-color'].map((k) => r.querySelector(`input[data-k="${k}"]`)?.checked); });
-check(rs.join() === 'true,true,true', `Reader View's Reading settings show the same values: Big cursor, Reduce motion, Links: Color only (${rs.join()})`);
+await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="aa"]').click()); await page.waitForTimeout(500);
+const rs = await page.evaluate(() => { const host = document.getElementById('lucid-reader-host'), r = host.shadowRoot;
+  return [document.documentElement.classList.contains('lucid-big-cursor'), host.hasAttribute('data-reduce-motion'), r.querySelector('input[data-k="links-color"]').checked]; });
+check(rs.join() === 'true,true,true', `Reader View has them: Big cursor, Reduce motion, Links: Color only in Appearance (${rs.join()})`);
 // And back the other way.
-await page.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('input[data-k="motion"]').click()); await page.waitForTimeout(500);
-check(!(await opt.isChecked('#a-motion')), 'switching it in Reader View updates Settings');
+await page.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('input[data-k="links-underline"]').click()); await page.waitForTimeout(500);
+check(await opt.isChecked('#a-links input[value="underline"]'), 'choosing it in Reader View updates Settings');
 await ctx.close(); server.close();
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);
