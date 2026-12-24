@@ -73,15 +73,11 @@ const CSS = `
   background: none; isolation: isolate; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 /* The bar's color starts under the reading progress, which sits on the window's top edge (user, 2026-12-24). */
-.dock.rail::before { content: ""; position: absolute; inset: 4px 0 0; z-index: -1; pointer-events: none; background: var(--bar-bg, var(--surface)); }
+.dock.rail::before { content: ""; position: absolute; inset: 2px 0 0; z-index: -1; pointer-events: none; background: var(--bar-bg, var(--surface)); }
 .dock.rail::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; z-index: -1; pointer-events: none; background: var(--bar-line, var(--border)); }
-/* The popup's lockup: the mark as tall as the capitals, on the text baseline. */
-.dock.rail .brand { display: inline-flex; align-items: baseline; gap: .22em; flex: none; margin-right: auto; padding-top: 2px; color: var(--bar-fg, var(--fg));
-  font: 700 20px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; letter-spacing: -.035em; user-select: none; cursor: default; transition: color .22s ease; }
-.dock.rail .brand svg { display: block; height: .932em; width: auto; flex: none; }
-.dock.rail.dimmed .brand { color: #e5e7eb; }
-/* Less room: just the mark, then only the tools. */
-.dock.rail.mark-only .brand b { display: none; }
+/* Just the mark, no name (user, 2026-12-24); with no room for it, only the tools. */
+.dock.rail .brand { display: block; flex: none; margin-right: auto; }
+.dock.rail .brand svg { display: block; height: 24px; width: auto; }
 .dock.rail.no-brand .brand { display: none; }
 .dock.rail .dot { display: none; }
 .dock.rail .items { gap: 8px; overflow: visible; align-items: center; }
@@ -448,7 +444,7 @@ function setRail(on: boolean): void {
   if (on) hello?.classList.remove('show'); // the dock's hello doesn't belong to the header
   setHeaderSpace(on);
   showDim(guideDim(), false);
-  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--bar-fg', '--bar-line', '--fg', '--border', '--ring', '--accent', '--accent-soft', 'left']) dock.style.removeProperty(v);
+  if (!on) for (const v of ['--pad-l', '--pad-r', '--bar-bg', '--bar-line', '--fg', '--border', '--ring', '--accent', '--accent-soft', 'left']) dock.style.removeProperty(v);
   closeMenu();
   closeSettings();
   hideTip();
@@ -473,8 +469,8 @@ async function build(asRail: boolean): Promise<void> {
   dot.innerHTML = markSvg(22, 'mark'); // Lucid's mark
   items = h('div', { class: 'items', role: 'toolbar', 'aria-label': 'Lucid' });
   items.addEventListener('click', quietTips, true);
-  const brand = h('span', { class: 'brand' }, h('b', {}, 'Lucid'));
-  brand.insertAdjacentHTML('afterbegin', markSvg(19).replace(/viewBox="[^"]*"/, 'viewBox="87 77 317 336"')); // trimmed to the mark, as in the popup
+  const brand = h('span', { class: 'brand', role: 'img', 'aria-label': 'Lucid' });
+  brand.innerHTML = markSvg(24).replace(/viewBox="[^"]*"/, 'viewBox="87 77 317 336"'); // trimmed to the mark, as in the popup
   dock = h('div', { class: asRail ? 'dock rail' : 'dock' }, dot, brand, items);
   tip = h('div', { class: 'tip', role: 'tooltip' });
   menu = h('div', { class: 'menu', id: 'lucid-dock-menu', role: 'menu', hidden: true });
@@ -1447,13 +1443,11 @@ function placeRail(W: number): void {
   const c = readerPalette();
   if (c) { // the bar matches the page; the tools keep their own look
     dock.style.setProperty('--bar-bg', c.bg);
-    dock.style.setProperty('--bar-fg', c.fg);
     dock.style.setProperty('--bar-line', c.line);
   }
   // The logo gives way before the tools do. The room left for it also has to take Turn off guide (ruler.ts).
   const room = W - 32 - items.offsetWidth;
-  dock.classList.toggle('mark-only', room < 264);
-  dock.classList.toggle('no-brand', room < 80);
+  dock.classList.toggle('no-brand', room < 84);
   // When the page is close to the tools' own colors (Blue vs the lavender pill, white pages vs the
   // white buttons), they take a border and a soft shadow so they stay distinct (user, 2026-12-12).
   const bg = c ? rgbOf(c.bg) : null;

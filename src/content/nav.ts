@@ -60,8 +60,8 @@ export class ArticleMap {
   update(): void {
     const s = this.scroller;
     const max = Math.max(1, s.scrollHeight - s.clientHeight);
-    const pct = Math.min(100, Math.round((s.scrollTop / max) * 100));
-    (this.progress.firstChild as HTMLElement).style.width = `${pct}%`;
+    const share = Math.min(100, (s.scrollTop / max) * 100), pct = Math.round(share);
+    (this.progress.firstChild as HTMLElement).style.width = `${share.toFixed(2)}%`; // to the pixel, so it grows evenly
     const pctEl = this.el.querySelector('.lucid-map-pct');
     const left = Math.ceil(this.minutes * (1 - pct / 100));
     if (pctEl) pctEl.textContent = this.minutes && pct < 100 && pct > 0 ? `${pct}% · ${left} min left` : `${pct}% read`;

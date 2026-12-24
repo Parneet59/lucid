@@ -1766,7 +1766,7 @@ try {
       rail: d.classList.contains('rail'), faded: d.classList.contains('faded'), w: Math.round(r.width),
       flat: d.classList.contains('h'), ht: Math.round(r.height), top: Math.round(r.top), menuTop: Math.round(host.shadowRoot.querySelector('.menu').getBoundingClientRect().top), bottom: Math.round(r.bottom),
       center: Math.round(r.left + r.width / 2), colCenter: Math.round(col.left + col.width / 2), vw: innerWidth,
-      brand: d.querySelector('.brand') && getComputedStyle(d.querySelector('.brand')).display !== 'none' ? d.querySelector('.brand').textContent : null,
+      brand: d.querySelector('.brand') && getComputedStyle(d.querySelector('.brand')).display !== 'none' ? d.querySelector('.brand').getAttribute('aria-label') + d.querySelector('.brand').textContent : null,
       bg: getComputedStyle(d, '::before').backgroundColor, readerBg: getComputedStyle(document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller')).backgroundColor,
       buttonBorder: getComputedStyle(d.querySelector('.items [data-dock="ruler"]')).borderTopWidth,
       dotShown: getComputedStyle(d.querySelector('.dot')).display !== 'none',
@@ -1830,7 +1830,7 @@ try {
   await page.evaluate(() => document.getElementById('lucid-guide-off-host').shadowRoot.querySelector('button').click());
   await page.waitForTimeout(200);
   const off2 = { ruler: !!(await page.$('#lucid-ruler-host')), btn: await offBtn(), reader: !!(await page.$('#lucid-reader-host')), on: await page.evaluate(() => document.getElementById('lucid-dock-host').shadowRoot.querySelector('[data-dock="ruler"]').classList.contains('on')) };
-  check(off1 && off1.label === 'Turn off guide' && off1.text === 'Turn off guide' && off1.l > 89 && off1.l < 120 && off1.t <= 12 && !gd4.off && off2.reader && !off2.ruler && !off2.btn && !off2.on,
+  check(off1 && off1.label === 'Turn off guide' && off1.text === 'Turn off guide' && off1.l > 38 && off1.l < 70 && off1.t <= 12 && !gd4.off && off2.reader && !off2.ruler && !off2.btn && !off2.on,
     `while the guide is on, a button by the logo turns it off (${JSON.stringify({ off1, off2 })})`);
   check(appear.open && appear.top >= 52 && appear.on, `Appearance opens under the header and shows as on (${JSON.stringify(appear)})`);
   check(gd1.on && gd1.open && gd1.top >= 52 && gd1.title === 'Reading guide' && gd1.rows.filter((r) => r !== 'Position' && r !== 'Color').join('|').replace(/Tint strength|Dimming/, '*') === 'Show guide|Width|Height|*|Follow cursor' && gd1.styles.join('|') === 'Tinted line|Focus window' && /lucid-ruler-host,lucid-dock-host$/.test(gd1.order),

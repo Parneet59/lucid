@@ -68,7 +68,7 @@ try {
   // The Turn off guide button lines up with the tools.
   const off = page.locator('#lucid-guide-off-host button');
   const [o, s] = [await off.boundingBox(), await dock.locator('[data-dock="settings"]').boundingBox()];
-  check(o.y === s.y && o.height === s.height && o.x > 89 && o.x < 120, `Turn off guide sits by the logo and lines up with the tools (${JSON.stringify(o)})`);
+  check(o.y === s.y && o.height === s.height && o.x > 38 && o.x < 70, `Turn off guide sits by the logo and lines up with the tools (${JSON.stringify(o)})`);
   await page.setViewportSize({ width: 560, height: 720 }); await page.waitForTimeout(400); await shot('light-narrow');
   await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(400);
   await dock.locator('[data-dock="panel"]').click().catch(() => page.keyboard.press('m')); await page.waitForTimeout(600); await shot('light-side');

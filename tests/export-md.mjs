@@ -100,14 +100,14 @@ Second line with **bold**
   const strip = async (name, x) => {
     const b = await reader.locator('.lucid-progress').evaluate((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, fill: Math.round(e.firstChild.getBoundingClientRect().width) }; });
     const png = await page.screenshot({ path: path.join(out, `progress-${name}.png`) });
-    const px = await sw.evaluate(async ([b64, x]) => { const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob()); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return [0, 3, 6].map((y) => [...c.getImageData(x, y, 1, 1).data].slice(0, 3).join()); }, [png.toString('base64'), x]);
+    const px = await sw.evaluate(async ([b64, x, innerH]) => { const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob()); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return [[x, 0], [x, 1], [x, 4], [i.width - 5, 0], [i.width - 5, 30 * i.height / innerH]].map(([x, y]) => [...c.getImageData(x, y, 1, 1).data].slice(0, 3).join()); }, [png.toString('base64'), x, 860]);
     return { ...b, px };
   };
   for (const [name, side] of [['panel', true], ['plain', false], ['narrow', false], ['phone', false]]) {
     if (name === 'plain') { await page.keyboard.press('m'); await page.waitForTimeout(500); }
     const W = { narrow: 640, phone: 420 }[name] ?? 1280; await page.setViewportSize({ width: W, height: 860 }); await page.waitForTimeout(500);
     const s = await strip(name, 20);
-    check(s.top === 0 && s.bottom === 4 && s.left === 0 && s.right === W && s.fill > 100 && s.px[0] === s.px[1] && s.px[1] !== s.px[2], `progress is flush with the top edge, ${name}, the full width (${JSON.stringify(s)})`);
+    check(s.top === 0 && s.bottom === 2 && s.left === 0 && s.right === W && s.fill > 100 && s.px[0] === s.px[1] && s.px[1] !== s.px[2] && s.px[3] === s.px[4], `progress is a thin line on the top edge with nothing behind the rest of it, ${name}, the full width (${JSON.stringify(s)})`);
   }
   await page.setViewportSize({ width: 1280, height: 860 }); await page.keyboard.press('m'); await page.waitForTimeout(500);
   const bar = await page.evaluate(() => { const d = document.getElementById('lucid-dock-host').shadowRoot, r = document.getElementById('lucid-reader-host').shadowRoot; const b = (x) => x.getBoundingClientRect(); return { bar: b(d.querySelector('.dock.rail')).toJSON(), logo: b(d.querySelector('.brand')).left, side: b(r.querySelector('.lucid-side')).top, tools: b(d.querySelector('.items')).right }; });

@@ -380,10 +380,10 @@ export const READER_CSS = `
 
 
 /* ---------- progress + outline ---------- */
-/* Clear but calm (user, 2026-12-21): 4px in the theme's accent on a faint track,
-   flush with the window's top edge (user, 2026-12-24); the header leaves room for it (dock.ts). */
-.lucid-progress { position: sticky; top: 0; z-index: 2; height: 4px; background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
-.lucid-progress-fill { height: 100%; width: 0; background: var(--accent); opacity: .85; border-radius: 0 4px 4px 0; transition: width .2s ease; }
+/* A thin line in the theme's accent on the window's top edge, growing as you read, with no track behind it
+   (user, 2026-12-24). The header leaves room for it (dock.ts), so what's behind is the page's own color. */
+.lucid-progress { position: sticky; top: 0; z-index: 2; height: 2px; background: var(--bg); }
+.lucid-progress-fill { height: 100%; width: 0; background: var(--accent); border-radius: 0 2px 2px 0; transition: width .2s ease; }
 .lucid-map { font: 13px/1.4 var(--ui-font); }
 .lucid-map-head { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 4px 8px; }
 .lucid-map-head strong { font-weight: 600; }
