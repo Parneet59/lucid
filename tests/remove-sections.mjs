@@ -52,7 +52,7 @@ try {
       const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
       const cs = getComputedStyle(e), bg = getComputedStyle(e.closest('.lucid-scroller')).backgroundColor, [x, y] = [lum(cs.outlineColor), lum(bg)].sort((m, n) => n - m);
       const [r, g, b] = cs.outlineColor.match(/\d+/g).map(Number);
-      return { theme, bg, ratio: +((x + 0.05) / (y + 0.05)).toFixed(2), red: r > g * 1.1 && r > b * 1.1, only: cs.outlineStyle === 'dotted' && cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.boxShadow === 'none' };
+      return { theme, bg, ratio: +((x + 0.05) / (y + 0.05)).toFixed(2), red: r > g * 1.1 && r > b * 1.1, only: cs.outlineStyle === 'dashed' && cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.boxShadow === 'none' };
     }, theme));
     await page.screenshot({ path: `${out}/frame-${theme}.png`, clip: { x: 260, y: 560, width: 760, height: 250 } });
   }
