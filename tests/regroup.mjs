@@ -50,21 +50,22 @@ try {
   const o = await ctx.newPage(); const errors = []; o.on('pageerror', (e) => errors.push(String(e)));
   await o.goto(`${sw.url().split('/').slice(0, 3).join('/')}/options.html`); await o.waitForTimeout(1000);
   check(!(await o.isVisible('#v-forget')), 'no voice switch with free voices and no voice key');
-  await o.selectOption('#voice-provider', 'openai'); await o.waitForTimeout(500);
+  const tab = async (k) => { await o.click(`nav.side [data-pane="${k}"]`); await o.waitForTimeout(400); };
+  await tab('voice'); await o.selectOption('#voice-provider', 'openai'); await o.waitForTimeout(500);
   check(await o.isChecked('#p-forget') && await o.isChecked('#v-forget') && await o.isVisible('#v-forget'), 'the old shared switch carries over to both');
-  await o.click('#p-forget'); await o.waitForTimeout(400); await o.reload(); await o.waitForTimeout(1000);
+  await tab('ai'); await o.click('#p-forget'); await o.waitForTimeout(400); await o.reload(); await o.waitForTimeout(1000);
   const kept = await sw.evaluate(() => chrome.storage.local.get(['forgetKeysOnClose', 'forgetVoiceKeysOnClose']));
   check(!(await o.isChecked('#p-forget')) && await o.isChecked('#v-forget') && !kept.forgetKeysOnClose && kept.forgetVoiceKeysOnClose, `turning the AI one off leaves the voice one on (${JSON.stringify(kept)})`);
-  await o.selectOption('#voice-provider', 'openai'); await o.waitForTimeout(600);
+  await tab('voice'); await o.selectOption('#voice-provider', 'openai'); await o.waitForTimeout(600);
   const nav = await o.locator('nav.side button').allTextContents();
   check(nav.join('|') === 'AI tools|Language & instructions|Voice & audio|Accessibility|Site access|Privacy & data|Shortcuts & about', `the side nav (${nav.join('|')})`);
-  await o.selectOption('#lang', 'German'); await o.selectOption('#ai-lang', 'French'); await o.waitForTimeout(300);
+  await tab('instructions'); await o.selectOption('#lang', 'German'); await o.selectOption('#ai-lang', 'French'); await o.waitForTimeout(300);
   check((await sw.evaluate(async () => (await chrome.storage.local.get('translateTo')).translateTo)) === 'German' && await o.inputValue('#ai-lang') === 'French', 'both languages save from their new place');
-  await o.check('#a-links [value="underline"]'); await o.waitForTimeout(500);
+  await tab('a11y'); await o.check('#a-links [value="underline"]'); await o.waitForTimeout(500);
   check(await o.isChecked('#a-links [value="underline"]') && await pick('underline').isChecked() && await look() === 'auto underline', 'Links in Settings and in Reader View follow each other');
-  for (const p of ['a11y', 'ai', 'instructions', 'voice', 'sites']) await o.locator(`#pane-${p}`).screenshot({ path: path.join(out, `${p}.png`) });
-  await o.click('#ai-on'); await o.waitForTimeout(600);
-  check(!(await o.isVisible('#pane-instructions')) && await o.isVisible('#pane-voice'), 'AI tools off hides Language & instructions');
+  for (const p of ['a11y', 'ai', 'instructions', 'voice', 'sites']) { await tab(p); await o.locator(`#pane-${p}`).screenshot({ path: path.join(out, `${p}.png`) }); }
+  await tab('ai'); await o.click('#ai-on'); await o.waitForTimeout(600);
+  check(!(await o.isVisible('nav.side [data-pane="instructions"]')) && await o.isVisible('nav.side [data-pane="voice"]'), 'AI tools off hides Language & instructions');
   check(errors.length === 0, `no errors (${errors.join(' | ')})`);
 } catch (e) { check(false, String(e)); }
 await ctx.close(); server.close();

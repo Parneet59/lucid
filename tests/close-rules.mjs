@@ -115,7 +115,7 @@ for (const [k, sel, name] of [['aa', '.lucid-appearance:not(.lucid-reading-setti
   await rail(k); await esc(); const byEsc = !(await shown(sel));
   check(x && byX && byOut && byEsc, `${name}: × ${x && byX}, outside ${byOut}, Esc ${byEsc}`);
 }
-// Reading settings → All settings → back arrow returns to Reading settings. Links lives in the panel.
+// Reading settings → All settings opens over the article; × closes it (user's reference, 2026-12-24). Links lives in the panel.
 await rail('settings');
 const ul0 = await R((r) => ({ on: r.querySelector('[data-k="links-underline"]')?.checked, plain: r.querySelector('.lucid-scroller').classList.contains('lucid-plain-links') }));
 await R((r) => r.querySelector('[data-k="links-color"]').click()); await wait(page, 500);
@@ -123,11 +123,10 @@ const ul1 = await R((r) => ({ on: r.querySelector('[data-k="links-underline"]')?
 await R((r) => r.querySelector('[data-k="links-underline"]').click()); await wait(page, 500);
 check(ul0.on === true && !ul0.plain && ul1.on === false && ul1.plain, `Reading settings: Links goes from Underlined to Color only in the panel (${JSON.stringify([ul0, ul1])})`);
 await R((r) => r.querySelector('[data-k="all-settings"]').click()); await wait(page, 1200);
-const allHead = await D((r) => { const b = r.querySelector('.settings:not([hidden]) header'); return b ? { title: b.querySelector('strong').textContent, back: !!b.querySelector('.s-back') } : null; });
-await D((r) => r.querySelector('.settings header .s-back').click()); await wait(page, 600);
+const allHead = await D((r) => { const b = r.querySelector('.settings:not([hidden])'); return b ? { name: b.getAttribute('aria-label'), scrim: !r.querySelector('.scrim').hidden } : null; });
+await D((r) => r.querySelector('.settings header [aria-label="Close settings"]').click()); await wait(page, 600);
 const afterBack = { settings: await D((r) => !r.querySelector('.settings').hidden), panel: await shown('.lucid-reading-settings') };
-check(allHead?.title === 'All settings' && allHead.back && !afterBack.settings && afterBack.panel, `All settings has a back arrow that returns to Reading settings (${JSON.stringify({ allHead, afterBack })})`);
-await esc();
+check(allHead?.name === 'Lucid settings' && allHead.scrim && !afterBack.settings && !afterBack.panel, `All settings opens over the dimmed article, and × closes it (${JSON.stringify({ allHead, afterBack })})`);
 // Custom: a theme name being typed keeps Appearance open.
 await rail('aa');
 await R((r) => r.querySelector('.lucid-appearance:not(.lucid-reading-settings) [data-theme-choice="draft"]').click()); await wait(page, 500);

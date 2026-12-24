@@ -115,13 +115,14 @@ check(/calm answer from Claude/.test(ok1) && await idbKey('ai') === 'sk-ant-new-
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
 // 6. Voice key masked; pages learn only that it's set.
+await opts.click('nav.side [data-pane="voice"]'); await opts.waitForTimeout(300);
 await opts.evaluate(() => { const s = document.getElementById('voice-provider'); s.value = 'openai'; s.dispatchEvent(new Event('change')); });
 await opts.waitForTimeout(500);
 check(await opts.getAttribute('#key-openai', 'placeholder') === 'Saved key ••••9876' && await opts.inputValue('#key-openai') === '', 'the voice key is masked too');
 await opts.locator('#pane-voice').screenshot({ path: path.join(out, '05-settings-voice-key.png') });
 
 // 7. Forget keys when Chrome closes: keys move to memory, answers still work, and back.
-await opts.evaluate(() => document.getElementById('pane-ai').scrollIntoView());
+await opts.click('nav.side [data-pane="ai"]'); await opts.waitForTimeout(300);
 check(!(await opts.locator('#pane-privacy #p-forget').count()) && await opts.isVisible('#key-row #p-forget'), 'the forget switch sits in the AI provider card, under the key');
 await opts.click('label[for="p-forget"]').catch(() => opts.check('#p-forget'));
 await opts.waitForTimeout(500);
@@ -129,6 +130,7 @@ const sess = await sessionAll();
 check(await idbKey('ai') === null && sess['secret:ai'] === 'sk-ant-new-key-4321' && !sess['secret:tts:openai'] && await idbKey('tts:openai') === 'sk-voice-9876', 'forgetting the AI key keeps it only in session memory, and leaves the voice key saved');
 { // The voice keys have a switch of their own, by their key field (user, 2026-12-24).
   const vis = () => opts.isVisible('#v-forget');
+  await opts.click('nav.side [data-pane="voice"]'); await opts.waitForTimeout(300);
   const withKey = await vis();
   await opts.click('#v-forget'); await opts.waitForTimeout(500);
   const on = await sessionAll();
@@ -138,6 +140,7 @@ check(await idbKey('ai') === null && sess['secret:ai'] === 'sk-ant-new-key-4321'
   await opts.click('#v-forget'); await opts.waitForTimeout(500);
   check(await idbKey('tts:openai') === 'sk-voice-9876' && !(await sessionAll())['secret:tts:openai'] && (await sessionAll())['secret:ai'] === 'sk-ant-new-key-4321', 'turning it off saves the voice key again, and the AI key is still only in memory');
 }
+await opts.click('nav.side [data-pane="ai"]'); await opts.waitForTimeout(300);
 await opts.locator('#pane-ai').screenshot({ path: path.join(out, '06-ai-forget-on.png') });
 const ok2 = await explain();
 check(/calm answer from Claude/.test(ok2), 'answers still work with keys in memory');
@@ -173,11 +176,13 @@ check(!evilText.key, `a site reusing the dock's token gets nothing (${evilText.t
 
 // 9. Clear API keys: everything goes, from both places.
 await opts.reload(); await opts.waitForTimeout(1200);
+await opts.click('nav.side [data-pane="privacy"]'); await opts.waitForTimeout(300);
 await opts.evaluate(() => { document.querySelector('#pane-privacy details').open = true; });
 await opts.click('[data-clear="keys"]'); await opts.waitForTimeout(600); await opts.click('dialog.confirm .danger');
 await opts.waitForTimeout(1500);
 check(await idbKey('ai') === null && await idbKey('tts:openai') === null && !Object.keys(await sessionAll()).some((k) => k.startsWith('secret:')), 'Clear API keys removes every key');
 await opts.waitForTimeout(500);
+await opts.click('nav.side [data-pane="ai"]'); await opts.waitForTimeout(300);
 await opts.locator('#pane-ai').screenshot({ path: path.join(out, '08-settings-after-clear.png') });
 
 check(!/sk-|apiKey/.test(await localText()), 'storage.local never holds a key at the end');

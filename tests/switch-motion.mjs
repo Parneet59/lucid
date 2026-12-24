@@ -68,7 +68,8 @@ for (const mode of ['normal', 'reduce']) {
   await opt.emulateMedia({ reducedMotion: mode === 'reduce' ? 'reduce' : 'no-preference' });
   for (const q of ['', '?embed=1']) {
     await opt.goto(`${ext}/options.html${q}`); await wait(opt, 700);
-    for (const id of ['s-everywhere', 'p-remember']) {
+    for (const [id, tab] of [['s-everywhere', 'sites'], ['p-remember', 'privacy']]) {
+      await opt.click(`nav.side [data-pane="${tab}"]`); await wait(opt, 300);
       if (await opt.evaluate((id) => !!document.getElementById(id)?.offsetParent, id)) await glide(opt, null, `#${id}`, `#${id}::after`, `Settings${q ? ' window' : ' page'} ${id}`);
     }
   }

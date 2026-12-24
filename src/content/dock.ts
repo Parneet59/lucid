@@ -269,22 +269,28 @@ const CSS = `
 .guide .g-kind .seg button { flex: 1; }
 .guide .preview { margin: 8px 0 4px; }
 .guide .link { padding: 10px 0 4px; }
+/* Settings: a panel in the middle, over the dimmed page or article (user's reference, 2026-12-24). Its tabs and
+   content are Lucid's own page in a frame (static/options.html); the two buttons sit over its top right corner. */
+.scrim { position: fixed; inset: 0; pointer-events: auto; background: rgba(15,23,42,.5); transition: opacity .2s cubic-bezier(.22,.61,.36,1), display .2s allow-discrete; }
+.scrim[hidden] { display: none; opacity: 0; pointer-events: none; transition-duration: .15s; }
+@starting-style { .scrim:not([hidden]) { opacity: 0; } }
 .settings {
-  position: fixed; left: 0; top: 0; pointer-events: auto; width: 400px; max-width: calc(100vw - 24px);
-  height: min(640px, calc(100vh - 24px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 8px;
-  background: #f8fafc; border: 1px solid #d1d5db; box-shadow: 0 10px 24px -4px rgba(0,0,0,.16), 0 2px 6px -2px rgba(0,0,0,.10);
+  position: fixed; inset: 0; margin: auto; pointer-events: auto; width: min(960px, calc(100vw - 48px)); height: min(720px, calc(100vh - 64px));
+  box-sizing: border-box; overflow: hidden; border-radius: 8px;
+  --s-side: #f3f4f6; --s-line: #e5e7eb; --s-card: #fff; --s-w: 243px; /* the frame's own columns, so nothing flashes while it loads */
+  background: linear-gradient(to right, var(--s-side) var(--s-w), var(--s-line) var(--s-w) calc(var(--s-w) + 1px), var(--s-card) 0);
+  border: 1px solid #d1d5db; box-shadow: 0 24px 48px -12px rgba(0,0,0,.35);
   font: 500 13px/1.2 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; color: #1e293b;
 }
+@media (max-width: 730px) { .settings { --s-w: 56px; width: calc(100vw - 24px); height: calc(100vh - 24px); } }
 .settings[hidden] { display: none; }
-.settings header { display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 16px; border-bottom: 1px solid #e5e7eb; background: #fff; }
-.settings header strong { flex: 1; font-size: 14px; font-weight: 600; }
-.settings header button { all: unset; width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: #5d6573; }
+.settings header { position: absolute; z-index: 1; top: 18px; right: 24px; display: flex; gap: 4px; }
+.settings header button { all: unset; width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: #5d6573; }
 .settings header button:focus-visible { outline: 2px solid #4f46e5; outline-offset: 1px; }
 .settings header button:hover { background: #eef2ff; color: #1e293b; }
-.settings iframe { flex: 1; width: 100%; border: 0; background: transparent; color-scheme: normal; }
+.settings iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
 @media (prefers-color-scheme: dark) {
-  .settings { background: #0f172a; border-color: #4b5563; color: #e2e8f0; }
-  .settings header { background: #1e293b; border-color: #334155; }
+  .settings { --s-side: #172033; --s-line: #334155; --s-card: #1e293b; border-color: #4b5563; color: #e2e8f0; }
   .settings header button:hover { background: #334155; color: #e2e8f0; }
 }
 .msg {
@@ -329,10 +335,6 @@ svg.lucid-chev-svg { width: 12px !important; height: 12px !important; }
 .menu.mini.guide button.g-close { width: 32px; height: 32px; }
 .guide .row { min-height: 40px; padding: 4px 0; }
 .guide .g-kind { padding: 4px 0 8px; }
-.settings header { min-height: 52px; box-sizing: border-box; gap: 8px; padding: 10px 10px 10px 16px; }
-.settings header strong { font-size: 15px; }
-.settings header button { width: 32px; height: 32px; }
-.settings header.has-back { padding-left: 8px; gap: 4px; }
 .settings header button svg { width: 18px; height: 18px; }
 @media (prefers-color-scheme: dark) {
   .menu .title.m-head { color: #e2e8f0; border-color: #334155; }
@@ -344,7 +346,7 @@ svg.lucid-chev-svg { width: 12px !important; height: 12px !important; }
 .menu.guide button.g-close svg { width: 18px; height: 18px; }
 /* One type scale with the reader panels: head 16/600 with a 20px icon, labels 14/500, values and notes 13/400 muted,
    rows 44px, links 13/500. */
-.menu .title.m-head, .menu.mini.guide .g-head strong, .settings header strong { font-size: 16px; font-weight: 600; }
+.menu .title.m-head, .menu.mini.guide .g-head strong { font-size: 16px; font-weight: 600; }
 .menu .m-head strong { flex: 1; font-weight: inherit; }
 .menu .m-head .m-icon { display: grid; place-items: center; color: #1e293b; }
 .menu .m-head .m-icon svg { width: 20px; height: 20px; }
@@ -372,10 +374,11 @@ let pendingHello = false;
 let saidHello = false;
 let miniFor: string | null = null;
 let settingsBox: HTMLElement;
+let scrim: HTMLElement;
 let settingsFrame: HTMLIFrameElement | null = null;
 // Esc inside the settings window (focus is in its frame) closes it, like the other panels.
 window.addEventListener('message', (e) => {
-  if (settingsFrame && e.source === settingsFrame.contentWindow && e.data === 'lucid:close-settings') { closeSettings(); render(); }
+  if (settingsFrame && e.source === settingsFrame.contentWindow && e.data === 'lucid:close-settings') dismissSettings();
   if (settingsFrame && e.source === settingsFrame.contentWindow && e.data?.type === 'lucid:settings-dirty') settingsDirty = !!e.data.dirty;
   if (settingsFrame && e.source === settingsFrame.contentWindow && e.data === 'lucid:reload-settings') void reloadSettings();
 });
@@ -492,8 +495,12 @@ async function build(asRail: boolean): Promise<void> {
   menu.addEventListener('keydown', onGuideKey);
   msg = h('div', { class: 'msg', role: 'status', hidden: true });
   hello = h('div', { class: 'hello', role: 'status', 'aria-live': 'polite' });
-  settingsBox = h('div', { class: 'settings', role: 'dialog', 'aria-label': 'Lucid settings', hidden: true });
-  root.append(dock, menu, settingsBox, tip, msg, hello);
+  settingsBox = h('div', { class: 'settings', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Lucid settings', hidden: true });
+  scrim = h('div', { class: 'scrim', hidden: true });
+  // Settings with a key or address typed but not saved stay open (× and Esc still close).
+  scrim.addEventListener('click', () => { if (!settingsDirty) dismissSettings(); });
+  scrim.addEventListener('wheel', (e) => e.preventDefault(), { passive: false }); // what's behind stays put
+  root.append(dock, menu, scrim, settingsBox, tip, msg, hello);
   // Keep the page from reacting to clicks and keys aimed at the dock.
   for (const type of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'click', 'pointerdown', 'pointerup']) {
     host.addEventListener(type, (e) => e.stopPropagation());
@@ -566,6 +573,7 @@ export function hideDock(): void {
 }
 
 function removeHost(): void {
+  if (inerted.length) modal(false);
   solo = false;
   if (rail) setHeaderSpace(false);
   rail = false;
@@ -580,6 +588,7 @@ function removeHost(): void {
 
 // The reading view and reading guide are appended later; keep the dock on top.
 export function raiseDock(): void {
+  if (isSettingsOpen()) return; // it's on top already, and moving it would reload Settings
   // Only when something sits above it: moving the host restarts its styles (a switch mid-glide would snap).
   const after = (id: string) => { const el = document.getElementById(id); return !!el && !!host && !!(host.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING); };
   if (host && host.isConnected && (after('lucid-ruler-host') || after('lucid-reader-host'))) document.documentElement.appendChild(host);
@@ -942,7 +951,7 @@ function guideAnchor(): HTMLElement {
 export function closeHeaderPopup(): boolean {
   if (!host || !rail) return false;
   if (menu && !menu.hidden) { const guide = miniFor === 'ruler'; closeMenu(); render(); if (guide) guideAnchor().focus({ preventScroll: true }); return true; }
-  if (settingsBox && !settingsBox.hidden) { closeSettings(); render(); return true; }
+  if (isSettingsOpen()) { dismissSettings(); return true; }
   return false;
 }
 
@@ -1222,15 +1231,12 @@ function menuTitle(text: string, icon?: string): HTMLElement {
 function onOutside(e: Event): void {
   if (e.composedPath().includes(host!)) return;
   if (!menu.hidden) closeMenu();
-  // Settings with a key or address typed but not saved stay open (× and Esc still close).
-  if (!settingsBox.hidden && !settingsDirty) { closeSettings(); render(); }
 }
 
 // ---------- settings (an extension page in a frame, so keys never touch the page) ----------
 
 // The popup's gear (user, 2026-12-18): the same Settings window, on the page. Without the
-// floating toolbar or Reader View it opens on its own ("solo"), top right under the toolbar icon,
-// and the host goes away again when it closes.
+// floating toolbar or Reader View it opens on its own ("solo"), and the host goes away again when it closes.
 let solo = false;
 export async function openSettingsWindow(): Promise<void> {
   if (isOpen() && !isUp()) await showRail();
@@ -1244,19 +1250,13 @@ export async function openSettingsWindow(): Promise<void> {
   if (settingsBox.hidden) await toggleSettings();
 }
 
-function placeSettings(): void {
-  if (!solo) { placeBeside(settingsBox, anchorEl()); return; }
-  const x = Math.max(8, window.innerWidth - settingsBox.offsetWidth - 16);
-  settingsBox.style.transform = `translate3d(${x}px, 16px, 0)`;
-}
-
 function endSolo(): void {
   if (!solo) return;
   solo = false;
   if (dock) dock.style.display = '';
 }
 
-async function toggleSettings(fromReading = false): Promise<void> {
+async function toggleSettings(): Promise<void> {
   if (!settingsBox.hidden) { closeSettings(); return; }
   closeMenu();
   hideTip();
@@ -1265,19 +1265,51 @@ async function toggleSettings(fromReading = false): Promise<void> {
   if (!res?.token) throw new Error("Couldn't open settings.");
   const close = h('button', { type: 'button', 'aria-label': 'Close settings', title: 'Close' });
   close.innerHTML = ICONS.close;
-  close.addEventListener('click', () => { closeSettings(); render(); });
+  close.addEventListener('click', dismissSettings);
   const tab = h('button', { type: 'button', 'aria-label': 'Open settings in a tab', title: 'Open in a tab' });
   tab.innerHTML = ICONS.external;
   tab.addEventListener('click', () => { void chrome.runtime.sendMessage({ type: 'lucid:openOptions' }); closeSettings(); render(); });
   settingsFrame = h('iframe', { title: 'Lucid settings', allow: 'language-model', src: chrome.runtime.getURL(`options.html?embed=1#${res.token}`) }) as HTMLIFrameElement;
-  // Opened from Reading settings' "All settings": a back arrow returns to that panel.
-  const back = fromReading ? [h('button', { type: 'button', class: 's-back', 'aria-label': 'Back to Reading settings', title: 'Back' })] : [];
-  for (const b of back) { b.innerHTML = ICONS.back; b.addEventListener('click', () => { closeSettings(); render(); toggleReadingSettings(true); }); }
-  settingsBox.replaceChildren(h('header', { class: fromReading ? 'has-back' : '' }, ...back, h('strong', {}, fromReading ? 'All settings' : 'Settings'), tab, close), settingsFrame);
+  // The keyboard starts in it.
+  settingsFrame.addEventListener('load', () => settingsFrame?.focus({ preventScroll: true }), { once: true });
   closeOthers();
-  settingsBox.hidden = false;
-  placeSettings();
+  modal(true); // before the frame goes in: moving a frame reloads it
+  settingsBox.replaceChildren(h('header', {}, tab, close), settingsFrame);
+  scrim.hidden = settingsBox.hidden = false;
   dock.classList.remove('faded');
+}
+
+// While Settings is up, nothing behind it can be reached: not by the mouse (the dimmed layer), the keyboard or a
+// screen reader. The guide and its Turn off button go under it, and come back after.
+let above: HTMLElement[] = [], inerted: HTMLElement[] = [];
+function modal(on: boolean): void {
+  if (on) {
+    above = [];
+    for (let el = host!.nextElementSibling; el; el = el.nextElementSibling) if (['lucid-ruler-host', 'lucid-guide-off-host'].includes(el.id)) above.push(el as HTMLElement);
+    host!.before(...above);
+    inerted = [dock, document.body, document.getElementById('lucid-reader-host')].filter((el): el is HTMLElement => !!el && !el.inert);
+    for (const el of inerted) el.inert = true;
+  } else {
+    for (const el of inerted) el.inert = false;
+    if (host?.isConnected) host.after(...above.filter((el) => el.isConnected));
+    above = []; inerted = [];
+  }
+}
+
+export function isSettingsOpen(): boolean {
+  return !!host && !!settingsBox && !settingsBox.hidden;
+}
+
+// Closed by the reader (×, Esc or a click outside): the keyboard goes back to the gear.
+function dismissSettings(): void {
+  closeSettings();
+  render();
+  if (!solo) focusHeaderTool('settings');
+}
+
+// Reader View is about to open: Settings goes first, so it doesn't leave the page behind it switched off.
+export function closeSettingsWindow(): void {
+  if (isSettingsOpen()) closeSettings();
 }
 
 // Settings asked to start over (after clearing data): a new token, since each works once.
@@ -1288,13 +1320,14 @@ async function reloadSettings(): Promise<void> {
 
 // Lucid's full Settings (AI, voices, languages), from Reading settings' link.
 export function openFullSettings(): void {
-  if (settingsBox && settingsBox.hidden) void run(() => toggleSettings(true));
+  if (settingsBox && settingsBox.hidden) void run(() => toggleSettings());
 }
 
 let settingsDirty = false;
 function closeSettings(): void {
   if (!settingsBox || settingsBox.hidden) return;
-  settingsBox.hidden = true;
+  scrim.hidden = settingsBox.hidden = true;
+  modal(false);
   settingsDirty = false;
   settingsFrame = null;
   // Empty it once it has faded out.
@@ -1453,7 +1486,6 @@ function place(): void {
   }
   if (!msg.hidden) placeBeside(msg, anchorEl());
   if (!menu.hidden && miniFor === 'ruler') floatUpdate?.();
-  if (settingsBox && !settingsBox.hidden) placeSettings();
 }
 
 // The header spans the window; its contents line up with the text column.
@@ -1471,7 +1503,6 @@ function placeRail(W: number): void {
   dock.classList.toggle('no-brand', room < 84);
   tone();
   if (!msg.hidden) placeBeside(msg, anchorEl());
-  if (settingsBox && !settingsBox.hidden) placeSettings();
 }
 
 // The tools' colors, from the page's (built-in or custom) and how far the Focus window dims it.
@@ -1607,7 +1638,7 @@ function onKeyReading(e: KeyboardEvent): void {
   // Esc anywhere on the page closes an open dock menu or the settings window.
   // (In reading view, reading view's own Esc handling does this.)
   if (e.key === 'Escape' && !rail && menu && !menu.hidden) { const a = miniAnchor; closeMenu(); render(); a?.focus({ preventScroll: true }); return; }
-  if (e.key === 'Escape' && !rail && settingsBox && !settingsBox.hidden) { closeSettings(); render(); return; }
+  if (e.key === 'Escape' && !rail && isSettingsOpen()) { dismissSettings(); return; }
   if (rail && ['ArrowUp', 'PageUp', 'Home', 'k'].includes(e.key)) { unfade(); return; }
   if ([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'j', 'k'].includes(e.key)) fade();
 }

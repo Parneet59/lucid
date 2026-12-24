@@ -108,6 +108,7 @@ try {
 
   // 3, 4c, 5. Settings
   const o = await ctx.newPage(); await o.goto(`chrome-extension://${id}/options.html`); await o.waitForTimeout(900);
+  await o.click('nav.side [data-pane="privacy"]');
   await o.evaluate(() => { document.querySelector('#pane-privacy details').open = true; });
   await o.locator('[data-clear="all"]').dblclick(); await o.waitForTimeout(300);
   const open = await o.evaluate(() => ({ title: document.querySelector('dialog[open] h2')?.textContent, onDelete: document.activeElement.matches('dialog .danger') }));
@@ -129,6 +130,7 @@ try {
   await sw.evaluate(() => chrome.storage.local.set({ voice: { voice: 'openai:nova', rate: 1, highlight: 'word' } }));
   await o.evaluate(() => new Promise((res) => { const q = indexedDB.open('lucid-secrets', 1); q.onsuccess = () => { const t = q.result.transaction('keys', 'readwrite'); t.objectStore('keys').put('voice-5678', 'tts:openai'); t.oncomplete = () => { q.result.close(); res(); }; }; }));
   await o.reload(); await o.waitForTimeout(900);
+  await o.click('nav.side [data-pane="voice"]');
   const rm = o.locator('.tts-key[data-provider="openai"] .tts-remove');
   await rm.focus(); await o.keyboard.press('Enter'); await o.waitForTimeout(600);
   const vGone = [await secret('tts:openai'), (await stored('voice')).voice, await o.evaluate(() => document.activeElement.className)];
@@ -137,6 +139,7 @@ try {
   // The same question in Lucid's settings window on the page, in dark mode.
   await page.emulateMedia({ colorScheme: 'dark' }); await page.bringToFront(); await send({ type: 'lucid:settings' }); await wait(1500);
   const f = page.frames().find((x) => x.url().includes('options.html'));
+  await f.click('nav.side [data-pane="privacy"]'); await wait(200);
   await f.evaluate(() => { document.querySelector('#pane-privacy details').open = true; });
   await f.locator('[data-clear="all"]').click(); await wait(300);
   await page.screenshot({ path: path.join(out, 'confirm-embed-dark.png') });

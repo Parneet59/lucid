@@ -28,7 +28,7 @@ import { onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { KeyPoints } from './keypoints';
 import { aiHintSeen, aiOn, markAiHintSeen, onAiChange, onAiHintSeen } from './aiswitch';
 import { ICONS } from './icons';
-import { besideRect, closeHeaderPopup, dockAnchor, focusHeaderTool, headerLine, openFullSettings, isFlat, isRailShown, raiseDock, railFollow, readerGone, showRail } from './dock';
+import { besideRect, closeHeaderPopup, closeSettingsWindow, dockAnchor, focusHeaderTool, headerLine, openFullSettings, isFlat, isRailShown, isSettingsOpen, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
 import { isDarkBg, loadAppearance, onAppearanceChanged, resolveTheme, saveAppearance, themeVars, type Appearance } from '../shared/colors';
 
@@ -224,6 +224,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   void side.restore();
 
   focusBefore = document.activeElement;
+  closeSettingsWindow();
   bodyWasInert = document.body.inert;
   document.body.inert = true;
   dismissUndo();
@@ -698,6 +699,7 @@ function onKeyDown(e: KeyboardEvent): void {
     // Writing a note in the Highlights tab: Esc closes only its box (hllist.ts), not the panel.
     if ((e.composedPath()[0] as HTMLElement)?.closest?.('.lucid-hl-edit')) return;
     e.stopPropagation();
+    if (isSettingsOpen()) { closeHeaderPopup(); return; } // it's over everything else
     if (closeLightbox()) return;
     if (isVoiceMenuOpen()) { closeVoiceMenu(true); return; } // the player's ⋯ menu first
     // Esc closes the innermost thing first (a deliberate close, like the card's ×).
@@ -711,6 +713,7 @@ function onKeyDown(e: KeyboardEvent): void {
     else closeOverlay();
     return;
   }
+  if (isSettingsOpen()) return;
   const typing = (e.composedPath()[0] as HTMLElement)?.matches?.('input, textarea, select, [contenteditable], [role=slider]');
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (tools?.hasSelection() && tools.handleKey(e.key)) {

@@ -49,6 +49,7 @@ try {
   check(await o.evaluate(() => !document.getElementById('key').hasAttribute('aria-invalid')), 'typing in the field clears the mark');
   await o.locator('#key').screenshot({ path: path.join(out, 'key.png') }).catch(() => {});
   // 15
+  await o.click('nav.side [data-pane="a11y"]');
   const box = o.locator('#a-letters');
   check(await box.isChecked(), `"${await o.locator('label[for=a-letters]').textContent()}" is in Accessibility, on by default`);
   await box.click({ force: true }); await o.waitForTimeout(300);

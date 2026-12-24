@@ -20,7 +20,7 @@ const tabId = await sw.evaluate(async (u) => (await chrome.tabs.query({})).filte
 const send = (msg) => sw.evaluate(async ([id, msg]) => chrome.tabs.sendMessage(id, msg), [tabId, msg]);
 await sw.evaluate(async (id) => chrome.scripting.executeScript({ target: { tabId: id }, files: ['content.js'] }), tabId);
 await send({ type: 'lucid:dock', on: true }); await page.waitForTimeout(700);
-const opt = await ctx.newPage(); await opt.goto(`${ext}/options.html`); await opt.waitForTimeout(900);
+const opt = await ctx.newPage(); await opt.goto(`${ext}/options.html?pane=a11y`); await opt.waitForTimeout(900);
 const navs = await opt.evaluate(() => [...document.querySelectorAll('nav.side button')].map((b) => b.textContent));
 check(navs.includes('Accessibility'), `Settings has an Accessibility section (${navs.join(', ')})`);
 const rows = await opt.evaluate(() => [...document.querySelectorAll('#pane-a11y .setting .text :is(label, b)')].map((l) => l.textContent));
