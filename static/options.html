@@ -366,18 +366,18 @@
         </div>
         <div id="status" role="status"></div>
       </div>
-      <!-- Languages and instructions only affect AI, so they sit here, not in a tab of their own (user, 2026-12-24). -->
+      <!-- Languages and instructions only affect AI, so they sit here, not in a tab of their own; instructions first (user, 2026-12-24). -->
+      <div class="card">
+        <h3>Instructions</h3>
+        <p class="note">Optional. Tell Lucid how you like each kind of answer.</p>
+        <div class="instr" id="instr-list"></div>
+        <div id="i-status" role="status"></div>
+      </div>
       <div class="card">
         <h3>Language</h3>
         <div class="setting"><div class="text"><label for="lang">Translate into</label></div><select id="lang"></select></div>
         <div class="setting"><div class="text"><label for="ai-lang">AI answers in</label></div><select id="ai-lang"></select></div>
       </div>
-      <div class="card">
-        <h3>Instructions</h3>
-        <p class="note">Optional. Tell Lucid how you like each kind of answer.</p>
-        <div class="instr" id="instr-list"></div>
-      </div>
-      <div id="i-status" role="status"></div>
       </div>
     </section>
 
