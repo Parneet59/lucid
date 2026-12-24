@@ -87,8 +87,8 @@ const CSS = `
 .dock.rail .items { gap: 4px; overflow: visible; align-items: center; margin-right: -8px; }
 .dock.rail .items > .player { margin-right: 8px; }
 .dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
-/* The clear border is an edge in Windows high contrast. */
-.dock.rail .items button { position: relative; border-radius: 50%; border: 1px solid transparent; color: var(--t-bare); background: transparent; transition: background-color .15s ease, color .15s ease; }
+/* Hover is a rounded square like the player's box (user, 2026-12-24). The clear border is an edge in Windows high contrast. */
+.dock.rail .items button { position: relative; border-radius: 8px; border: 1px solid transparent; color: var(--t-bare); background: transparent; transition: background-color .15s ease, color .15s ease; }
 .dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--t-fill); color: var(--t-accent-ink); }
 .dock.rail .items > button:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 0; }
 /* On: the accent color and a small dot, nothing that pulls the eye while reading. */
