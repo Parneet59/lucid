@@ -5,7 +5,7 @@
   <title>Lucid settings</title>
   <style>
     /* Clean Slate (tweakcn) with WCAG AA fixes: indigo accent, slate text, Inter, 8px cards, 6px controls.
-       Type scale: page title 24/600, section 18/600, group 14/600, row 14/500, help 13/400 muted.
+       Type scale: tab title 20/600, group heading 16/600 (user, 2026-12-25: above the row names, not under them), row 14/500, help 13/400 muted.
        One panel, tabs with icons on the left and the chosen tab on the right (user's reference, 2026-12-24): in a
        browser tab, and as a window over the page or article (.embed), where the dock draws the × (content/dock.ts).
        One divider rule: a hairline between a tab's groups, none inside a group. */
@@ -58,7 +58,7 @@
     .pane > .desc + * { margin-top: 20px; }
     .pane > h2 + :not(.desc) { margin-top: 8px; }
     .card + .card { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
-    .card > h3 { font-size: 14px; line-height: 20px; font-weight: 600; margin-bottom: 4px; }
+    .card > h3 { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -.005em; margin-bottom: 4px; }
     .card > h3 + .note { margin-bottom: 8px; }
 
     /* Fields: label above the control. */
@@ -199,8 +199,8 @@
     .add-site .note { margin-top: 6px; }
     @media (max-width: 420px) { .add-row { flex-wrap: wrap; } .add-row input { flex-basis: 100%; } #s-auto li .what { display: none; } }
     ul.sites:empty::before { content: attr(data-empty); color: var(--muted); font-size: 13px; display: block; padding: 4px 0; }
-    /* Informational tabs (Privacy & data, Keyboard shortcuts, About): small group headings, then rows with a line between. */
-    h3.group { margin-top: 28px; color: var(--muted); font-size: 13px; line-height: 18px; font-weight: 600; }
+    /* Groups in a tab: a heading, then its rows. The informational tabs (Privacy & data, Keyboard shortcuts, About) have a line between rows. */
+    h3.group { margin-top: 32px; font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -.005em; }
     .pane > h2 + h3.group { margin-top: 4px; }
     h3.group + .card { margin-top: 12px; }
     dl.facts, dl.keys { margin: 0; }
