@@ -27,7 +27,7 @@ Click the Lucid icon to open it.
 
 - **Reader View:** **Start reading** opens the article on its own. **Always on this site** opens it automatically next time. **Settings → Site access** lists those sites and adds more. Home and section pages are left alone.
 - **Tools:** switches for **Read aloud**, **Reading guide**, **Outline** and **AI tools**. The Reading guide card also holds its options.
-- **Floating toolbar** (top right) shows or hides Lucid's toolbar on the page. The gear opens Settings.
+- **Floating toolbar** (top right) shows or hides Lucid's toolbar on the page (greyed out while Reader View is open, which has its own). The gear opens Settings.
 
 ### Reader View
 
@@ -35,7 +35,7 @@ The article in your own font, size and colors, without ads or clutter. Images, d
 
 - **The header** runs across the top, with reading progress on its top edge and the logo on the left. It holds Read aloud, Appearance, Reading guide, Print or save as PDF, Full screen and Settings. Highlights & notes comes after Reading guide once the article has a highlight.
 - **Appearance:** presets (Classic, Night, Compact, Dyslexia, Bionic reading, Large print), themes, text size, line height, letter spacing and font. Custom, the last theme, has your own background, text and link colors, and you can save it under a name.
-- **Settings** (the gear) opens over the article: AI tools, voices, accessibility (big cursor, reduce motion), site access, privacy and shortcuts.
+- **Settings** (the gear) opens over the article: AI tools, voices, accessibility (big cursor, reduce motion, reading guide), site access, privacy and shortcuts.
 - **Outline** opens from the handle on the left or with `M`.
 - **Summary** under the headline gives a short overview of the article (needs AI).
 - **Pick up where you left off:** when you come back, a bar above the headline offers to jump to the paragraph you were reading.

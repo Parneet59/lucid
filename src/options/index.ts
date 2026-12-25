@@ -1,6 +1,7 @@
 import { reveal } from './reveal';
 import { initVoices } from './voices';
 import { initReading } from './reading';
+import { initGuide } from './guide';
 import { initInstructions } from './instructions';
 import { initSites } from './sites';
 import { initPrivacy, initForgetKeys } from './privacy';
@@ -317,7 +318,7 @@ async function main(): Promise<void> {
   void initShortcuts();
   initForgetKeys();
   // (Voices can be slow to load: don't hold the page for more than a moment.)
-  await Promise.race([Promise.allSettled([init(), initAiTools(), initLang(), initVoices(), initReading(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);
+  await Promise.race([Promise.allSettled([init(), initAiTools(), initLang(), initVoices(), initReading(), initGuide(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);
   if (document.documentElement.classList.contains('embed')) watchTyped();
 }
 

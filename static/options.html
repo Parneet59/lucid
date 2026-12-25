@@ -134,6 +134,21 @@
     .reduce-motion .seg .thumb { transition: none; }
     @media (forced-colors: active) { .seg .thumb { border-color: Highlight; } }
 
+    /* Reading guide (Accessibility): sliders with their value, tint dots and the any-color picker, as wide as the choice above them. */
+    .seg.two { grid-template-columns: repeat(2, 1fr); }
+    .seg.two .thumb { width: calc((100% - 6px) / 2); }
+    #guide-card { margin-top: 20px; }
+    #guide-card .setting { min-height: 44px; }
+    .setting.rng .ctl { width: 300px; align-items: center; gap: 12px; }
+    .rng input[type=range] { flex: 1; min-width: 0; height: 20px; margin: 0; cursor: pointer; }
+    .rng input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .rng output { flex: none; width: 44px; margin: 0; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .dots { display: flex; gap: 12px; padding: 4px 0; }
+    .dots button { all: unset; box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); cursor: pointer; }
+    .dots button[aria-pressed=true], .dots button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .pick { flex: none; width: 300px; --cp-line: var(--outline); --cp-bg: var(--card); --cp-fg: var(--fg); --cp-ring: var(--accent); }
+    .pick .cp-field { margin: 0; }
+
     /* Folded extras: a quiet row with a chevron, no rules around it. */
     details.more > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 0; font-weight: 500; border-radius: 6px; }
     details.more > summary::-webkit-details-marker { display: none; }
@@ -251,7 +266,9 @@
     }
     @media (max-width: 520px) {
       .setting { flex-wrap: wrap; gap: 8px; }
-      .setting select, .setting .ctl, .setting .seg { width: 100%; }
+      .setting select, .setting .ctl, .setting .seg, .setting.rng .ctl, .setting .pick { width: 100%; }
+      .setting.rng .text { flex-basis: 100%; }
+      .setting[data-row=pick] .text { display: none; }
       .has-seg .text { flex-basis: 100%; }
       .setting:has(> .switch) { flex-wrap: nowrap; }
       details.more > summary .sub { display: none; }
@@ -424,7 +441,8 @@
       </div>
     </section>
 
-    <!-- Accessibility (user, 2026-12-18): Big cursor and Reduce motion are only here; Links is in Reader View's Appearance panel too, same stored values; plus single-letter shortcuts. -->
+    <!-- Accessibility (user, 2026-12-18): Big cursor and Reduce motion are only here; Links is in Reader View's Appearance panel too, same stored values; plus single-letter shortcuts.
+         Reading guide (user, 2026-12-25): the rows of the guide's own panel, wired in options/guide.ts. -->
     <section class="pane" id="pane-a11y" role="tabpanel" aria-labelledby="h-a11y" hidden>
       <h2 id="h-a11y">Accessibility</h2>
       <div class="card">
@@ -433,6 +451,20 @@
         <div class="setting has-seg"><div class="text"><b id="a-links-l">Links</b><span>In Reader View. Underlined is easiest to spot</span></div>
           <div class="seg" id="a-links" role="radiogroup" aria-labelledby="a-links-l"></div></div>
         <div class="setting"><div class="text"><label for="a-letters">Single-letter shortcuts</label><span>M for the Outline, and E, S, H and the others on selected text. Turn off if you use voice control.</span></div><input type="checkbox" class="switch" id="a-letters" /></div>
+      </div>
+      <h3 class="group" id="h-guide">Reading guide</h3>
+      <p class="about-text">Keeps your place as you read. Turn it on from Reader View or the Lucid icon's menu.</p>
+      <div class="card" id="guide-card" role="group" aria-labelledby="h-guide">
+        <div class="setting has-seg"><div class="text"><b id="gd-kind-l">Guide type</b><span id="gd-hint"></span></div>
+          <div class="seg two" id="gd-kind" role="radiogroup" aria-labelledby="gd-kind-l" aria-describedby="gd-hint"></div></div>
+        <div class="setting rng" data-row="width"><div class="text"><label for="gd-width">Width</label></div><div class="ctl"><input type="range" id="gd-width" /><output for="gd-width" id="gd-width-v"></output></div></div>
+        <div class="setting rng" data-row="height"><div class="text"><label for="gd-height">Height</label></div><div class="ctl"><input type="range" id="gd-height" /><output for="gd-height" id="gd-height-v"></output></div></div>
+        <div class="setting" data-row="color"><div class="text"><b id="gd-colors-l">Color</b></div><div class="dots" id="gd-colors" role="group" aria-labelledby="gd-colors-l"></div></div>
+        <div class="setting" data-row="pick" hidden><div class="text"></div><div class="pick" id="gd-pick"></div></div>
+        <div class="setting rng" data-row="strength"><div class="text"><label for="gd-strength">Tint strength</label></div><div class="ctl"><input type="range" id="gd-strength" /><output for="gd-strength" id="gd-strength-v"></output></div></div>
+        <div class="setting rng" data-row="dimming"><div class="text"><label for="gd-dimming">Dimming</label></div><div class="ctl"><input type="range" id="gd-dimming" /><output for="gd-dimming" id="gd-dimming-v"></output></div></div>
+        <div class="setting" data-row="follow"><div class="text"><label for="gd-follow">Follow cursor</label></div><input type="checkbox" class="switch" id="gd-follow" /></div>
+        <div class="setting rng" data-row="position"><div class="text"><label for="gd-position">Position</label></div><div class="ctl"><input type="range" id="gd-position" /><output for="gd-position" id="gd-position-v"></output></div></div>
       </div>
     </section>
 

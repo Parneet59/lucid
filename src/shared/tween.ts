@@ -1,4 +1,4 @@
-// The popup's sliders are the browser's own, and their knob can't be animated with CSS. So when the
+// The popup's and Settings' sliders are the browser's own, and their knob can't be animated with CSS. So when the
 // value jumps (a click on the track, or the other mode's size), the knob is walked there in a few frames.
 const going = new Map<HTMLInputElement, { to: number; frame: number; step: string }>();
 

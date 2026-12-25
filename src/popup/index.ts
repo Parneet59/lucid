@@ -2,7 +2,7 @@ import { sendToTab } from '../shared/inject';
 import type { LucidRequest, LucidResponse } from '../shared/messages';
 import { colorPicker, COLORPICK_CSS } from '../shared/colorpick';
 import { GUIDE_LABELS, guideHint, guideRows, heightKey, widthKey, widthText, type GuideRow } from '../shared/guidespec';
-import { glideOnClick, setRange, valueOf } from './tween';
+import { glideOnClick, setRange, valueOf } from '../shared/tween';
 import { showRow } from '../shared/rowmotion';
 import { guideRgb, isHex, loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
 import { autoOpenRule, originPattern } from '../shared/autoopen';
@@ -130,6 +130,11 @@ function render(): void {
   document.documentElement.classList.toggle('reduce-motion', settings.motion === 'reduce' || (settings.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches));
   const pinned = settings.pageToolbar;
   toolbar.setAttribute('aria-pressed', String(pinned));
+  // Reader View's own toolbar holds the tools, so there's no floating one to show: greyed out until
+  // you're back on the page (user, 2026-12-25). It keeps its tooltip, which says why.
+  toolbar.setAttribute('aria-disabled', String(open));
+  toolbar.dataset.tip = open ? 'Floating toolbar: not used in Reader View' : 'Floating toolbar';
+  toolbar.setAttribute('aria-label', toolbar.dataset.tip);
 }
 
 let picking = false; // the any-color picker is open
@@ -307,6 +312,7 @@ panel.addEventListener('change', async () => {
 
 // One setting for every page; the page you're on follows straight away.
 toolbar.addEventListener('click', async () => {
+  if (toolbar.getAttribute('aria-disabled') === 'true') return;
   const on = toolbar.getAttribute('aria-pressed') !== 'true';
   settings = await updateSettings((s) => { s.pageToolbar = on; });
   await send({ type: 'lucid:dock', on });

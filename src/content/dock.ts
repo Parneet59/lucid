@@ -532,7 +532,15 @@ async function build(asRail: boolean): Promise<void> {
 
   // The rail follows the text column (side panel, width changes).
   onUiChange(() => { if (isUp()) { render(); if (menu && !menu.hidden && miniFor === 'ruler') renderRulerMini(); if (rail) { place(); window.setTimeout(place, 260); } } });
-  onSettingsChanged((s) => { settings = s; if (isUp()) render(); });
+  onSettingsChanged((s) => {
+    settings = s;
+    if (isUp()) render();
+    // The guide's options changed somewhere else (Settings, the popup, another tab): an open panel follows,
+    // so it can't show, or write back, older ones. Its own changes are already in place.
+    const was = panelRuler;
+    if (!was || rulerSaving || !menu || menu.hidden || miniFor !== 'ruler') return;
+    if ((Object.keys({ ...was, ...s.ruler }) as (keyof RulerSettings)[]).some((k) => was[k] !== s.ruler[k])) renderRulerMini();
+  });
   onGuideDim(showDim);
   chrome.storage.onChanged.addListener((changes, area) => {
     const v = changes[KEY]?.newValue as DockPos | undefined;
@@ -962,6 +970,8 @@ const SWITCH_MS = 240;
 let switchAt = 0;
 let rulerRedraw = 0;
 let guidePicking = false; // the any-color picker is open
+let panelRuler: RulerSettings | null = null; // the options the panel is showing
+let rulerSaving = 0; // changes made in it that are still being stored
 function renderRulerMini(): void {
   const left = switchAt + SWITCH_MS - performance.now();
   if (left > 0) {
@@ -970,7 +980,7 @@ function renderRulerMini(): void {
     return;
   }
   window.clearTimeout(rulerRedraw);
-  const r = settings!.ruler;
+  const r = panelRuler = settings!.ruler;
   // Redrawing replaces the controls: keep keyboard focus on the same one.
   const had = (root.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-ctl]')?.dataset.ctl;
   destroyGuideControls();
@@ -979,7 +989,8 @@ function renderRulerMini(): void {
     Object.assign(r, patch);
     sync(true);
     // Write the panel's whole state, so quick changes in a row can't undo each other.
-    void updateSettings((s) => { s.ruler = { ...s.ruler, ...r }; }).then((s) => { settings = s; });
+    rulerSaving++;
+    void updateSettings((s) => { s.ruler = { ...s.ruler, ...r }; }).then((s) => { settings = s; }).finally(() => { rulerSaving--; });
   };
   const rootNode = () => root;
   const use = <C extends Control>(c: C): C => { guideControls.push(c); return c; };
