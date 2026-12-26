@@ -13,7 +13,7 @@ export function chevron(dir: ChevronDir = 'right', size = 12): string {
   return `<svg class="lucid-chev-svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" aria-hidden="true" focusable="false"><path d="${PATHS[dir]}" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
-// The same chevron as a CSS background (for <select>), in a fixed colour.
+// The same chevron as a CSS background (for <select>), in a fixed color.
 export function chevronUrl(color: string, dir: ChevronDir = 'down'): string {
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'><path d='${PATHS[dir]}' stroke='${color}' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/></svg>`;
   return `url("data:image/svg+xml,${svg.replace(/</g, '%3C').replace(/>/g, '%3E').replace(/#/g, '%23')}")`;

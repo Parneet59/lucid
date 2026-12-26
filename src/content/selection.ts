@@ -3,12 +3,14 @@ import type { AiAction } from '../shared/explain';
 import { loadTranslateTo } from '../shared/explain';
 import { AiChat } from './aichat';
 import { scrollBehavior } from './motion';
+import { removeHighlight } from './undo';
+import { letterKeysOn } from './letterkeys';
 import { h, hasTypedText, iconNode } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
-import { voiceChoices } from './voicelist';
+import { voiceMenuButton, closeVoiceMenu } from './voicemenu';
 import { warmAi } from './warm';
-import { loadVoiceSettings, RATES, saveVoiceSettings, type VoiceHighlight } from '../shared/voices';
+import { loadVoiceSettings, RATES, saveVoiceSettings, sentenceAt, type VoiceHighlight } from '../shared/voices';
 import { ICONS } from './icons';
 import { TINTS } from '../shared/settings';
 import { aiOn, onAiChange, markAiHintSeen } from './aiswitch';
@@ -56,6 +58,7 @@ export interface ToolsSetup<S extends MarkStore = MarkStore> {
   isOwnUi: (target: Element) => boolean; // clicks in Lucid's own UI aren't selections
   scrollTop: () => number;
   topInset?: () => number; // space at the top the toolbar shouldn't go under (reading view's header)
+  leftInset?: () => number; // space at the left a card shouldn't go under (reading view's open side panel)
   scrollTarget: HTMLElement | Window;
   active?: () => boolean;           // false: ignore selections (e.g. reading view is over the page)
   readRoot?: () => HTMLElement;     // Listen reads the blocks in here (default: body)
@@ -73,6 +76,10 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   private chat: AiChat | null = null;
   private translateTo = '';
   private pending: { text: string; range: Range } | null = null;
+  // The selection an answer card is about. The toolbar stays open with the card (user, 2026-12-22),
+  // so its buttons keep working on this text after a click elsewhere drops the selection.
+  private cardSel: { text: string; range: Range } | null = null;
+  private barWithCard = false;
   private speaking: HTMLElement | null = null;
   private reading: HTMLElement | null = null; // block being read aloud
   private speaker: Speaker | null = null;
@@ -91,6 +98,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       selRoot: root, ui: scroller, events: scroller, body, title, highlights: new Highlights(body),
       isOwnUi: (t) => t !== scroller && !(t as HTMLElement).classList?.contains('lucid-main') && !article.contains(t),
       scrollTop: () => scroller.scrollTop, scrollTarget: scroller, topInset: () => 56,
+      leftInset: () => { const s = root.querySelector<HTMLElement>('.lucid-side'); if (!s || s.hidden) return 0; return s.getBoundingClientRect().right; },
       headline: () => scroller.querySelector<HTMLElement>('.lucid-title'),
     });
   }
@@ -206,7 +214,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   // Keyboard shortcuts while text is selected (the same letters the toolbar's tooltips show).
   handleKey(key: string): boolean {
-    if (!this.pending) return false;
+    if (!this.pending || !letterKeysOn()) return false;
     const map: Record<string, () => void> = {
       e: () => this.explain(), d: () => this.explain(), s: () => this.ask('simplify'), a: () => this.openAsk(),
       l: () => this.readAloud(), r: () => this.readAloud(), h: () => void this.highlight(), t: () => this.ask('translate'),
@@ -226,17 +234,28 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
 
   // Explain, or Define when the selection is a single word.
   explain(): void {
-    if (!this.pending) return;
-    this.ask(singleWord(this.pending.text) ? 'define' : 'explain');
+    const sel = this.pending ?? this.cardSel;
+    if (!sel) return;
+    this.ask(singleWord(sel.text) ? 'define' : 'explain');
   }
 
   // Opens the conversation card for the current selection. The selection stays
   // marked on the page while the card is open, so follow-ups have something to point at.
+  // The toolbar stays open on the other side of the text, with this action marked; picking
+  // another action swaps the answer in the same place (user, 2026-12-22).
   ask(action: AiAction): void {
-    if (!this.pending) return;
-    const { text, range } = this.pending;
-    this.closeCard();
-    this.hideBar();
+    const sel = this.pending ?? this.cardSel;
+    if (!sel) return;
+    const { text, range } = sel;
+    const keepSide = this.card && this.cardSel?.text === text ? this.cardAnchor?.side : undefined;
+    this.closeCard(true);
+    this.cardSel = { text, range };
+    if (this.bar.hidden || this.bar.dataset.mode !== 'selection' || !this.barRange) {
+      this.pending = { text, range };
+      this.showSelectionBar(true);
+    }
+    this.barWithCard = !this.bar.hidden;
+    this.markBarAction(action);
     const chat = new AiChat({ action, text: clip(text), context: contextFor(range, this.body), section: sectionFor(range, this.body), title: this.title, url: location.href },
       () => this.closeCard(), { beforeListen: () => this.stopReading() });
     this.chat = chat;
@@ -245,7 +264,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     popupOpened('card');
     this.syncGuide();
     this.ui.append(chat.el);
-    this.anchorCard(chat.el, range);
+    this.anchorCard(chat.el, range, keepSide);
     setActive(range);
     chat.start();
   }
@@ -350,7 +369,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   private index = 0;
   private playing = false;
   private runToken = 0;
-  private playerUi: { label: HTMLElement; toggle: HTMLButtonElement; speed: HTMLSelectElement; voice: HTMLSelectElement } | null = null;
+  private playerUi: { label: HTMLElement; toggle: HTMLButtonElement; speed: HTMLSelectElement; voice: HTMLButtonElement } | null = null;
 
   private startPlayer(queue: QueueItem[]): void {
     this.stopReading();
@@ -365,16 +384,11 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     };
     // Only for errors (no voices, a bad key): the bar says nothing while it reads.
     const label = h('span', { class: 'lucid-ptext', hidden: true });
-    // One dropdown with every voice; it always shows the chosen one.
-    const voice = h('select', { class: 'lucid-pvoice', 'aria-label': 'Voice', title: 'Voice' }) as HTMLSelectElement;
-    voice.append(h('option', { value: '' }, 'Automatic'));
-    voice.addEventListener('change', async () => {
-      await saveVoiceSettings({ voice: voice.value });
-      // Playing: say the current paragraph again in the new voice.
-      if (this.playing && this.speaking === toast) { this.runToken++; this.speaker?.stop(); this.speaker = null; this.runPlayer(); }
-    });
+    // Voice, highlighting and your own voice key, in one menu (user, 2026-12-22; voicemenu.ts).
+    // A new voice takes over from the paragraph being read (the storage listener above).
+    const voice = voiceMenuButton('lucid-pbtn lucid-pmore', { 'data-act': 'more' }, () => document.documentElement.lang || navigator.language);
     const speed = h('select', { class: 'lucid-speed', 'aria-label': 'Speed', title: 'Speed' }) as HTMLSelectElement;
-    for (const r of RATES) speed.append(h('option', { value: String(r) }, `${r}×`));
+    for (const r of RATES) speed.append(h('option', { value: String(r) }, `${r}x`));
     speed.addEventListener('change', () => {
       const rate = Number(speed.value);
       this.speaker?.setRate(rate);
@@ -387,8 +401,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       toggle,
       icon(ICONS.next, 'Next paragraph', 'next', () => this.skip(1)),
       label,
-      voice,
       speed,
+      voice,
       // × stops reading and closes the bar (user, 2026-12-17: replaces the "Stop" text button).
       icon(ICONS.close, 'Stop and close', 'stop', () => this.stopReading()),
     );
@@ -398,9 +412,6 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.ui.append(toast);
     void loadVoiceSettings().then(async (v) => {
       speed.value = String(RATES.includes(v.rate) ? v.rate : 1);
-      const list = await voiceChoices(document.documentElement.lang || navigator.language, v.voice);
-      voice.replaceChildren(...list.map((c) => h('option', { value: c.value }, c.name)));
-      voice.value = v.voice;
     });
     this.runPlayer();
   }
@@ -453,7 +464,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const lang = document.documentElement.lang || navigator.language;
     void (async () => {
       let speaker: Speaker;
-      try { speaker = await createSpeaker(lang); } catch (err) { label.textContent = (err as Error).message; label.hidden = false; toast.dataset.error = '1'; return; }
+      try { speaker = await createSpeaker(lang); } catch (err) { this.readFailed(toast, label, err); return; }
       if (this.runToken !== token || this.speaking !== toast) { speaker.stop(); return; }
       this.speaker = speaker;
       toast.dataset.voice = speaker.label;
@@ -466,20 +477,31 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
           await speaker.speak(this.queue[i].text, this.queue[i + 1]?.text, this.wordFollower(this.queue[i], token));
         } catch (err) {
           if (this.runToken !== token) return;
-          // Say why instead of silently vanishing (no voices, bad key, ...).
-          label.textContent = (err as Error).message;
-          label.hidden = false;
-          toast.dataset.error = '1'; // shown even where the header's pill is the player
-          if (err instanceof SpeakError && err.needsKey) {
-            label.append(' ', h('button', { type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions' }) }, 'Open Settings'));
-          }
           speaker.stop();
-          window.setTimeout(() => { if (this.speaking === toast) this.stopReading(); }, 6000);
+          this.speaker = null;
+          this.readFailed(toast, label, err);
           return;
         }
       }
       if (this.runToken === token && this.speaking === toast) this.stopReading();
     })();
+  }
+
+  // Says why reading stopped (no voice, a key that doesn't work, offline) and stays until closed
+  // (the bar's ×), with the next step: Open voice settings when it's the voice setup, else Try again.
+  private readFailed(toast: HTMLElement, label: HTMLElement, err: unknown): void {
+    this.playing = false;
+    this.updatePlayer();
+    const offline = !navigator.onLine;
+    const text = offline ? "You're offline. Connect to the internet, or pick a voice on this computer." : (err as Error)?.message || "Couldn't read aloud.";
+    const setup = err instanceof SpeakError && err.needsKey;
+    const act = setup
+      ? h('button', { type: 'button', class: 'lucid-plink', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions', pane: 'voice' }) }, 'Open voice settings')
+      : h('button', { type: 'button', class: 'lucid-plink', onclick: () => { label.hidden = true; delete toast.dataset.error; this.runPlayer(); } }, 'Try again');
+    label.replaceChildren(text, ' ', act);
+    label.setAttribute('role', 'alert');
+    label.hidden = false;
+    toast.dataset.error = '1'; // shown even where the header's pill is the player
   }
 
   private allBlocks(within: HTMLElement = this.body): HTMLElement[] {
@@ -537,14 +559,18 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     return (start, len) => {
       if (this.runToken !== token || this.hl === 'off') return;
       map ??= build();
+      if (!map[start]) return;
       let from = start, to = Math.min(start + len, map.length) - 1;
       if (this.hl === 'sentence') {
-        // The sentence around the word: from after the last . ! ? to the next one.
-        const text = map.map((m) => m.node.data[m.off]).join('');
-        const before = text.slice(0, start).search(/[.!?…]["'”’)\]]*\s[^.!?…]*$/);
-        from = before < 0 ? 0 : before + text.slice(before).search(/\s/) + 1;
-        const after = text.slice(start).search(/[.!?…]["'”’)\]]*(\s|$)/);
-        to = after < 0 ? map.length - 1 : start + after + (text.slice(start + after).match(/^[.!?…]["'”’)\]]*/)?.[0].length ?? 1) - 1;
+        // The sentence around the word, within its own paragraph (a quote or list item can hold several).
+        const own = (k: number) => map![k].node.parentElement?.closest(BLOCK);
+        const el = own(start);
+        let lo = start, hi = start + 1;
+        while (lo > 0 && own(lo - 1) === el) lo--;
+        while (hi < map.length && own(hi) === el) hi++;
+        const [s, e] = sentenceAt(map.slice(lo, hi).map((m) => m.node.data[m.off]).join(''), start - lo);
+        from = lo + s;
+        to = lo + e - 1;
       }
       const a = map[from], b = map[to];
       if (!a || !b) return;
@@ -588,6 +614,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const was = !!this.speaking;
     if (this.speaking) {
       speechSynthesis.cancel();
+      if (this.playerUi?.voice.getAttribute('aria-expanded') === 'true') closeVoiceMenu();
       this.speaking.remove();
       this.speaking = null;
     }
@@ -604,7 +631,15 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.toastTimer = window.setTimeout(() => t.remove(), 2000);
   }
 
-  closeCard(): void {
+  // Closing the answer (its ×, Esc) puts the toolbar that came with it away too. keepBar: the card
+  // is being replaced by another answer.
+  closeCard(keepBar = false): void {
+    if (!keepBar && this.barWithCard) {
+      this.barWithCard = false;
+      this.cardSel = null;
+      this.clearSelection();
+    }
+    if (!keepBar) this.markBarAction(null);
     this.chat?.stop();
     this.chat = null;
     this.card?.remove();
@@ -646,6 +681,8 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   private hideBar(): void {
     this.bar.hidden = true;
     this.barRange = null;
+    this.barWithCard = false;
+    delete this.bar.dataset.away;
     this.syncGuide();
   }
 
@@ -680,10 +717,11 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       // A click on an existing highlight offers its actions.
       const id = target ? this.highlights.idAt(target, pt?.x ?? -1, pt?.y ?? -1) : null;
       if (id) this.showMarkBar(id);
-      else this.hideBar();
+      else if (!(this.barWithCard && this.card)) this.hideBar(); // the toolbar stays with its answer
       return;
     }
     this.pending = { text, range };
+    if (this.card && this.cardSel?.text !== text) { this.barWithCard = false; this.markBarAction(null); }
     // Selecting text that's already highlighted: offer that highlight's
     // actions (color, note, remove), not Highlight again.
     const hid = this.highlights.idCovering(range);
@@ -702,10 +740,20 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     return b;
   }
 
-  private showSelectionBar(): void {
+  // The toolbar button for the open answer shows as on.
+  private markBarAction(action: string | null): void {
+    const want = action === 'define' ? ['define', 'explain'] : action === 'explain' ? ['explain', 'define'] : [action];
+    for (const b of this.bar.querySelectorAll<HTMLButtonElement>('button[data-action]')) {
+      const on = !!action && b.dataset.action === want[0];
+      b.classList.toggle('on', on);
+      if (on) b.setAttribute('aria-pressed', 'true'); else b.removeAttribute('aria-pressed');
+    }
+  }
+
+  private showSelectionBar(force = false): void {
     const text = this.pending?.text ?? '';
-    // The card for this very selection is open: the toolbar would only cover it.
-    if (this.card && this.card.dataset.text === text) return;
+    // The card for this very selection is open and its toolbar is up already.
+    if (!force && this.card && this.card.dataset.text === text && this.barWithCard && !this.bar.hidden) return;
     const word = singleWord(text);
     const long = wordCount(text) >= SUMMARY_WORDS;
     this.bar.dataset.mode = 'selection';
@@ -721,7 +769,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
         : this.button('Explain', 'e', 'Explain in context, with follow-up questions', () => this.explain(), 'explain', TOOL_ICONS.explain),
       // A long passage: Summarize takes Simplify's place, so the row keeps six buttons (S still simplifies).
       long
-        ? this.button('Summarise', 'u', 'The main idea of this passage', () => this.ask('summarize'), 'summarize', TOOL_ICONS.summarize)
+        ? this.button('Summarize', 'u', 'The main idea of this passage', () => this.ask('summarize'), 'summarize', TOOL_ICONS.summarize)
         : this.button('Simplify', 's', 'Rewrite in shorter, clearer sentences', () => this.ask('simplify'), 'simplify', TOOL_ICONS.simplify),
       this.button('Ask', 'a', 'Ask your own question about this text', () => this.openAsk(), 'ask', TOOL_ICONS.ask),
       listen,
@@ -743,7 +791,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const range = whole.cloneRange();
     range.collapse(true);
     const current = this.highlights.colorOf(id);
-    const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight colour' }, ...TINTS.map((t) => {
+    const colors = h('span', { class: 'lucid-swatches', role: 'radiogroup', 'aria-label': 'Highlight color' }, ...TINTS.map((t) => {
       const b = h('button', {
         type: 'button', role: 'radio', class: `lucid-sw${t.id === current ? ' on' : ''}`, 'data-color': t.id, title: t.name, 'aria-label': t.name, 'aria-checked': String(t.id === current),
         onclick: () => { void this.highlights.setColor(id, t.id).then(() => this.showMarkBar(id, selected)); },
@@ -759,7 +807,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
         ? this.button('Define', 'd', 'What this word means here', () => this.explain(), 'define', TOOL_ICONS.define)
         : this.button('Explain', 'e', 'Explain in context', () => this.explain(), 'explain', TOOL_ICONS.explain)] : []),
       this.button('Read aloud', '', 'Read aloud from here', () => this.readAloud(range), 'listen', TOOL_ICONS.listen),
-      this.button('Remove highlight', '', 'Remove this highlight', () => { void this.highlights.remove(id); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight'),
+      this.button('Remove highlight', '', 'Remove this highlight', () => { void removeHighlight(this.highlights, id, { focus: !!this.bar.querySelector(':focus-visible') }); this.clearSelection(); this.pending = null; this.hideBar(); }, 'remove-highlight'),
     );
     this.bar.dataset.mode = 'mark';
     this.bar.dataset.hl = id;
@@ -768,7 +816,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     this.placeBar(whole);
   }
 
-  // The toolbar sits above the selection's first line, centred on it; below
+  // The toolbar sits above the selection's first line, centered on it; below
   // the last line when there's no room above; always inside the window.
   private barRange: Range | null = null;
   private barTop = 0;
@@ -790,9 +838,12 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const topInset = this.setup.topInset?.() ?? BAR_EDGE;
     let top = first.top - hgt - BAR_GAP;
     let line = first;
-    if (top < topInset) {
+    const below = last.bottom + BAR_GAP;
+    // An answer above the text: the toolbar goes under it, on the other side (user, 2026-12-22).
+    const under = this.barWithCard && this.cardAnchor?.side === 'above';
+    if (under && below + hgt <= vh - BAR_EDGE) { top = below; line = last; }
+    else if (top < topInset) {
       // No room above: below the last line, if that's on screen; else at the top.
-      const below = last.bottom + BAR_GAP;
       if (below + hgt <= vh - BAR_EDGE) { top = below; line = last; } else top = topInset;
     }
     top = Math.max(BAR_EDGE, Math.min(top, vh - hgt - BAR_EDGE));
@@ -807,7 +858,13 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     // The toolbar goes away once the page scrolls (a small nudge doesn't count); on a resize it follows.
     if (!this.bar.hidden && this.barRange) {
       const moved = Math.abs(this.barRange.getBoundingClientRect().top - this.barTop);
-      if (!resized && moved > BAR_SCROLL_SLACK) this.hideBar();
+      if (this.barWithCard && this.card) {
+        // With an answer open, the toolbar moves with the text and waits out of sight while it's scrolled away.
+        this.placeBar(this.barRange);
+        const r = this.barRange?.getBoundingClientRect();
+        const away = !r || r.bottom <= (this.setup.topInset?.() ?? 0) || r.top >= window.innerHeight;
+        if (away) this.bar.dataset.away = ''; else delete this.bar.dataset.away;
+      } else if (!resized && moved > BAR_SCROLL_SLACK) this.hideBar();
       else this.placeBar(this.barRange);
     }
     if (this.card && this.cardAnchor) {
@@ -822,14 +879,15 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
   private cardAnchor: { range: Range; side: 'below' | 'above' } | null = null;
   private cardObserver: ResizeObserver | null = null;
 
-  private anchorCard(el: HTMLElement, range: Range): void {
+  private anchorCard(el: HTMLElement, range: Range, keepSide?: 'below' | 'above'): void {
     const r = range.getBoundingClientRect();
     const roomBelow = window.innerHeight - r.bottom - CARD_GAP - CARD_EDGE;
-    const roomAbove = r.top - CARD_GAP - CARD_EDGE;
-    // Below unless there's clearly more room above.
-    const side = roomBelow >= CARD_COMFORT || roomBelow >= roomAbove ? 'below' : 'above';
+    const roomAbove = r.top - CARD_GAP - CARD_EDGE - (this.setup.topInset?.() ?? 0);
+    // Below unless there's clearly more room above. A swapped answer keeps its place.
+    const side = keepSide ?? (roomBelow >= CARD_COMFORT || roomBelow >= roomAbove ? 'below' : 'above');
     this.cardAnchor = { range, side };
     el.dataset.side = side;
+    this.placeBar(this.barRange ?? undefined); // the toolbar takes the other side
     this.placeCard();
     // What happens in the card stays in the card: the page's own key and click
     // handlers never see it. Esc closes it from anywhere inside.
@@ -849,17 +907,28 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const el = this.card;
     const a = this.cardAnchor;
     if (!el || !a) return;
-    const r = a.range.getBoundingClientRect();
-    if (!r.width && !r.height) return;
+    const t = a.range.getBoundingClientRect();
+    if (!t.width && !t.height) return;
+    // The toolbar that came with the card counts as part of the text, so the card never covers it.
+    let r: { left: number; top: number; bottom: number } = t;
+    if (this.barWithCard && !this.bar.hidden && t.bottom > 0 && t.top < window.innerHeight) {
+      const b = this.bar.getBoundingClientRect();
+      if (b.height && b.bottom > t.top - 1 && a.side === 'below') r = { left: t.left, top: t.top, bottom: Math.max(t.bottom, b.bottom) };
+      if (b.height && b.top < t.bottom + 1 && a.side === 'above') r = { left: t.left, top: Math.min(t.top, b.top), bottom: t.bottom };
+    }
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const width = Math.min(CARD_WIDTH, vw - CARD_EDGE * 2);
     el.style.width = `${width}px`;
-    let left = Math.max(CARD_EDGE, Math.min(vw - width - CARD_EDGE, r.left));
+    // Beside the open side panel, never over it.
+    const leftMin = Math.max(CARD_EDGE, (this.setup.leftInset?.() ?? 0) + CARD_EDGE);
+    let left = Math.max(leftMin, Math.min(vw - width - CARD_EDGE, r.left));
     // Room for the card: the space on its side of the text, but always enough to be usable.
     // If the text is taller than the window, the card overlaps it rather than leave the screen.
-    let room = a.side === 'below' ? vh - r.bottom - CARD_GAP - CARD_EDGE : r.top - CARD_GAP - CARD_EDGE;
-    const visible = r.bottom > 0 && r.top < vh;
+    // Above the text, the room ends at reading view's header, so the card never slides down over its text.
+    const headerMin = Math.max(CARD_EDGE, (this.setup.topInset?.() ?? 0) + 8);
+    let room = a.side === 'below' ? vh - r.bottom - CARD_GAP - CARD_EDGE : r.top - CARD_GAP - headerMin;
+    const visible = t.bottom > 0 && t.top < vh;
     el.style.maxHeight = `${Math.max(CARD_MIN, Math.min(room, vh * CARD_MAX_VH))}px`;
     if (a.side === 'below') {
       let top = r.bottom + CARD_GAP;
@@ -872,8 +941,9 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
       el.style.bottom = `${bottom}px`;
       el.style.top = '';
     }
-    // Keep clear of the dock on the page (reading view has no dock).
-    const dock = document.getElementById('lucid-dock-host')?.shadowRoot?.querySelector<HTMLElement>('.dock');
+    // Keep clear of the dock on the page. In Reader View the dock is the header (.rail), which the card
+    // already stays under; dodging it pushed cards into the side panel's gap (user, 2026-12-22).
+    const dock = document.getElementById('lucid-dock-host')?.shadowRoot?.querySelector<HTMLElement>('.dock:not(.rail)');
     const d = dock?.getBoundingClientRect();
     if (d && d.width) {
       const c = el.getBoundingClientRect();
@@ -892,11 +962,11 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     el.style.left = `${left}px`;
     // The text has scrolled out of the window: the card waits at the nearest edge instead of leaving.
     const c = el.getBoundingClientRect();
-    const away = r.bottom <= 0 || r.top >= vh;
-    el.dataset.pinned = away ? (r.bottom <= 0 ? 'top' : 'bottom') : '';
+    const away = t.bottom <= 0 || t.top >= vh;
+    el.dataset.pinned = away ? (t.bottom <= 0 ? 'top' : 'bottom') : '';
     const topMin = Math.max(CARD_EDGE, (this.setup.topInset?.() ?? 0) + 8); // under reading view's header
     if (away) el.style.maxHeight = `${Math.round(Math.min(vh * CARD_MAX_VH, vh - topMin - CARD_EDGE))}px`;
-    if (c.top < topMin || (away && r.bottom <= 0)) { el.style.top = `${topMin}px`; el.style.bottom = ''; }
+    if (c.top < topMin || (away && t.bottom <= 0)) { el.style.top = `${topMin}px`; el.style.bottom = ''; }
     else if (c.bottom > vh - CARD_EDGE || away) { el.style.top = ''; el.style.bottom = `${CARD_EDGE}px`; }
   }
 }

@@ -25,12 +25,13 @@ export async function initReading(): Promise<void> {
 
   // Accessibility: the same values as Reader View's Reading settings. Reduce motion shows on when
   // the system asks for less motion and Lucid follows it; switching it sets Lucid's own choice.
-  const motion = $<HTMLInputElement>('a-motion'), cursor = $<HTMLInputElement>('a-cursor'), underline = $<HTMLInputElement>('a-underline');
+  const motion = $<HTMLInputElement>('a-motion'), cursor = $<HTMLInputElement>('a-cursor'), underline = $<HTMLInputElement>('a-underline'), letters = $<HTMLInputElement>('a-letters');
   const sysReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   const renderA11y = () => {
     motion.checked = s.motion === 'reduce' || (s.motion === 'system' && sysReduce.matches);
     cursor.checked = s.bigCursor;
     underline.checked = s.underlineLinks;
+    letters.checked = s.letterKeys;
     document.documentElement.classList.toggle('reduce-motion', motion.checked);
   };
   renderA11y();
@@ -39,6 +40,7 @@ export async function initReading(): Promise<void> {
   motion.addEventListener('change', () => void updateSettings((x) => { x.motion = motion.checked ? 'reduce' : 'full'; }));
   cursor.addEventListener('change', () => void updateSettings((x) => { x.bigCursor = cursor.checked; }));
   underline.addEventListener('change', () => void updateSettings((x) => { x.underlineLinks = underline.checked; }));
+  letters.addEventListener('change', () => void updateSettings((x) => { x.letterKeys = letters.checked; }));
 
   // Language: the AI answers in the text's own language unless you choose one.
   const aiLang = $<HTMLSelectElement>('ai-lang');

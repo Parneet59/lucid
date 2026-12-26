@@ -87,6 +87,11 @@ export class KeyPoints {
     return out.slice(0, MAX_CHARS);
   }
 
+  // How much of the article fits in what Summary sends.
+  private fullLength(): number { return this.blocks.reduce((n, b) => n + (b.textContent ?? '').replace(/\s+/g, ' ').trim().length + 6, 0); }
+  private long(): boolean { return this.fullLength() > MAX_CHARS; }
+  private coverage(): number { return Math.max(1, Math.min(99, Math.floor((MAX_CHARS / this.fullLength()) * 100))); }
+
   // Something went wrong: say so, with a way to try again.
   private failMsg(text: string): HTMLElement {
     const m = msg('err', text, h('button', { type: 'button', class: 'lucid-link lucid-retry', onclick: () => this.generate() }, 'Try again'));
@@ -110,7 +115,7 @@ export class KeyPoints {
         port.disconnect();
         this.port = null;
         const p = parse(raw);
-        if (!p.points.length) { this.list.replaceChildren(this.failMsg("Couldn't summarise this article.")); return; }
+        if (!p.points.length) { this.list.replaceChildren(this.failMsg("Couldn't summarize this article.")); return; }
         const entry = { ...p, at: Date.now() };
         this.render(entry, true);
         void save(entry);
@@ -120,7 +125,8 @@ export class KeyPoints {
           if (ready) this.list.replaceChildren(msg('err', e.error, h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Open Settings')));
           else this.list.replaceChildren(aiSetup(builtIn, () => this.generate()));
         });
-        else this.list.replaceChildren(this.failMsg(e.error));
+        else if (parse(raw).points.length) this.list.append(this.failMsg(`The summary stopped partway. ${e.error}`)); // keep what came
+        else this.list.replaceChildren(this.failMsg(!navigator.onLine ? "You're offline. Connect to the internet and try again." : e.error));
         port.disconnect();
         this.port = null;
       }
@@ -139,7 +145,7 @@ export class KeyPoints {
     this.list.replaceChildren(
       ...(s.brief ? [h('p', { class: 'lucid-kp-brief' }, h('strong', {}, 'In brief: '), s.brief)] : []),
       h('ul', {}, ...items),
-      ...(done ? [this.tools(s), h('p', { class: 'lucid-kp-foot' }, 'Made by AI from this article; may miss nuance.')] : []),
+      ...(done ? [this.tools(s), h('p', { class: 'lucid-kp-foot' }, this.long() ? `This article is long, so the summary covers about the first ${this.coverage()}% of it. Made by AI; may miss nuance.` : 'Made by AI from this article; may miss nuance.')] : []),
     );
   }
 

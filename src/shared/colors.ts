@@ -1,7 +1,7 @@
-// Reading view colours. A theme is three colours (background, text, accent);
+// Reading view colors. A theme is three colors (background, text, accent);
 // everything else (secondary text, links, borders, code, Lucid's own panels)
 // is worked out from them, so built-in and custom themes behave the same.
-// Themes are colours only: fonts and spacing live in Typography.
+// Themes are colors only: fonts and spacing live in Typography.
 import { TINTS } from './settings';
 
 export interface ThemeColors { bg: string; fg: string; accent: string }
@@ -10,16 +10,24 @@ export interface ColorTheme extends ThemeColors { id: string; name: string }
 export type BuiltInThemeId = 'default' | 'light' | 'dark' | 'yellow' | 'blue' | 'contrast' | 'lowlight' | 'lowdark' | 'sepia';
 
 export const BUILT_IN_THEMES: ColorTheme[] = [
-  { id: 'default', name: 'Default', bg: '#f8fcf1', fg: '#191d15', accent: '#4f46e5' },
+  // Auto (the default; its id stays 'default' so saved choices carry over) follows the system:
+  // Light's colors by day, Dark's at night (user, 2026-12-21). These are its daytime colors.
+  { id: 'default', name: 'Auto', bg: '#ffffff', fg: '#1f1f1f', accent: '#4f46e5' },
   { id: 'light', name: 'Light', bg: '#ffffff', fg: '#1f1f1f', accent: '#4f46e5' },
   { id: 'dark', name: 'Dark', bg: '#1f2125', fg: '#e1e3e5', accent: '#a5b4fc' },
+  { id: 'sepia', name: 'Sepia', bg: '#f4ecd8', fg: '#3b2f1e', accent: '#8a4f0e' },
   { id: 'yellow', name: 'Yellow', bg: '#ffefc4', fg: '#211e1f', accent: '#8a5300' },
   { id: 'blue', name: 'Blue', bg: '#d2e3fb', fg: '#1e2121', accent: '#1d4ed8' },
-  { id: 'contrast', name: 'High contrast', bg: '#1f2125', fg: '#ffff00', accent: '#7fdcff' },
-  { id: 'lowlight', name: 'Low contrast light', bg: '#dcd2ca', fg: '#615046', accent: '#5e55a0' },
-  { id: 'lowdark', name: 'Low contrast dark', bg: '#312b26', fg: '#9b958e', accent: '#c9a46a' },
-  { id: 'sepia', name: 'Sepia', bg: '#f4ecd8', fg: '#3b2f1e', accent: '#9a5b13' },
+  { id: 'contrast', name: 'High contrast', bg: '#000000', fg: '#ffff00', accent: '#7fdcff' },
+  // Soft: low contrast on purpose, for readers who find full contrast glaring (text still above 4.5:1).
+  { id: 'lowlight', name: 'Soft light', bg: '#dcd2ca', fg: '#615046', accent: '#4a4288' },
+  { id: 'lowdark', name: 'Soft dark', bg: '#312b26', fg: '#9b958e', accent: '#c9a46a' },
 ];
+
+// Is the system set to dark mode? (Auto follows it.)
+export function systemDark(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+}
 
 export const THEME_ORDER: { id: BuiltInThemeId; name: string }[] = [
   ...BUILT_IN_THEMES.map((t) => ({ id: t.id as BuiltInThemeId, name: t.name })),
@@ -28,7 +36,7 @@ export const THEME_ORDER: { id: BuiltInThemeId; name: string }[] = [
 export interface Appearance {
   theme: string;              // a built-in id, a custom theme's id, or 'draft'
   custom: ColorTheme[];       // the reader's own themes (built-ins are never changed)
-  draft?: ThemeColors;        // colours being customised, not saved as a theme yet
+  draft?: ThemeColors;        // colors being customized, not saved as a theme yet
 }
 
 const KEY = 'appearance';
@@ -65,15 +73,18 @@ export function onAppearanceChanged(fn: (a: Appearance) => void): () => void {
   return () => chrome.storage.onChanged.removeListener(l);
 }
 
-// The colours in effect for a choice.
+// The colors in effect for a choice.
 export function resolveTheme(a: Appearance): ColorTheme {
   if (a.theme === 'draft' && a.draft) return { id: 'draft', name: 'Custom', ...a.draft };
   const custom = a.custom.find((t) => t.id === a.theme);
   if (custom) return custom;
-  return BUILT_IN_THEMES.find((t) => t.id === a.theme) ?? BUILT_IN_THEMES[0];
+  const t = BUILT_IN_THEMES.find((x) => x.id === a.theme) ?? BUILT_IN_THEMES[0];
+  if (t.id !== 'default') return t;
+  const by = BUILT_IN_THEMES.find((x) => x.id === (systemDark() ? 'dark' : 'light'))!;
+  return { ...by, id: t.id, name: t.name };
 }
 
-// ---------- colour maths ----------
+// ---------- color maths ----------
 
 export function isHex(v: unknown): v is string {
   return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -105,7 +116,7 @@ export function contrast(a: string, b: string): number {
 
 export const isDarkBg = (bg: string) => luminance(bg) < 0.2;
 
-// Moves a colour toward `to` until it reads against bg at `ratio` (or as close as it gets).
+// Moves a color toward `to` until it reads against bg at `ratio` (or as close as it gets).
 function readable(c: string, bg: string, to: string, ratio: number): string {
   let out = c;
   for (let t = 0.1; contrast(out, bg) < ratio && t <= 1; t += 0.1) out = mix(c, to, t);
@@ -122,10 +133,10 @@ function selectionBar(bg: string, fg: string, dark: boolean): Record<string, str
   };
 }
 
-// ---------- highlight colours per theme ----------
-// The same five highlighter colours on every theme, each tuned so it (1) keeps the text on it
+// ---------- highlight colors per theme ----------
+// The same five highlighter colors on every theme, each tuned so it (1) keeps the text on it
 // readable, (2) stands out from the page, and (3) stays apart from the other four (user, 2026-12-17).
-// Solid colours, so the article and the Highlights tab show exactly the same thing.
+// Solid colors, so the article and the Highlights tab show exactly the same thing.
 const DEEP: Record<string, string> = { yellow: '#facc15', green: '#4abe5a', blue: '#3b8cf0', pink: '#f05aa0', purple: '#966ef0' };
 
 function oklab(hex: string): [number, number, number] {
@@ -154,7 +165,7 @@ export function highlightTints(bg: string, fg: string): Record<string, string> {
     // On dark pages, shaded versions of the hue too, so light text keeps its contrast on low-contrast themes.
     const deep = DEEP[t.id];
     // Shaded (dark pages) or lightened (light pages) versions of the hue too, so the text keeps
-    // its contrast on low-contrast themes while the colour still shows.
+    // its contrast on low-contrast themes while the color still shows.
     const bases = dark
       ? [soft, deep, mix(deep, '#000000', 0.35), mix(deep, '#000000', 0.55), mix(deep, '#000000', 0.7)]
       : [soft, deep, mix(deep, '#ffffff', 0.35), mix(deep, '#ffffff', 0.55)];
@@ -164,7 +175,7 @@ export function highlightTints(bg: string, fg: string): Record<string, string> {
     let best = tries[0];
     for (const c of tries) { if (score(c) < score(best)) best = c; if (score(best) === 0) break; }
     if (score(best) > 0) {
-      // Nothing meets every rule (low-contrast themes): keep the text readable and make the colour as
+      // Nothing meets every rule (low-contrast themes): keep the text readable and make the color as
       // visible and as distinct as the theme allows.
       const ok = tries.filter((c) => contrast(fg, c) >= minText);
       const worth = (c: string) => Math.min(colorDistance(c, bg), HL_FROM_PAGE) + Math.min(...picked.map((p) => colorDistance(c, p)), HL_APART);
@@ -177,7 +188,8 @@ export function highlightTints(bg: string, fg: string): Record<string, string> {
 }
 
 function sidePanel(bg: string, fg: string, accent: string, dark: boolean): Record<string, string> {
-  const surface = dark ? mix(bg, '#ffffff', 0.04) : mix(bg, fg, 0.035);
+  // Light themes: white, or the theme's own color lifted toward white (user, 2026-12-22). Dark themes as before.
+  const surface = dark ? mix(bg, '#ffffff', 0.04) : mix(bg, '#ffffff', 0.65);
   return {
     '--side-surface': surface, '--side-fg': readable(fg, surface, dark ? '#ffffff' : '#000000', 4.5),
     '--side-muted': readable(mix(fg, surface, 0.32), surface, fg, 4.5),
@@ -186,7 +198,7 @@ function sidePanel(bg: string, fg: string, accent: string, dark: boolean): Recor
   };
 }
 
-// Every colour the reading view and its panels use, from the three a theme sets.
+// Every color the reading view and its panels use, from the three a theme sets.
 export function themeVars(t: ThemeColors): Record<string, string> {
   const { bg, fg, accent } = t;
   const dark = isDarkBg(bg);
@@ -200,14 +212,14 @@ export function themeVars(t: ThemeColors): Record<string, string> {
     '--ui-shadow': dark ? '0 18px 44px rgba(0,0,0,.5)' : '0 18px 44px rgba(15,23,42,.14), 0 2px 6px rgba(15,23,42,.06)',
     '--bar': dark ? mix(bg, '#ffffff', 0.12) : '#111827', '--bar-fg': dark ? mix(fg, '#ffffff', 0.4) : '#f9fafb',
     '--sel': alpha(accent, dark ? 0.38 : 0.26),
-    // The selection toolbar takes the theme's colours (user, 2026-12-15): on a light page
-    // it's drawn in the page's own text colour; on a dark one it's a lifted surface of the
+    // The selection toolbar takes the theme's colors (user, 2026-12-15): on a light page
+    // it's drawn in the page's own text color; on a dark one it's a lifted surface of the
     // page with a fine edge, so it never sinks into the background. Text stays at 4.5:1.
     ...selectionBar(bg, fg, dark),
     // Reader View's side panel (Outline, Highlights) takes the theme too (user, 2026-12-17): a
-    // surface a shade off the page, the page's text, and greys and accent kept at 4.5:1 on it.
+    // surface a shade off the page, the page's text, and grays and accent kept at 4.5:1 on it.
     ...sidePanel(bg, fg, accent, dark),
-    // Highlights: each colour tuned to this theme (same in the article and the Highlights tab).
+    // Highlights: each color tuned to this theme (same in the article and the Highlights tab).
     '--hl-a': dark ? '.32' : '.55',
     ...highlightTints(bg, fg),
     ...(dark
@@ -216,11 +228,11 @@ export function themeVars(t: ThemeColors): Record<string, string> {
   };
 }
 
-// How readable the text is: shown under Customize colours.
+// How readable the text is: shown under Customize colors.
 export function contrastVerdict(t: ThemeColors): { tone: 'ok' | 'warn' | 'err'; text: string } {
   const r = contrast(t.fg, t.bg);
   const n = `${r.toFixed(1)}:1`;
-  if (r < 3) return { tone: 'err', text: `Text is hard to read on this background (${n}). Pick colours further apart.` };
+  if (r < 3) return { tone: 'err', text: `Text is hard to read on this background (${n}). Pick colors further apart.` };
   if (r < 4.5) return { tone: 'warn', text: `Low contrast (${n}). Fine for headings, tiring for long reading.` };
   if (contrast(t.accent, t.bg) < 3) return { tone: 'warn', text: `Text reads well (${n}), but links may be hard to spot.` };
   return { tone: 'ok', text: `Good contrast (${n}).` };

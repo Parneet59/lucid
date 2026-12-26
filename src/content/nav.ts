@@ -1,4 +1,4 @@
-import { h } from './dom';
+import { h, headingText } from './dom';
 import { scrollBehavior } from './motion';
 import { readingBlocks } from './aids';
 import { loadSettings } from '../shared/settings';
@@ -24,7 +24,7 @@ export class ArticleMap {
     this.items.push(top);
     for (const hd of this.headings) {
       const level = Number(hd.tagName[1]);
-      const li = this.item((hd.textContent ?? '').trim(), level, () => this.scrollTo(hd));
+      const li = this.item(headingText(hd), level, () => this.scrollTo(hd));
       list.append(li);
       this.items.push(li);
     }

@@ -72,9 +72,11 @@ const view = (p) => p.evaluate(() => {
   const open = (id) => document.getElementById(id).querySelector('.more')?.classList.contains('open') ?? false;
   const off = (id) => document.getElementById(id).classList.contains('off');
   return {
+    tools: document.getElementById('tools').getBoundingClientRect().height > 1 && !document.getElementById('tools').inert,
+    descLines: Math.round(document.getElementById('reader-desc').getBoundingClientRect().height / parseFloat(getComputedStyle(document.getElementById('reader-desc')).lineHeight)),
     reader: document.getElementById('reader').getAttribute('aria-pressed') === 'true', readerOff: document.getElementById('reader').disabled,
     button: document.getElementById('reader').getAttribute('aria-label'), desc: document.getElementById('reader-desc').textContent,
-    always: !document.getElementById('always-row').hidden, alwaysOn: document.getElementById('always').checked,
+    always: document.getElementById('always-row').classList.contains('open') && !document.getElementById('always-row').inert, live: document.getElementById('reader-card').classList.contains('live'), alwaysOn: document.getElementById('always').checked,
     listen: document.getElementById('listen').checked, listenOff: off('c-listen'), listenTray: open('c-listen'),
     guide: document.getElementById('guide').checked, guideOff: off('c-guide'), guideTray: open('c-guide'),
     panel: document.getElementById('panel').checked, panelOff: off('c-panel'), panelTray: open('c-panel'),
@@ -96,7 +98,9 @@ await pg.goto(url + 'article.html');
 const tab = await tabIdOf(url + 'article.html');
 let pp = await openPopup(tab);
 let v = await view(pp);
-check(!v.reader && !v.readerOff && v.button === 'Start reading' && /A clean, distraction free reading space/.test(v.desc) && !v.always && !v.toolbar && !v.listenOff && !v.listenTray && !v.guideTray && !v.panelTray, `article page: Reader View card with Start reading, every tool off and folded (${JSON.stringify(v)})`);
+check(!v.live, 'no green dot before Reader View');
+check(!v.reader && !v.readerOff && v.button === 'Start reading' && /A clean, distraction-free reading space/.test(v.desc) && !v.always && !v.toolbar && !v.listenOff && !v.listenTray && !v.guideTray && !v.panelTray, `article page: Reader View card with Start reading, every tool off and folded (${JSON.stringify(v)})`);
+check(v.tools && v.descLines === 2, `article page: the tools show and the description takes two lines (${v.descLines})`);
 let s = await onPage(pg);
 check(!s.dock && !s.reader, `opening the popup puts nothing on the page (${JSON.stringify(s)})`);
 const subs = await pp.evaluate(() => [...document.querySelectorAll('.fc')].map((t) => [t.querySelector('.lb').textContent, t.querySelector('.sd')?.textContent ?? '']));
@@ -112,7 +116,12 @@ await pp.click('#reader');
 await wait(pp, 900);
 v = await view(pp); s = await onPage(pg);
 check(v.reader && v.button === 'Back to the original page' && v.always && !v.alwaysOn && s.reader && s.header && !s.dock, `Start reading opens Reader View now; Always on this site appears (${JSON.stringify({ v, s })})`);
+check(v.live, 'Reader View on: the green dot shows on the Reader View icon');
+check(!v.tools && v.descLines === 2, `Reader View on: the tools fold away, the description stays on two lines (${v.descLines})`);
 await shot(pp, '02-popup-reader-on.png');
+await pp.focus('#always'); await pp.keyboard.press('Tab');
+check(await pp.evaluate(() => !document.getElementById('tools').contains(document.activeElement)), 'Tab skips the folded tools');
+{ const again = await openPopup(tab); const a = await view(again); check(a.reader && !a.tools, 'reopening the popup in Reader View: no tools'); await again.close(); }
 const hint0 = await pg.evaluate(() => { const el = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-aihint'); return el && !el.hidden ? el.textContent : null; });
 check(hint0 === 'Select any text to explain, simplify or translate', `first Reader View shows the one-time AI hint (${hint0})`);
 await pp.click('#always'); await wait(pp, 400);
@@ -120,20 +129,20 @@ const rule = await sw.evaluate(async () => (await chrome.storage.local.get('sett
 check(rule?.autoOpen === true, 'Always on this site saves the site rule');
 await shot(pp, '03-popup-reader-always.png');
 
-// 3. In Reader View the Outline switch opens the side panel on Outline (Summary sits under the headline).
-await pp.click('label[for="panel"]'); await wait(pg, 700);
-v = await view(pp);
+// 3. In Reader View "lucid:panel" opens the side panel on Outline (Summary sits under the headline).
+const toTab = (m) => sw.evaluate(([id, m]) => chrome.tabs.sendMessage(id, m), [tab, m]);
+await toTab({ type: 'lucid:panel', tab: 'contents' }); await wait(pg, 700);
 const side = await pg.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').classList.contains('lucid-side-open'));
 const sideTab = await pg.evaluate(() => document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-side [aria-selected="true"]')?.textContent ?? '');
-check(side && v.panel && !v.panelTray && v.outlineLabel === 'Outline' && /Outline/.test(sideTab), `Outline switch opens the reader side panel on Outline, no tab picker (${JSON.stringify({ side, sideTab })})`);
-await shot(pp, '08-popup-reader-panel.png');
-await pp.click('label[for="panel"]'); await wait(pg, 500);
+check(side && /Outline/.test(sideTab), `Outline opens the reader side panel on Outline, no tab picker (${JSON.stringify({ side, sideTab })})`);
+await toTab({ type: 'lucid:panelClose' }); await wait(pg, 500);
 const sideShut = await pg.evaluate(() => !document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-scroller').classList.contains('lucid-side-open'));
-check(sideShut && !(await view(pp)).panel, 'switching Outline off closes it');
+check(sideShut, 'switching Outline off closes it');
 
 // 4. Back to the original page: the site rule stays visible until you turn it off.
 await pp.click('#reader'); await wait(pp, 900);
 v = await view(pp); s = await onPage(pg);
+check(v.tools && !v.live, 'back on the original page the tools return and the green dot goes');
 check(!v.reader && v.button === 'Start reading' && v.always && v.alwaysOn && !s.reader && !s.dock, `Back to the original page closes Reader View; the site rule stays on show (${JSON.stringify({ v, s })})`);
 await pp.click('#always'); await wait(pp, 400);
 v = await view(pp);
@@ -144,15 +153,15 @@ await pp.click('label[for="guide"]'); await wait(pg, 600);
 v = await view(pp); s = await onPage(pg);
 check(v.guide && v.guideTray && s.guide, `Reading guide switch turns the guide on and shows its settings (${JSON.stringify({ g: v.guide, tray: v.guideTray, s })})`);
 await shot(pp, '09-popup-guide-line.png');
-await pp.click('#g-colours [data-tint="blue"]'); await wait(pg, 300);
+await pp.click('#g-colors [data-tint="blue"]'); await wait(pg, 300);
 await pp.$eval('#g-height', (el) => { el.value = '100'; el.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(pg, 400);
 const saved = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.ruler);
 const band = await pg.evaluate(() => { const b = document.getElementById('lucid-ruler-host').shadowRoot.querySelector('.band'); return { h: parseInt(b.style.height), bg: getComputedStyle(b).backgroundImage }; });
-check(saved.color === 'blue' && saved.height === 100 && band.h === 100 && /120, 185, 255/.test(band.bg), `colour and height are saved and the guide follows at once (${JSON.stringify({ c: saved.color, h: saved.height, band })})`);
+check(saved.color === 'blue' && saved.height === 100 && band.h === 100 && /120, 185, 255/.test(band.bg), `color and height are saved and the guide follows at once (${JSON.stringify({ c: saved.color, h: saved.height, band })})`);
 // Same rows, labels and order as Reader View's Reading guide panel.
 const rows = () => pp.evaluate(() => [...document.querySelectorAll('#c-guide [data-row]')].filter((r) => !r.hidden).map((r) => r.dataset.row === 'kind' ? [...r.querySelectorAll('button')].map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('|') : r.querySelector('label, .lbl').textContent + (r.querySelector('output') ? ' ' + r.querySelector('output').textContent : '')).join(' / '));
 let r0 = await rows();
-check(r0 === 'Line*|Focus / Height 100px / Dim everything else / Colour / Opacity 55% / Follows cursor', `guide rows match Reader View's panel (${r0})`);
+check(r0 === 'Line*|Focus / Height 100px / Dim everything else / Color / Opacity 55% / Follows cursor', `guide rows match Reader View's panel (${r0})`);
 await pp.click('#g-span [data-span="words"]'); await wait(pp, 300);
 await pp.click('label[for="g-dim"]'); await wait(pp, 400);
 r0 = await rows();
@@ -170,7 +179,7 @@ check(!v.guide && !v.guideTray && !s.guide, 'switching the guide off folds its s
 // 6. Outline on the original page: the page panel has Outline and Highlights, like Reader View (no Summary).
 await pp.click('label[for="panel"]'); await wait(pg, 700);
 v = await view(pp); s = await onPage(pg);
-const pageTabs = await pg.evaluate(() => [...document.getElementById('lucid-page-panel-host').shadowRoot.querySelectorAll('.tabs [role=tab]')].map((b) => b.firstChild.textContent).join('|'));
+const pageTabs = await pg.evaluate(() => [...document.getElementById('lucid-page-panel-host').shadowRoot.querySelectorAll('.tabs [role=tab]')].map((b) => b.textContent).join('|'));
 check(v.panel && s.panel && s.panelTab === 'Outline' && pageTabs === 'Outline|Highlights', `on the page the Outline switch opens the panel on Outline; tabs Outline|Highlights (${JSON.stringify({ pageTabs, s })})`);
 await shot(pp, '11-popup-panel.png');
 await pg.screenshot({ path: path.join(out, '11-page-outline-panel.png') });
@@ -195,7 +204,7 @@ const gone = await pg.evaluate(() => { const p = document.getElementById('lucid-
 check(!v.listen && gone, `Read aloud off stops it (${JSON.stringify({ l: v.listen, gone })})`);
 await pp.close();
 
-// Card look: one border colour whether a tool is on or off (user: no blue border).
+// Card look: one border color whether a tool is on or off (user: no blue border).
 pp = await openPopup(tab);
 await pp.click('label[for="guide"]'); await wait(pp, 400);
 const lookOn = await pp.evaluate(() => getComputedStyle(document.getElementById('c-guide')).borderTopColor);
@@ -230,12 +239,12 @@ v = await view(pp);
 check(!v.toolbar, 'the popup shows the tools-on-page button off after ×');
 await pp.close();
 
-// No article: Reader View and Read aloud greyed; the guide works; the panel has only highlights.
+// No article: Reader View and Read aloud grayed; the guide works; the panel has only highlights.
 const pn = await ctx.newPage(); watch(pn);
 await pn.goto(url + 'nonarticle.html');
 pp = await openPopup(await tabIdOf(url + 'nonarticle.html'));
 v = await view(pp);
-check(v.readerOff && v.desc === 'No article on this page' && v.listenOff && !v.guideOff && v.panelOff, `no article: Reader View, Read aloud and Outline greyed out (${JSON.stringify(v)})`);
+check(v.readerOff && /couldn't find an article here/.test(v.desc) && v.listenOff && !v.guideOff && v.panelOff, `no article: Reader View, Read aloud and Outline grayed out (${JSON.stringify(v)})`);
 await shot(pp, '05-popup-no-article.png');
 await pp.close();
 
@@ -259,8 +268,8 @@ const seen = await sw.evaluate(async () => (await chrome.storage.local.get('aiHi
 check(onActs === 'explain,simplify,ask,listen,highlight,translate' && hintGone && seen === true, `first selection: all six actions, the hint goes for good (${JSON.stringify({ onActs, hintGone, seen })})`);
 await pg.screenshot({ path: path.join(out, '16-reader-ai-on-selection.png') });
 await pg.keyboard.press('Escape'); await wait(pg, 200);
-// Turn AI tools off in the popup.
-pp = await openPopup(tab);
+// Turn AI tools off in the popup, opened on another tab (in Reader View the popup has no tools).
+pp = await openPopup(tab2);
 await pp.click('label[for="ai"]'); await wait(pp, 500);
 const aiOff = await pp.evaluate(() => ({ ai: document.getElementById('ai').checked, summaryRow: /Summary/.test(document.body.textContent.replace(/AI tools[\s\S]*$/, '')) }));
 const savedOff = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.aiTools);

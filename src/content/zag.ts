@@ -1,5 +1,5 @@
 // Small bindings from Zag.js state machines to Lucid's own plain-DOM controls.
-// Zag supplies the behaviour (keyboard, focus, ARIA); Lucid keeps its own markup
+// Zag supplies the behavior (keyboard, focus, ARIA); Lucid keeps its own markup
 // and styles. Each control returns its element and a destroy() that stops the
 // machine, so a panel can redraw without leaking listeners.
 // Pilot: used by the Reading guide panel only (see dock.ts).
@@ -46,7 +46,7 @@ export function switchRow(id: string, label: string, checked: boolean, root: Roo
   return { el: row, destroy };
 }
 
-// A segmented choice (Line | Focus) or a row of colour swatches: one tab stop,
+// A segmented choice (Line | Focus) or a row of color swatches: one tab stop,
 // arrow keys move between options, like native radio buttons.
 export function radioGroup<T extends string>(
   id: string, label: string, options: { value: T; text?: string; title?: string; css?: Record<string, string> }[],
@@ -150,12 +150,13 @@ export const ZAG_CSS = `
 }
 `;
 
-// Clean Slate (user's tweakcn theme: slate greys, indigo, Inter, 0.5rem radius) for the
+// Clean Slate (user's tweakcn theme: slate grays, indigo, Inter, 0.5rem radius) for the
 // Reading guide panel (classes .sp.slate on the panel): shadcn-style component layout first,
-// then the Clean Slate tokens and colours. WCAG AA fixes:
+// then the Clean Slate tokens and colors. WCAG AA fixes:
 // indigo #4f46e5 for fills and text (theme's #6366f1 is 4.47:1 with white), input and off-switch
 // outlines >= 3:1, selected Line/Focus filled, solid 2px focus ring.
 // Dark values follow the system's dark setting (user, 2026-12-16).
+// The focus rings are shadows, which Windows high contrast removes; it draws the see-through outline instead.
 export const SLATE_GUIDE_CSS = `
 .menu.sp {
   /* shadcn Popover: bg-popover, border, rounded-md, shadow-md, p-4 */
@@ -170,7 +171,7 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp .g-icon svg { width: 18px; height: 18px; }
 .menu.sp button.g-close { width: 32px; height: 32px; border-radius: var(--sp-radius-md); color: var(--sp-fg); font-size: 20px; transition: background .15s, color .15s, box-shadow .15s; }
 .menu.sp button.g-close:hover { background: var(--sp-accent); color: var(--sp-accent-fg); }
-.menu.sp button.g-close:focus-visible { outline: none; box-shadow: var(--sp-focus); }
+.menu.sp button.g-close:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: var(--sp-focus); }
 /* Rows: Label (text-sm font-medium) on the left, the control on the right; spacing instead of rules */
 .menu.sp .row { min-height: 44px; padding: 6px 0; gap: 12px; }
 .menu.sp .row + .row { border-top: 0; }
@@ -180,7 +181,7 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp .z-switch[data-state=checked] { background: var(--sp-primary); }
 .menu.sp .z-switch .z-thumb { top: 0; left: 0; width: 16px; height: 16px; transition: transform .22s cubic-bezier(.22,.61,.36,1); }
 .menu.sp .z-switch[data-state=checked] .z-thumb { transform: translateX(calc(100% - 2px)); }
-.menu.sp .z-switch[data-focus-visible] { outline: none; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
+.menu.sp .z-switch[data-focus-visible] { outline: 2px solid transparent; outline-offset: 2px; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
 /* Toggle group, outline variant: joined items, border-input */
 .menu.sp .g-kind { padding: 4px 0 6px; }
 .menu.sp .g-kind .seg { flex: 1; }
@@ -189,17 +190,17 @@ export const SLATE_GUIDE_CSS = `
   border: 1px solid var(--sp-input); border-left-width: 0; border-radius: 0; transition: background .15s, color .15s, box-shadow .15s; }
 .menu.sp .seg label:first-child { border-left-width: 1px; border-radius: var(--sp-radius-md) 0 0 var(--sp-radius-md); }
 .menu.sp .seg label:last-child { border-radius: 0 var(--sp-radius-md) var(--sp-radius-md) 0; }
-.menu.sp .seg label[data-focus-visible] { outline: none; position: relative; z-index: 1; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
-/* Colour swatches: radios */
+.menu.sp .seg label[data-focus-visible] { outline: 2px solid transparent; outline-offset: 2px; position: relative; z-index: 1; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
+/* Color swatches: radios */
 .menu.sp .swatches { gap: 8px; }
 .menu.sp .swatches .sw { width: 22px; height: 22px; }
-.menu.sp .swatches label.sw[data-focus-visible] { outline: none; }
+.menu.sp .swatches label.sw[data-focus-visible] { outline: 2px solid transparent; outline-offset: 2px; }
 /* Slider: track h-1.5, range bg-primary, thumb size-4 border-primary shadow-sm, ring on hover/focus */
 .menu.sp .z-track { height: 6px; border-radius: 999px; box-shadow: none; }
 .menu.sp .z-range { background: var(--sp-primary); }
 .menu.sp .z-slider .z-thumb { width: 16px; height: 16px; border: 1px solid var(--sp-primary); background: oklch(1 0 0); box-shadow: var(--sp-shadow-sm); transition: box-shadow .15s; }
 .menu.sp .z-slider .z-thumb:hover, .menu.sp .z-slider .z-thumb[data-dragging] { background: oklch(1 0 0); }
-.menu.sp .z-slider .z-thumb:focus-visible { outline: none; }
+.menu.sp .z-slider .z-thumb:focus-visible { outline: 2px solid transparent; outline-offset: 2px; }
 .menu.sp .z-slider-wrap output { font-size: 13px; font-weight: 400; min-width: 44px; }
 
 .menu.sp.slate {
@@ -236,5 +237,20 @@ export const SLATE_GUIDE_CSS = `
   --sp-shadow-md: 0 4px 8px -1px hsl(0 0% 0% / .35), 0 2px 4px -2px hsl(0 0% 0% / .35);
   color-scheme: dark;
 } }
-@media (prefers-color-scheme: dark) { .menu.sp.slate .z-slider .z-thumb { background: var(--sp-fg); } }
+@media (prefers-color-scheme: dark) { .menu.sp.slate .z-slider .z-thumb { background: var(--sp-fg); } }/* Windows high contrast swaps every color for a few system ones and drops shadows, which left the
+   switches, the Line/Focus choice and the slider tracks blank and the colors invisible. Here they're
+   drawn with those system colors (Highlight = on or chosen), and the guide colors keep their own. */
+@media (forced-colors: active) {
+  .menu.sp .z-switch { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; box-shadow: none; }
+  .menu.sp .z-switch .z-thumb, .menu.sp.slate .z-switch .z-thumb { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
+  .menu.sp .z-switch[data-state=checked] { background: Highlight; border-color: Highlight; }
+  .menu.sp .z-switch[data-state=checked] .z-thumb, .menu.sp.slate .z-switch[data-state=checked] .z-thumb { background: HighlightText; }
+  .menu.sp .seg label.on, .menu.sp.slate .seg label.on, .menu.sp.slate .seg label.on:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .menu.sp .swatches .sw, .menu.sp.slate .swatches .sw { forced-color-adjust: none; box-shadow: inset 0 0 0 1px CanvasText; }
+  .menu.sp .swatches .sw.on, .menu.sp.slate .swatches .sw.on { box-shadow: inset 0 0 0 1px CanvasText, 0 0 0 2px Canvas, 0 0 0 4px Highlight; }
+  .menu.sp .swatches label.sw[data-focus-visible], .menu.sp.slate .swatches label.sw[data-focus-visible] { outline: 2px solid CanvasText; outline-offset: 6px; }
+  .menu.sp .z-switch[data-focus-visible] { outline-color: CanvasText; }
+  .menu.sp .z-track { border: 1px solid CanvasText; box-sizing: border-box; }
+  .menu.sp .z-range { forced-color-adjust: none; background: Highlight; }
+}
 `;

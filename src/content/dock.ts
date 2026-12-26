@@ -1,3 +1,5 @@
+import { NO_ARTICLE, showNotice } from './undo';
+import { voiceMenuButton } from './voicemenu';
 import { BIG_CURSOR_CSS } from './bigcursor';
 import { GUIDE_LABELS } from '../shared/guidespec';
 import { ph } from '../shared/hugeicons';
@@ -8,11 +10,11 @@ import { onPopupOpened, onUiChange, popupOpened } from './events';
 import { ICONS } from './icons';
 import { TONE_ICONS } from '../shared/tone';
 import { extractArticle } from './extract';
-import { highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
+import { isFullScreen, toggleFullScreen, highlightCount, isHighlightsOpen, toggleHighlights, applyPreset, closeOverlay, isReadingSettingsOpen, toggleReadingSettings, listenSkip, listenRestart, readerScroller, currentPresetId, currentTypography, isOpen, lineLength, readerPalette, readingColumn, setHeaderSpace, isSideOpen, isTypographyOpen, listenState, openOverlay, setListenRate, toggleListen, toggleSide, toggleTypography, tweakTypography } from './overlay';
 import { isRulerOn, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
-import { COMFY_LINE, DEFAULT_DOCK, LIMITS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
+import { COMFY_LINE, DEFAULT_DOCK, LIMITS, PAGE_WIDTHS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
 import { radioGroup, slider, switchRow, SLATE_GUIDE_CSS, ZAG_CSS, type Control } from './zag';
@@ -23,7 +25,7 @@ import { ensureFonts } from './fonts';
 // expand or collapse the toolbar. It stands up near the sides and lies flat near
 // the top or bottom edge, unfolding away from the edge; it remembers which. It remembers its spot.
 
-interface DockPos { x: number; y: number } // centre of the dot, in px
+interface DockPos { x: number; y: number } // center of the dot, in px
 
 const KEY = 'dock';
 const EXPANDED_KEY = 'dockExpanded';
@@ -39,7 +41,7 @@ const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
 .dock {
-  /* Style A, "Clean white" (user's pick, 2026-12-13): white, hairline border, the faintest lift; one icon colour. */
+  /* Style A, "Clean white" (user's pick, 2026-12-13): white, hairline border, the faintest lift; one icon color. */
   --surface: #ffffff; --border: #d1d5db; --fg: #334155; --muted: #6b7280;
   --hover: #f1f5f9; --accent: #4f46e5; --accent-fg: #fff; --accent-soft: #eef2ff;
   --shadow: 0 1px 3px rgba(15,23,42,.08);
@@ -56,7 +58,7 @@ const CSS = `
 .dock.h { flex-direction: row; }
 .dock.h.left { flex-direction: row-reverse; }
 
-/* Reading view: a fixed header across the top, in the reader's own colours.
+/* Reading view: a fixed header across the top, in the reader's own colors.
    No logo; the tools sit on the right. Seamless with the page at the top;
    a soft fade under it once the article scrolls beneath. */
 .brand { display: none; }
@@ -64,13 +66,13 @@ const CSS = `
   left: 0 !important; right: 0 !important; top: 0 !important; bottom: auto !important; height: ${HEADER}px;
   padding: 0 16px; gap: 8px; align-items: center; justify-content: flex-end; border-radius: 0;
   border: 0; box-shadow: none; transform: none !important;
-  /* The tools keep Lucid's own colours whatever the reading theme; only the bar behind them matches the page. */
+  /* The tools keep Lucid's own colors whatever the reading theme; only the bar behind them matches the page. */
   --fg: #1e293b; --border: #d1d5db; --ring: #7f8793; --accent: #4f46e5; --accent-soft: #e0e7ff;
   --hover: #eef2ff; --btn-bg: #ffffff;
   background: var(--bar-bg, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .dock.rail::after {
-  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none;
+  content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 4px); height: 18px; /* below the progress band, so it doesn't wash it out */ pointer-events: none;
   background: linear-gradient(var(--bar-bg, var(--surface)), transparent); opacity: 0; transition: opacity .2s ease;
 }
 .dock.rail.scrolled::after { opacity: 1; }
@@ -96,6 +98,7 @@ const CSS = `
 .dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; color: var(--accent); background: transparent; }
 .dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: rgba(79,70,229,.12); border-color: transparent; }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; background: transparent; }
+.dock.rail .player button[aria-expanded="true"] { background: rgba(79,70,229,.16); }
 .dock.rail .player button svg { width: 18px; height: 18px; }
 /* Play/pause is the circled icon (user's pick); a touch larger, so its inner glyph matches the others. */
 .dock.rail .player button[data-dock="listen-toggle"] svg { width: 22px; height: 22px; }
@@ -144,6 +147,8 @@ const CSS = `
   background: var(--surface); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border); transition: background .15s ease, color .15s ease;
 }
 .tool > button.more svg { width: 8px; height: 8px; }
+/* 24px to click (WCAG 2.5.8), though it's drawn at 14px. */
+.tool > button.more::before { content: ''; position: absolute; inset: -5px 0 -5px -10px; border-radius: 12px; } /* grows inward: the toolbar's edge clips anything outside */
 .tool > button.more.open { background: var(--accent); color: #fff; }
 .tool > button.more:hover { background: var(--accent); color: #fff; }
 .items button svg { width: 20px; height: 20px; }
@@ -388,7 +393,7 @@ export async function showDock(announce = false): Promise<void> {
 }
 
 // Reading view: no floating dock. A header bar across the top holds every
-// tool, in the reader's colours. It slides away while you scroll down and comes
+// tool, in the reader's colors. It slides away while you scroll down and comes
 // back when you scroll up or move the mouse. The dock returns when you leave.
 let dockAfterReader = false;
 
@@ -443,6 +448,7 @@ async function build(asRail: boolean): Promise<void> {
   dot = h('button', { type: 'button', class: 'dot', 'aria-label': 'Lucid', 'aria-expanded': 'false' }) as HTMLButtonElement;
   dot.innerHTML = markSvg(22, 'mark'); // Lucid's mark
   items = h('div', { class: 'items', role: 'toolbar', 'aria-label': 'Lucid' });
+  items.addEventListener('click', quietTips, true);
   dock = h('div', { class: asRail ? 'dock rail' : 'dock' }, dot, h('span', { class: 'brand' }, 'Lucid'), items);
   tip = h('div', { class: 'tip', role: 'tooltip' });
   menu = h('div', { class: 'menu', id: 'lucid-dock-menu', role: 'menu', hidden: true });
@@ -464,7 +470,7 @@ async function build(asRail: boolean): Promise<void> {
   menu.addEventListener('mouseleave', leave);
   dot.addEventListener('mouseenter', () => { if (!dragging) dotTip(); });
   dot.addEventListener('mouseleave', () => hideTip());
-  dragBehaviour();
+  dragBehavior();
 
   document.documentElement.appendChild(host);
   pos = await loadPos();
@@ -584,14 +590,16 @@ function list(): Item[] {
   const cfg = settings!.dock;
   const byKey = new Map(all.map((it) => [it.key, it]));
   // Reading view's header always has the same four, as designed: the read-aloud
-  // player, Reading guide, Appearance, Settings (then ×). Outline & notes has its own handle.
+  // player, Reading guide, Appearance, Settings, Full screen (then ×). Outline & notes has its own handle.
   if (rail) {
     const guide = byKey.get('ruler')!;
     const aa = byKey.get('aa')!;
     // Highlights & notes shows once this article has one, so marked text is always one click away.
     const n = highlightCount();
     const notes: Item[] = n ? [{ key: 'notes', name: `Highlights & notes (${n})`, icon: ICONS.highlighter, badge: n, on: () => isHighlightsOpen(), run: () => toggleHighlights() }] : [];
-    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!];
+    const full: Item[] = document.fullscreenEnabled ? [{ key: 'fullscreen', name: isFullScreen() ? 'Exit full screen' : 'Full screen',
+      icon: isFullScreen() ? ICONS.exitFullScreen : ICONS.fullScreen, on: () => isFullScreen(), run: () => toggleFullScreen() }] : [];
+    return [byKey.get('listen')!, { ...guide, icon: ICONS.lineGuide }, ...notes, { ...aa, name: 'Appearance', hint: 'Themes, text and presets', icon: ICONS.sun }, byKey.get('settings')!, ...full];
   }
   // Dock settings were removed from Settings: every tool shows, in the standard order.
   void cfg;
@@ -637,10 +645,13 @@ function allItems(): Item[] {
 // last ones fold into a More menu. Settings and close always stay.
 function foldForHeader(all: Item[]): { shown: Item[]; folded: Item[] } {
   if (!rail) return { shown: all, folded: [] };
-  // 44px a button (with its gap), the read-aloud pill counts as four.
-  const need = (xs: Item[]) => xs.reduce((n, x) => n + (x.key === 'listen' ? 4 : 1), 0);
-  const slots = Math.floor((window.innerWidth - 32) / 44) - 1; // minus close
+  // 44px a button (with its gap); the read-aloud pill is about 4¾ of those (208px with its ⋯ button).
+  const need = (xs: Item[]) => xs.reduce((n, x) => n + (x.key === 'listen' ? 4.75 : 1), 0);
+  const slots = (window.innerWidth - 32) / 44 - 1; // minus close
   if (need(all) <= slots) return { shown: all, folded: [] };
+  // Full screen is the first to go: a window just too narrow for it keeps every other tool in view.
+  const rest = all.filter((x) => x.key !== 'fullscreen');
+  if (need(rest) <= slots) return { shown: rest, folded: [] };
   const tools = all.filter((x) => x.key !== 'settings');
   let room = Math.max(0, slots - 2); // room for Settings and More
   let keep = 0;
@@ -691,12 +702,18 @@ function playerPill(): HTMLElement {
   });
   rate.addEventListener('mouseenter', () => showTip(rate, 'Reading speed'));
   rate.addEventListener('mouseleave', () => hideTip());
+  // Voice, highlighting and your own voice key (user, 2026-12-22; voicemenu.ts).
+  const more = voiceMenuButton('vmore', { 'data-dock': 'listen-more' }, () => document.documentElement.lang || navigator.language,
+    () => document.getElementById('lucid-reader-host')?.shadowRoot); // over Reader View, not under it
+  more.addEventListener('mouseenter', () => showTip(more, 'Voice and highlighting'));
+  more.addEventListener('mouseleave', () => hideTip());
   return h('div', { class: 'player', role: 'group', 'aria-label': 'Read aloud', 'data-dock': 'listen', 'data-state': st ?? 'stopped' },
     btn('listen-restart', 'Start from the beginning', ICONS.restart, () => { listenRestart(); render(); }),
     btn('listen-prev', 'Previous paragraph', ICONS.prev, () => { listenSkip(-1); }, st === null),
     btn('listen-toggle', toggleLabel, st === 'playing' ? ICONS.pauseCircle : ICONS.playCircle, () => void listenNow()),
     btn('listen-next', 'Next paragraph', ICONS.next, () => { listenSkip(1); }, st === null),
-    rate);
+    rate,
+    more);
 }
 
 let railRate = 1;
@@ -733,7 +750,7 @@ function render(): void {
     more.addEventListener('mouseleave', () => hideTip());
     return h('div', { class: 'tool' }, b, more);
   });
-  const hideLabel = rail ? 'Close reading view' : 'Close floating toolbar';
+  const hideLabel = rail ? 'Close Reader View' : 'Close floating toolbar';
   const hide = h('button', { type: 'button', 'data-dock': 'hide', 'aria-label': hideLabel, class: 'close' });
   hide.innerHTML = ICONS.close;
   hide.addEventListener('click', () => {
@@ -753,6 +770,7 @@ function render(): void {
     buttons.push(more);
   }
   items.replaceChildren(...buttons, h('div', { class: 'sep' }), hide);
+  for (const b of items.querySelectorAll('button')) b.addEventListener('mouseleave', leftTip);
   markGuideTrigger();
   floatUpdate?.(); // the buttons were redrawn: keep the guide panel on its (new) button
   // (Not the reading guide's: re-rendering would interrupt a slider drag.)
@@ -901,7 +919,7 @@ function renderRulerMini(): void {
   const toggle = (id: string, label: string, on: boolean, change: (on: boolean) => void) => use(switchRow(id, label, on, rootNode, (v) => { switchAt = performance.now(); change(v); }));
   // Everything upfront: the guide itself is the preview. "Dim everything else"
   // is the Focus guide (a clear band, the rest of the page dimmed): it has no
-  // colour, and Opacity then sets how dark the dimming is.
+  // color, and Opacity then sets how dark the dimming is.
   const focus = r.style === 'focus';
   const L = GUIDE_LABELS; // one spec with the popup's Reading guide card
   const close = h('button', { type: 'button', class: 'g-close', 'aria-label': 'Close', title: 'Close (Esc)' }, iconNode(ICONS.close));
@@ -924,7 +942,7 @@ function renderRulerMini(): void {
     ...(r.span === 'words' ? [range('lg-width', L.width, RULER_LIMITS.width, r.width, 'px', (width) => void set({ width }))] : []),
     range('lg-height', L.height, RULER_LIMITS.height, r.height, 'px', (height) => void set({ height })),
     toggle('lg-dim', L.dim, focus, (on) => void set({ style: on ? 'focus' : 'ruler' }, true)),
-    ...(focus ? [] : [row(L.color, use(radioGroup<string>('lg-color', 'Guide colour', TINTS.map((t) => ({ value: t.id, title: t.name, css: { '--c': t.rgb } })), r.color, rootNode, (color) => void set({ color: color as RulerSettings['color'] }, true), 'swatches', 'sw')))]),
+    ...(focus ? [] : [row(L.color, use(radioGroup<string>('lg-color', 'Guide color', TINTS.map((t) => ({ value: t.id, title: t.name, css: { '--c': t.rgb } })), r.color, rootNode, (color) => void set({ color: color as RulerSettings['color'] }, true), 'swatches', 'sw')))]),
     focus
       ? range('lg-dimness', 'Dimming opacity', RULER_LIMITS.dimness, r.dimness, '%', (dimness) => void set({ dimness }))
       : range('lg-opacity', L.opacity, RULER_LIMITS.opacity, r.opacity, '%', (opacity) => void set({ opacity })),
@@ -943,6 +961,13 @@ let floatStop: (() => void) | null = null;
 function destroyGuideControls(): void {
   for (const c of guideControls) c.destroy();
   guideControls = [];
+}
+
+// Puts the keyboard on one of the header's buttons (a panel it opened has just closed).
+export function focusHeaderTool(key: string): void {
+  if (!isUp()) return;
+  (items.querySelector<HTMLElement>(`[data-dock="${key}"]`) ?? items.querySelector<HTMLElement>('[data-dock="more"]'))?.focus({ preventScroll: true });
+  hideTip(); // it would cover what's under the button
 }
 
 // The button that opens the guide panel: the header's Reading guide button, or the dock arrow.
@@ -1061,9 +1086,9 @@ function presetSelect(): HTMLElement {
 function renderTextMini(): void {
   const t = currentTypography();
   if (!t) {
-    const b = h('button', { type: 'button', class: 'link' }, 'Open reading view');
+    const b = h('button', { type: 'button', class: 'link' }, 'Open Reader View');
     b.addEventListener('click', () => void run(async () => { await openWith(); renderMini('aa'); }));
-    menu.replaceChildren(menuTitle('Text'), h('div', { class: 'note' }, 'Text settings apply in reading view.'), b);
+    menu.replaceChildren(menuTitle('Text'), h('div', { class: 'note' }, 'Text settings apply in Reader View.'), b);
     return;
   }
   const step = (name: string, value: string, dec: () => void, inc: () => void) => {
@@ -1073,6 +1098,8 @@ function renderTextMini(): void {
     plus.addEventListener('click', inc);
     return h('div', { class: 'step' }, minus, h('output', {}, value), plus);
   };
+  // Narrow, Standard, Wide, Full in order (Full is 0, so it sorts last here).
+  const widthStep = (w: number, by: number) => { const i = PAGE_WIDTHS.findIndex(([, x]) => x === w); return PAGE_WIDTHS[Math.max(0, Math.min(PAGE_WIDTHS.length - 1, (i < 0 ? 1 : i) + by))][1]; };
   const clamp = (v: number, l: { min: number; max: number }) => Math.max(l.min, Math.min(l.max, Math.round(v * 100) / 100));
   const tweak = (patch: Parameters<typeof tweakTypography>[0]) => { tweakTypography(patch); renderTextMini(); };
   const all = h('button', { type: 'button', class: 'link' }, 'All text settings');
@@ -1083,7 +1110,7 @@ function renderTextMini(): void {
     row('Preset', presetSelect()),
     row('Size', step('size', `${t.fontSize}px`, () => tweak({ fontSize: clamp(t.fontSize - 1, LIMITS.fontSize) }), () => tweak({ fontSize: clamp(t.fontSize + 1, LIMITS.fontSize) }))),
     row('Line spacing', step('spacing', t.lineHeight.toFixed(1), () => tweak({ lineHeight: clamp(t.lineHeight - 0.1, LIMITS.lineHeight) }), () => tweak({ lineHeight: clamp(t.lineHeight + 0.1, LIMITS.lineHeight) }))),
-    row('Line length', step('width', `${lineLength()} ch`, () => tweak({ width: clamp(t.width - 40, LIMITS.width) }), () => tweak({ width: clamp(t.width + 40, LIMITS.width) }))),
+    row('Page width', step('width', PAGE_WIDTHS.find(([, x]) => x === t.width)?.[0] ?? `${lineLength()} ch`, () => tweak({ width: widthStep(t.width, -1) }), () => tweak({ width: widthStep(t.width, 1) }))),
     ...(lineLength() > COMFY_LINE ? [h('div', { class: 'note' }, 'Long lines can be harder to follow.')] : []),
     row('Theme', themeSelect(t.theme, (theme) => tweak({ theme }))),
     all,
@@ -1185,7 +1212,7 @@ function closeSettings(): void {
 async function openWith(presetId?: string): Promise<void> {
   if (isOpen()) { if (presetId) applyPreset(presetId); return; }
   const article = extractArticle();
-  if (!article) throw new Error("Couldn't find an article on this page.");
+  if (!article) { showNotice(NO_ARTICLE, { label: 'Try again', run: () => void run(() => openWith(presetId)) }); return; }
   await openOverlay(article, presetId);
 }
 
@@ -1213,8 +1240,24 @@ function say(text: string): void {
 
 // ---------- tooltips ----------
 
+// A button just clicked shows no tooltip until the pointer leaves it: the panel it opened is
+// right there, and the tip would cover its title and close button. (The button may have been
+// redrawn since, so it's known by its key.)
+let quietKey: string | null = null;
+const keyOf = (el: Element | null | undefined) => (el as HTMLElement | null)?.dataset?.dock ?? (el as HTMLElement | null)?.dataset?.more ?? null;
+function quietTips(e: Event): void {
+  const k = keyOf((e.target as Element).closest?.('button'));
+  if (!k) return;
+  quietKey = k;
+  hideTip();
+}
+function leftTip(e: Event): void {
+  if (keyOf(e.currentTarget as Element) === quietKey) quietKey = null;
+}
+
 function showTip(anchor: HTMLElement, text: string, hint?: string): void {
   if (dragging) return;
+  if (quietKey && keyOf(anchor) === quietKey) return;
   tip.replaceChildren(text, ...(hint ? [h('span', { class: 'key' }, hint)] : []));
   placeBeside(tip, anchor);
   tip.classList.add('show');
@@ -1269,7 +1312,7 @@ export function dockAnchor(key: string): DOMRect | null {
 // ---------- position ----------
 
 const DOT = SIZE - 2 * PAD;       // dot diameter
-const HALF = DOT / 2 + PAD + 1;   // dot centre to the dock's outer edge (incl. border)
+const HALF = DOT / 2 + PAD + 1;   // dot center to the dock's outer edge (incl. border)
 
 function defaultPos(): DockPos {
   return { x: window.innerWidth - GAP - HALF, y: window.innerHeight / 2 };
@@ -1330,7 +1373,7 @@ function placeRail(W: number, _H: number): void {
   if (c) dock.style.setProperty('--bar-bg', c.bg); // the bar matches the page; the tools keep their own look
   // The Outline & highlights panel runs from the very top (user): the bar starts beside it.
   dock.style.setProperty('left', isSideOpen() ? `${SIDE_W}px` : '0px', 'important');
-  // When the page is close to the tools' own colours (Blue vs the lavender pill, white pages vs the
+  // When the page is close to the tools' own colors (Blue vs the lavender pill, white pages vs the
   // white buttons), they take a border and a soft shadow so they stay distinct (user, 2026-12-12).
   const bg = c ? rgbOf(c.bg) : null;
   dock.classList.toggle('blend-pill', !!bg && colorDistance(bg, [0xe0, 0xe7, 0xff]) < 30);
@@ -1379,7 +1422,7 @@ async function loadPos(): Promise<DockPos> {
 }
 
 // Click the dot = lock open / unlock. Drag it = move the dock anywhere; it stays where you drop it.
-function dragBehaviour(): void {
+function dragBehavior(): void {
   let start: { px: number; py: number; x: number; y: number } | null = null;
   let moved = false;
   let frame = 0;

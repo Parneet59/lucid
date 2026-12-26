@@ -59,7 +59,10 @@ for (const surface of ['reader', 'page']) {
       check(during === '0', `${surface}, ${name}: the guide steps aside while the card is open (opacity ${during})`);
       if (name.startsWith('focus + dim, follows')) await page.screenshot({ path: path.join(out, `${surface}-${name.replace(/\W+/g, '-')}.png`) });
       await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-      await page.mouse.click(4, 790); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+      // Esc closes the card and its toolbar together (user, 2026-12-22); a second Esc would close Reader View.
+      const barUp = await page.evaluate((host) => { const b = document.getElementById(host)?.shadowRoot?.querySelector('.lucid-selbar'); return !!b && !b.hidden; }, host);
+      check(!barUp, `${surface}, ${name}: Esc closes the card and its toolbar`);
+      await page.mouse.click(4, 790); await page.waitForTimeout(400);
       const after = await op();
       check(after === '1', `${surface}, ${name}: the guide comes back when the card and toolbar close (opacity ${after})`);
     }

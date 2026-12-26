@@ -10,7 +10,7 @@ export const INSTRUCTION_ACTIONS: { id: AiAction; name: string; hint: string; ex
   { id: 'simplify', name: 'Simplify', hint: 'When you rewrite a passage to read more easily.', example: 'e.g. Aim for a 12-year-old reader.' },
   { id: 'ask', name: 'Ask', hint: 'When you ask your own question.', example: 'e.g. Be direct and skip caveats unless they matter.' },
   { id: 'translate', name: 'Translate', hint: 'When you translate selected text.', example: 'e.g. Keep technical terms in English.' },
-  { id: 'summarize', name: 'Summarise', hint: 'When you summarise a long selection.', example: 'e.g. Focus on numbers and decisions.' },
+  { id: 'summarize', name: 'Summarize', hint: 'When you summarize a long selection.', example: 'e.g. Focus on numbers and decisions.' },
   { id: 'keypoints', name: 'Article summary', hint: 'The key points under an article\'s title.', example: 'e.g. Point out anything that sounds like opinion.' },
 ];
 

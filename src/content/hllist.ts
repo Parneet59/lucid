@@ -2,10 +2,11 @@ import { h } from './dom';
 import type { HighlightStore } from './highlights';
 import { tintRgb } from '../shared/settings';
 import { ICONS } from './icons';
+import { removeHighlight } from './undo';
 
 // The highlights list in "Outline & notes": each quote jumps to its place,
 // with its note, and buttons to add or edit the note, or remove it.
-// (Colour is changed from the selection toolbar.)
+// (Color is changed from the selection toolbar.)
 export function highlightList(store: HighlightStore, jump: (id: string) => void, emptyText: string): HTMLElement {
   const list = store.all();
   if (!list.length) return h('p', { class: 'lucid-note lucid-hl-empty' }, emptyText);
@@ -14,19 +15,28 @@ export function highlightList(store: HighlightStore, jump: (id: string) => void,
     const quote = item.quote.replace(/\s+/g, ' ').trim();
     const li = h('li', { 'data-hl-item': item.id });
     li.style.setProperty('--hl', tintRgb(item.color));
-    li.dataset.color = item.color ?? 'yellow'; // the theme's tuned colour, same as in the article
-    const body = h('button', { type: 'button', class: 'lucid-hl-jump', 'data-hl-jump': item.id, title: 'Go to this highlight', onclick: () => jump(item.id) },
+    li.dataset.color = item.color ?? 'yellow'; // the theme's tuned color, same as in the article
+    // The page changed and the words aren't there any more: kept, with its note, and said so.
+    const lost = 'rangeOf' in store && typeof store.rangeOf === 'function' && (store as { rangeOf(id: string): Range | null }).rangeOf(item.id) === null;
+    const body = h('button', { type: 'button', class: 'lucid-hl-jump', 'data-hl-jump': item.id, title: lost ? "Couldn't find this on the page" : 'Go to this highlight', ...(lost ? { 'aria-disabled': 'true' } : {}), onclick: () => { if (!lost) jump(item.id); } },
       h('span', { class: 'lucid-hl-quote' }, quote.length > 160 ? quote.slice(0, 160) + '…' : quote),
       item.note ? h('span', { class: 'lucid-hl-note-text' }, item.note) : null,
+      lost ? h('span', { class: 'lucid-hl-lost' }, "Couldn't find this on the page") : null,
     );
-    const iconBtn = (act: string, label: string, svg: string, fn: () => void) => {
+    const iconBtn = (act: string, label: string, svg: string, fn: (e: Event) => void) => {
       const b = h('button', { type: 'button', class: 'lucid-hl-act lucid-hl-icon', 'data-act': act, 'aria-label': label, title: label, onclick: fn });
       b.innerHTML = svg;
       return b;
     };
     const actions = h('div', { class: 'lucid-hl-actions' },
       iconBtn('note', item.note ? 'Edit note' : 'Add note', ICONS.notePencil, () => editNote()),
-      iconBtn('remove', 'Delete highlight', ICONS.trash, () => void store.remove(item.id)),
+      iconBtn('remove', 'Delete highlight', ICONS.trash, (e) => {
+        const root = ol.getRootNode() as ShadowRoot;
+        void removeHighlight(store, item.id, {
+          focus: (e.currentTarget as Element).matches(':focus-visible'),
+          undone: () => root.querySelector<HTMLElement>(`[data-hl-item="${CSS.escape(item.id)}"] [data-act="remove"]`)?.focus({ preventScroll: true }),
+        });
+      }),
     );
     const editNote = () => {
       const area = h('textarea', { class: 'lucid-note-input', rows: 3, placeholder: 'Add a note…', 'aria-label': 'Note' }) as HTMLTextAreaElement;
@@ -53,7 +63,7 @@ export const HL_LIST_CSS = `
 .lucid-hl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .lucid-hl-list > li { position: relative; display: block;
   padding: 0 0 0 14px; border: 0; border-radius: 0;
-  /* The marker is the article's own highlight: the same tint at the same strength over the page colour,
+  /* The marker is the article's own highlight: the same tint at the same strength over the page color,
      so on every theme it looks exactly like the marked text. */
   background: linear-gradient(to right, var(--hl-c, rgba(var(--hl), var(--hl-a, .55))) 0 4px, transparent 4px) no-repeat,
     linear-gradient(to right, var(--hl-bg, var(--bg, #fff)) 0 4px, transparent 4px) no-repeat; }
@@ -63,6 +73,8 @@ export const HL_LIST_CSS = `
 .lucid-hl-jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lucid-hl-quote { display: block; }
 .lucid-hl-note-text { display: block; margin-top: 6px; color: var(--ui-muted); font-size: 12.5px; line-height: 1.45; }
+.lucid-hl-lost { display: block; margin-top: 4px; color: var(--ui-muted); font-size: 12px; font-style: italic; }
+.lucid-hl-jump[aria-disabled=true] { cursor: default; }
 .lucid-hl-actions { display: flex; align-items: center; gap: 2px; margin: 4px 0 0 -6px; }
 .lucid-hl-act { all: unset; cursor: pointer; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--ui-muted); }
 .lucid-hl-icon { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; }

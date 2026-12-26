@@ -111,7 +111,7 @@ const g = await P((r) => {
     note: li.querySelector('.lucid-hl-note-text')?.textContent };
 });
 check(g.top === 0 && g.bottom === 0 && g.left === 0 && g.shadow !== 'none' && g.radius === '0px', `panel is flush with the window, soft shadow, no corners (${JSON.stringify(g)})`);
-// The colour bar is a 4px stripe painted in the highlight's own tint (same as the article).
+// The color bar is a 4px stripe painted in the highlight's own tint (same as the article).
 check(/linear-gradient/.test(g.liBg) && g.liRadius === '0px' && g.icons.join() === 'Edit note:true,Delete highlight:true' && g.note === 'Key claim for the essay', 'highlights: plain square bar, no box, icon actions with tooltips');
 check(g.tabs.every(([, hgt]) => hgt <= 48) && g.tabs.map(([t]) => t).join('|') === 'Outline|Highlights2', `tabs are one line each (${JSON.stringify(g.tabs)})`);
 const bullets = await P((r) => [...r.querySelectorAll('.lucid-keypoints li')].length);
@@ -137,7 +137,7 @@ const box = await R((r) => { const s = r.querySelector('.lucid-side'), b = s.get
     tab: s.querySelector('[role=tab].on')?.dataset.tab, ind: s.querySelector('.lucid-side-ind').style.width }; });
 check(box.open && box.tab === 'contents', 'popup Outline opens the reader panel on Outline');
 check(box.left === 0 && box.top === 0 && box.bottom === 0 && box.w === 300, `flush from the top, full height, 300 wide (${JSON.stringify(box)})`);
-check(box.radius === '0px' && box.shadow !== 'none' && box.bg !== 'rgba(0, 0, 0, 0)' && box.bg !== box.page, `no radius, soft shadow, a surface a shade off the reading theme (${box.bg} on ${box.page})`);
+check(box.radius === '0px' && box.shadow !== 'none' && box.bg === 'rgb(255, 255, 255)', `no radius, soft shadow, white on a light theme (user, 2026-12-22) (${box.bg} on ${box.page})`);
 check(box.ind && box.ind !== '0px', 'underline sits under the open tab');
 const bar = await pg.evaluate(() => { const d = document.getElementById('lucid-dock-host')?.shadowRoot?.querySelector('.dock.rail'); return d ? Math.round(d.getBoundingClientRect().left) : -1; });
 check(bar === 300, `the header bar starts beside the panel (${bar})`);

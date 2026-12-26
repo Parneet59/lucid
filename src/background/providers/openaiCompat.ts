@@ -20,7 +20,7 @@ async function call(cfg: ExplainConfig, body: Record<string, unknown>, signal?: 
   const base = baseUrlOf(cfg);
   if (insecureUrl(base)) throw new ApiError('This address needs https://. Plain http:// only works for a model on this computer (localhost). Change it in Lucid Settings.', 0, true);
   const origin = originPattern(base);
-  if (!origin) throw new ApiError('The base URL looks wrong. It should start with https:// (or http://localhost for a model on this computer).', 0, true);
+  if (!origin) throw new ApiError('The server address looks wrong. It should start with https:// (or http://localhost for a model on this computer).', 0, true);
   if (!(await chrome.permissions.contains({ origins: [origin] }))) {
     throw new ApiError(`Lucid needs permission to reach ${nameOf(cfg)}. Save the AI settings again in Lucid Settings.`, 403, true);
   }
@@ -31,7 +31,7 @@ async function call(cfg: ExplainConfig, body: Record<string, unknown>, signal?: 
     res = await fetch(`${base}/chat/completions`, { method: 'POST', headers, body: JSON.stringify({ model: cfg.model, ...body }), signal });
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err;
-    throw new ApiError(`Couldn't reach ${nameOf(cfg)}. Check the connection${cfg.provider === 'custom' ? ' and the base URL' : ''}.`, 0, true);
+    throw new ApiError(`Couldn't reach ${nameOf(cfg)}. Check the connection${cfg.provider === 'custom' ? ' and the server address' : ''}.`, 0, true);
   }
   if (!res.ok) {
     let detail = '';

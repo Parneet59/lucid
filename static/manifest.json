@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Lucid",
-  "version": "0.1.0",
-  "description": "Clear pages. Clearer thinking.",
+  "name": "Lucid – Reader View & AI Tools",
+  "short_name": "Lucid",
+  "version": "1.0.0",
+  "description": "Reader View and AI reading assistant to help you read comfortably, stay focused and understand more.",
   "action": {
     "default_title": "Lucid",
     "default_popup": "popup.html",
@@ -19,7 +20,8 @@
     "activeTab",
     "scripting",
     "storage",
-    "offscreen"
+    "offscreen",
+    "unlimitedStorage"
   ],
   "host_permissions": [
     "https://api.anthropic.com/*",
@@ -53,7 +55,7 @@
       "suggested_key": {
         "default": "Alt+Shift+R"
       },
-      "description": "Turn reading view on or off"
+      "description": "Turn Reader View on or off"
     },
     "toggle-ruler": {
       "suggested_key": {

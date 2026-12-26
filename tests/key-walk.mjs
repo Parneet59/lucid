@@ -163,7 +163,7 @@ check(!evilText.key, `a site reusing the dock's token gets nothing (${evilText.t
 // 9. Clear API keys: everything goes, from both places.
 await opts.reload(); await opts.waitForTimeout(1200);
 await opts.evaluate(() => { document.querySelector('#pane-privacy details').open = true; });
-await opts.click('[data-clear="keys"]'); await opts.click('[data-clear="keys"]');
+await opts.click('[data-clear="keys"]'); await opts.waitForTimeout(600); await opts.click('dialog.confirm .danger');
 await opts.waitForTimeout(1500);
 check(await idbKey('ai') === null && await idbKey('tts:openai') === null && !Object.keys(await sessionAll()).some((k) => k.startsWith('secret:')), 'Clear API keys removes every key');
 await opts.waitForTimeout(500);

@@ -101,7 +101,7 @@ export async function setForgetOnClose(on: boolean): Promise<void> {
   for (let i = 0; i < names.length; i++) if (current[i]) await write(names[i], current[i]);
 }
 
-// "••••1234": enough to recognise a saved key, never the key itself.
+// "••••1234": enough to recognize a saved key, never the key itself.
 export const maskKey = (k: string) => (k ? `••••${k.slice(-4)}` : '');
 
 // Keys saved by earlier versions in chrome.storage.local: move them here. Checked
