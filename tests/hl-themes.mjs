@@ -13,7 +13,7 @@ const server = http.createServer((q, r) => { try { r.end(readFileSync('tests/fix
 const url = `http://localhost:${server.address().port}/`;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, deviceScaleFactor: 1, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
-await sw.evaluate(() => chrome.storage.local.set({ aiHintSeen: true }));
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 // Five saved highlights, one per color, before Reader View opens.
 const COLORS = ['yellow', 'green', 'blue', 'pink', 'purple'];
 await sw.evaluate(async ([u, cs]) => chrome.storage.local.set({ highlights: { [u]: cs.map((c, i) => ({ id: 'h' + i, quote: `Paragraph ${i + 1}. Reading on the web`, prefix: '', at: i, color: c })) } }), [url, COLORS]);

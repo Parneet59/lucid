@@ -19,6 +19,7 @@ let failed = 0;
 const check = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) failed++; };
 try {
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   const page = await ctx.newPage(); await page.goto(url);
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   const send = async (msg) => { await sw.evaluate(async (m) => { const t = (await chrome.tabs.query({})).find((x) => x.url.startsWith('http://localhost')); await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content.js'] }); return chrome.tabs.sendMessage(t.id, m); }, msg); await page.waitForTimeout(500); };

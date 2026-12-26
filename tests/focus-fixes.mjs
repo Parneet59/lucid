@@ -25,6 +25,7 @@ let failed = 0;
 const check = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) failed++; };
 try {
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   const id = new URL(sw.url()).host;
   const page = await ctx.newPage(); await page.goto(url);
   const wait = (ms) => page.waitForTimeout(ms);
@@ -76,7 +77,7 @@ try {
   });
   await page.keyboard.press('Tab');
   const rings = {};
-  for (const [n, sel] of [['hint', '.lucid-aihint .lucid-x'], ['tool', '#probe .lucid-atool'], ['redo', '#probe .lucid-kp-redo']]) rings[n] = await inReader((r, s) => { const h = r.querySelector('.lucid-aihint'); h.hidden = false; const e = r.querySelector(s); e.focus(); const c = getComputedStyle(e); const o = `${e.matches(':focus-visible')} ${c.outlineStyle} ${c.outlineWidth} ${c.outlineColor}`; return o; }, sel);
+  for (const [n, sel] of [['tool', '#probe .lucid-atool'], ['redo', '#probe .lucid-kp-redo']]) rings[n] = await inReader((r, s) => { const e = r.querySelector(s); e.focus(); const c = getComputedStyle(e); const o = `${e.matches(':focus-visible')} ${c.outlineStyle} ${c.outlineWidth} ${c.outlineColor}`; return o; }, sel);
   check(small && Object.values(rings).every((x) => x.startsWith('true solid 2px') && !x.includes('rgba(0, 0, 0, 0)')), `small buttons show a 2px ring (${JSON.stringify(rings)})`);
   await inReader((r) => r.getElementById('probe').remove());
 

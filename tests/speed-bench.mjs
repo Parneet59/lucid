@@ -34,6 +34,7 @@ await ctx.route('https://api.anthropic.com/**', async (route) => {
     + ev('content_block_stop', { index: 0 }) + ev('message_delta', { delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }) + ev('message_stop', {}) });
 });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'anthropic', apiKey: 'sk-ant-bench', model: 'claude-haiku-5-5' }, aiConfirmed: 'anthropic|claude-haiku-5-5|' }));
 const page = await ctx.newPage();
 await page.goto(url);

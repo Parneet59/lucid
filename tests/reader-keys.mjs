@@ -14,6 +14,7 @@ let failed = 0;
 const check = (c, t) => { console.log(`${c ? 'PASS' : 'FAIL'} ${t}`); if (!c) failed++; };
 try {
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   const page = await ctx.newPage(); await page.goto(`http://localhost:${server.address().port}/`);
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.evaluate(() => { window.seen = []; addEventListener('keydown', (e) => { if (e.altKey && e.shiftKey && /^Key|Slash/.test(e.code)) seen.push(e.code); }); });

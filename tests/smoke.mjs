@@ -75,6 +75,7 @@ try {
   }
 
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   // The toolbar (dock) is off by default; most of these tests drive it, so turn it on.
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...(settings ?? {}), pageToolbar: true } }); });
   const page = await ctx.newPage();

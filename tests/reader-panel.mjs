@@ -13,7 +13,7 @@ let fails = 0; const check = (ok, t) => { console.log(`${ok ? 'PASS' : 'FAIL'} $
 const run = async (scheme) => {
   const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, colorScheme: scheme, deviceScaleFactor: 2, viewport: { width: 1360, height: 820 }, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
   const sw = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent('serviceworker');
-  await sw.evaluate(() => chrome.storage.local.set({ aiHintSeen: true }));
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(String(e))); await page.goto(url);
   const inject = () => sw.evaluate(async (u) => { const t = (await chrome.tabs.query({})).find((x) => x.url === u); await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content.js'] });
     await chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => { speechSynthesis.speak = (u) => { setTimeout(() => u.onstart?.(), 30); setTimeout(() => u.onend?.(), 60000); }; speechSynthesis.cancel = () => {}; } }); }, url);

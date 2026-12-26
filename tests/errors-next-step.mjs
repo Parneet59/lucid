@@ -23,6 +23,7 @@ let failed = 0;
 const check = (c, m) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) failed++; };
 try {
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   const id = new URL(sw.url()).host;
   const tabOf = (u) => sw.evaluate(async (x) => (await chrome.tabs.query({})).find((t) => t.url === x)?.id, u);
   const send = (u, msg) => sw.evaluate(async ([x, m]) => { const t = (await chrome.tabs.query({})).find((y) => y.url === x); await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content.js'] }); return chrome.tabs.sendMessage(t.id, m); }, [u, msg]);

@@ -13,6 +13,7 @@ const base = `http://localhost:${server.address().port}/`;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, viewport: { width: 1280, height: 900 }, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
 await ctx.route('https://www.youtube.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<body style="margin:0;background:#111;color:#fff;font:16px sans-serif;display:grid;place-items:center;height:100vh">YouTube player</body>' }));
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 if (process.env.THEME) await sw.evaluate(async (t) => chrome.storage.local.set({ appearance: { theme: t, custom: [] } }), process.env.THEME);
 const page = await ctx.newPage(); await page.goto(base + file); await page.waitForTimeout(300);
 await page.screenshot({ path: path.join(out, '0-original.png'), fullPage: true });

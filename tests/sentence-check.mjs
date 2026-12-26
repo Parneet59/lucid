@@ -24,6 +24,7 @@ const server = http.createServer((q, r) => { r.setHeader('content-type', 'text/h
 const url = `http://localhost:${server.address().port}/`;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 await sw.evaluate(() => chrome.storage.local.set({ voice: { voice: '', rate: 1, highlight: 'sentence' } }));
 for (const mode of ['reader', 'page']) {
   const page = await ctx.newPage(); await page.goto(url);

@@ -22,6 +22,7 @@ const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(
 ctx.setDefaultTimeout(5000);
 try {
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   const o = await ctx.newPage(); const errors = []; o.on('pageerror', (e) => errors.push(String(e)));
   await o.addInitScript(() => {
     window.granted = new Set(JSON.parse(localStorage.granted ?? '[]')); window.answer = true; window.asked = [];

@@ -231,6 +231,7 @@
     #keys-list .off { opacity: .55; }
     #keys-none:not(:empty) { margin-top: 24px; }
     .card + .row { margin-top: 16px; }
+    .tips-again { display: flex; align-items: center; gap: 12px; margin: 8px 0 0; }
     .credits { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
     .credits li + li { margin-top: 4px; }
     .about-name { font-size: 16px; line-height: 24px; font-weight: 600; }
@@ -560,6 +561,9 @@
       <h3 class="group">What's new</h3>
       <p class="about-text">The first release: clean articles in your own colors and text, reading aloud, a reading guide, highlights and notes you can export, AI tools that explain, simplify and translate, questions you can speak, and keyboard shortcuts throughout.</p>
       <p class="links"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="licenses.txt" target="_blank" rel="noopener">Licenses</a></p>
+      <h3 class="group">First-time tips</h3>
+      <p class="about-text">Two short tips in Reader View point to the reading tools and the AI tools.</p>
+      <p class="tips-again"><button type="button" id="tips-again">Show the tips again</button> <span class="note" id="tips-state" role="status"></span></p>
       <h3 class="group">Credits</h3>
       <ul class="credits">
         <li>Fonts: Inter, Atkinson Hyperlegible and OpenDyslexic, under the SIL Open Font License 1.1</li>

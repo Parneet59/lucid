@@ -45,6 +45,7 @@ await ctx.route('https://llm.example.test/**', async (route) => {
 await ctx.route('http://localhost:1234/**', async (route) => route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: sse('Local model answer.') }));
 
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 const ext = `chrome-extension://${new URL(sw.url()).host}`;
 const idbKey = (name) => sw.evaluate((n) => new Promise((res) => { const r = indexedDB.open('lucid-secrets'); r.onupgradeneeded = () => r.result.createObjectStore('keys'); r.onsuccess = () => { const g = r.result.transaction('keys').objectStore('keys').get(n); g.onsuccess = () => res(g.result ?? null); }; }), name);
 const sessionAll = () => sw.evaluate(() => chrome.storage.session.get(null));

@@ -527,18 +527,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-acts .lucid-act svg { width: 16px; height: 16px; }
 .lucid-acts .lucid-act:hover { background: var(--ui-hover); }
 .lucid-acts .lucid-act.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
-.lucid-acts[hidden], .lucid-aihint[hidden] { display: none !important; }
-.lucid-aihint {
-  display: flex; align-items: center; gap: 8px; margin: -8px 0 32px; padding: 8px 8px 8px 12px; border-radius: 16px; corner-shape: squircle;
-  background: var(--accent-soft); color: var(--ui-fg); font: 500 13px/1.4 var(--ui-font);
-  animation: lucid-hint-in .24s cubic-bezier(.22,.61,.36,1) both;
-}
-.lucid-acts:not([hidden]) + .lucid-aihint { margin-top: -20px; }
-.lucid-aihint > svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
-.lucid-aihint > span { flex: 1; }
-.lucid-aihint .lucid-x { width: 24px; height: 24px; flex: none; }
-.lucid-aihint .lucid-x svg { width: 14px; height: 14px; }
-@keyframes lucid-hint-in { from { opacity: 0; transform: translateY(3px); } }
+.lucid-acts[hidden] { display: none !important; }
 .lucid-keypoints {
   margin: 0 0 32px; padding: 16px 18px 12px; border-radius: 20px; corner-shape: squircle; background: var(--ui-surface); color: var(--ui-fg);
   border: 1px solid var(--ui-border); box-shadow: 0 6px 24px rgba(15,23,42,.06); font: 15px/1.55 var(--ui-font);
@@ -722,7 +711,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-explain-card .lucid-chip { border-radius: 13px; corner-shape: squircle; }
 .lucid-atool { border-radius: 13px; corner-shape: squircle; }
 .lucid-panel :focus-visible, .lucid-ap-fly :focus-visible, .lucid-side :focus-visible, .lucid-explain-card :focus-visible,
-.lucid-keypoints :focus-visible, .lucid-aihint :focus-visible,
+.lucid-keypoints :focus-visible,
 .lucid-side-handle:focus-visible, .lucid-player :focus-visible, .lucid-toast :focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
 .lucid-selbar :focus-visible { outline: 2px solid #a5b4fc !important; outline-offset: 1px; }
 
@@ -985,7 +974,7 @@ svg.lucid-chev-svg { width: 12px !important; height: 12px !important; }
 .lucid-ask-q { margin: 16px 0 4px; font-weight: 600; color: var(--ui-fg); }
 .lucid-thread > .lucid-ask-q:first-child { margin-top: 0; }
 .lucid-chips { gap: 8px; margin-top: 12px; }
-.lucid-explain-card .lucid-chip { height: 28px; padding: 0 10px; border-radius: 13px; corner-shape: squircle; font: 500 13px/1 var(--ui-font); color: var(--ui-fg); background: transparent; border: 1px solid var(--ui-border); }
+.lucid-explain-card button.lucid-chip:not(.lucid-x):not(.lucid-atool) { height: 28px; padding: 0 12px; border-radius: 13px; corner-shape: squircle; font: 500 13px/1 var(--ui-font); color: var(--ui-fg); background: transparent; border: 1px solid var(--ui-border); }
 .lucid-explain-card .lucid-chip:hover { background: var(--ui-hover); }
 /* One box holds the question, the microphone and Send or Stop (user, 2026-12-26). The text ends before the buttons. */
 .lucid-chat-card > .lucid-ask-form { margin-top: 12px; gap: 4px; align-items: center; box-sizing: border-box; height: 44px; padding: 0 5px 0 14px; border: 1px solid var(--ui-outline, var(--ui-border)); border-radius: 18px; corner-shape: squircle; background: var(--ui-surface); cursor: text; transition: border-color .15s ease, box-shadow .15s ease; }

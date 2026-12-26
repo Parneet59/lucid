@@ -25,8 +25,9 @@ const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(
 ctx.setDefaultTimeout(6000);
 try {
   const sw = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent('serviceworker'); const ext = `chrome-extension://${new URL(sw.url()).host}`;
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   await ctx.route('https://llm.example.test/**', (r) => r.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify({ choices: [{ delta: { content: 'An answer.' } }] })}\n\ndata: [DONE]\n\n` }));
-  await sw.evaluate(() => chrome.storage.local.set({ aiHintSeen: true, aiConfirmed: true, explain: { provider: 'custom', baseUrl: 'https://llm.example.test/v1/', apiKey: 'k', model: 'm' } }));
+  await sw.evaluate(() => chrome.storage.local.set({ aiConfirmed: true, explain: { provider: 'custom', baseUrl: 'https://llm.example.test/v1/', apiKey: 'k', model: 'm' } }));
   const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(String(e))); await page.goto(url);
   const cdp = await ctx.newCDPSession(page);
   const mic = (setting) => cdp.send('Browser.setPermission', { permission: { name: 'microphone' }, setting, origin: ext });
@@ -57,6 +58,10 @@ try {
   });
   check(layout.inside && layout.order && layout.border === '0px' && layout.input === '0px', `text, microphone and Send share one box, and the microphone has no border (${JSON.stringify(layout)})`);
   check(Math.max(...layout.off) < 0.6, 'the microphone icon is in the middle of its button');
+
+  // The suggestions' text sits in the middle of their buttons (user, 2026-12-26: it was too low).
+  const chips = await R.locator('.lucid-chip').evaluateAll((all) => all.map((b) => { const g = document.createRange(); g.selectNodeContents(b); const t = g.getBoundingClientRect(), o = b.getBoundingClientRect(); return Math.abs((t.top + t.bottom - o.top - o.bottom) / 2); }));
+  check(chips.length === 3 && Math.max(...chips) < 0.6, `the suggestions' text is centered (${chips.map((n) => n.toFixed(2))})`);
 
   // First time: the setup window.
   const open = async (click) => { const [w] = await Promise.all([ctx.waitForEvent('page'), click()]); await w.waitForFunction(() => document.getElementById('go').textContent && !document.getElementById('go').disabled); return w; };

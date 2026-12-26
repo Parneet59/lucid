@@ -41,6 +41,7 @@ await ctx.route('https://api.anthropic.com/**', async (route) => {
   await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body });
 });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 const ext = `chrome-extension://${new URL(sw.url()).host}`;
 await sw.evaluate(() => chrome.storage.local.set({ explain: { provider: 'anthropic', apiKey: 'sk-ant-test', model: 'claude-opus-5-5' }, aiConfirmed: 'anthropic|claude-opus-5-5|' }));
 const errors = [];
@@ -122,8 +123,6 @@ await shot(pp, '02-popup-reader-on.png');
 await pp.focus('#always'); await pp.keyboard.press('Tab');
 check(await pp.evaluate(() => !document.getElementById('tools').contains(document.activeElement)), 'Tab skips the folded tools');
 { const again = await openPopup(tab); const a = await view(again); check(a.reader && !a.tools, 'reopening the popup in Reader View: no tools'); await again.close(); }
-const hint0 = await pg.evaluate(() => { const el = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-aihint'); return el && !el.hidden ? el.textContent : null; });
-check(hint0 === 'Select any text to explain, simplify or translate', `first Reader View shows the one-time AI hint (${hint0})`);
 await pp.click('#always'); await wait(pp, 400);
 const rule = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.siteRules.localhost);
 check(rule?.autoOpen === true, 'Always on this site saves the site rule');
@@ -265,14 +264,11 @@ const selectP = () => R((r) => {
   p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 });
 const barActions = () => R((r) => { const b = r.querySelector('.lucid-selbar'); return b.hidden ? null : [...b.querySelectorAll('button')].map((x) => x.dataset.action).join(','); });
-await sw.evaluate(() => chrome.storage.local.remove('aiHintSeen'));
 await sw.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'lucid:open' }), tab); await wait(pg, 900);
-await pg.screenshot({ path: path.join(out, '15-reader-ai-hint.png') });
+await pg.screenshot({ path: path.join(out, '15-reader-ai.png') });
 await selectP(); await wait(pg, 300);
 const onActs = await barActions();
-const hintGone = await R((r) => r.querySelector('.lucid-aihint').hidden);
-const seen = await sw.evaluate(async () => (await chrome.storage.local.get('aiHintSeen')).aiHintSeen);
-check(onActs === 'explain,simplify,ask,listen,highlight,translate' && hintGone && seen === true, `first selection: all six actions, the hint goes for good (${JSON.stringify({ onActs, hintGone, seen })})`);
+check(onActs === 'explain,simplify,ask,listen,highlight,translate', `selecting text: all six actions (${onActs})`);
 await pg.screenshot({ path: path.join(out, '16-reader-ai-on-selection.png') });
 await pg.keyboard.press('Escape'); await wait(pg, 200);
 // Turn AI tools off in the popup, opened on another tab (in Reader View the popup has no tools).
@@ -284,12 +280,12 @@ check(!aiOff.ai && !aiOff.summaryRow && savedOff === false, `AI tools off: saved
 await shot(pp, '07-popup-ai-off.png');
 await pp.close();
 await wait(pg, 300);
-const chip = await R((r) => ({ acts: !r.querySelector('.lucid-acts').hidden, kp: !r.querySelector('.lucid-keypoints').hidden, hint: !r.querySelector('.lucid-aihint').hidden }));
+const chip = await R((r) => ({ acts: !r.querySelector('.lucid-acts').hidden, kp: !r.querySelector('.lucid-keypoints').hidden }));
 await selectP(); await wait(pg, 300);
 const offActs = await barActions();
 await pg.keyboard.press('e'); await wait(pg, 400);
 const noCard = await R((r) => !r.querySelector('.lucid-explain-card'));
-check(!chip.acts && !chip.kp && !chip.hint && offActs === 'listen,highlight' && noCard, `reader with AI off: no Summary, no hint, toolbar is Listen + Highlight, E does nothing (${JSON.stringify({ chip, offActs, noCard })})`);
+check(!chip.acts && !chip.kp && offActs === 'listen,highlight' && noCard, `reader with AI off: no Summary, toolbar is Listen + Highlight, E does nothing (${JSON.stringify({ chip, offActs, noCard })})`);
 await selectP(); await wait(pg, 300);
 await pg.screenshot({ path: path.join(out, '17-reader-ai-off-selection.png') });
 await pg.keyboard.press('Escape'); await wait(pg, 200);
@@ -317,8 +313,8 @@ const back2 = await pp.evaluate(() => ({ ai: document.getElementById('ai').check
 check(back2.ai, `the popup follows Settings (${JSON.stringify(back2)})`);
 await pp.close(); await op.close();
 await sw.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'lucid:open' }), tab); await wait(pg, 900);
-const again = await R((r) => ({ acts: !r.querySelector('.lucid-acts').hidden, hint: !r.querySelector('.lucid-aihint').hidden }));
-check(again.acts && !again.hint, `AI back on: Summary returns, the hint stays gone (${JSON.stringify(again)})`);
+const again = await R((r) => ({ acts: !r.querySelector('.lucid-acts').hidden }));
+check(again.acts, `AI back on: Summary returns (${JSON.stringify(again)})`);
 await sw.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'lucid:close' }), tab); await wait(pg, 600);
 
 // 8. A page Lucid can't run on.

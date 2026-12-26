@@ -297,6 +297,12 @@ function initTabs(): void {
   new ResizeObserver(place).observe(thumb.parentElement!);
   const v = document.getElementById('version');
   if (v) v.textContent = chrome.runtime.getManifest().version;
+  // Reader View's first-time tips (content/tour.ts).
+  document.getElementById('tips-again')?.addEventListener('click', () => {
+    void chrome.storage.local.set({ tourSeen: false }).then(() => {
+      document.getElementById('tips-state')!.textContent = "They'll show in Reader View once Settings is closed.";
+    });
+  });
   const start = new URLSearchParams(location.search).get('pane');
   choose(buttons.some((b) => b.dataset.pane === start) ? start! : 'ai');
 }
