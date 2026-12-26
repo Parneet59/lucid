@@ -6,6 +6,7 @@ import { glideOnClick, setRange, valueOf } from '../shared/tween';
 import { showRow } from '../shared/rowmotion';
 import { DOCK_EXPANDED_KEY, guideRgb, isHex, loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
 import { autoOpenRule, originPattern } from '../shared/autoopen';
+import { POPUP_PORT, tourWanted } from '../shared/tourseen';
 import { ph } from '../shared/hugeicons';
 
 // What you see when you click the Lucid icon (user's pick, 2026-12-15): a Reader View
@@ -61,8 +62,11 @@ async function init(): Promise<void> {
   tabId = forced || (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
   if (tabId !== undefined) {
     const res = await sendToTab(tabId, { type: 'lucid:status' });
-    if (res.ok) { page = res; host = res.host ?? ''; }
-    else { canRun = false; cantRunWhy = res.error; }
+    if (res.ok) {
+      page = res;
+      host = res.host ?? '';
+      chrome.tabs.connect(tabId, { name: POPUP_PORT }); // tells the page the popup is open, until it closes
+    } else { canRun = false; cantRunWhy = res.error; }
   } else canRun = false;
   aiReady = (await chrome.runtime.sendMessage({ type: 'lucid:aiReady' }).catch(() => null) as { ready?: boolean } | null)?.ready ?? true;
   buildColors();
@@ -230,7 +234,10 @@ reader.addEventListener('click', async () => {
   const was = page.open;
   page = { ...page, open: !was };
   render();
-  if (!(await send({ type: was ? 'lucid:close' : 'lucid:open' }))) page = { ...page!, open: was };
+  const done = await send({ type: was ? 'lucid:close' : 'lucid:open' });
+  if (!done) page = { ...page!, open: was };
+  // The first time, tips point at the tools right behind this popup: get out of their way (user, 2026-12-26).
+  else if (!was && await tourWanted()) window.close();
   busy = false;
   render();
 });

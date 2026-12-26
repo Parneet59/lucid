@@ -28,9 +28,9 @@ try {
     const r = document.getElementById('lucid-reader-host')?.shadowRoot, t = r?.querySelector('.lucid-tour.on');
     if (!t) return null;
     const box = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-    const p = t.querySelector('.head:not(.halo)').getBoundingClientRect(), left = t.dataset.point === 'left';
+    const p = t.querySelector(`.lucid-tour-arrow.${t.dataset.point} .head:not(.halo)`), tip = p.getPointAtLength(0).matrixTransform(p.getScreenCTM());
     return { title: t.querySelector('strong').textContent, count: t.querySelector('.lucid-tour-count').textContent, next: t.querySelector('.lucid-tour-next').textContent, card: box(t.querySelector('.lucid-tour-card')),
-      point: t.dataset.point, tip: left ? { x: p.left, y: p.top + p.height / 2 } : { x: p.left + p.width / 2, y: p.top },
+      point: t.dataset.point, tip: { x: tip.x, y: tip.y },
       tools: box(document.getElementById('lucid-dock-host').shadowRoot.querySelector('.items')), body: box(r.querySelector('.lucid-body')), focus: r.activeElement?.className ?? '' };
   });
   const T = page.locator('#lucid-reader-host .lucid-tour.on'), D = page.locator('#lucid-dock-host');
@@ -42,12 +42,16 @@ try {
   check(s?.title === 'Your reading tools are here' && s.count === '1 of 2' && s.next === 'Next', `the first Reader View starts with the tools (${JSON.stringify(s && [s.title, s.count, s.next])})`);
   check(s.point === 'up' && s.tip.x > s.tools.l && s.tip.x < s.tools.r && s.tip.y >= s.tools.b && s.tip.y < s.tools.b + 40 && onScreen(s.card), `the arrow ends just under the tools (${JSON.stringify([s.tip, s.tools])})`);
   check(/lucid-scroller/.test(s.focus), 'the keyboard stays with the article');
-  await wait(300); await shot('1-tools');
+  await wait(1000); await shot('1-tools');
   await T.locator('.lucid-tour-next').click(); await wait(700);
   s = await look();
   check(s?.title === 'Select any text for AI help' && s.count === '2 of 2' && s.next === 'Got it', `Next: the AI tools (${s?.title})`);
   check(s.point === 'left' && s.tip.x >= s.body.r && s.tip.x < s.body.r + 30 && s.card.l > s.body.r && onScreen(s.card), 'it sits beside the text, pointing at it, and covers none of it');
-  await wait(300); await shot('2-text');
+  await wait(1000); await shot('2-text');
+  // Little room under the text: the card goes above it.
+  await page.setViewportSize({ width: 1280, height: 540 }); await wait(500); s = await look();
+  check(s?.point === 'left' && onScreen(s.card, 1280, 540) && s.tip.x < s.card.l && s.card.b < s.tip.y, `a low window: the card is above, the arrow still at the text (${JSON.stringify(s && [s.card, s.tip])})`);
+  await wait(1000); await shot('2-text-low'); await page.setViewportSize({ width: 1280, height: 800 });
   await page.mouse.move(500, 600); await page.mouse.wheel(0, 900); await wait(600); s = await look();
   check(!!s && onScreen(s.card), 'it stays with the text on screen while scrolling');
   await T.locator('.lucid-tour-next').click(); await wait(400);
@@ -99,10 +103,43 @@ try {
   }
   await theme('default'); await fresh(); await page.setViewportSize({ width: 560, height: 700 }); await open(); s = await look();
   check(!!s && onScreen(s.card, 560, 700) && s.tip.x > s.tools.l && s.tip.x < s.tools.r, 'narrow window: the first tip fits');
-  await shot('narrow-1'); await T.locator('.lucid-tour-next').click(); await wait(700); s = await look();
+  await shot('narrow-1'); await T.locator('.lucid-tour-next').click(); await wait(1600); s = await look();
   check(s?.point === 'up' && onScreen(s.card, 560, 700), 'narrow window: the second goes below the first lines of the text'); await shot('narrow-2'); await close();
   await page.emulateMedia({ reducedMotion: 'reduce' }); await fresh(); await open();
   check(await page.evaluate(() => [...document.getElementById('lucid-reader-host').shadowRoot.querySelectorAll('.lucid-tour *')].every((e) => getComputedStyle(e).animationName === 'none')) && !!(await look()), 'Reduce motion: the arrow is there and still');
+  await shot('still'); await close();
+  await page.emulateMedia({ reducedMotion: null }); await page.setViewportSize({ width: 1280, height: 800 });
+
+  // From Lucid's popup, which draws over the first tip: it closes itself, and the tips wait while it's open.
+  await fresh(); await page.bringToFront();
+  const extId = sw.url().split('/')[2];
+  // The real popup on the icon; Playwright doesn't list it as a page, so it's driven over DevTools.
+  const cdp = await ctx.browser()?.newBrowserCDPSession().catch(() => null) ?? await ctx.newCDPSession(page);
+  const popups = () => sw.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: ['POPUP'] })).length);
+  const openPopup = async () => { await page.bringToFront(); await sw.evaluate(() => chrome.action.openPopup()); await wait(1500); };
+  const inPopup = async (js) => {
+    const { targetInfos } = await cdp.send('Target.getTargets');
+    const t = targetInfos.find((x) => x.url === `chrome-extension://${extId}/popup.html`);
+    if (!t) throw new Error(`no popup among ${targetInfos.map((x) => x.url).join()}`);
+    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId: t.targetId, flatten: false });
+    const got = new Promise((res) => { const on = (e) => { if (e.sessionId === sessionId) { cdp.off('Target.receivedMessageFromTarget', on); res(JSON.parse(e.message).result?.result?.value); } }; cdp.on('Target.receivedMessageFromTarget', on); setTimeout(res, 2000); });
+    await cdp.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: js, returnByValue: true, userGesture: true } }) }).catch(() => {});
+    return got;
+  };
+  await openPopup();
+  check(await popups() === 1, 'the popup opens on the icon');
+  await inPopup("document.getElementById('reader').click()"); await wait(1500);
+  check(await popups() === 0 && (await look())?.count === '1 of 2', 'Start reading, the first time: the popup closes and the first tip shows');
+  await openPopup(); await wait(3500);
+  check(await popups() === 1 && !(await look()) && await seen() === null, 'opened again by hand: the tip waits behind it, and does not count as seen');
+  await inPopup('window.close()'); await wait(800);
+  check((await look())?.count === '1 of 2', 'and comes back once the popup is closed');
+  await openPopup(); await inPopup("document.getElementById('reader').click()"); await wait(800);
+  check(await seen() === null && await popups() === 1 && await page.locator('#lucid-reader-host').count() === 0, 'back to the original page from the popup: the tips wait for next time');
+  await inPopup("document.getElementById('reader').click()"); await wait(1500); check((await look())?.count === '1 of 2', 'and they are there next time');
+  await T.locator('.lucid-tour-next').click(); await wait(700); await T.locator('.lucid-tour-next').click(); await wait(400); await close();
+  await openPopup(); await inPopup("document.getElementById('reader').click()"); await wait(1200);
+  check(await popups() === 1 && await page.locator('#lucid-reader-host').count() === 1 && !(await look()), 'after the tips, the popup stays open as before');
   check(!errs.length, `no page errors ${errs.join()}`);
 } catch (e) { console.error(e); fails++; }
 await ctx.close(); server.close();
