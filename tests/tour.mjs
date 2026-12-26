@@ -28,9 +28,9 @@ try {
     const r = document.getElementById('lucid-reader-host')?.shadowRoot, t = r?.querySelector('.lucid-tour.on');
     if (!t) return null;
     const box = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-    const p = t.querySelector(`.lucid-tour-arrow.${t.dataset.point} .head:not(.halo)`).getBoundingClientRect(), left = t.dataset.point === 'left';
+    const p = t.querySelector(`.lucid-tour-arrow.${t.dataset.point} .head:not(.halo)`), tip = p.getPointAtLength(0).matrixTransform(p.getScreenCTM());
     return { title: t.querySelector('strong').textContent, count: t.querySelector('.lucid-tour-count').textContent, next: t.querySelector('.lucid-tour-next').textContent, card: box(t.querySelector('.lucid-tour-card')),
-      point: t.dataset.point, tip: left ? { x: p.left, y: p.top + p.height / 2 } : { x: p.left + p.width / 2, y: p.top },
+      point: t.dataset.point, tip: { x: tip.x, y: tip.y },
       tools: box(document.getElementById('lucid-dock-host').shadowRoot.querySelector('.items')), body: box(r.querySelector('.lucid-body')), focus: r.activeElement?.className ?? '' };
   });
   const T = page.locator('#lucid-reader-host .lucid-tour.on'), D = page.locator('#lucid-dock-host');
