@@ -24,7 +24,10 @@ const opt = await ctx.newPage(); await opt.goto(`${ext}/options.html?pane=a11y`)
 const navs = await opt.evaluate(() => [...document.querySelectorAll('nav.side button')].map((b) => b.textContent));
 check(navs.includes('Accessibility'), `Settings has an Accessibility section (${navs.join(', ')})`);
 const rows = await opt.evaluate(() => [...document.querySelectorAll('#pane-a11y .setting .text :is(label, b)')].map((l) => l.textContent));
-check(rows.join('|') === 'Big cursor|Reduce motion|Links|Single-letter shortcuts|Guide type|Width|Height|Color|Tint strength|Dimming|Follow cursor|Position', `the rows, with the Reading guide's after them (${rows.join('|')})`);
+check(rows.join('|') === 'Big cursor|Reduce motion|Links|Single-letter shortcuts|Reading guide|Guide type|Width|Height|Color|Tint strength|Dimming|Follow cursor|Position', `the rows, with the Reading guide's after them (${rows.join('|')})`);
+const type = (sel) => opt.evaluate((q) => { const c = getComputedStyle(document.querySelector(q)); return `${c.fontSize}/${c.fontWeight}/${c.color}`; }, sel);
+const [t1, t2, t3] = [await type('#pane-a11y label[for="a-cursor"]'), await type('#h-guide'), await type('label[for="gd-width"]')];
+check(t1 === t2 && parseFloat(t3) < parseFloat(t2), `Reading guide's name matches the other options, and its settings are smaller (${t1}, ${t2}, ${t3})`);
 const settings = () => sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings ?? {});
 const dockReduced = () => page.evaluate(() => document.getElementById('lucid-dock-host')?.hasAttribute('data-reduce-motion'));
 check(!(await dockReduced()), 'motion on by default on the page');
