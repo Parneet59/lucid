@@ -11,6 +11,7 @@ const server = http.createServer((q, r) => { try { r.end(readFileSync('tests/fix
 const base = `http://localhost:${server.address().port}/`;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 async function lists(file) {

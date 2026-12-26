@@ -13,6 +13,7 @@ const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(
   args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
 });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 const ext = `chrome-extension://${new URL(sw.url()).host}`;
 const p = await ctx.newPage();
 const errors = [];

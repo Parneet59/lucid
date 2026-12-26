@@ -24,6 +24,7 @@ let norm = async (c) => c;
 const ratio = (a, b) => ratio0(a, b);
 try {
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   const id = new URL(sw.url()).host;
   const page = await ctx.newPage(); await page.goto(url);
   const wait = (ms) => page.waitForTimeout(ms);

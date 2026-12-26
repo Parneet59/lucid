@@ -6,6 +6,7 @@ import path from 'node:path';
 const dist = path.resolve('dist');
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, viewport: { width: 1100, height: 800 }, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 const ext = `chrome-extension://${sw.url().split('/')[2]}`;
 let fails = 0;
 for (const q of ['', '?embed=1']) {

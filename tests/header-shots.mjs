@@ -11,6 +11,7 @@ const server = http.createServer((q, r) => { try { r.end(readFileSync('tests/fix
 const url = `http://localhost:${server.address().port}/`;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 const page = await ctx.newPage(); await page.goto(url);
 const send = (msg) => sw.evaluate(async ([u, msg]) => { const t = (await chrome.tabs.query({})).find((x) => x.url === u); return chrome.tabs.sendMessage(t.id, msg); }, [url, msg]);
 const shot = async (name) => { await page.waitForTimeout(400); const b = await page.evaluate(() => { const r = document.getElementById('lucid-reader-host').shadowRoot; const a = r.querySelector('.lucid-title').getBoundingClientRect(); const p = r.querySelector('.lucid-body > *').getBoundingClientRect(); return [a.x - 24, a.y - 24, a.width + 48, p.bottom - a.y + 48]; });

@@ -16,6 +16,7 @@ let failed = 0;
 const check = (c, t) => { console.log(`${c ? 'PASS' : 'FAIL'} ${t}`); if (!c) failed++; };
 try {
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   const ext = `chrome-extension://${new URL(sw.url()).host}`;
   const page = await ctx.newPage(); await page.goto(url);
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));

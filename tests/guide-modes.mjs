@@ -13,7 +13,7 @@ const server = http.createServer((q, r) => { try { const f = q.url === '/' ? 'ar
 const url = `http://localhost:${server.address().port}/`;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, viewport: { width: 1440, height: 760 }, deviceScaleFactor: 2, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
 const sw = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent('serviceworker');
-await sw.evaluate(() => chrome.storage.local.set({ aiHintSeen: true }));
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 let fails = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fails++; };
 const page = await ctx.newPage(); const errors = [];

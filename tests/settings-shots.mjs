@@ -17,6 +17,7 @@ for (const scheme of ['light', 'dark']) {
     args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
   });
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   const ext = `chrome-extension://${new URL(sw.url()).host}`;
   if (process.env.SEED) await sw.evaluate(async () => {
     const { settings = {} } = await chrome.storage.local.get('settings');

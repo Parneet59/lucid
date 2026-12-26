@@ -15,6 +15,7 @@ for (const reduce of [false, true]) {
     args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
   });
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   const p = await ctx.newPage();
   await p.setViewportSize({ width: 360, height: 260 });
   await p.goto(`chrome-extension://${new URL(sw.url()).host}/popup.html`);

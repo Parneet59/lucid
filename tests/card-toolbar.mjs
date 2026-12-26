@@ -16,6 +16,7 @@ for (const scheme of ['light', 'dark']) {
   const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, viewport: { width: 1440, height: 760 }, colorScheme: scheme, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
   await ctx.route('https://api.anthropic.com/**', () => {}); // never answers: the card stays "thinking"
   const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
+  await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
   await sw.evaluate((s) => chrome.storage.local.set({ explain: { provider: 'anthropic', apiKey: 'sk-ant-test', model: 'claude-opus-5-5' }, aiConfirmed: 'anthropic|claude-opus-5-5|', ...(s === 'dark' ? { appearance: { theme: 'dark', custom: [] } } : {}) }), scheme);
   const page = await ctx.newPage(); await page.goto(url);
   await sw.evaluate(async (u) => { const t = (await chrome.tabs.query({})).find((x) => x.url === u); await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content.js'] }); await chrome.tabs.sendMessage(t.id, { type: 'lucid:open' }); }, url);

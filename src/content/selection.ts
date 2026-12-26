@@ -14,7 +14,7 @@ import { warmAi } from './warm';
 import { loadVoiceSettings, RATES, saveVoiceSettings, sentenceAt, type VoiceHighlight } from '../shared/voices';
 import { ICONS } from './icons';
 import { TINTS } from '../shared/settings';
-import { aiOn, onAiChange, markAiHintSeen } from './aiswitch';
+import { aiOn, onAiChange } from './aiswitch';
 import { popupOpened, uiChanged } from './events';
 import { pauseGuide } from './ruler';
 
@@ -772,7 +772,6 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     if (!force && this.card && this.card.dataset.text === text && this.barWithCard && !this.bar.hidden) return;
     this.bar.dataset.mode = 'selection';
     delete this.bar.dataset.hl;
-    markAiHintSeen();
     const listen = this.button('Read aloud', 'l', 'Read aloud from here', () => this.readAloud(), 'listen', TOOL_ICONS.listen);
     const marked = !!this.pending && !!this.highlights.idCovering(this.pending.range);
     const mark = this.button('Highlight', 'h', marked ? 'Change its color or note, or remove it' : 'Highlight; add a note if you like', () => void this.highlight(), 'highlight', TOOL_ICONS.highlight);

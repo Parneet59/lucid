@@ -27,10 +27,11 @@ import { PRINT_CSS, printArticle, readyToPrint } from './print';
 import { beforeShow, onBeforeShow, onPopupOpened, onUiChange, popupOpened, uiChanged } from './events';
 import { REMOVE_CSS, SectionRemover } from './remove';
 import { KeyPoints } from './keypoints';
-import { aiHintSeen, aiOn, markAiHintSeen, onAiChange, onAiHintSeen } from './aiswitch';
+import { aiOn, onAiChange } from './aiswitch';
+import { Tour, TOUR_CSS } from './tour';
 import { ICONS } from './icons';
 import { readerKeyOf } from '../shared/readerkeys';
-import { runReaderKey, besideRect, closeHeaderPopup, closeSettingsWindow, dockAnchor, focusHeaderTool, headerLine, isFlat, isRailShown, isSettingsOpen, raiseDock, railFollow, readerGone, showRail } from './dock';
+import { runReaderKey, besideRect, closeHeaderPopup, closeSettingsWindow, dockAnchor, focusHeaderTool, headerLine, headerTools, isFlat, isHeaderPopupOpen, isRailShown, isSettingsOpen, raiseDock, railFollow, readerGone, showRail } from './dock';
 import { loadSettings, onSettingsChanged, presetById, typographyFor, type Typography } from '../shared/settings';
 import { isDarkBg, loadAppearance, onAppearanceChanged, resolveTheme, saveAppearance, themeVars, type Appearance } from '../shared/colors';
 
@@ -59,6 +60,7 @@ let columnWatch: ResizeObserver | null = null;
 let keyPoints: KeyPoints | null = null;
 let remover: SectionRemover | null = null;
 let offUi: (() => void) | null = null;
+let tour: Tour | null = null;
 // Colors are separate from text settings: one choice for every article.
 let appearance: Appearance = { theme: 'default', custom: [] };
 let offLook: (() => void) | null = null;
@@ -104,7 +106,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   // Everything lives in a shadow root so page CSS can't leak in and ours can't leak out.
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
   const root = host.attachShadow({ mode: 'open' });
-  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + RESUME_BAR_CSS + HL_LIST_CSS + MOTION_CSS + BIG_CURSOR_CSS + REMOVE_CSS + PRINT_CSS }));
+  root.appendChild(Object.assign(document.createElement('style'), { textContent: READER_CSS + RESUME_BAR_CSS + HL_LIST_CSS + MOTION_CSS + BIG_CURSOR_CSS + REMOVE_CSS + TOUR_CSS + PRINT_CSS }));
   watchMotion(host);
 
   const scroller = document.createElement('div');
@@ -198,25 +200,25 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   const kpBtn = h('button', { type: 'button', class: 'lucid-act', 'data-act': 'keypoints', onclick: () => { kp.toggle(); syncActs(); } });
   kpBtn.innerHTML = `${ICONS.spark}<span>Summary</span>`;
   const acts = h('div', { class: 'lucid-acts' }, kpBtn);
-  // One-time hint: AI tools are there when you select text.
-  const hint = h('div', { class: 'lucid-aihint', role: 'note', hidden: true },
-    iconNode(ICONS.spark), h('span', {}, 'Select any text to explain, simplify or translate'),
-    h('button', { type: 'button', class: 'lucid-x', 'aria-label': 'Dismiss', title: 'Dismiss', onclick: () => markAiHintSeen() }, iconNode(ICONS.close)));
-  let hintWanted = false;
   const syncActs = () => {
     kpBtn.classList.toggle('on', kp.isOpen());
-    // AI tools off: no Summary chip or panel, no hint.
+    // AI tools off: no Summary chip or panel.
     acts.hidden = !aiOn();
     if (!aiOn() && kp.isOpen()) kp.toggle(false);
-    hint.hidden = !(hintWanted && aiOn());
   };
-  void aiHintSeen().then((seen) => { hintWanted = !seen; syncActs(); });
-  const offHint = onAiHintSeen(() => { hintWanted = false; syncActs(); });
   const offAi = onAiChange(syncActs);
   syncActs();
   const offActs = onUiChange(syncActs);
-  offUi = () => { offActs(); offHint(); offAi(); };
-  body.before(acts, hint, kp.el);
+  // First-time tips, once for each person (tour.ts).
+  const showTour = () => {
+    if (tour || !isOpen()) return;
+    tour = new Tour({ tools: headerTools, scroller, body,
+      selected: () => !!root.querySelector('.lucid-selbar[data-mode="selection"]:not([hidden])'),
+      busy: () => isTypographyOpen() || isHeaderPopupOpen() || isVoiceMenuOpen() || !!remover?.isOn() || !!side?.isOpen() && scroller.clientWidth < 900 }, () => { tour = null; });
+  };
+  const offAgain = Tour.onAgain(showTour); // asked for in Settings
+  offUi = () => { offActs(); offAi(); offAgain(); };
+  body.before(acts, kp.el);
   side = new SidePanel(scroller, map, tools.highlights, article.title, () => { contentRows?.refresh(); uiChanged(); railFollow(); });
   scroller.append(side.el, side.handle);
   void side.restore();
@@ -230,6 +232,7 @@ export async function openOverlay(article: Article, presetId?: string): Promise<
   readyToPrint(true);
   raiseDock();
   void showRail(); // reading view: the header replaces the dock
+  void Tour.wanted().then((yes) => { if (yes) showTour(); });
   pageTools()?.dismissBar();
   pageTools()?.closeCard();
   columnWatch = new ResizeObserver(() => railFollow());
@@ -486,6 +489,7 @@ export function closeOverlay(): void {
   panelEl = null;
   tools?.destroy();
   tools = null;
+  tour?.end(); // closing Reader View answers it too
   remover?.stop();
   remover = null;
   onBeforeShow(null);
@@ -701,6 +705,7 @@ function onKeyDown(e: KeyboardEvent): void {
     if (isSettingsOpen()) { closeHeaderPopup(); return; } // it's over everything else
     if (closeLightbox()) return;
     if (isVoiceMenuOpen()) { closeVoiceMenu(true); return; } // the player's ⋯ menu first
+    if (!tools?.hasCard() && tour?.dismiss()) return; // the first-time tips
     // Esc closes the innermost thing first (a deliberate close, like the card's ×).
     if (tools?.hasCard()) tools.closeCard();
     else if (tools?.dismissBar()) return;

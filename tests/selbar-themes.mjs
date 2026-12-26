@@ -11,7 +11,7 @@ const server = http.createServer((q, r) => { try { r.end(readFileSync('tests/fix
 const url = `http://localhost:${server.address().port}/`;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lp-')), { channel: 'chromium', headless: true, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
 const [sw] = ctx.serviceWorkers().length ? ctx.serviceWorkers() : [await ctx.waitForEvent('serviceworker')];
-await sw.evaluate(() => chrome.storage.local.set({ aiHintSeen: true }));
+await sw.evaluate(() => chrome.storage.local.set({ tourSeen: true })); // no first-time tips
 const page = await ctx.newPage(); await page.goto(url);
 await sw.evaluate(async (u) => { const t = (await chrome.tabs.query({})).find((x) => x.url === u); await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['content.js'] }); await chrome.tabs.sendMessage(t.id, { type: 'lucid:open' }); }, url);
 await page.waitForTimeout(900);

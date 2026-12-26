@@ -1329,6 +1329,10 @@ function modal(on: boolean): void {
   }
 }
 
+// For the first-time tips (tour.ts): the header's tools, and whether something opened from them.
+export function headerTools(): HTMLElement | null { return isUp() && rail && items?.childElementCount ? items : null; }
+export function isHeaderPopupOpen(): boolean { return isSettingsOpen() || (!!host && !!menu && !menu.hidden); }
+
 export function isSettingsOpen(): boolean {
   return !!host && !!settingsBox && !settingsBox.hidden;
 }
