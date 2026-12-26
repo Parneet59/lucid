@@ -7,7 +7,7 @@ import type { ExplainEvent } from '../shared/explain';
 import { glideHeight, reducedMotion, scrollBehavior } from './motion';
 import { showRow } from '../shared/rowmotion';
 import { h, iconNode } from './dom';
-import { aiSetup, aiStatus, openSettings } from './aisetup';
+import { aiSetup, aiStatus, openAi } from './aisetup';
 import { msg, thinking } from './msg';
 import { readingBlocks } from './aids';
 import { articleKey, flash } from './nav';
@@ -129,7 +129,7 @@ export class KeyPoints {
       } else if (e.type === 'error') {
         // No AI ready: the short built-in AI notice. A key that stopped working: Settings.
         if (e.needsKey) void aiStatus().then(({ ready, builtIn }) => {
-          if (ready) this.fill(msg('err', e.error, h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Open Settings')));
+          if (ready) this.fill(msg('err', e.error, h('button', { type: 'button', class: 'lucid-link', onclick: openAi }, 'Open Settings')));
           else this.fill(aiSetup(builtIn, () => this.generate()));
         });
         else if (parse(raw).points.length) this.list.append(this.failMsg(`The summary stopped partway. ${e.error}`)); // keep what came

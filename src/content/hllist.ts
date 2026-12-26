@@ -108,7 +108,7 @@ export const HL_LIST_CSS = `
 .lucid-hl-lost { display: block; margin-top: 4px; color: var(--ui-muted); font-size: 12px; font-style: italic; }
 .lucid-hl-jump[aria-disabled=true] { cursor: default; }
 .lucid-hl-actions { display: flex; align-items: center; gap: 2px; margin: 4px 0 0 -6px; }
-.lucid-hl-act { all: unset; cursor: pointer; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--ui-muted); }
+.lucid-hl-act { all: unset; cursor: pointer; padding: 4px 8px; border-radius: 13px; corner-shape: squircle; font-size: 12px; font-weight: 500; color: var(--ui-muted); }
 .lucid-hl-icon { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; }
 .lucid-hl-icon svg, .lucid-hl-word svg { width: 16px; height: 16px; flex: none; }
 .lucid-hl-word { display: inline-flex; align-items: center; gap: 6px; height: 28px; box-sizing: border-box; padding: 0 8px 0 6px; }
@@ -119,7 +119,7 @@ export const HL_LIST_CSS = `
 .lucid-hl-list > li:has(.lucid-hl-edit) .lucid-hl-note-text { display: none; } /* it's in the box below */
 .lucid-hl-edit { padding: 8px 0 0; }
 .lucid-hl-edit .lucid-hl-actions { justify-content: flex-end; gap: 4px; margin: 6px 0 0; }
-.lucid-hl-edit .lucid-note-input { width: 100%; box-sizing: border-box; font: 13px/1.45 var(--ui-font); padding: 8px; border-radius: 6px; border: 1px solid var(--ui-outline, var(--ui-border)); background: var(--ui-surface); color: var(--ui-fg); resize: vertical; }
+.lucid-hl-edit .lucid-note-input { width: 100%; box-sizing: border-box; font: 13px/1.45 var(--ui-font); padding: 8px; border-radius: 13px; corner-shape: squircle; border: 1px solid var(--ui-outline, var(--ui-border)); background: var(--ui-surface); color: var(--ui-fg); resize: vertical; }
 .lucid-hl-empty { padding: 8px 0; }
 /* Fills the tab, so the export button sits at the panel's bottom edge and stays there while a long list scrolls. */
 .lucid-hl-pane { display: flex; flex-direction: column; min-height: 100%; }
@@ -127,7 +127,7 @@ export const HL_LIST_CSS = `
 .lucid-hl-pane > .lucid-hl-list { padding-bottom: 20px; }
 .lucid-hl-list :is(button, textarea), .lucid-hl-list > li { scroll-margin-bottom: 72px; } /* clear of the export button */
 .lucid-hl-export { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 36px; cursor: pointer;
-  border: 1px solid var(--ui-outline, var(--ui-border)); border-radius: 6px; font: 500 13px/1.3 var(--ui-font); color: var(--ui-fg); transition: background-color .18s cubic-bezier(.22,.61,.36,1); }
+  border: 1px solid var(--ui-outline, var(--ui-border)); border-radius: 13px; corner-shape: squircle; font: 500 13px/1.3 var(--ui-font); color: var(--ui-fg); transition: background-color .18s cubic-bezier(.22,.61,.36,1); }
 .lucid-hl-export:hover { background: var(--ui-hover); }
 .lucid-hl-export:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lucid-hl-export-icon { display: grid; }

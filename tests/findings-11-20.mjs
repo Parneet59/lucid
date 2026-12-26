@@ -105,7 +105,6 @@ try {
 
   // 19: the floating toolbar's options arrow
   await send({ type: 'lucid:dock', on: true }); await wait(500);
-  await page.evaluate(() => { const r = document.getElementById('lucid-dock-host').shadowRoot; r.querySelector('.dot')?.click(); }); await wait(500);
   const hit = await page.evaluate(() => { const r = document.getElementById('lucid-dock-host').shadowRoot; const m = r.querySelector('button.more'); if (!m) return null; const b = m.getBoundingClientRect(); const cx = b.x + b.width / 2, cy = b.y + b.height / 2; const at = (x, y) => r.elementFromPoint(x, y) === m; const who = (x, y) => { const e = r.elementFromPoint(x, y); return e?.className || e?.tagName; }; return { right: who(cx + 11, cy), size: Math.round(b.width), hits: [at(cx - 16, cy), at(cx + 6, cy), at(cx - 5, cy - 11), at(cx - 5, cy + 11)] }; });
   check(!!hit && hit.hits.every(Boolean), `the ${hit?.size}px options arrow has a 24px area to click (${JSON.stringify(hit)})`);
 

@@ -1,3 +1,4 @@
+import { handleDictateEvent, handleDictatePort, openVoiceSetup, voiceReady } from './dictate';
 import { loadAiLanguage, loadInstructions } from '../shared/aiprefs';
 import { sendToTab } from '../shared/inject';
 import { syncAutoOpenScripts } from '../shared/autoopen';
@@ -115,6 +116,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   // The page started the built-in model itself (Chrome wanted the click there).
+  if (msg?.type === 'lucid:dictateEvent' && fromExtensionPage(sender)) handleDictateEvent(msg);
+  if (msg?.type === 'lucid:voiceReady' && fromExtensionPage(sender)) voiceReady();
+  if (msg?.type === 'lucid:voiceSetup' && fromExtensionPage(sender)) void openVoiceSetup();
   if (msg?.type === 'lucid:openOptions') {
     // A pane (voice, ai) opens Settings there.
     if (typeof msg.pane === 'string' && /^[a-z]+$/.test(msg.pane)) void chrome.tabs.create({ url: chrome.runtime.getURL(`options.html?pane=${msg.pane}`) });
@@ -141,6 +145,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 // One port per explanation; the content script disconnects to cancel.
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name === 'lucid-tts') { handleTtsPort(port); return; }
+  if (port.name === 'lucid-dictate') { handleDictatePort(port); return; }
   if (port.name === 'lucid-ai-setup') { handleSetupPort(port); return; }
   if (port.name !== 'lucid-explain') return;
   const abort = new AbortController();

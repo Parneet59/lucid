@@ -9,6 +9,7 @@ import { h, hasTypedText, iconNode } from './dom';
 import { Highlights, type MarkStore } from './highlights';
 import { createSpeaker, SpeakError, type Speaker } from './speaker';
 import { voiceMenuButton, closeVoiceMenu } from './voicemenu';
+import { openSettings } from './settingslink';
 import { warmAi } from './warm';
 import { loadVoiceSettings, RATES, saveVoiceSettings, sentenceAt, type VoiceHighlight } from '../shared/voices';
 import { ICONS } from './icons';
@@ -505,7 +506,7 @@ export class SelectionTools<S extends MarkStore = MarkStore> {
     const text = offline ? "You're offline. Connect to the internet, or pick a voice on this computer." : (err as Error)?.message || "Couldn't read aloud.";
     const setup = err instanceof SpeakError && err.needsKey;
     const act = setup
-      ? h('button', { type: 'button', class: 'lucid-plink', onclick: () => chrome.runtime.sendMessage({ type: 'lucid:openOptions', pane: 'voice' }) }, 'Open voice settings')
+      ? h('button', { type: 'button', class: 'lucid-plink', onclick: (e: Event) => openSettings('voice', e.currentTarget as HTMLElement) }, 'Open voice settings')
       : h('button', { type: 'button', class: 'lucid-plink', onclick: () => { label.hidden = true; delete toast.dataset.error; this.runPlayer(); } }, 'Try again');
     label.replaceChildren(text, ' ', act);
     label.setAttribute('role', 'alert');

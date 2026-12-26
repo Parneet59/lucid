@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <title>Lucid settings</title>
   <style>
-    /* Clean Slate (tweakcn) with WCAG AA fixes: indigo accent, slate text, Inter, 8px cards, 6px controls.
+    /* Clean Slate (tweakcn) with WCAG AA fixes: indigo accent, slate text, Inter, 20px panels, 16px controls, smooth (squircle) corners (user, 2026-12-26).
        Type scale: tab title 20/600, group heading 16/600 (user, 2026-12-25: above the row names, not under them), row 14/500, help 13/400 muted.
        One panel, tabs with icons on the left and the chosen tab on the right (user's reference, 2026-12-24): in a
        browser tab, and as a window over the page or article (.embed), where the dock draws the × (content/dock.ts).
@@ -32,12 +32,12 @@
 
     /* Layout: the tabs on the left, the chosen one on the right. */
     .shell { display: grid; grid-template-columns: 244px minmax(0, 1fr); width: 100%; max-width: 960px; height: 100%; max-height: 720px; overflow: hidden;
-      border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+      border: 1px solid var(--border); border-radius: 20px; corner-shape: squircle; background: var(--card); }
     nav.side { min-height: 0; overflow-y: auto; padding: 20px 12px 12px; background: var(--side); border-right: 1px solid var(--line); }
     nav.side h1 { display: flex; align-items: center; gap: 10px; margin: 0 12px 16px; font-size: 18px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; }
     nav.side h1 svg { flex: none; height: 18px; width: auto; }
     .tabs { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-    .tabs button { all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 6px;
+    .tabs button { all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 16px; corner-shape: squircle;
       cursor: pointer; color: var(--fg); font-weight: 500; white-space: nowrap; transition: background-color .15s ease; }
     .tabs button svg { flex: none; width: 20px; height: 20px; color: var(--muted); transition: color .15s ease; }
     .tabs button:hover { background: var(--nav-hover); }
@@ -45,7 +45,7 @@
     .tabs button.on svg { color: var(--accent); }
     .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     /* The chosen tab's tint glides from one to the next. */
-    .tabs .thumb { position: absolute; inset: 0 0 auto; height: 40px; border: 1px solid transparent; border-radius: 6px; background: var(--accent-soft); transition: transform .32s cubic-bezier(.32,.72,0,1); }
+    .tabs .thumb { position: absolute; inset: 0 0 auto; height: 40px; border: 1px solid transparent; border-radius: 16px; corner-shape: squircle; background: var(--accent-soft); transition: transform .32s cubic-bezier(.32,.72,0,1); }
     @media (forced-colors: active) { .tabs .thumb { border-color: Highlight; } }
     .panes { display: grid; min-height: 0; min-width: 0; }
     /* Each tab scrolls on its own, under its title. */
@@ -64,7 +64,7 @@
     /* Fields: label above the control. */
     .field + .field, .field + .row, .fields > * + * { margin-top: 16px; }
     label, .label { display: block; font-weight: 500; margin-bottom: 6px; }
-    input, select, textarea { font: inherit; width: 100%; height: 36px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--outline);
+    input, select, textarea { font: inherit; width: 100%; height: 36px; padding: 0 12px; border-radius: 16px; corner-shape: squircle; border: 1px solid var(--outline);
       background: var(--card); color: var(--fg); outline: none; }
     textarea { height: auto; padding: 8px 12px; }
     ::placeholder { color: var(--muted); opacity: 1; } /* the browser's gray is 3.2:1 on the dark card */
@@ -77,7 +77,7 @@
     .fields + .row { margin-top: 20px; }
 
     /* Buttons */
-    button { font: 500 14px/20px inherit; font-family: inherit; height: 36px; padding: 0 14px; border-radius: 6px; cursor: pointer;
+    button { font: 500 14px/20px inherit; font-family: inherit; height: 36px; padding: 0 14px; border-radius: 16px; corner-shape: squircle; cursor: pointer;
       border: 1px solid var(--border); background: var(--card); color: var(--fg); }
     button:hover { background: var(--hover); }
     button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -88,7 +88,7 @@
     button.danger.solid { background: #b91c1c; border-color: transparent; color: #fff; }
     button.danger.solid:hover { background: #991b1b; }
     /* "Clear everything?" and the other questions before a delete. */
-    dialog.confirm { width: min(400px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+    dialog.confirm { width: min(400px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--border); border-radius: 20px; corner-shape: squircle; background: var(--card); color: var(--fg); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
     dialog.confirm::backdrop { background: rgba(15,23,42,.5); }
     dialog.confirm h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
     dialog.confirm p { margin-top: 8px; color: var(--muted); }
@@ -101,7 +101,9 @@
 
     /* One setting: name and short help on the left, its control on the right. No lines between rows. */
     .setting { display: flex; align-items: center; gap: 24px; padding: 10px 0; min-height: 52px; }
-    .card > .setting:first-child { padding-top: 0; min-height: 42px; }
+    /* A tab's first row starts right under its title, one line or two (user, 2026-12-26: the gap differed from tab to tab). */
+    .card > .setting:first-child { padding-top: 0; min-height: 0; }
+    .pane > h2 + .setting { padding: 0; min-height: 0; }
     .card > h3 + .setting { padding-top: 6px; }
     .setting .text { flex: 1; min-width: 0; }
     .setting .text b, .setting .text label { display: block; margin: 0; font-weight: 500; }
@@ -110,9 +112,9 @@
     .setting .ctl { display: flex; gap: 6px; justify-content: flex-end; }
     .field .setting.forget { padding: 14px 0 2px; min-height: 0; }
     .field .setting.forget label { font-size: inherit; color: var(--fg); }
-    .switch { appearance: none; -webkit-appearance: none; margin: 0; width: 36px !important; height: 20px; padding: 0 !important; flex: none; border-radius: 999px; cursor: pointer;
+    .switch { appearance: none; -webkit-appearance: none; margin: 0; width: 36px !important; height: 20px; padding: 0 !important; flex: none; border-radius: 999px; corner-shape: round; cursor: pointer;
       background: var(--outline) !important; position: relative; border: 0 !important; transition: background-color .22s cubic-bezier(.22,.61,.36,1); }
-    .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+    .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; corner-shape: round;
       background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.22,.61,.36,1); }
     .switch:checked { background: var(--accent) !important; }
     .switch:checked::after { transform: translateX(16px); }
@@ -122,10 +124,10 @@
     output { color: var(--muted); font-weight: 400; margin-left: 6px; }
 
     /* One choice of a few: the thumb slides to it, as in Reader View's Appearance panel. */
-    .seg { position: relative; flex: none; width: 300px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 8px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--border); }
-    .seg .thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border: 1px solid transparent; border-radius: 6px; background: var(--card);
+    .seg { position: relative; flex: none; width: 300px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 16px; corner-shape: squircle; background: var(--soft); box-shadow: inset 0 0 0 1px var(--border); }
+    .seg .thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border: 1px solid transparent; border-radius: 13px; corner-shape: squircle; background: var(--card);
       box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--border); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .32s cubic-bezier(.32,.72,0,1); }
-    .seg label { position: relative; display: grid; place-items: center; height: 30px; margin: 0; border-radius: 6px; cursor: pointer; font-weight: 500; color: var(--muted); }
+    .seg label { position: relative; display: grid; place-items: center; height: 30px; margin: 0; border-radius: 13px; corner-shape: squircle; cursor: pointer; font-weight: 500; color: var(--muted); }
     .seg label:hover, .seg label:has(:checked) { color: var(--fg); }
     .seg label:has(:checked) { font-weight: 600; }
     .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -149,13 +151,13 @@
     .rng input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .rng output { flex: none; width: 44px; margin: 0; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
     .dots { display: flex; gap: 12px; padding: 4px 0; }
-    .dots button { all: unset; box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); cursor: pointer; }
+    .dots button { all: unset; box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); cursor: pointer; }
     .dots button[aria-pressed=true], .dots button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .pick { flex: none; width: 300px; --cp-line: var(--outline); --cp-bg: var(--card); --cp-fg: var(--fg); --cp-ring: var(--accent); }
     .pick .cp-field { margin: 0; }
 
     /* Folded extras: a quiet row with a chevron, no rules around it. */
-    details.more > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 0; font-weight: 500; border-radius: 6px; }
+    details.more > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 0; font-weight: 500; border-radius: 16px; corner-shape: squircle; }
     details.more > summary::-webkit-details-marker { display: none; }
     /* Fold chevron: Lucid's one chevron (Hugeicons Stroke Rounded ArrowRight01, shared/chevron.ts), turned down when open. */
     details.more > summary::before { content: ""; flex: none; width: 14px; height: 14px; background: var(--muted); margin: 0 4px 0 0;
@@ -177,7 +179,7 @@
     /* AI instructions: one folded row per action. */
     .instr textarea { min-height: 80px; resize: vertical; }
     .instr .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 12px; }
-    .instr .badge { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--accent); background: var(--accent-soft); padding: 1px 8px; border-radius: 999px; }
+    .instr .badge { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--accent); background: var(--accent-soft); padding: 1px 8px; border-radius: 999px; corner-shape: round; }
     .instr .foot button.link { font-size: 13px; }
 
     /* Premium voice keys */
@@ -219,7 +221,7 @@
     .keys kbd { color: var(--fg); }
     .keys kbd + kbd { margin-left: 4px; }
     .keys .or { margin: 0 6px; font-size: 13px; }
-    .any { display: inline-block; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }
+    .any { display: inline-block; padding: 0 7px; border-radius: 999px; corner-shape: round; background: var(--accent-soft); color: var(--accent); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }
     .keys dt .any { margin-left: 8px; }
     .keys-top { display: flex; gap: 8px; }
     .keys-top input { flex: 1; min-width: 0; }
@@ -239,7 +241,7 @@
     #status, #voice-status, #tts-status, #rd-status, #s-status, #p-status, #i-status { font-size: 13px; }
     #status:not(:empty), #voice-status:not(:empty), #tts-status:not(:empty), #rd-status:not(:empty), #s-status:not(:empty), #p-status:not(:empty), #i-status:not(:empty) { margin-top: 12px; }
     .tone-ok { --tone: var(--ok); } .tone-info { --tone: var(--info); } .tone-warn { --tone: var(--warn); } .tone-err { --tone: var(--err); }
-    .msg { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border));
+    .msg { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 16px; corner-shape: squircle; border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border));
       background: color-mix(in srgb, var(--tone) 7%, var(--card)); color: var(--fg); }
     .msg .ico { display: inline-flex; flex: none; margin-top: 2px; color: var(--tone); }
     .msg .ico .spin { animation: spin 1s linear infinite; }
@@ -247,7 +249,7 @@
     @media (prefers-reduced-motion: reduce) { .msg .ico .spin { animation: none; } }
     /* Work in progress: bouncing dots + shimmer, as in the AI card (content/styles.ts). */
     .msg .ico.lucid-dots { align-self: center; margin-top: 0; gap: 3px; color: color-mix(in srgb, var(--accent) 70%, transparent); }
-    .lucid-dots i { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: lucid-bounce 500ms ease-in-out infinite alternate; }
+    .lucid-dots i { display: block; width: 4px; height: 4px; border-radius: 50%; corner-shape: round; background: currentColor; animation: lucid-bounce 500ms ease-in-out infinite alternate; }
     .lucid-dots i:nth-child(1) { animation-delay: -500ms; } .lucid-dots i:nth-child(2) { animation-delay: -333ms; } .lucid-dots i:nth-child(3) { animation-delay: -167ms; }
     .lucid-shimmer { --sh-base: color-mix(in srgb, var(--muted) 45%, var(--card)); font-weight: 500; color: transparent; -webkit-background-clip: text; background-clip: text;
       background-image: linear-gradient(90deg, var(--sh-base) 0%, var(--sh-base) 35%, var(--fg) 50%, var(--sh-base) 65%, var(--sh-base) 100%);
@@ -297,8 +299,8 @@
     .embed button.primary:hover { background: #4338ca; }
 
     /* Dropdowns: one shadcn-style select everywhere. 12px text inset, a Lucid chevron (shared/chevron.ts) 12px from the
-       right edge, Clean Slate outline and 6px radius. Wide enough for their longest option. */
-    select { appearance: none; -webkit-appearance: none; height: 36px; padding: 0 36px 0 12px; border-radius: 6px; cursor: pointer;
+       right edge, Clean Slate outline and 16px radius. Wide enough for their longest option. */
+    select { appearance: none; -webkit-appearance: none; height: 36px; padding: 0 36px 0 12px; border-radius: 16px; corner-shape: squircle; cursor: pointer;
       background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%235d6573' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 12px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
     select:hover { border-color: var(--fg); }
     @media (prefers-color-scheme: dark) { select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%239ca3af' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); } }
@@ -315,7 +317,7 @@
     .lb { position: relative; width: 360px; flex: none; }
     .lb-native { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; opacity: 0; pointer-events: none; }
     .lb-button { all: unset; box-sizing: border-box; width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
-      border: 1px solid var(--outline); border-radius: 6px; background: var(--card); color: var(--fg); cursor: pointer; font: inherit; }
+      border: 1px solid var(--outline); border-radius: 16px; corner-shape: squircle; background: var(--card); color: var(--fg); cursor: pointer; font: inherit; }
     .lb-button:hover { border-color: var(--fg); }
     .lb-button:focus-visible, .lb.open .lb-button { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: 2px solid transparent; }
     .lb-button:disabled { opacity: .55; cursor: default; }
@@ -324,17 +326,17 @@
     .lb-caret { flex: none; display: grid; color: var(--muted); }
     .lb-caret svg { width: 12px; height: 12px; transition: transform .18s cubic-bezier(.22,.61,.36,1); }
     .lb.open .lb-caret svg { transform: rotate(180deg); }
-    .lb-tag { flex: none; padding: 0 6px; border-radius: 999px; font-size: 11px; line-height: 16px; font-weight: 500;
+    .lb-tag { flex: none; padding: 0 6px; border-radius: 999px; corner-shape: round; font-size: 11px; line-height: 16px; font-weight: 500;
       color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--card)); }
     @media (prefers-color-scheme: light) { .lb-tag { color: #166534; } } /* 4.5:1 or more on its pale green */
     .lb-tag.muted { color: var(--muted); background: var(--soft); border-color: var(--border); }
     .lb-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
-      max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--card);
+      max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 16px; corner-shape: squircle; background: var(--card);
       box-shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10); outline: none;
       transition: opacity .2s cubic-bezier(.22,.61,.36,1), translate .2s cubic-bezier(.22,.61,.36,1), display .2s allow-discrete; }
     .lb-list[hidden] { display: none !important; opacity: 0; transition-duration: .15s; }
     @starting-style { .lb-list:not([hidden]) { opacity: 0; translate: 0 -3px; } }
-    .lb-option { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px; border-radius: 6px; cursor: pointer; }
+    .lb-option { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px; border-radius: 13px; corner-shape: squircle; cursor: pointer; }
     .lb-option.active { background: var(--hover); }
     .lb-option[aria-selected=true] { font-weight: 600; color: var(--accent); }
     .lb-option[aria-disabled=true] { color: var(--muted); cursor: default; }
@@ -415,6 +417,12 @@
         <h3>Language</h3>
         <div class="setting"><div class="text"><label for="lang">Translate into</label></div><select id="lang"></select></div>
         <div class="setting"><div class="text"><label for="ai-lang">AI answers in</label></div><select id="ai-lang"></select></div>
+      </div>
+      <!-- Set up in Lucid's own small window (voice-setup.html): Chrome asks for the microphone there. -->
+      <div class="card" id="voice-input">
+        <h3>Voice input</h3>
+        <p class="note" id="vi-state"></p>
+        <div class="row"><button type="button" id="vi-setup"></button></div>
       </div>
       </div>
     </section>
@@ -512,6 +520,7 @@
       <dl class="facts">
         <div><dt>AI tools</dt><dd>Your browser's built-in AI keeps the text on this device. Any other AI service you set up gets the text you selected and the text around it, the article's title, your question and your AI instructions. Summarizing an article sends its text and address.</dd></div>
         <div><dt>Read aloud</dt><dd>Some browser voices work on this device. Others, such as Google and Natural voices, are online, and their provider gets the text being read. Automatic may pick an online voice. OpenAI and ElevenLabs voices, which need your key, also get the text.</dd></div>
+        <div><dt>Voice input</dt><dd>Lucid uses your microphone only after you select it in the AI chat, and stops when you finish speaking. Where your browser can, it turns your speech into text on this device. Otherwise, and only if you agree, the sound goes to its online service, run by Google in Chrome or Microsoft in Edge. Lucid never saves the sound.</dd></div>
       </dl>
       <h3 class="group">What Lucid never collects</h3>
       <dl class="facts">
@@ -549,7 +558,7 @@
       <p class="about-name">Lucid <span id="version"></span></p>
       <p class="about-text">Clear pages. Clearer thinking.</p>
       <h3 class="group">What's new</h3>
-      <p class="about-text">The first release: clean articles in your own colors and text, reading aloud, a reading guide, highlights and notes you can export, AI tools that explain, simplify and translate, and keyboard shortcuts throughout.</p>
+      <p class="about-text">The first release: clean articles in your own colors and text, reading aloud, a reading guide, highlights and notes you can export, AI tools that explain, simplify and translate, questions you can speak, and keyboard shortcuts throughout.</p>
       <p class="links"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="licenses.txt" target="_blank" rel="noopener">Licenses</a></p>
       <h3 class="group">Credits</h3>
       <ul class="credits">

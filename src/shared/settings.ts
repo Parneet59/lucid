@@ -137,6 +137,8 @@ export interface Settings {
 // order, plus Text settings (with presets) after them.
 export type DockToolId = 'read' | 'listen' | 'ruler' | 'panel';
 export interface DockTools { order: DockToolId[]; hidden: DockToolId[] }
+/** Storage key: is the floating toolbar open in full (true) or folded to the circle? */
+export const DOCK_EXPANDED_KEY = 'dockExpanded';
 export const DOCK_TOOLS: { id: DockToolId; name: string }[] = [
   { id: 'read', name: 'Reader View' }, // the same names as the popup's cards
   { id: 'listen', name: 'Read aloud' },

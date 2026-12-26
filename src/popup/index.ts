@@ -4,7 +4,7 @@ import { colorPicker, COLORPICK_CSS } from '../shared/colorpick';
 import { GUIDE_LABELS, guideHint, guideRows, heightKey, widthKey, widthText, type GuideRow } from '../shared/guidespec';
 import { glideOnClick, setRange, valueOf } from '../shared/tween';
 import { showRow } from '../shared/rowmotion';
-import { guideRgb, isHex, loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
+import { DOCK_EXPANDED_KEY, guideRgb, isHex, loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
 import { autoOpenRule, originPattern } from '../shared/autoopen';
 import { ph } from '../shared/hugeicons';
 
@@ -314,6 +314,9 @@ panel.addEventListener('change', async () => {
 toolbar.addEventListener('click', async () => {
   if (toolbar.getAttribute('aria-disabled') === 'true') return;
   const on = toolbar.getAttribute('aria-pressed') !== 'true';
+  // It opens in full everywhere, even if it was folded to the circle before (user, 2026-12-26). Saved first,
+  // because open pages build the toolbar as soon as the setting changes.
+  if (on) await chrome.storage.local.set({ [DOCK_EXPANDED_KEY]: true });
   settings = await updateSettings((s) => { s.pageToolbar = on; });
   await send({ type: 'lucid:dock', on });
   render();

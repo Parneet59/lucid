@@ -56,7 +56,7 @@ const CSS = `
 .tabs button:hover { color: var(--ui-fg); }
 .tabs button.on { color: var(--ui-fg); }
 .tabs .n { font-size: 11px; font-weight: 500; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
-.icon { all: unset; align-self: center; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
+.icon { all: unset; align-self: center; width: 28px; height: 28px; border-radius: 13px; corner-shape: squircle; display: grid; place-items: center; cursor: pointer; color: var(--ui-muted); flex: none; }
 .icon:hover { background: var(--ui-hover); color: var(--ui-fg); }
 .icon svg { width: 16px; height: 16px; }
 .content { flex: 1; overflow-y: auto; padding: 12px 16px 20px; scrollbar-width: thin; scrollbar-color: #c4c9d2 transparent; }

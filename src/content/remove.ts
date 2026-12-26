@@ -15,12 +15,12 @@ export const REMOVE_CSS = `
 .lucid-removing .lucid-body, .lucid-removing .lucid-body * { cursor: pointer !important; user-select: none; -webkit-user-select: none; }
 .lucid-body .lucid-remove-at { outline: 2px dashed var(--remove) !important; outline-offset: 6px; border-radius: 4px; }
 .lucid-remove-bar { position: fixed; top: 64px; left: 16px; right: 16px; width: fit-content; margin: 0 auto; z-index: 4; box-sizing: border-box;
-  display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 16px; border-radius: 8px;
+  display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 16px; border-radius: 16px; corner-shape: squircle;
   background: #1e293b; color: #f8fafc; border: 1px solid #475569; box-shadow: 0 10px 30px rgba(0,0,0,.25);
   font: 500 13px/20px var(--ui-font); animation: lucid-remove-in .2s ${EASE}; }
 @keyframes lucid-remove-in { from { opacity: 0; translate: 0 -4px; } to { opacity: 1; translate: none; } }
 .lucid-remove-bar > span { min-width: 0; margin-right: 8px; }
-.lucid-remove-bar button { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px; cursor: pointer; color: #c7d2fe; font-weight: 600; }
+.lucid-remove-bar button { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 13px; corner-shape: squircle; cursor: pointer; color: #c7d2fe; font-weight: 600; }
 .lucid-remove-bar button[hidden] { display: none; }
 .lucid-remove-bar button svg { width: 16px; height: 16px; }
 .lucid-remove-bar button:hover { background: rgba(255,255,255,.12); }
@@ -30,7 +30,7 @@ export const REMOVE_CSS = `
 .lucid-remove-bar button.done:focus-visible { outline: 2px solid #c7d2fe; outline-offset: 2px; }
 @media (max-width: 480px) { .lucid-remove-bar { flex-wrap: wrap; justify-content: flex-end; } .lucid-remove-bar > span { flex-basis: 100%; } }
 .lucid-dust { position: fixed; z-index: 3; pointer-events: none; }
-.lucid-dust i { position: absolute; border-radius: 50%; opacity: 0; }
+.lucid-dust i { position: absolute; border-radius: 50%; corner-shape: round; opacity: 0; }
 `;
 
 // Taken out whole: one list item or table row alone is rarely what's in the way.

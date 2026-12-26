@@ -161,7 +161,7 @@ const OFF_CSS = `
 :host { all: initial; }
 button {
   all: unset; box-sizing: border-box; position: fixed; top: 6px; left: 12px; height: 40px; padding: 0 16px 0 12px;
-  display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; border-radius: 16px; corner-shape: squircle; cursor: pointer;
   border: 1px solid transparent; /* an edge in Windows high contrast */
   background: #4f46e5; color: #ffffff; --ring: 79, 70, 229;
   box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 4px 12px rgba(0,0,0,.28); font: 600 14px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;

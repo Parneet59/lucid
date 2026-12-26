@@ -7,6 +7,7 @@ import { ph } from '../shared/hugeicons';
 import { voiceChoices } from './voicelist';
 import { h } from './dom';
 import { leave } from './motion';
+import { openSettings } from './settingslink';
 
 const CSS = `
 .lucid-vmenu {
@@ -15,7 +16,7 @@ const CSS = `
   --vm-border: oklch(0.8717 0.0093 258.3382); --vm-hover: oklch(0.9299 0.0334 272.7879); --vm-track: oklch(0.9670 0.0029 264.5419);
   --vm-accent: oklch(0.5106 0.2301 276.9656);
   --vm-shadow: 0 4px 8px -1px hsl(0 0% 0% / .10), 0 2px 4px -2px hsl(0 0% 0% / .10), 0 12px 28px -8px hsl(0 0% 0% / .12);
-  position: fixed; z-index: 2147483647; width: 320px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 0 0 8px; border-radius: 8px;
+  position: fixed; z-index: 2147483647; width: 320px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 0 0 8px; border-radius: 20px; corner-shape: squircle;
   background: var(--vm-bg); color: var(--vm-fg); border: 1px solid var(--vm-border); color-scheme: light; box-shadow: var(--vm-shadow);
   font: 400 14px/1.4 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; text-align: left;
   transform-origin: var(--vm-origin, top right); animation: lucid-vm-in .26s cubic-bezier(.32,.72,0,1);
@@ -33,7 +34,7 @@ const CSS = `
 .lucid-vmenu .vm-head .ic { display: grid; place-items: center; color: var(--vm-fg); }
 .lucid-vmenu .vm-head .ic svg { width: 20px; height: 20px; }
 .lucid-vmenu .vm-head strong { flex: 1; font-size: 15px; font-weight: 650; line-height: 1.3; }
-.lucid-vmenu .vm-x { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--vm-muted); }
+.lucid-vmenu .vm-x { width: 28px; height: 28px; border-radius: 16px; corner-shape: squircle; display: grid; place-items: center; color: var(--vm-muted); }
 .lucid-vmenu .vm-x:hover { background: var(--vm-hover); color: var(--vm-fg); }
 .lucid-vmenu .vm-x svg { width: 18px; height: 18px; }
 /* Sections: the same padding and titles as the other panels' sections. */
@@ -41,7 +42,7 @@ const CSS = `
 .lucid-vmenu section + section, .lucid-vmenu .vm-foot { border-top: 1px solid var(--vm-border); }
 .lucid-vmenu h3 { margin: 0 0 8px; font-size: 14px; font-weight: 650; line-height: 1.3; color: var(--vm-fg); }
 .lucid-vmenu .vm-list { max-height: 200px; overflow-y: auto; margin: 0 -8px; padding: 0 8px; scrollbar-width: thin; overscroll-behavior: contain; }
-.lucid-vmenu .vm-voice { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px; border-radius: 6px; transition: background-color .15s ease; }
+.lucid-vmenu .vm-voice { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px; border-radius: 13px; corner-shape: squircle; transition: background-color .15s ease; }
 .lucid-vmenu .vm-voice + .vm-voice { margin-top: 2px; }
 .lucid-vmenu .vm-voice:hover { background: var(--vm-hover); }
 .lucid-vmenu .vm-voice .tick { width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--vm-accent); opacity: 0; transform: scale(.6); transition: opacity .18s ease, transform .22s cubic-bezier(.34,1.56,.64,1); }
@@ -50,16 +51,16 @@ const CSS = `
 .lucid-vmenu .vm-voice[aria-checked="true"] .name { font-weight: 600; color: var(--vm-accent); }
 .lucid-vmenu .vm-voice .note { flex: none; font-size: 12.5px; color: var(--vm-muted); }
 /* Highlight while reading: a segmented control whose white thumb slides to the choice. */
-.lucid-vmenu .vm-seg { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 8px; background: var(--vm-track); box-shadow: inset 0 0 0 1px var(--vm-border); }
-.lucid-vmenu .vm-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 6px; background: var(--vm-bg);
+.lucid-vmenu .vm-seg { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 16px; corner-shape: squircle; background: var(--vm-track); box-shadow: inset 0 0 0 1px var(--vm-border); }
+.lucid-vmenu .vm-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 13px; corner-shape: squircle; background: var(--vm-bg);
   box-shadow: 0 1px 2px hsl(0 0% 0% / .08), 0 0 0 1px var(--vm-border); transform: translateX(calc(var(--i, 0) * 100%));
   transition: transform .32s cubic-bezier(.32,.72,0,1); will-change: transform; }
-.lucid-vmenu .vm-seg button { position: relative; z-index: 1; height: 32px; display: grid; place-items: center; border-radius: 6px; font-weight: 500; color: var(--vm-muted); transition: color .2s ease; }
+.lucid-vmenu .vm-seg button { position: relative; z-index: 1; height: 32px; display: grid; place-items: center; border-radius: 13px; corner-shape: squircle; font-weight: 500; color: var(--vm-muted); transition: color .2s ease; }
 .lucid-vmenu .vm-seg button:hover { color: var(--vm-fg); }
 .lucid-vmenu .vm-seg button[aria-checked="true"] { color: var(--vm-fg); font-weight: 600; }
 /* Footer: your own voice key. */
 .lucid-vmenu .vm-foot { padding: 8px 8px 0; }
-.lucid-vmenu .vm-key { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 6px; transition: background-color .15s ease; }
+.lucid-vmenu .vm-key { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 13px; corner-shape: squircle; transition: background-color .15s ease; }
 .lucid-vmenu .vm-key:hover { background: var(--vm-hover); }
 .lucid-vmenu .vm-key > svg { flex: none; width: 18px; height: 18px; color: var(--vm-accent); }
 .lucid-vmenu .vm-key .t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -128,7 +129,7 @@ export function toggleVoiceMenu(anchor: HTMLElement, container: HTMLElement | Sh
   const key = h('button', { type: 'button', class: 'vm-key', 'data-act': 'voice-key' });
   key.innerHTML = ph('key', 18);
   key.append(h('span', { class: 't' }, keyLabel, h('small', {}, 'For OpenAI or ElevenLabs voices')));
-  key.addEventListener('click', () => { closeVoiceMenu(); void chrome.runtime.sendMessage({ type: 'lucid:openOptions', pane: 'voice' }); });
+  key.addEventListener('click', () => { const back = open?.anchor; closeVoiceMenu(); openSettings('voice', back); });
   const x = h('button', { type: 'button', class: 'vm-x', 'aria-label': 'Close', title: 'Close' });
   x.innerHTML = ph('x', 18);
   x.addEventListener('click', () => closeVoiceMenu(true));

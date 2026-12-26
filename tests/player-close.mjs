@@ -39,7 +39,7 @@ for (const scheme of ['light', 'dark']) {
     const box = (e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; };
     return { player: cs(pl), bar: cs(bar), btnP: cs(pl.querySelector('.lucid-pbtn')), btnB: cs(bar.querySelector('button')), look: ((b) => `${getComputedStyle(pl).backgroundColor}|${getComputedStyle(b).color}|${b.offsetWidth}x${b.offsetHeight}`)(pl.querySelector('.lucid-pbtn')), x: { label: x.getAttribute('aria-label'), title: x.title, svg: !!x.querySelector('svg'), text: x.textContent.trim() }, pb: box(pl), bb: box(bar) };
   });
-  check(g.player.r === '8px' && g.btnP.r === '6px' && g.look === 'rgb(224, 231, 255)|rgb(79, 70, 229)|28x28', `${scheme}: player has the header pill's colors, corners and sizes (${g.look} ${JSON.stringify([g.player, g.bar, g.btnP, g.btnB])})`);
+  check(g.player.r === '16px' && g.btnP.r === '13px' && g.look === 'rgb(224, 231, 255)|rgb(79, 70, 229)|28x28', `${scheme}: player has the header pill's colors, corners and sizes (${g.look} ${JSON.stringify([g.player, g.bar, g.btnP, g.btnB])})`);
   check(g.x.label === 'Stop and close' && g.x.title === 'Stop and close' && g.x.svg && !g.x.text, `${scheme}: × button labeled "Stop and close" (${JSON.stringify(g.x)})`);
   const pad = 16, x0 = Math.min(g.pb[0], g.bb[0]) - pad, y0 = Math.min(g.pb[1], g.bb[1]) - pad;
   const x1 = Math.max(g.pb[0] + g.pb[2], g.bb[0] + g.bb[2]) + pad, y1 = Math.max(g.pb[1] + g.pb[3], g.bb[1] + g.bb[3]) + pad;

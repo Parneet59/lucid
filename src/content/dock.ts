@@ -17,7 +17,7 @@ import { closeReaderSide, openReaderPanel, readerPanelTab, printReader, toggleRe
 import { guideDim, isRulerOn, onGuideDim, raiseRuler, setRuler } from './ruler';
 import { isPagePanelOpen, togglePagePanel } from './pagepanel';
 import { pageListenState, toggleListenOnPage } from './pagetools';
-import { COMFY_LINE, DEFAULT_DOCK, LIMITS, PAGE_WIDTHS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, guideRgb, isHex, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
+import { COMFY_LINE, DEFAULT_DOCK, DOCK_EXPANDED_KEY, LIMITS, PAGE_WIDTHS, THEMES, TINTS, loadSettings, onSettingsChanged, presetForHost, RULER_LIMITS, guideRgb, isHex, updateSettings, type DockToolId, type RulerSettings, type Settings, type Theme } from '../shared/settings';
 import { loadVoiceSettings, RATES, saveVoiceSettings } from '../shared/voices';
 import { autoUpdate, computePosition, flip, offset, shift, size, type Placement } from '@floating-ui/dom';
 import { radioGroup, slider, switchRow, SLATE_GUIDE_CSS, ZAG_CSS, type Control } from './zag';
@@ -32,7 +32,6 @@ import { ensureFonts } from './fonts';
 interface DockPos { x: number; y: number } // center of the dot, in px
 
 const KEY = 'dock';
-const EXPANDED_KEY = 'dockExpanded';
 const HOST_ID = 'lucid-dock-host';
 const IDLE_FADE_MS = 3000;
 const GAP = 12;
@@ -51,7 +50,7 @@ const CSS = `
   --shadow: 0 1px 3px rgba(15,23,42,.08);
   position: fixed; left: 0; top: 0; pointer-events: auto; display: flex; gap: ${ITEM_GAP}px; padding: ${PAD}px;
   font: 500 13px/1.2 'Lucid Inter', Inter, 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; color: var(--fg);
-  background: var(--surface); border: 1px solid var(--border); border-radius: 999px; box-shadow: var(--shadow);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px; corner-shape: round; box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
   transition: opacity .2s cubic-bezier(.22,.61,.36,1), gap .26s cubic-bezier(.22,.61,.36,1); user-select: none; flex-direction: column;
 }
@@ -90,7 +89,7 @@ const CSS = `
 .dock.rail .items { gap: 4px; overflow: visible; align-items: center; margin-right: -8px; }
 .dock.rail .tool, .dock.rail .items button { width: 36px; height: 36px; }
 /* Hover is a rounded square like the player's box (user, 2026-12-24). The clear border is an edge in Windows high contrast. */
-.dock.rail .items button { position: relative; border-radius: 8px; border: 1px solid transparent; color: var(--t-bare); background: transparent; transition: background-color .15s ease, color .15s ease; }
+.dock.rail .items button { position: relative; border-radius: 16px; corner-shape: squircle; border: 1px solid transparent; color: var(--t-bare); background: transparent; transition: background-color .15s ease, color .15s ease; }
 .dock.rail .items button:hover, .dock.rail .items button:focus-visible { background: var(--t-fill); color: var(--t-accent-ink); }
 .dock.rail .items > button:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 0; }
 /* A tool whose panel is open sits on a square of the accent, much stronger than the hover's tint (user, 2026-12-24).
@@ -105,13 +104,13 @@ const CSS = `
 /* These are drawn smaller inside their 24px square than the others. */
 .dock.rail .items > :is([data-dock="ruler"], [data-dock="fullscreen"], [data-dock="hide"]) svg { width: 22px; height: 22px; }
 .dock.rail .sep { display: none; }
-.dock.rail .tool > button.more { width: 14px; height: 14px; right: -4px; bottom: -4px; border: 1px solid var(--border); border-radius: 50%; background: var(--bar-bg, var(--surface)); color: var(--fg); box-shadow: none; }
+.dock.rail .tool > button.more { width: 14px; height: 14px; right: -4px; bottom: -4px; border: 1px solid var(--border); border-radius: 50%; corner-shape: round; background: var(--bar-bg, var(--surface)); color: var(--fg); box-shadow: none; }
 .dock.rail .tool > button.more:hover, .dock.rail .tool > button.more.open { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #fff); }
 .dock.rail .tool > button.more svg { width: 9px; height: 9px; }
-.dock.rail .items .badge { position: absolute; top: -1px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #4f46e5; color: #fff; font: 600 10px/16px 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; text-align: center; pointer-events: none; }
+.dock.rail .items .badge { position: absolute; top: -1px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; corner-shape: round; background: #4f46e5; color: #fff; font: 600 10px/16px 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; text-align: center; pointer-events: none; }
 /* Read aloud as one pill: start over, previous, play/pause, next, speed. Same button, icon and gap throughout. */
-.dock.rail .player { display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; box-sizing: border-box; border-radius: 8px; background: var(--t-fill); color: var(--t-ink); }
-.dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; color: inherit; background: transparent; }
+.dock.rail .player { display: flex; align-items: center; gap: 4px; height: 36px; padding: 4px; box-sizing: border-box; border-radius: 16px; corner-shape: squircle; background: var(--t-fill); color: var(--t-ink); }
+.dock.rail .player button { width: 28px; height: 28px; flex: none; border: 0; border-radius: 13px; corner-shape: squircle; color: inherit; background: transparent; }
 .dock.rail .player button:hover, .dock.rail .player button:focus-visible { background: var(--t-hover); color: var(--t-hover-ink); }
 .dock.rail .player button:disabled { opacity: .4; cursor: default; color: inherit; background: transparent; }
 .dock.rail .player button[aria-expanded="true"] { background: var(--t-accent); color: var(--t-on-accent); }
@@ -133,7 +132,7 @@ const CSS = `
 .dock.rail.snap, .dock.rail.snap *, .dock.rail.snap::before, .dock.rail.snap::after { transition: none !important; }
 .dock.dragging { transition: opacity .2s ease; cursor: grabbing; box-shadow: 0 10px 24px -4px rgba(0,0,0,.18); }
 .dot {
-  all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD + 0}px; height: ${SIZE - 2 * PAD + 0}px; flex: none; border-radius: 50%;
+  all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD + 0}px; height: ${SIZE - 2 * PAD + 0}px; flex: none; border-radius: 50%; corner-shape: round;
   display: grid; place-items: center; cursor: grab; touch-action: none; position: relative;
   background: transparent; color: #4f46e5; font: 700 14px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
   /* the dock's own circle carries the two-tone mark; no second ring */
@@ -145,13 +144,13 @@ const CSS = `
 /* Entrance: fades in (no overshoot), then a soft glow ring pulses once so you notice it. */
 .dock.intro { animation: lucid-dock-in .24s cubic-bezier(.22,.61,.36,1) both; }
 .dock.intro .dot::after {
-  content: ""; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none;
+  content: ""; position: absolute; inset: -2px; border-radius: 50%; corner-shape: round; pointer-events: none;
   box-shadow: 0 0 0 0 rgba(79,70,229,.5); animation: lucid-dock-glow 1.2s cubic-bezier(.22,.61,.36,1) .3s 1;
 }
 @keyframes lucid-dock-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lucid-dock-glow { from { box-shadow: 0 0 0 0 rgba(79,70,229,.5); } to { box-shadow: 0 0 0 16px rgba(79,70,229,0); } }
 .hello {
-  position: fixed; left: 0; top: 0; pointer-events: none; padding: 9px 13px; border-radius: 8px; max-width: 240px;
+  position: fixed; left: 0; top: 0; pointer-events: none; padding: 9px 13px; border-radius: 16px; corner-shape: squircle; max-width: 240px;
   background: #1e293b; color: #fff; font: 500 13px/1.35 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; box-shadow: 0 10px 28px rgba(0,0,0,.25);
   opacity: 0; transition: opacity .2s cubic-bezier(.22,.61,.36,1);
 }
@@ -171,17 +170,17 @@ const CSS = `
 .tool { position: relative; flex: none; width: ${SIZE - 2 * PAD}px; height: ${SIZE - 2 * PAD}px; }
 /* The arrow to a tool's settings sits inside the tool's square, so the dock's edge never cuts it. */
 .tool > button.more {
-  position: absolute; right: 0; bottom: 1px; width: 14px; height: 14px; border-radius: 50%;
+  position: absolute; right: 0; bottom: 1px; width: 14px; height: 14px; border-radius: 50%; corner-shape: round;
   background: var(--surface); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border); transition: background .15s ease, color .15s ease;
 }
 .tool > button.more svg { width: 8px; height: 8px; }
 /* 24px to click (WCAG 2.5.8), though it's drawn at 14px. */
-.tool > button.more::before { content: ''; position: absolute; inset: -5px 0 -5px -10px; border-radius: 12px; } /* grows inward: the toolbar's edge clips anything outside */
+.tool > button.more::before { content: ''; position: absolute; inset: -5px 0 -5px -10px; border-radius: 18px; corner-shape: squircle; } /* grows inward: the toolbar's edge clips anything outside */
 .tool > button.more.open { background: var(--accent); color: #fff; }
 .tool > button.more:hover { background: var(--accent); color: #fff; }
 .items button svg { width: 20px; height: 20px; }
 .items button {
-  all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD}px; height: ${SIZE - 2 * PAD}px; flex: none; border-radius: 50%;
+  all: unset; box-sizing: border-box; width: ${SIZE - 2 * PAD}px; height: ${SIZE - 2 * PAD}px; flex: none; border-radius: 50%; corner-shape: round;
   display: grid; place-items: center; cursor: pointer; color: var(--fg); transition: background .15s ease, color .15s ease;
 }
 .items button:hover, .items button:focus-visible { background: var(--hover); }
@@ -192,7 +191,7 @@ const CSS = `
 .sep { height: 1px; margin: 2px 6px; }
 
 .tip {
-  position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; padding: 6px 10px; border-radius: 8px;
+  position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap; padding: 6px 10px; border-radius: 16px; corner-shape: squircle;
   background: #1e293b; color: #f9fafb; font: 500 12px/1.2 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
   box-shadow: 0 6px 20px rgba(0,0,0,.22); opacity: 0; transform: translate3d(0,0,0);
   transition: opacity .12s ease, transform .12s ease;
@@ -201,7 +200,7 @@ const CSS = `
 .tip .key { color: #9ca3af; margin-left: 6px; }
 
 .menu {
-  position: fixed; left: 0; top: 0; pointer-events: auto; min-width: 200px; padding: 4px; border-radius: 8px;
+  position: fixed; left: 0; top: 0; pointer-events: auto; min-width: 200px; padding: 4px; border-radius: 18px; corner-shape: squircle;
   background: #ffffff; color: #1e293b; border: 1px solid #d1d5db;
   box-shadow: 0 4px 8px -1px rgba(0,0,0,.10), 0 2px 4px -2px rgba(0,0,0,.10); font: 500 13px/1.3 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif;
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
@@ -214,13 +213,13 @@ const CSS = `
 @starting-style { .menu:not([hidden]), .settings:not([hidden]) { opacity: 0; translate: 0 -8px; } }
 .menu .title { padding: 6px 10px 4px; color: #5d6573; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
 .menu .title.has-x { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 2px 10px; }
-.menu .m-close { all: unset; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: #5d6573; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.menu .m-close { all: unset; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 13px; corner-shape: squircle; color: #5d6573; cursor: pointer; transition: background .15s ease, color .15s ease; }
 .menu .m-close:hover, .menu .m-close:focus-visible { background: #f1f5f9; color: #1e293b; }
 .menu .m-close:focus-visible { outline: 2px solid #4f46e5; outline-offset: 1px; }
 .menu .m-close svg { width: 16px; height: 16px; }
 .menu button {
   all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 8px 10px; border-radius: 6px; cursor: pointer;
+  padding: 8px 10px; border-radius: 13px; corner-shape: squircle; cursor: pointer;
 }
 .menu button:hover, .menu button:focus-visible { background: #eef2ff; }
 .menu button:focus-visible { outline: 2px solid #4f46e5; outline-offset: -2px; }
@@ -232,37 +231,37 @@ const CSS = `
 .mini .row > span { color: inherit; }
 .mini .row output { min-width: 42px; text-align: right; color: #5d6573; font-variant-numeric: tabular-nums; }
 .mini input[type=range] { flex: 1; min-width: 0; accent-color: #4f46e5; }
-.mini .seg { display: inline-flex; padding: 2px; border-radius: 6px; background: #f3f4f6; box-shadow: inset 0 0 0 1px #d1d5db; }
+.mini .seg { display: inline-flex; padding: 2px; border-radius: 13px; corner-shape: squircle; background: #f3f4f6; box-shadow: inset 0 0 0 1px #d1d5db; }
 .mini .seg button { width: auto; padding: 5px 7px; border-radius: 4px; font-size: 12px; justify-content: center; }
 .mini .seg button.on { background: #4f46e5; color: #fff; box-shadow: none; }
 .mini .seg button.on:hover { background: #4338ca; }
 .mini .step { display: inline-flex; align-items: center; gap: 4px; }
-.mini .step button { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1px #7f8793; }
+.mini .step button { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 13px; corner-shape: squircle; background: #fff; box-shadow: inset 0 0 0 1px #7f8793; }
 .mini .link { width: auto; padding: 8px 2px 2px; color: #4f46e5; font-weight: 600; justify-content: flex-start; }
 .mini .link:hover { background: none; text-decoration: underline; }
 .mini .swatches { display: inline-flex; gap: 6px; }
-.mini .swatches .sw { width: 22px; height: 22px; padding: 0; border-radius: 50%; background: rgb(var(--c)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.mini .swatches .sw { width: 22px; height: 22px; padding: 0; border-radius: 50%; corner-shape: round; background: rgb(var(--c)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
 .mini .swatches .sw.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #4f46e5; }
 .mini .swatches .sw:hover { background: rgb(var(--c)); filter: brightness(.95); }
 .mini .swatches .sw.none, .mini .swatches .sw.none:hover { background: linear-gradient(135deg, transparent 45%, #ef4444 45%, #ef4444 55%, transparent 55%), #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
 .mini .swatches .sw.none.on { box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), 0 0 0 2px #fff, 0 0 0 4px #4f46e5; }
-.mini .preview { position: relative; overflow: hidden; margin: 6px 2px 4px; padding: 10px 12px; border-radius: 6px; background: #f3f4f6; cursor: default; isolation: isolate; }
+.mini .preview { position: relative; overflow: hidden; margin: 6px 2px 4px; padding: 10px 12px; border-radius: 13px; corner-shape: squircle; background: #f3f4f6; cursor: default; isolation: isolate; }
 .mini .preview p { margin: 0; font: 400 13px/1.7 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; color: #1e293b; position: relative; }
 .mini .pv-guide { position: absolute; pointer-events: none; mix-blend-mode: multiply; transition: width .15s ease, height .15s ease; }
-.mini .theme-select { appearance: none; -webkit-appearance: none; height: 32px; box-sizing: border-box; font: 500 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; padding: 0 32px 0 10px; border-radius: 6px; border: 1px solid #7f8793; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%235d6573' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 12px 12px; color: inherit; cursor: pointer; }
+.mini .theme-select { appearance: none; -webkit-appearance: none; height: 32px; box-sizing: border-box; font: 500 13px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; padding: 0 32px 0 10px; border-radius: 13px; corner-shape: squircle; border: 1px solid #7f8793; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M18 9c0 0-4.42 6-6 6s-6-6-6-6' stroke='%235d6573' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 12px 12px; color: inherit; cursor: pointer; }
 .mini .note { color: #5d6573; font-size: 12px; padding: 4px 2px; line-height: 1.4; }
-.mini input[type=checkbox] { appearance: none; width: 32px; height: 19px; margin: 0; flex: none; border-radius: 999px; cursor: pointer; background: #7f8793; position: relative; transition: background-color .22s cubic-bezier(.22,.61,.36,1); }
-.mini input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.22,.61,.36,1); }
+.mini input[type=checkbox] { appearance: none; width: 32px; height: 19px; margin: 0; flex: none; border-radius: 999px; corner-shape: round; cursor: pointer; background: #7f8793; position: relative; transition: background-color .22s cubic-bezier(.22,.61,.36,1); }
+.mini input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; corner-shape: round; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.22,.61,.36,1); }
 .mini input[type=checkbox]:checked { background: #4f46e5; }
 .mini input[type=checkbox]:checked::after { transform: translateX(13px); }
-.menu.mini.guide { width: 340px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 0 16px 12px; border-radius: 8px; background: #fff;
+.menu.mini.guide { width: 340px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 0 16px 12px; border-radius: 20px; corner-shape: squircle; background: #fff;
   font: 500 14px/1.3 'Lucid Inter', Inter, 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; -webkit-backdrop-filter: none; backdrop-filter: none;
   max-height: calc(100vh - 72px); overflow-y: auto; }
 .guide .g-head { display: flex; align-items: center; gap: 10px; margin: 0 -16px 4px; padding: 12px 12px 12px 16px; border-bottom: 1px solid #e5e7eb; }
 .guide .g-head strong { flex: 1; font-size: 15px; font-weight: 600; }
 .guide .g-icon { display: grid; place-items: center; }
 .guide .g-icon svg { width: 20px; height: 20px; }
-.menu.guide button.g-close { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 6px; font-size: 20px; color: #5d6573; }
+.menu.guide button.g-close { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 13px; corner-shape: squircle; font-size: 20px; color: #5d6573; }
 .guide .row { min-height: 40px; padding: 6px 0; }
 .guide .row + .row { border-top: 1px solid #e5e7eb; }
 .guide .seg button { font-size: 12.5px; padding: 6px 9px; }
@@ -277,7 +276,7 @@ const CSS = `
 @starting-style { .scrim:not([hidden]) { opacity: 0; } }
 .settings {
   position: fixed; inset: 0; margin: auto; pointer-events: auto; width: min(960px, calc(100vw - 48px)); height: min(720px, calc(100vh - 64px));
-  box-sizing: border-box; overflow: hidden; border-radius: 8px;
+  box-sizing: border-box; overflow: hidden; border-radius: 20px; corner-shape: squircle;
   --s-side: #f3f4f6; --s-line: #e5e7eb; --s-card: #fff; --s-w: 243px; /* the frame's own columns, so nothing flashes while it loads */
   background: linear-gradient(to right, var(--s-side) var(--s-w), var(--s-line) var(--s-w) calc(var(--s-w) + 1px), var(--s-card) 0);
   border: 1px solid #d1d5db; box-shadow: 0 24px 48px -12px rgba(0,0,0,.35);
@@ -286,7 +285,7 @@ const CSS = `
 @media (max-width: 730px) { .settings { --s-w: 56px; width: calc(100vw - 24px); height: calc(100vh - 24px); } }
 .settings[hidden] { display: none; }
 .settings header { position: absolute; z-index: 1; top: 18px; right: 24px; display: flex; gap: 4px; }
-.settings header button { all: unset; width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; color: #5d6573; }
+.settings header button { all: unset; width: 32px; height: 32px; border-radius: 13px; corner-shape: squircle; display: grid; place-items: center; cursor: pointer; color: #5d6573; }
 .settings header button:focus-visible { outline: 2px solid #4f46e5; outline-offset: 1px; }
 .settings header button:hover { background: #eef2ff; color: #1e293b; }
 .settings iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
@@ -295,7 +294,7 @@ const CSS = `
   .settings header button:hover { background: #334155; color: #e2e8f0; }
 }
 .msg {
-  position: fixed; left: 0; top: 0; pointer-events: none; max-width: 260px; padding: 8px 12px; border-radius: 8px;
+  position: fixed; left: 0; top: 0; pointer-events: none; max-width: 260px; padding: 8px 12px; border-radius: 16px; corner-shape: squircle;
   background: #1e293b; color: #fff; font: 500 12px/1.35 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.25);
 }
 .msg[hidden] { display: none; }
@@ -519,7 +518,7 @@ async function build(asRail: boolean): Promise<void> {
 
   document.documentElement.appendChild(host);
   pos = await loadPos();
-  expanded = !!(await chrome.storage.local.get(EXPANDED_KEY))[EXPANDED_KEY];
+  expanded = !!(await chrome.storage.local.get(DOCK_EXPANDED_KEY))[DOCK_EXPANDED_KEY];
   settings = await loadSettings();
   showing = false;
   showDim(guideDim(), false);
@@ -545,11 +544,17 @@ async function build(asRail: boolean): Promise<void> {
   chrome.storage.onChanged.addListener((changes, area) => {
     const v = changes[KEY]?.newValue as DockPos | undefined;
     if (area === 'local' && v && typeof v.x === 'number' && !dragging) { pos = v; place(); }
+    // Turned on or folded elsewhere while Reader View is open here: the toolbar comes back that way.
+    if (area === 'local' && changes[DOCK_EXPANDED_KEY] && rail) expanded = !!changes[DOCK_EXPANDED_KEY].newValue;
   });
 }
 
+// Turned on from the popup, the toolbar opens in full, not as the circle (user, 2026-12-26). Folding it
+// still works and is remembered on other pages until the popup's button is used again.
 function announceDock(): void {
+  expanded = true;
   if (!host || rail) return; // reading view's header needs no introduction
+  expand(true);
   dock.classList.remove('intro', 'faded');
   void dock.offsetWidth; // restart the animation
   dock.classList.add('intro');
@@ -558,7 +563,7 @@ function announceDock(): void {
   armIdle();
   if (saidHello) return;
   saidHello = true;
-  hello.replaceChildren(h('strong', {}, 'Your floating toolbar is here'), h('span', {}, expanded ? 'Drag the Lucid button to move them.' : 'Click the Lucid button to open them.'));
+  hello.replaceChildren(h('strong', {}, 'Your floating toolbar is here'), h('span', {}, 'Drag the Lucid button to move it. Click it to fold the tools away.'));
   window.setTimeout(() => { if (!host || rail) return; placeBeside(hello, dot); hello.classList.add('show'); }, 350);
   window.clearTimeout(helloTimer);
   helloTimer = window.setTimeout(() => hello.classList.remove('show'), 3600);
@@ -1267,7 +1272,9 @@ function onOutside(e: Event): void {
 // The popup's gear (user, 2026-12-18): the same Settings window, on the page. Without the
 // floating toolbar or Reader View it opens on its own ("solo"), and the host goes away again when it closes.
 let solo = false;
-export async function openSettingsWindow(pane?: string): Promise<void> {
+// `back`: what opened it, which gets the keyboard back when it closes (a link in a card or a menu).
+let settingsBack: HTMLElement | null = null;
+export async function openSettingsWindow(pane?: string, back?: HTMLElement | null): Promise<void> {
   if (isOpen() && !isUp()) await showRail();
   if (!isUp()) {
     if (showing || document.getElementById(HOST_ID)) return;
@@ -1276,7 +1283,7 @@ export async function openSettingsWindow(pane?: string): Promise<void> {
     dock.style.display = 'none';
   }
   closeHeaderPopup();
-  if (settingsBox.hidden) await toggleSettings(pane);
+  if (settingsBox.hidden) { await toggleSettings(pane); settingsBack = back ?? null; }
 }
 
 function endSolo(): void {
@@ -1313,7 +1320,7 @@ function modal(on: boolean): void {
     above = [];
     for (let el = host!.nextElementSibling; el; el = el.nextElementSibling) if (['lucid-ruler-host', 'lucid-guide-off-host'].includes(el.id)) above.push(el as HTMLElement);
     host!.before(...above);
-    inerted = [dock, document.body, document.getElementById('lucid-reader-host')].filter((el): el is HTMLElement => !!el && !el.inert);
+    inerted = [dock, document.body, ...['lucid-reader-host', 'lucid-page-tools-host', 'lucid-page-panel-host'].map((id) => document.getElementById(id))].filter((el): el is HTMLElement => !!el && !el.inert);
     for (const el of inerted) el.inert = true;
   } else {
     for (const el of inerted) el.inert = false;
@@ -1328,9 +1335,11 @@ export function isSettingsOpen(): boolean {
 
 // Closed by the reader (×, Esc or a click outside): the keyboard goes back to the gear.
 function dismissSettings(): void {
+  const back = settingsBack;
   closeSettings();
   render();
-  if (!solo) focusHeaderTool('settings');
+  if (back?.isConnected) back.focus({ preventScroll: true });
+  else if (!solo) focusHeaderTool(back?.dataset.dock ?? 'settings'); // the header redraws its buttons
 }
 
 // Reader View is about to open: Settings goes first, so it doesn't leave the page behind it switched off.
@@ -1350,6 +1359,7 @@ function closeSettings(): void {
   scrim.hidden = settingsBox.hidden = true;
   modal(false);
   settingsDirty = false;
+  settingsBack = null;
   settingsFrame = null;
   // Empty it once it has faded out.
   window.setTimeout(() => { if (settingsBox.hidden) settingsBox.replaceChildren(); }, 220);
@@ -1613,7 +1623,7 @@ function dragBehavior(): void {
     if (rail) return; // the header's logo is just a logo
     expanded = !expanded;
     expand(expanded);
-    void chrome.storage.local.set({ [EXPANDED_KEY]: expanded });
+    void chrome.storage.local.set({ [DOCK_EXPANDED_KEY]: expanded });
     dotTip();
   });
 }
