@@ -76,11 +76,12 @@ export class Tour {
   private target: HTMLElement | null = null;
   private seenTimer = 0;
   private readonly timer: number;
+  private soon = 0; // the second tip right after Next, without waiting for the timer
   private readonly arrows = { up: arrow('up'), left: arrow('left') };
   private readonly title = h('strong', {});
   private readonly text = h('p', {});
   private readonly count = h('span', { class: 'lucid-tour-count' });
-  private readonly next = h('button', { type: 'button', class: 'lucid-tour-next', onclick: () => this.advance() }) as HTMLButtonElement;
+  private readonly next = h('button', { type: 'button', class: 'lucid-tour-next', onclick: () => { this.soon = window.setTimeout(() => this.tick(), 180); this.advance(); } }) as HTMLButtonElement;
   private readonly card = h('div', { class: 'lucid-tour-card', role: 'group', 'aria-label': 'Tips for Reader View' },
     h('button', { type: 'button', class: 'lucid-tour-x', 'aria-label': 'Close the tips', title: 'Close (Esc)', onclick: () => this.end() }, iconNode(ICONS.close)),
     h('div', { role: 'status' }, this.title, this.text), h('div', { class: 'lucid-tour-foot' }, this.count, this.next));
@@ -120,6 +121,7 @@ export class Tour {
   destroy(): void {
     window.clearInterval(this.timer);
     window.clearTimeout(this.seenTimer);
+    window.clearTimeout(this.soon);
     this.toolsEl?.removeEventListener('click', this.used);
     this.view.scroller.removeEventListener('scroll', this.place);
     window.removeEventListener('resize', this.place);
@@ -247,11 +249,11 @@ export const TOUR_CSS = `
 .lucid-tour-arrow.flip svg { transform: scaleY(-1); }
 .lucid-tour-arrow .halo { stroke: var(--bg); stroke-width: 9; }
 .lucid-tour-arrow path { stroke-dasharray: 1 2; }
-/* The line, then the pen lifts for each stroke of the head. It wobbles for three seconds (under five in all) and rests. */
+/* The line, then the pen lifts for each stroke of the head. It wobbles for three seconds (under four in all) and rests. */
 ${(['up', 'left'] as const).map((k) => PARTS.map((c, i) => {
-    const draw = [`.8s ${ARROWS[k].pace} .1s`, '.1s ease-out .97s', '.1s ease-out 1.13s'][i];
+    const draw = [`.48s ${ARROWS[k].pace}`, '.07s ease-out .52s', '.07s ease-out .62s'][i];
     const part = `${k}-${i}`, [one, two, three] = ARROWS[k].takes;
-    return `.lucid-tour.on .${k} .${c.replace(' ', '.')} { animation: lucid-tour-draw ${draw} both, lucid-tour-${part} .5s step-end 1.35s 6; }
+    return `.lucid-tour.on .${k} .${c.replace(' ', '.')} { animation: lucid-tour-draw ${draw} both, lucid-tour-${part} .5s step-end .8s 6; }
 @keyframes lucid-tour-${part} { 0%, 100% { d: path("${one[i]}"); } 33% { d: path("${two[i]}"); } 67% { d: path("${three[i]}"); } }`;
   }).join('\n')).join('\n')}
 @keyframes lucid-tour-draw { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
