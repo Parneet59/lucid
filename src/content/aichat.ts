@@ -129,6 +129,8 @@ export class AiChat {
     this.sendBtn = send;
     this.mic = createMic(this.input, () => { this.stopListening(); this.hooks.beforeListen?.(); });
     this.form = h('form', { class: 'lucid-ask-form' }, this.input, ...(this.mic ? [this.mic.button] : []), send) as HTMLFormElement;
+    // The whole box is the question box: a click beside the text goes to it too.
+    this.form.addEventListener('mousedown', (e) => { if (e.target === this.form) { e.preventDefault(); this.input.focus({ preventScroll: true }); } });
     this.form.addEventListener('submit', (e) => {
       e.preventDefault();
       // While busy the button is Stop; Enter in the box doesn't stop anything.

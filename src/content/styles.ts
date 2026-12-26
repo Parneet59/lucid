@@ -211,12 +211,12 @@ export const READER_CSS = `
 }
 
 /* ---------- shared UI bits ---------- */
-.lucid-ui-btn, .lucid-panel button:not(.lucid-x), .lucid-explain-card button:not(.lucid-x):not(.lucid-atool), .lucid-toast button {
+.lucid-ui-btn, .lucid-panel button:not(.lucid-x), .lucid-explain-card button:not(.lucid-x):not(.lucid-atool):not(.lucid-mic), .lucid-toast button {
   font: 500 13px/1 var(--ui-font); padding: 8px 12px; border-radius: 16px; corner-shape: squircle; cursor: pointer;
   border: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-fg);
   transition: background .15s ease, border-color .15s ease;
 }
-.lucid-panel button:hover:not(:disabled), .lucid-explain-card button:not(.lucid-x):not(.lucid-atool):hover { background: var(--ui-hover); }
+.lucid-panel button:hover:not(:disabled), .lucid-explain-card button:not(.lucid-x):not(.lucid-atool):not(.lucid-mic):hover { background: var(--ui-hover); }
 .lucid-panel button.lucid-x { border: 0; background: transparent; padding: 0; width: 28px; height: 28px; border-radius: 50%; corner-shape: round; font-size: 18px; }
 .lucid-panel button:disabled { opacity: .45; cursor: default; }
 .lucid-x {
@@ -709,7 +709,7 @@ mark.lucid-hl-note { border-bottom: 2px dotted currentColor; }
 .lucid-toast { border-radius: 16px; corner-shape: squircle; font-family: var(--ui-font); }
 .lucid-toast button, .lucid-toast select { border-radius: 13px; corner-shape: squircle; }
 .lucid-keypoints, .lucid-ai-status, .lucid-msg { border-radius: 16px; corner-shape: squircle; }
-.lucid-ui-btn, .lucid-panel button:not(.lucid-x), .lucid-explain-card button:not(.lucid-x):not(.lucid-atool), .lucid-toast button { border-radius: 16px; corner-shape: squircle; }
+.lucid-ui-btn, .lucid-panel button:not(.lucid-x), .lucid-explain-card button:not(.lucid-x):not(.lucid-atool):not(.lucid-mic), .lucid-toast button { border-radius: 16px; corner-shape: squircle; }
 .lucid-panel button.lucid-x, .lucid-x { border-radius: 13px; corner-shape: squircle; }
 .lucid-input, .lucid-panel input[type=text], .lucid-ap-cust input[type=text], .lucid-panel select, .lucid-ask-input, .lucid-note-input,
 .lucid-explain-head .lucid-lang { border-radius: 16px; corner-shape: squircle; border-color: var(--ui-outline, var(--ui-border)); }
@@ -987,14 +987,18 @@ svg.lucid-chev-svg { width: 12px !important; height: 12px !important; }
 .lucid-chips { gap: 8px; margin-top: 12px; }
 .lucid-explain-card .lucid-chip { height: 28px; padding: 0 10px; border-radius: 13px; corner-shape: squircle; font: 500 13px/1 var(--ui-font); color: var(--ui-fg); background: transparent; border: 1px solid var(--ui-border); }
 .lucid-explain-card .lucid-chip:hover { background: var(--ui-hover); }
-.lucid-chat-card > .lucid-ask-form { margin-top: 12px; gap: 8px; }
-.lucid-explain-card .lucid-ask-input { height: 36px; box-sizing: border-box; font-size: 14px; }
-.lucid-explain-card .lucid-send { width: 36px; height: 36px; flex: none; border-radius: 16px; corner-shape: squircle; }
-/* Voice input: a microphone beside Send. While it listens it fills with the accent and a ring breathes around it. */
-.lucid-explain-card button.lucid-mic { all: unset; box-sizing: border-box; position: relative; flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 16px; corner-shape: squircle; border: 1px solid var(--ui-outline, var(--ui-border)); color: var(--ui-fg); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
-.lucid-explain-card button.lucid-mic:hover { background: var(--ui-hover); }
-.lucid-explain-card button.lucid-mic[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
-.lucid-mic[aria-pressed="true"]::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; corner-shape: inherit; border: 2px solid var(--accent); pointer-events: none; animation: lucid-mic 1.4s ease-out infinite; }
+/* One box holds the question, the microphone and Send or Stop (user, 2026-12-26). The text ends before the buttons. */
+.lucid-chat-card > .lucid-ask-form { margin-top: 12px; gap: 4px; align-items: center; box-sizing: border-box; height: 44px; padding: 0 5px 0 14px; border: 1px solid var(--ui-outline, var(--ui-border)); border-radius: 18px; corner-shape: squircle; background: var(--ui-surface); cursor: text; transition: border-color .15s ease, box-shadow .15s ease; }
+.lucid-chat-card > .lucid-ask-form:has(.lucid-ask-input:focus), .lucid-chat-card > .lucid-ask-form:has(.lucid-mic[aria-pressed="true"]) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.lucid-explain-card .lucid-ask-input, .lucid-explain-card .lucid-ask-input:focus { height: 100%; box-sizing: border-box; margin: 0 4px 0 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 14px; text-overflow: ellipsis; }
+.lucid-explain-card .lucid-ask-input:focus-visible { outline: none !important; } /* the box around it shows the focus */
+.lucid-explain-card .lucid-send { width: 32px; height: 32px; flex: none; border-radius: 13px !important; corner-shape: squircle; }
+/* The microphone: a plain icon, left out of the cards' general button style (its padding pushed the icon off center). While it listens it is Stop on a tint of the accent, with a slow pulse. */
+.lucid-explain-card button.lucid-mic { all: unset; box-sizing: border-box; position: relative; flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 13px; corner-shape: squircle; color: var(--ui-muted); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.lucid-explain-card button.lucid-mic:hover { background: var(--ui-hover); color: var(--ui-fg); }
+.lucid-mic[aria-pressed="false"] svg { transform: translateX(.4px); } /* the drawing sits a little left in its square */
+.lucid-explain-card button.lucid-mic[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.lucid-mic[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; border: 2px solid var(--accent); pointer-events: none; animation: lucid-mic 1.4s ease-out infinite; }
 @keyframes lucid-mic { from { opacity: .7; } to { opacity: 0; transform: scale(1.25); } }
 @media (prefers-reduced-motion: reduce) { .lucid-mic[aria-pressed="true"]::after { animation: none; content: none; } }
 .lucid-voice-note { flex: none; margin: 8px 0 0; font-size: 13px; line-height: 18px; color: var(--ui-muted); }
