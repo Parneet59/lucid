@@ -47,6 +47,16 @@ try {
   const button = R.locator('.lucid-mic'), box = R.locator('.lucid-ask-input'), note = R.locator('.lucid-voice-note');
   check(await button.getAttribute('aria-label') === 'Speak your question', 'the question box has a microphone');
   await R.locator('.lucid-explain-card').screenshot({ path: path.join(out, 'chat.png') });
+  // One box with the text, a plain microphone and Send inside it (user, 2026-12-26).
+  const layout = await page.evaluate(() => {
+    const r = document.getElementById('lucid-reader-host').shadowRoot, q = (s) => r.querySelector(s).getBoundingClientRect();
+    const f = q('.lucid-ask-form'), i = q('.lucid-ask-input'), b = q('.lucid-mic'), v = q('.lucid-mic svg'), s = q('.lucid-send');
+    const m = getComputedStyle(r.querySelector('.lucid-mic'));
+    return { inside: [i, b, s].every((x) => x.left >= f.left && x.right <= f.right && x.top >= f.top && x.bottom <= f.bottom), order: i.right <= b.left && b.right <= s.left,
+      off: [v.left + v.width / 2 - b.left - b.width / 2, v.top + v.height / 2 - b.top - b.height / 2].map(Math.abs), border: m.borderTopWidth, input: getComputedStyle(r.querySelector('.lucid-ask-input')).borderTopWidth };
+  });
+  check(layout.inside && layout.order && layout.border === '0px' && layout.input === '0px', `text, microphone and Send share one box, and the microphone has no border (${JSON.stringify(layout)})`);
+  check(Math.max(...layout.off) < 0.6, 'the microphone icon is in the middle of its button');
 
   // First time: the setup window.
   const open = async (click) => { const [w] = await Promise.all([ctx.waitForEvent('page'), click()]); await w.waitForFunction(() => document.getElementById('go').textContent && !document.getElementById('go').disabled); return w; };
