@@ -3,7 +3,7 @@
 // over Reader View alike, and only the latest delete can be undone.
 import { h } from './dom';
 import type { HighlightStore } from './highlights';
-import { MOTION_CSS, watchMotion } from './motion';
+import { leave, MOTION_CSS, watchMotion } from './motion';
 
 const HOST_ID = 'lucid-undo-host';
 const SHOW_MS = 10000; // counts only while the pointer and the keyboard are elsewhere
@@ -27,7 +27,7 @@ let timer = 0;
 
 export function dismissUndo(): void {
   window.clearTimeout(timer);
-  host?.remove();
+  if (host) leave(host);
   host = null;
 }
 

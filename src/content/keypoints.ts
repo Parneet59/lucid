@@ -1,9 +1,11 @@
 import { ICONS } from './icons';
+import { beforeShow } from './events';
 // Summary: "In brief" plus 4–6 bullets for skimming the whole article.
 // Uses the reader's own AI key (like Explain). Each bullet jumps to the
 // paragraph it comes from. Saved per article, so it costs one call.
 import type { ExplainEvent } from '../shared/explain';
-import { scrollBehavior } from './motion';
+import { glideHeight, reducedMotion, scrollBehavior } from './motion';
+import { showRow } from '../shared/rowmotion';
 import { h, iconNode } from './dom';
 import { aiSetup, aiStatus, openSettings } from './aisetup';
 import { msg, thinking } from './msg';
@@ -62,11 +64,13 @@ export class KeyPoints {
     );
   }
 
-  isOpen(): boolean { return !this.el.hidden; }
+  private open = false;
+  isOpen(): boolean { return this.open; }
 
   toggle(force?: boolean): void {
-    const open = force ?? this.el.hidden;
-    this.el.hidden = !open;
+    const open = force ?? !this.open;
+    this.open = open;
+    showRow(this.el, open, !reducedMotion()); // the article below makes room for it
     if (!open) { this.port?.disconnect(); this.port = null; this.stopListening(); return; }
     void this.show();
   }
@@ -81,7 +85,7 @@ export class KeyPoints {
     let out = '';
     this.blocks.forEach((b, i) => {
       if (out.length > MAX_CHARS) return;
-      const t = (b.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const t = b.closest('.lucid-removed') ? '' : (b.textContent ?? '').replace(/\s+/g, ' ').trim();
       if (t) out += `[${i + 1}] ${t}\n`;
     });
     return out.slice(0, MAX_CHARS);
@@ -92,6 +96,9 @@ export class KeyPoints {
   private long(): boolean { return this.fullLength() > MAX_CHARS; }
   private coverage(): number { return Math.max(1, Math.min(99, Math.floor((MAX_CHARS / this.fullLength()) * 100))); }
 
+  // New contents: the box grows or shrinks to fit, and the article below moves with it.
+  private fill(...nodes: Node[]): void { glideHeight(this.list, () => this.list.replaceChildren(...nodes)); }
+
   // Something went wrong: say so, with a way to try again.
   private failMsg(text: string): HTMLElement {
     const m = msg('err', text, h('button', { type: 'button', class: 'lucid-link lucid-retry', onclick: () => this.generate() }, 'Try again'));
@@ -101,7 +108,7 @@ export class KeyPoints {
 
   private generate(fresh = false): void {
     this.port?.disconnect();
-    this.list.replaceChildren(h('p', { class: 'lucid-kp-wait' }, thinking('Reading the article')));
+    this.fill(h('p', { class: 'lucid-kp-wait' }, thinking('Reading the article')));
     const port = chrome.runtime.connect({ name: 'lucid-explain' });
     this.port = port;
     let raw = '';
@@ -115,18 +122,18 @@ export class KeyPoints {
         port.disconnect();
         this.port = null;
         const p = parse(raw);
-        if (!p.points.length) { this.list.replaceChildren(this.failMsg("Couldn't summarize this article.")); return; }
+        if (!p.points.length) { this.fill(this.failMsg("Couldn't summarize this article.")); return; }
         const entry = { ...p, at: Date.now() };
         this.render(entry, true);
         void save(entry);
       } else if (e.type === 'error') {
         // No AI ready: the short built-in AI notice. A key that stopped working: Settings.
         if (e.needsKey) void aiStatus().then(({ ready, builtIn }) => {
-          if (ready) this.list.replaceChildren(msg('err', e.error, h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Open Settings')));
-          else this.list.replaceChildren(aiSetup(builtIn, () => this.generate()));
+          if (ready) this.fill(msg('err', e.error, h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Open Settings')));
+          else this.fill(aiSetup(builtIn, () => this.generate()));
         });
         else if (parse(raw).points.length) this.list.append(this.failMsg(`The summary stopped partway. ${e.error}`)); // keep what came
-        else this.list.replaceChildren(this.failMsg(!navigator.onLine ? "You're offline. Connect to the internet and try again." : e.error));
+        else this.fill(this.failMsg(!navigator.onLine ? "You're offline. Connect to the internet and try again." : e.error));
         port.disconnect();
         this.port = null;
       }
@@ -142,7 +149,7 @@ export class KeyPoints {
           ? h('button', { type: 'button', class: 'lucid-kp-point', title: 'Go to this part of the article', onclick: () => this.jump(target) }, pt.text)
           : h('span', {}, pt.text));
     });
-    this.list.replaceChildren(
+    this.fill(
       ...(s.brief ? [h('p', { class: 'lucid-kp-brief' }, h('strong', {}, 'In brief: '), s.brief)] : []),
       h('ul', {}, ...items),
       ...(done ? [this.tools(s), h('p', { class: 'lucid-kp-foot' }, this.long() ? `This article is long, so the summary covers about the first ${this.coverage()}% of it. Made by AI; may miss nuance.` : 'Made by AI from this article; may miss nuance.')] : []),
@@ -215,6 +222,7 @@ export class KeyPoints {
   }
 
   private jump(el: HTMLElement): void {
+    beforeShow(el);
     if (this.jumpTo) { this.jumpTo(el); window.setTimeout(() => flash(el), 350); return; }
     const top = el.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop - 80;
     this.scroller.scrollTo({ top, behavior: scrollBehavior() });

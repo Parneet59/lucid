@@ -27,7 +27,7 @@ const gear = async (id = tabId) => {
 const state = () => page.evaluate(() => {
   const r = document.getElementById('lucid-dock-host')?.shadowRoot; const box = r?.querySelector('.settings');
   const b = box && !box.hidden ? box.getBoundingClientRect() : null;
-  return { open: !!b, title: box?.querySelector('header strong')?.textContent, frame: !!box?.querySelector('iframe[src*="options.html?embed=1"]'),
+  return { open: !!b, dim: !!r && !r.querySelector('.scrim')?.hidden, frame: !!box?.querySelector('iframe[src*="options.html?embed=1"]'),
     dockVisible: !!r && getComputedStyle(r.querySelector('.dock')).display !== 'none', box: b && [Math.round(b.left), Math.round(b.top), Math.round(b.right)] };
 });
 const tabs = () => sw.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url));
@@ -35,18 +35,18 @@ await page.bringToFront();
 // 1. Plain page, no floating toolbar.
 await gear();
 let s = await state();
-check(s.open && s.frame && s.title === 'Settings' && !s.dockVisible && s.box[2] >= 1240 && s.box[1] <= 20, `plain page: Settings opens as a window top right, no toolbar appears (${JSON.stringify(s)})`);
+check(s.open && s.frame && s.dim && !s.dockVisible && Math.abs(s.box[0] - (1280 - s.box[2])) <= 1, `plain page: Settings opens in the middle over the dimmed page, no toolbar appears (${JSON.stringify(s)})`);
 await page.screenshot({ path: path.join(out, '1-page.png') });
 check(!(await tabs()).some((u) => u.includes('options.html')), 'no Settings tab was opened');
 await page.keyboard.press('Escape'); await page.waitForTimeout(500);
 check(!(await page.$('#lucid-dock-host')), 'Esc closes it and nothing is left on the page');
-await gear(); await page.mouse.click(200, 400); await page.waitForTimeout(500);
+await gear(); await page.mouse.click(60, 400); await page.waitForTimeout(500);
 check(!(await page.$('#lucid-dock-host')), 'an outside click closes it too');
 // 2. Floating toolbar on.
 await send({ type: 'lucid:dock', on: true }); await page.waitForTimeout(700);
 await gear();
 s = await state();
-check(s.open && s.dockVisible, `floating toolbar: the same window opens beside the toolbar (${JSON.stringify(s)})`);
+check(s.open && s.dockVisible, `floating toolbar: the same window opens over the toolbar (${JSON.stringify(s)})`);
 await page.screenshot({ path: path.join(out, '2-toolbar.png') });
 await page.keyboard.press('Escape'); await page.waitForTimeout(400);
 s = await state();
@@ -56,7 +56,7 @@ await send({ type: 'lucid:dock', on: false }); await page.waitForTimeout(400);
 await send({ type: 'lucid:open' }); await page.waitForTimeout(900);
 await gear();
 s = await state();
-check(s.open && s.frame, `Reader View: the same window opens under the header (${JSON.stringify(s)})`);
+check(s.open && s.frame, `Reader View: the same window opens over the article (${JSON.stringify(s)})`);
 await page.screenshot({ path: path.join(out, '3-reader.png') });
 await page.keyboard.press('Escape'); await page.waitForTimeout(400);
 const readerStill = await page.evaluate(() => !!document.getElementById('lucid-reader-host'));

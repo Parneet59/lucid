@@ -109,7 +109,7 @@ function publishedDate(fromReadability: string | null | undefined, doc: Document
 
 // Page titles often carry a site suffix ("Story | Site"). Prefer the page's own
 // <h1> when the title contains it.
-function cleanTitle(title: string, doc: Document): string {
+export function cleanTitle(title: string, doc: Document): string {
   for (const h1 of doc.querySelectorAll('h1')) {
     const text = (h1.textContent ?? '').trim().replace(/\s+/g, ' ');
     if (text.length >= 8 && title.includes(text)) return text;

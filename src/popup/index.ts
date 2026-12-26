@@ -1,8 +1,11 @@
 import { sendToTab } from '../shared/inject';
 import type { LucidRequest, LucidResponse } from '../shared/messages';
-import { guideRows, opacityKey, type GuideRow } from '../shared/guidespec';
-import { loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
-import { originPattern } from '../shared/autoopen';
+import { colorPicker, COLORPICK_CSS } from '../shared/colorpick';
+import { GUIDE_LABELS, guideHint, guideRows, heightKey, widthKey, widthText, type GuideRow } from '../shared/guidespec';
+import { glideOnClick, setRange, valueOf } from '../shared/tween';
+import { showRow } from '../shared/rowmotion';
+import { guideRgb, isHex, loadSettings, RULER_LIMITS, TINTS, updateSettings, type RulerSettings, type Settings } from '../shared/settings';
+import { autoOpenRule, originPattern } from '../shared/autoopen';
 import { ph } from '../shared/hugeicons';
 
 // What you see when you click the Lucid icon (user's pick, 2026-12-15): a Reader View
@@ -27,10 +30,10 @@ const panel = $<HTMLInputElement>('panel');
 const toolbar = $<HTMLButtonElement>('toolbar');
 const ai = $<HTMLInputElement>('ai');
 const gHeight = $<HTMLInputElement>('g-height');
-const gAmount = $<HTMLInputElement>('g-amount');
+const gStrength = $<HTMLInputElement>('g-strength');
+const gDimming = $<HTMLInputElement>('g-dimming');
 const gWidth = $<HTMLInputElement>('g-width');
 const gPosition = $<HTMLInputElement>('g-position');
-const gDim = $<HTMLInputElement>('g-dim');
 const gFollow = $<HTMLInputElement>('g-follow');
 const statusEl = $<HTMLDivElement>('status');
 const inTest = new URLSearchParams(location.search).has('tab');
@@ -49,7 +52,7 @@ let cantRunWhy = '';
 let aiReady = true; // false: AI tools are on but no AI can answer yet
 
 const hasArticle = () => !!page?.article || !!page?.open;
-const ruleOn = () => !!settings.siteRules[host]?.autoOpen;
+const ruleOn = () => !!autoOpenRule(settings.siteRules, host);
 
 async function init(): Promise<void> {
   settings = await loadSettings();
@@ -127,30 +130,69 @@ function render(): void {
   document.documentElement.classList.toggle('reduce-motion', settings.motion === 'reduce' || (settings.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches));
   const pinned = settings.pageToolbar;
   toolbar.setAttribute('aria-pressed', String(pinned));
+  // Reader View's own toolbar holds the tools, so there's no floating one to show: greyed out until
+  // you're back on the page (user, 2026-12-25). It keeps its tooltip, which says why.
+  toolbar.setAttribute('aria-disabled', String(open));
+  toolbar.dataset.tip = open ? 'Floating toolbar: not used in Reader View' : 'Floating toolbar';
+  toolbar.setAttribute('aria-label', toolbar.dataset.tip);
 }
 
+let picking = false; // the any-color picker is open
+let shownStyle: RulerSettings['style'] | null = null;
+const reduced = () => document.documentElement.classList.contains('reduce-motion');
 function renderGuide(r: RulerSettings): void {
   // The rows Reader View's panel shows for these settings, in its order (shared/guidespec.ts).
-  const rows = new Set(guideRows(r));
-  for (const el of document.querySelectorAll<HTMLElement>('#c-guide [data-row]')) el.hidden = !rows.has(el.dataset.row as GuideRow);
-  for (const b of $('g-span').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.span === r.span));
-  for (const b of $('g-colors').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.tint === r.color));
+  // Once the popup is up, they open and fold smoothly.
+  const rows = new Set(guideRows(r, picking));
+  const animate = document.body.classList.contains('ready') && !reduced();
+  for (const el of document.querySelectorAll<HTMLElement>('#c-guide [data-row]')) showRow(el, rows.has(el.dataset.row as GuideRow), animate);
+  for (const b of $('g-kind').querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.kind === r.style));
+  const jump = shownStyle !== r.style; // the other mode has its own sizes
+  if (jump) {
+    // One mode's line may wrap where the other's doesn't: its height glides too.
+    const hint = $('g-hint'), was = hint.offsetHeight;
+    hint.textContent = guideHint(r);
+    if (shownStyle) hint.animate([{ opacity: 0, ...(animate && { height: `${was}px` }) }, { opacity: 1, ...(animate && { height: `${hint.offsetHeight}px` }) }], { duration: 220, easing: 'cubic-bezier(.22,.61,.36,1)' });
+    shownStyle = r.style;
+  }
+  const own = isHex(r.color);
+  for (const b of $('g-colors').querySelectorAll<HTMLButtonElement>('[data-tint]')) b.setAttribute('aria-pressed', String(b.dataset.tint === r.color));
+  gAny.setAttribute('aria-pressed', String(own));
+  gAny.setAttribute('aria-expanded', String(rows.has('pick')));
+  gAny.classList.toggle('on', own);
+  if (own) gAny.style.setProperty('--any', r.color);
   const L = RULER_LIMITS;
-  const range = (el: HTMLInputElement, lim: { min: number; max: number; step: number }, v: number, unit: string) => {
-    Object.assign(el, { min: lim.min, max: lim.max, step: lim.step });
-    el.value = String(v);
-    $(el.id + '-v').textContent = `${v}${unit}`;
+  const range = (el: HTMLInputElement, lim: { min: number; max: number; step: number }, v: number, text: string) => {
+    if (el.step !== 'any') Object.assign(el, { min: lim.min, max: lim.max, step: lim.step }); // 'any': on its way (tween.ts)
+    setRange(el, v, animate && jump);
+    el.setAttribute('aria-valuetext', text);
+    $(el.id + '-v').textContent = text;
   };
-  range(gWidth, L.width, r.width, 'px');
-  range(gHeight, L.height, r.height, 'px');
-  const k = opacityKey(r);
-  range(gAmount, L[k], r[k], '%');
-  range(gPosition, L.position, r.position, '%');
-  gDim.checked = r.style === 'focus';
+  const w = r[widthKey(r)], ht = r[heightKey(r)];
+  range(gWidth, L.width, w, widthText(w));
+  range(gHeight, L.height, ht, `${ht}px`);
+  range(gStrength, L.opacity, r.opacity, `${r.opacity}%`);
+  range(gDimming, L.dimness, r.dimness, `${r.dimness}%`);
+  range(gPosition, L.position, r.position, `${r.position}%`);
   gFollow.checked = r.mode === 'follow';
 }
 
+const gAny = document.createElement('button');
+type Hex = `#${string}`;
+const hexNow = (): Hex => {
+  const r = settings.ruler;
+  return isHex(r.color) ? r.color : r.customColor ?? `#${guideRgb(r.color).split(', ').map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+};
+const picker = colorPicker('Tint color', '#ffe25a', (hex) => setGuide({ color: hex as Hex, customColor: hex as Hex }));
+
 function buildColors(): void {
+  document.head.append(Object.assign(document.createElement('style'), { textContent: COLORPICK_CSS }));
+  gAny.type = 'button';
+  gAny.className = 'cp-any';
+  gAny.title = GUIDE_LABELS.any;
+  gAny.setAttribute('aria-label', GUIDE_LABELS.any);
+  gAny.setAttribute('aria-controls', 'g-pick');
+  $('g-pick').append(picker.el);
   $('g-colors').replaceChildren(...TINTS.map((t) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -159,7 +201,7 @@ function buildColors(): void {
     b.setAttribute('aria-label', t.name);
     b.title = t.name;
     return b;
-  }));
+  }), gAny);
 }
 
 async function send(req: LucidRequest): Promise<boolean> {
@@ -202,13 +244,18 @@ always.addEventListener('change', async () => {
     statusEl.textContent = 'Chrome permission was declined, so Lucid will ask again next time.';
     return;
   }
+  const wide = want ? undefined : autoOpenRule(settings.siteRules, host);
   settings = await updateSettings((s) => {
-    const rule = (s.siteRules[host] ??= {});
-    if (want) rule.autoOpen = true; else delete rule.autoOpen;
-    if (!rule.presetId && !rule.typography && !rule.autoOpen) delete s.siteRules[host];
+    if (want) { (s.siteRules[host] ??= {}).autoOpen = true; return; }
+    for (let key = autoOpenRule(s.siteRules, host); key; key = autoOpenRule(s.siteRules, host)) {
+      const rule = s.siteRules[key];
+      delete rule.autoOpen;
+      if (!rule.presetId && !rule.typography) delete s.siteRules[key];
+    }
   });
   // (The background re-registers the auto-open script when settings change.)
   render();
+  if (wide?.startsWith('*.')) statusEl.textContent = `Turned off for all of ${wide.slice(2)}.`;
 });
 
 // Read aloud: the switch starts or stops it.
@@ -234,19 +281,28 @@ function setGuide(patch: Partial<RulerSettings>, now = false): void {
   const flush = () => { const p = pending; pending = {}; void updateSettings((s) => { Object.assign(s.ruler, p); }); };
   if (now) flush(); else timer = window.setTimeout(flush, 60);
 }
-$('g-span').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-span]');
-  if (b) setGuide({ span: b.dataset.span as RulerSettings['span'] }, true);
+$('g-kind').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-kind]');
+  if (b) setGuide({ style: b.dataset.kind as RulerSettings['style'] }, true);
 });
 $('g-colors').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tint]');
-  if (b) setGuide({ color: b.dataset.tint as RulerSettings['color'] }, true);
+  if (b) { picking = false; setGuide({ color: b.dataset.tint as RulerSettings['color'] }, true); }
 });
-gWidth.addEventListener('input', () => setGuide({ width: Number(gWidth.value) }));
-gHeight.addEventListener('input', () => setGuide({ height: Number(gHeight.value) }));
-gDim.addEventListener('change', () => setGuide({ style: gDim.checked ? 'focus' : 'ruler' }, true));
-gAmount.addEventListener('input', () => setGuide({ [opacityKey(settings.ruler)]: Number(gAmount.value) }));
-gPosition.addEventListener('input', () => setGuide({ position: Number(gPosition.value) }));
+// Any color: the first click uses the last color picked (or starts from the current tint) and opens the picker.
+gAny.addEventListener('click', () => {
+  picking = !(picking && isHex(settings.ruler.color));
+  const color = hexNow();
+  picker.set(color);
+  setGuide({ color, customColor: color }, true);
+});
+for (const el of [gWidth, gHeight, gStrength, gDimming, gPosition]) glideOnClick(el, () => !reduced());
+// Width and Height belong to the mode: each remembers its own.
+gWidth.addEventListener('input', () => setGuide({ [widthKey(settings.ruler)]: valueOf(gWidth) }));
+gHeight.addEventListener('input', () => setGuide({ [heightKey(settings.ruler)]: valueOf(gHeight) }));
+gStrength.addEventListener('input', () => setGuide({ opacity: valueOf(gStrength) }));
+gDimming.addEventListener('input', () => setGuide({ dimness: valueOf(gDimming) }));
+gPosition.addEventListener('input', () => setGuide({ position: valueOf(gPosition) }));
 gFollow.addEventListener('change', () => setGuide({ mode: gFollow.checked ? 'follow' : 'fixed' }, true));
 
 panel.addEventListener('change', async () => {
@@ -256,6 +312,7 @@ panel.addEventListener('change', async () => {
 
 // One setting for every page; the page you're on follows straight away.
 toolbar.addEventListener('click', async () => {
+  if (toolbar.getAttribute('aria-disabled') === 'true') return;
   const on = toolbar.getAttribute('aria-pressed') !== 'true';
   settings = await updateSettings((s) => { s.pageToolbar = on; });
   await send({ type: 'lucid:dock', on });

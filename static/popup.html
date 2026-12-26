@@ -37,6 +37,9 @@
     /* Tools on page (user, 2026-12-16): an icon toggle beside the gear instead of a card. On = indigo tint. */
     .icon[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
     .icon[aria-pressed="true"]:hover { color: var(--accent-hover); }
+    .icon[aria-disabled="true"], .icon[aria-disabled="true"]:hover { background: transparent; color: var(--muted); cursor: default; }
+    .icon[aria-disabled="true"] svg { opacity: .4; }
+    @media (forced-colors: active) { .icon[aria-disabled="true"], .icon[aria-disabled="true"]:hover { color: GrayText; } .icon[aria-disabled="true"] svg { opacity: 1; } }
     /* Header tooltips: under the button, right edge lined up, calm fade after a short wait. */
     header .icon { position: relative; }
     header .icon[data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: 0; z-index: 5;
@@ -96,16 +99,16 @@
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='2.5,6.25 5,8.5 9.5,3.5'/%3E%3C/svg%3E"); }
     .check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .subw { display: grid; grid-template-rows: 0fr; opacity: 0; margin: 0 -4px -4px; visibility: hidden;
-      transition: grid-template-rows .3s cubic-bezier(.22,.61,.36,1), opacity .18s cubic-bezier(.22,.61,.36,1), visibility 0s .3s; }
-    .subw.open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows .3s cubic-bezier(.22,.61,.36,1), opacity .22s cubic-bezier(.22,.61,.36,1) .1s, visibility 0s; }
+      transition: grid-template-rows .3s cubic-bezier(.32,.72,0,1), opacity .18s cubic-bezier(.22,.61,.36,1), visibility 0s .3s; }
+    .subw.open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows .3s cubic-bezier(.32,.72,0,1), opacity .22s cubic-bezier(.22,.61,.36,1) .1s, visibility 0s; }
     .subw > div { overflow: hidden; min-height: 0; padding: 0 4px 4px; }
     body:not(.ready) .subw { transition: none; }
     @keyframes glide { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 
     /* The tools fold away while Reader View is open: its toolbar has them (user, 2026-12-21). The 4px keeps card shadows from being cut off. */
     .tools { display: grid; grid-template-rows: 1fr; margin: 0 -4px -4px;
-      transition: grid-template-rows .3s cubic-bezier(.22,.61,.36,1), opacity .22s cubic-bezier(.22,.61,.36,1) .1s; }
-    .tools.shut { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s cubic-bezier(.22,.61,.36,1) .04s, opacity .14s cubic-bezier(.22,.61,.36,1); }
+      transition: grid-template-rows .3s cubic-bezier(.32,.72,0,1), opacity .22s cubic-bezier(.22,.61,.36,1) .1s; }
+    .tools.shut { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s cubic-bezier(.32,.72,0,1) .04s, opacity .14s cubic-bezier(.22,.61,.36,1); }
     .tools > div { overflow: hidden; min-height: 0; padding: 0 4px; }
     .tools > div::after { content: ""; display: block; height: 4px; }
     .tools.shut { margin-bottom: 0; }
@@ -124,7 +127,7 @@
     .fc.off .head { cursor: default; }
     /* A tool's settings: inside its card, under the title, only while it's on. */
     .more { display: grid; grid-template-rows: 0fr; opacity: 0;
-      transition: grid-template-rows .22s cubic-bezier(.22,.61,.36,1), opacity .22s cubic-bezier(.22,.61,.36,1); }
+      transition: grid-template-rows .3s cubic-bezier(.32,.72,0,1), opacity .22s cubic-bezier(.22,.61,.36,1); }
     .more.open { grid-template-rows: 1fr; opacity: 1; }
     body:not(.ready) .more, body:not(.ready) .switch, body:not(.ready) .switch::after, body:not(.ready) .tile { transition: none; }
     .more > div { overflow: hidden; min-height: 0; }
@@ -141,12 +144,22 @@
     .setup:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
     .tray .kv { font-size: 13px; font-weight: 500; color: var(--fg); }
     .tray .kv .lbl { font: inherit; color: inherit; }
-    .kv.rng > label { flex: none; width: 56px; }
+    .kv.rng > label { flex: none; min-width: 56px; white-space: nowrap; }
+    .tray [hidden] { display: none; }
+    .tray .hint { margin: -2px 0 0; font-size: 12px; letter-spacing: -.005em; line-height: 17px; color: var(--muted); } /* one line in both modes */
+    .tray .pick { --cp-line: var(--outline); --cp-bg: var(--card); --cp-fg: var(--fg); --cp-ring: var(--accent); }
     .kv.rng input[type=range] { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); }
     .kv.rng output { flex: none; width: 40px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
     .seg.solid { gap: 0; padding: 0; overflow: hidden; }
     .seg.solid button { border-radius: 0; height: 32px; line-height: 32px; }
-    .seg.solid button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+    /* One filled pill behind the words, sliding to the chosen mode. */
+    .seg.solid { position: relative; }
+    .seg.solid button { position: relative; }
+    .seg.solid::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 50%; background: var(--accent); transition: transform .28s cubic-bezier(.32,.72,0,1); }
+    .seg.solid:has(button:last-child[aria-pressed="true"])::before { transform: translateX(100%); }
+    .seg.solid button[aria-pressed="true"] { background: transparent; color: var(--accent-fg); }
+    body:not(.ready) .seg.solid::before { transition: none; }
+    @media (forced-colors: active) { .seg.solid::before { display: none; } .seg.solid button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
     .seg { display: flex; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); }
     .seg button { all: unset; flex: 1; text-align: center; font-size: 13px; font-weight: 500; height: 28px; line-height: 28px; border-radius: 6px; color: var(--muted); cursor: pointer;
       transition: background-color .18s cubic-bezier(.22,.61,.36,1), color .18s cubic-bezier(.22,.61,.36,1); }
@@ -169,7 +182,7 @@
     #status { color: #b91c1c; font-size: 12.5px; margin-top: 10px; }
     @media (prefers-color-scheme: dark) { #status { color: #fca5a5; } }
     #status:empty { display: none; }
-    @media (prefers-reduced-motion: reduce) { .more, .tools, .subw, .cta, .tile, .rv .tile::after { transition: none !important; } .cta > span { transition: opacity .2s ease !important; transition-delay: 0s !important; translate: none !important; } .cta .chev { transition: none; translate: none !important; } }
+    @media (prefers-reduced-motion: reduce) { .more, .tools, .subw, .cta, .seg.solid::before, .tile, .rv .tile::after { transition: none !important; } .cta > span { transition: opacity .2s ease !important; transition-delay: 0s !important; translate: none !important; } .cta .chev { transition: none; translate: none !important; } }
   
     /* Lucid's own Reduce motion (Settings → Accessibility, or the system's): no slides or glides, only quick fades. Switches still glide. */
     html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation: none !important; translate: none !important; transition-property: opacity !important; transition-duration: .15s !important; transition-delay: 0s !important; }
@@ -205,13 +218,15 @@
   <section class="fc" id="c-guide">
     <label class="head" for="guide"><span class="tile"><svg data-ph="guide-line"></svg></span><span class="txt"><span class="lb">Reading guide</span><span class="sd" id="sd-guide">Keeps your place as you read</span></span><input type="checkbox" role="switch" class="switch" id="guide" aria-describedby="sd-guide" /></label>
     <div class="more"><div><div class="tray">
-      <div class="seg solid" role="group" aria-label="Guide type" id="g-span" data-row="kind"><button type="button" data-span="line">Line</button><button type="button" data-span="words">Focus</button></div>
+      <div class="seg solid" role="group" aria-label="Guide type" id="g-kind" data-row="kind"><button type="button" data-kind="ruler">Tinted line</button><button type="button" data-kind="focus">Focus window</button></div>
+      <p class="hint" id="g-hint" data-row="hint"></p>
       <div class="kv rng" data-row="width"><label for="g-width">Width</label><input type="range" id="g-width" /><output for="g-width" id="g-width-v"></output></div>
       <div class="kv rng" data-row="height"><label for="g-height">Height</label><input type="range" id="g-height" /><output for="g-height" id="g-height-v"></output></div>
-      <div class="kv" data-row="dim"><label for="g-dim">Dim everything else</label><input type="checkbox" role="switch" class="switch" id="g-dim" /></div>
-      <div class="kv" data-row="color"><span class="lbl">Color</span><div class="dots" id="g-colors" role="group" aria-label="Guide color"></div></div>
-      <div class="kv rng" data-row="opacity"><label for="g-amount">Opacity</label><input type="range" id="g-amount" /><output for="g-amount" id="g-amount-v"></output></div>
-      <div class="kv" data-row="follow"><label for="g-follow">Follows cursor</label><input type="checkbox" role="switch" class="switch" id="g-follow" /></div>
+      <div class="kv" data-row="color"><span class="lbl">Color</span><div class="dots" id="g-colors" role="group" aria-label="Tint color"></div></div>
+      <div class="pick" id="g-pick" data-row="pick" hidden></div>
+      <div class="kv rng" data-row="strength"><label for="g-strength">Tint strength</label><input type="range" id="g-strength" /><output for="g-strength" id="g-strength-v"></output></div>
+      <div class="kv rng" data-row="dimming"><label for="g-dimming">Dimming</label><input type="range" id="g-dimming" /><output for="g-dimming" id="g-dimming-v"></output></div>
+      <div class="kv" data-row="follow"><label for="g-follow">Follow cursor</label><input type="checkbox" role="switch" class="switch" id="g-follow" /></div>
       <div class="kv rng" data-row="position"><label for="g-position">Position</label><input type="range" id="g-position" /><output for="g-position" id="g-position-v"></output></div>
     </div></div></div>
   </section>

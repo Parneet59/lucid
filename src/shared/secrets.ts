@@ -4,7 +4,8 @@
 //
 // - Remembered (default): the extension's own IndexedDB. Content scripts run with
 //   the website's origin, so they can't open it, and nothing is broadcast on change.
-// - "Forget keys when Chrome closes": chrome.storage.session only, which lives in
+// - "Forget … when Chrome closes" (one switch for the AI key, one for the voice keys;
+//   user, 2026-12-24): chrome.storage.session only, which lives in
 //   memory and is restricted to trusted contexts (not content scripts).
 //
 // Not encrypted at rest: a key to decrypt them would have to sit next to them.
@@ -14,7 +15,12 @@ export type SecretName = 'ai' | 'tts:openai' | 'tts:elevenlabs';
 const DB = 'lucid-secrets';
 const STORE = 'keys';
 const SESSION_PREFIX = 'secret:';
-const FORGET_KEY = 'forgetKeysOnClose'; // a plain yes/no in storage.local, not a secret
+export type KeyGroup = 'ai' | 'voice';
+const GROUP: Record<KeyGroup, SecretName[]> = { ai: ['ai'], voice: ['tts:openai', 'tts:elevenlabs'] };
+const groupOf = (name: SecretName): KeyGroup => (name === 'ai' ? 'ai' : 'voice');
+// Plain yes/no values in storage.local, not secrets. The first once covered every key, so the voice
+// keys follow it until their own switch is set.
+const FORGET_KEY: Record<KeyGroup, string> = { ai: 'forgetKeysOnClose', voice: 'forgetVoiceKeysOnClose' };
 
 function assertTrusted(): void {
   if (globalThis.location?.protocol !== 'chrome-extension:') throw new Error('Keys are only available to Lucid itself.');
@@ -42,8 +48,9 @@ async function idb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBR
   } finally { db.close(); }
 }
 
-export async function forgetOnClose(): Promise<boolean> {
-  return (await chrome.storage.local.get(FORGET_KEY))[FORGET_KEY] === true;
+export async function forgetOnClose(group: KeyGroup): Promise<boolean> {
+  const s = await chrome.storage.local.get([FORGET_KEY.ai, FORGET_KEY.voice]);
+  return (s[FORGET_KEY[group]] ?? s[FORGET_KEY.ai]) === true;
 }
 
 export async function getSecret(name: SecretName): Promise<string> {
@@ -55,7 +62,7 @@ export async function getSecret(name: SecretName): Promise<string> {
 async function read(name: SecretName): Promise<string> {
   const s = (await chrome.storage.session.get(SESSION_PREFIX + name))[SESSION_PREFIX + name];
   if (typeof s === 'string' && s) return s;
-  if (await forgetOnClose()) return '';
+  if (await forgetOnClose(groupOf(name))) return '';
   const v = await idb<string>('readonly', (st) => st.get(name));
   return typeof v === 'string' ? v : '';
 }
@@ -73,7 +80,7 @@ async function write(name: SecretName, value: string | null): Promise<void> {
     await idb('readwrite', (st) => { st.delete(name); });
     return;
   }
-  if (await forgetOnClose()) {
+  if (await forgetOnClose(groupOf(name))) {
     await chrome.storage.session.set({ [SESSION_PREFIX + name]: v });
     await idb('readwrite', (st) => { st.delete(name); });
   } else {
@@ -90,14 +97,14 @@ export async function clearSecrets(): Promise<void> {
   await idb('readwrite', (st) => { st.clear(); });
 }
 
-// Switch between remembering keys and keeping them only until Chrome closes,
-// moving the keys that exist to the other place.
-export async function setForgetOnClose(on: boolean): Promise<void> {
+// Switch between remembering a group's keys and keeping them only until Chrome closes,
+// moving the keys that exist to the other place. The other group keeps its own choice.
+export async function setForgetOnClose(group: KeyGroup, on: boolean): Promise<void> {
   assertTrusted();
-  const names: SecretName[] = ['ai', 'tts:openai', 'tts:elevenlabs'];
+  const names = GROUP[group];
   await migrated();
   const current = await Promise.all(names.map((n) => read(n)));
-  await chrome.storage.local.set({ [FORGET_KEY]: on });
+  await chrome.storage.local.set({ [FORGET_KEY.voice]: await forgetOnClose('voice'), [FORGET_KEY[group]]: on });
   for (let i = 0; i < names.length; i++) if (current[i]) await write(names[i], current[i]);
 }
 

@@ -2,7 +2,7 @@
 // everything else (secondary text, links, borders, code, Lucid's own panels)
 // is worked out from them, so built-in and custom themes behave the same.
 // Themes are colors only: fonts and spacing live in Typography.
-import { TINTS } from './settings';
+import { isHex, TINTS } from './settings';
 
 export interface ThemeColors { bg: string; fg: string; accent: string }
 export interface ColorTheme extends ThemeColors { id: string; name: string }
@@ -36,7 +36,7 @@ export const THEME_ORDER: { id: BuiltInThemeId; name: string }[] = [
 export interface Appearance {
   theme: string;              // a built-in id, a custom theme's id, or 'draft'
   custom: ColorTheme[];       // the reader's own themes (built-ins are never changed)
-  draft?: ThemeColors;        // colors being customized, not saved as a theme yet
+  draft?: ThemeColors;        // Custom's colors, kept while another theme is in use
 }
 
 const KEY = 'appearance';
@@ -86,8 +86,20 @@ export function resolveTheme(a: Appearance): ColorTheme {
 
 // ---------- color maths ----------
 
-export function isHex(v: unknown): v is string {
-  return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+export { isHex };
+
+// Hue 0-359, saturation and brightness 0-1 (the color pickers).
+export function hexToHsv(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, max ? d / max : 0, max];
+}
+export function hsvToHex(h: number, s: number, v: number): string {
+  const f = (n: number) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return `#${[f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('')}`;
 }
 
 type RGB = [number, number, number];
@@ -198,6 +210,54 @@ function sidePanel(bg: string, fg: string, accent: string, dark: boolean): Recor
   };
 }
 
+// Reader View's toolbar (user, 2026-12-24): the player's box (fill, ink; hover for its buttons), the bare icons,
+// the accent they take when hovered (on the player's fill) or on, and the icon on a square of that accent (onAccent: the page's
+// own color, which the accent is readable against). White pages get Lucid's lavender and indigo;
+// any other page, tints of a color from the theme itself. `dim` is how much the Focus window darkens the page
+// (0 to 1). Works from any page, custom colors included: icons keep 4.5:1 in every state.
+export interface ToolbarTones { fill: string; ink: string; hover: string; hoverInk: string; bare: string; accent: string; accentInk: string; onAccent: string }
+const chroma = (c: string) => { const [, a, b] = oklab(c); return Math.hypot(a, b); };
+const hueApart = (x: string, y: string) => { // degrees
+  const [, a, b] = oklab(x), [, c, d] = oklab(y);
+  const h = Math.abs(Math.atan2(b, a) - Math.atan2(d, c)) * 180 / Math.PI;
+  return Math.min(h, 360 - h);
+};
+const COLORED = 0.012;
+const isWhitePage = (bg: string) => luminance(bg) > 0.9 && chroma(bg) < COLORED;
+
+// The color the toolbar is tinted with. The theme's accent, unless it's from another color family than the page
+// (Soft light's is purple on beige): then the text color, or a deeper version of the page's own.
+function toolbarTint({ bg, fg, accent }: ThemeColors): string {
+  if (chroma(bg) < COLORED) return chroma(fg) > 0.1 ? fg : accent; // black, gray: High contrast is its yellow text
+  const near = [accent, fg].find((c) => chroma(c) >= COLORED && hueApart(c, bg) <= 50);
+  if (near) return near;
+  const [h] = hexToHsv(bg);
+  return isDarkBg(bg) ? hsvToHex(h, 0.45, 0.85) : hsvToHex(h, 0.7, 0.45);
+}
+
+export function toolbarTones(t: ThemeColors, dim = 0): ToolbarTones {
+  const { bg, fg } = t;
+  if (!dim && isWhitePage(bg)) return { fill: '#e0e7ff', ink: '#4f46e5', hover: '#c7d2fe', hoverInk: '#4338ca', bare: readable(fg, bg, '#000000', 4.5), accent: '#4f46e5', accentInk: '#4f46e5', onAccent: bg };
+  const page = mix(bg, '#000000', dim);
+  const extreme = contrast('#ffffff', page) >= contrast('#000000', page) ? '#ffffff' : '#000000';
+  const other = extreme === '#ffffff' ? '#000000' : '#ffffff';
+  // The page's text color, or its background once the page is dimmed under it.
+  const own = [fg, bg].find((c) => contrast(c, page) >= 4.5) ?? readable(fg, page, extreme, 4.5);
+  const tint = readable(isWhitePage(bg) ? '#a5b4fc' : toolbarTint(t), page, extreme, 4.5);
+  // Tints, unless a mid-tone page leaves the icons no room for that: then steps away from the icons.
+  let fill = mix(page, tint, 0.2), hover = mix(page, tint, 0.36);
+  if (contrast(extreme, hover) < 4.6) { fill = mix(page, other, 0.14); hover = mix(page, other, 0.32); }
+  const ink = readable(own, fill, extreme, 4.5);
+  return { fill, ink, hover, hoverInk: readable(ink, hover, extreme, 4.5), bare: own, accent: tint, accentInk: readable(tint, fill, extreme, 4.5), onAccent: page };
+}
+
+// The frame around a section about to be removed (user, 2026-12-24): the truest red that stands out from the page,
+// lighter on dark pages and deeper on light or colored ones. A page close to red itself gets the clearest shade there is.
+const REDS = ['#dc2626', '#ef4444', '#b91c1c', '#f87171', '#991b1b', '#fca5a5', '#7f1d1d', '#fecaca', '#450a0a'];
+export function removeRed(bg: string): string {
+  return REDS.find((c) => contrast(c, bg) >= 4.5) ?? REDS.find((c) => contrast(c, bg) >= 3) ?? REDS.reduce((a, b) => (contrast(b, bg) > contrast(a, bg) ? b : a));
+}
+
 // Every color the reading view and its panels use, from the three a theme sets.
 export function themeVars(t: ThemeColors): Record<string, string> {
   const { bg, fg, accent } = t;
@@ -211,7 +271,7 @@ export function themeVars(t: ThemeColors): Record<string, string> {
     '--ui-soft': mix(bg, fg, 0.05), '--accent': link, '--accent-soft': alpha(accent, dark ? 0.2 : 0.13),
     '--ui-shadow': dark ? '0 18px 44px rgba(0,0,0,.5)' : '0 18px 44px rgba(15,23,42,.14), 0 2px 6px rgba(15,23,42,.06)',
     '--bar': dark ? mix(bg, '#ffffff', 0.12) : '#111827', '--bar-fg': dark ? mix(fg, '#ffffff', 0.4) : '#f9fafb',
-    '--sel': alpha(accent, dark ? 0.38 : 0.26),
+    '--sel': alpha(accent, dark ? 0.38 : 0.26), '--remove': removeRed(bg),
     // The selection toolbar takes the theme's colors (user, 2026-12-15): on a light page
     // it's drawn in the page's own text color; on a dark one it's a lifted surface of the
     // page with a fine edge, so it never sinks into the background. Text stays at 4.5:1.
@@ -228,12 +288,18 @@ export function themeVars(t: ThemeColors): Record<string, string> {
   };
 }
 
-// How readable the text is: shown under Customize colors.
-export function contrastVerdict(t: ThemeColors): { tone: 'ok' | 'warn' | 'err'; text: string } {
-  const r = contrast(t.fg, t.bg);
-  const n = `${r.toFixed(1)}:1`;
-  if (r < 3) return { tone: 'err', text: `Text is hard to read on this background (${n}). Pick colors further apart.` };
-  if (r < 4.5) return { tone: 'warn', text: `Low contrast (${n}). Fine for headings, tiring for long reading.` };
-  if (contrast(t.accent, t.bg) < 3) return { tone: 'warn', text: `Text reads well (${n}), but links may be hard to spot.` };
-  return { tone: 'ok', text: `Good contrast (${n}).` };
+// How readable the text and the links are: shown under Custom's colors.
+type Verdict = { tone: 'ok' | 'warn' | 'err'; text: string };
+export function contrastVerdict(t: ThemeColors): Verdict[] {
+  const say = (r: number) => `${r.toFixed(1)}:1`;
+  const text = contrast(t.fg, t.bg), link = contrast(t.accent, t.bg);
+  const own: Verdict = text >= 7 ? { tone: 'ok', text: `Text contrast ${say(text)}, excellent (WCAG AAA).` }
+    : text >= 4.5 ? { tone: 'ok', text: `Text contrast ${say(text)}, passes WCAG AA.` }
+      : text >= 3 ? { tone: 'warn', text: `Text contrast ${say(text)}, tiring for long reading. Aim for 4.5:1.` }
+        : { tone: 'err', text: `Text contrast ${say(text)}, hard to read. Pick colors further apart.` };
+  if (link >= 4.5) return [own, { tone: 'ok', text: `Link contrast ${say(link)}, passes WCAG AA.` }];
+  // Links on the page are moved toward the text color until they read (themeVars): say so.
+  const shown = contrast(readable(t.accent, t.bg, t.fg, 4.5), t.bg);
+  return [own, shown >= 4.5 ? { tone: 'ok', text: `Link contrast ${say(link)}, so Lucid makes links a bit stronger to read.` }
+    : { tone: 'warn', text: `Link contrast ${say(link)}, may be hard to spot.` }];
 }

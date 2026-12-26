@@ -8,8 +8,11 @@ import * as zRadio from '@zag-js/radio-group';
 import * as zSlider from '@zag-js/slider';
 import { VanillaMachine, normalizeProps, spreadProps } from '@zag-js/vanilla';
 import { h } from './dom';
+import { glideOnPress } from '../shared/press';
 
 export interface Control { el: HTMLElement; destroy: () => void }
+// A control whose value can also be changed from outside (switching the guide's mode).
+export interface ValueControl<V> extends Control { set: (v: V) => void }
 
 type Root = () => ShadowRoot | Document;
 
@@ -50,8 +53,8 @@ export function switchRow(id: string, label: string, checked: boolean, root: Roo
 // arrow keys move between options, like native radio buttons.
 export function radioGroup<T extends string>(
   id: string, label: string, options: { value: T; text?: string; title?: string; css?: Record<string, string> }[],
-  value: T, root: Root, pick: (v: T) => void, cls: string, itemCls: string,
-): Control {
+  value: T | null, root: Root, pick: (v: T) => void, cls: string, itemCls: string,
+): ValueControl<T | null> {
   const group = h('div', { class: cls, 'data-ctl': id });
   const items = options.map((o) => {
     const input = h('input', {}) as HTMLInputElement;
@@ -62,6 +65,9 @@ export function radioGroup<T extends string>(
     for (const [k, v] of Object.entries(o.css ?? {})) item.style.setProperty(k, v);
     return { o, item, input, ctl, txt };
   });
+  // A segmented choice: one filled pill behind the words, sliding to the chosen one.
+  const seg = itemCls === 'seg-item';
+  if (seg) { group.style.setProperty('--n', String(options.length)); group.append(h('span', { class: 'seg-ind', 'aria-hidden': 'true' })); }
   group.append(...items.map((i) => i.item));
   const service = new VanillaMachine(zRadio.machine, {
     id, getRootNode: root, defaultValue: value, orientation: 'horizontal',
@@ -70,6 +76,12 @@ export function radioGroup<T extends string>(
   const destroy = bind(service, () => {
     const api = zRadio.connect(service.service, normalizeProps);
     spreadProps(group, api.getRootProps(), id);
+    if (seg) { // spreadProps may rewrite the style
+      const i = options.findIndex((o) => o.value === api.value);
+      group.style.setProperty('--n', String(options.length));
+      group.style.setProperty('--i', String(Math.max(0, i)));
+      group.dataset.at = i <= 0 ? 'first' : i === options.length - 1 ? 'last' : 'mid';
+    }
     for (const { o, item, input, ctl, txt } of items) {
       spreadProps(item, api.getItemProps({ value: o.value }), id);
       spreadProps(input, api.getItemHiddenInputProps({ value: o.value }), id);
@@ -81,14 +93,15 @@ export function radioGroup<T extends string>(
   group.setAttribute('aria-label', label);
   // Swatches have no visible words: name each radio for screen readers.
   for (const { o, input } of items) if (!o.text) input.setAttribute('aria-label', o.title ?? o.value);
-  return { el: group, destroy };
+  const set = (v: T | null) => { const api = zRadio.connect(service.service, normalizeProps); if (v === null) api.clearValue(); else api.setValue(v); };
+  return { el: group, destroy, set };
 }
 
-// A slider with the value shown beside it ("56px").
+// A slider with the value shown beside it ("56px"; `text` words it another way).
 export function slider(
   id: string, label: string, lim: { min: number; max: number; step: number }, value: number, unit: string,
-  root: Root, change: (v: number) => void,
-): Control {
+  root: Root, change: (v: number) => void, text: (v: number) => string = (v) => `${v}${unit}`,
+): ValueControl<number> {
   const out = h('output', {});
   const range = h('div', { class: 'z-range' });
   const track = h('div', { class: 'z-track' }, range);
@@ -96,12 +109,13 @@ export function slider(
   const thumb = h('div', { class: 'z-thumb' }, input);
   const control = h('div', { class: 'z-control' }, track, thumb);
   const box = h('div', { class: 'z-slider', 'data-ctl': id }, control);
+  glideOnPress(control, box);
   const service = new VanillaMachine(zSlider.machine, {
     id, getRootNode: root, defaultValue: [value], min: lim.min, max: lim.max, step: lim.step,
     thumbAlignment: 'contain', thumbSize: { width: 16, height: 16 },
     'aria-label': [label],
-    getAriaValueText: (d) => `${d.value}${unit === '%' ? ' percent' : unit === 'px' ? ' pixels' : unit}`,
-    onValueChange: (d) => { out.textContent = `${d.value[0]}${unit}`; change(d.value[0]); },
+    getAriaValueText: (d) => text(d.value) !== `${d.value}${unit}` ? text(d.value) : `${d.value}${unit === '%' ? ' percent' : unit === 'px' ? ' pixels' : unit}`,
+    onValueChange: (d) => { out.textContent = text(d.value[0]); change(d.value[0]); },
   });
   const destroy = bind(service, () => {
     const api = zSlider.connect(service.service, normalizeProps);
@@ -112,10 +126,20 @@ export function slider(
     spreadProps(thumb, api.getThumbProps({ index: 0 }), id);
     spreadProps(input, api.getHiddenInputProps({ index: 0 }), id);
     spreadProps(out, api.getValueTextProps(), id);
-    out.textContent = `${api.value[0]}${unit}`;
+    out.textContent = text(api.value[0]);
   });
   const wrap = h('span', { class: 'z-slider-wrap' }, box, out);
-  return { el: wrap, destroy };
+  // Set from outside, the thumb glides to its new place instead of jumping.
+  let still = 0;
+  const set = (v: number) => {
+    const api = zSlider.connect(service.service, normalizeProps);
+    if (api.value[0] === v) return;
+    box.classList.add('glide');
+    window.clearTimeout(still);
+    still = window.setTimeout(() => box.classList.remove('glide'), 260);
+    api.setValue([v]);
+  };
+  return { el: wrap, destroy, set };
 }
 
 // Styles for the controls above, matching the look the panel had with native inputs.
@@ -132,6 +156,8 @@ export const ZAG_CSS = `
 .mini .seg label:hover { background: rgba(15,23,42,.06); }
 .mini .seg label.on { background: #4f46e5; color: #fff; box-shadow: none; }
 .mini .seg label[data-focus-visible] { outline: 2px solid #4f46e5; outline-offset: 1px; }
+.mini .z-slider.glide .z-thumb { transition: inset-inline-start .22s cubic-bezier(.22,.61,.36,1); }
+.mini .z-slider.glide .z-range { transition: right .22s cubic-bezier(.22,.61,.36,1); }
 .guide .seg label { font-size: 12.5px; padding: 6px 9px; }
 .guide .g-kind .seg label { flex: 1; }
 .mini .swatches label.sw { display: inline-block; cursor: pointer; }
@@ -187,10 +213,23 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp .g-kind .seg { flex: 1; }
 .menu.sp .seg { display: flex; padding: 0; gap: 0; background: transparent; border-radius: var(--sp-radius-md); box-shadow: var(--sp-shadow-xs); }
 .menu.sp .seg label { flex: 1; height: 36px; padding: 0 8px; font-size: 14px; font-weight: 500; color: var(--sp-fg); background: transparent; box-shadow: none;
-  border: 1px solid var(--sp-input); border-left-width: 0; border-radius: 0; transition: background .15s, color .15s, box-shadow .15s; }
-.menu.sp .seg label:first-child { border-left-width: 1px; border-radius: var(--sp-radius-md) 0 0 var(--sp-radius-md); }
+  border: 1px solid var(--sp-input); border-left-width: 0; border-radius: 0; transition: background .15s, color .22s, border-color .22s, box-shadow .15s; }
+.menu.sp .seg { position: relative; }
+.menu.sp .seg label { position: relative; z-index: 1; }
+.menu.sp .seg-ind { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n, 2)); background: var(--sp-primary); border-radius: 0;
+  transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .28s cubic-bezier(.32,.72,0,1), border-radius .28s ease; }
+.menu.sp .seg[data-at=first] .seg-ind { border-radius: var(--sp-radius-md) 0 0 var(--sp-radius-md); }
+.menu.sp .seg[data-at=last] .seg-ind { border-radius: 0 var(--sp-radius-md) var(--sp-radius-md) 0; }
+.menu.sp .seg label:first-of-type { border-left-width: 1px; border-radius: var(--sp-radius-md) 0 0 var(--sp-radius-md); }
 .menu.sp .seg label:last-child { border-radius: 0 var(--sp-radius-md) var(--sp-radius-md) 0; }
 .menu.sp .seg label[data-focus-visible] { outline: 2px solid transparent; outline-offset: 2px; position: relative; z-index: 1; border-color: var(--sp-ring); box-shadow: var(--sp-focus); }
+/* What the chosen mode does, under the two names */
+.menu.sp p.g-hint { margin: 0; padding: 0 0 6px; font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--sp-muted-fg); }
+.menu.sp [hidden] { display: none; }
+/* Any color: the last swatch, and its picker */
+.menu.sp.guide button.cp-any { width: 22px; height: 22px; min-width: 0; padding: 0; border: 0; border-radius: 50%; flex: none; }
+.menu.sp .g-tints { display: flex; align-items: center; gap: 8px; }
+.menu.sp .g-pick { padding: 2px 0 10px; --cp-line: var(--sp-input); --cp-bg: var(--sp-popover); --cp-fg: var(--sp-fg); --cp-ring: var(--sp-ring); }
 /* Color swatches: radios */
 .menu.sp .swatches { gap: 8px; }
 .menu.sp .swatches .sw { width: 22px; height: 22px; }
@@ -199,6 +238,7 @@ export const SLATE_GUIDE_CSS = `
 .menu.sp .z-track { height: 6px; border-radius: 999px; box-shadow: none; }
 .menu.sp .z-range { background: var(--sp-primary); }
 .menu.sp .z-slider .z-thumb { width: 16px; height: 16px; border: 1px solid var(--sp-primary); background: oklch(1 0 0); box-shadow: var(--sp-shadow-sm); transition: box-shadow .15s; }
+.menu.sp .z-slider.glide .z-thumb { transition: inset-inline-start .22s cubic-bezier(.22,.61,.36,1), box-shadow .15s; }
 .menu.sp .z-slider .z-thumb:hover, .menu.sp .z-slider .z-thumb[data-dragging] { background: oklch(1 0 0); }
 .menu.sp .z-slider .z-thumb:focus-visible { outline: 2px solid transparent; outline-offset: 2px; }
 .menu.sp .z-slider-wrap output { font-size: 13px; font-weight: 400; min-width: 44px; }
@@ -218,10 +258,12 @@ export const SLATE_GUIDE_CSS = `
 }
 .menu.sp.slate.mini { background: var(--sp-popover); color: var(--sp-fg); }
 .menu.sp.slate .seg label:hover { background: var(--sp-accent); color: var(--sp-accent-fg); }
-.menu.sp.slate .seg label.on, .menu.sp.slate .seg label.on:hover { background: var(--sp-primary); color: var(--sp-primary-fg); border-color: var(--sp-primary); }
+.menu.sp.slate .seg label.on, .menu.sp.slate .seg label.on:hover { background: transparent; color: var(--sp-primary-fg); border-color: var(--sp-primary); }
 .menu.sp.slate .swatches .sw { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent); }
 .menu.sp.slate .swatches .sw.on { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
 .menu.sp.slate .swatches label.sw[data-focus-visible] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-ring); }
+.menu.sp.slate button.cp-any { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent); }
+.menu.sp.slate button.cp-any.on, .menu.sp.slate button.cp-any:focus-visible { outline: 2px solid transparent; outline-offset: 2px; box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--sp-fg) 22%, transparent), 0 0 0 2px var(--sp-popover), 0 0 0 4px var(--sp-primary); }
 .menu.sp.slate .z-switch .z-thumb { background: oklch(1 0 0); box-shadow: 0 1px 2px hsl(0 0% 0% / .2); }
 .menu.sp.slate .z-track { background: var(--sp-border); }
 .menu.sp.slate .z-slider .z-thumb { border-color: var(--sp-primary); }
@@ -245,6 +287,7 @@ export const SLATE_GUIDE_CSS = `
   .menu.sp .z-switch .z-thumb, .menu.sp.slate .z-switch .z-thumb { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
   .menu.sp .z-switch[data-state=checked] { background: Highlight; border-color: Highlight; }
   .menu.sp .z-switch[data-state=checked] .z-thumb, .menu.sp.slate .z-switch[data-state=checked] .z-thumb { background: HighlightText; }
+  .menu.sp .seg-ind { display: none; }
   .menu.sp .seg label.on, .menu.sp.slate .seg label.on, .menu.sp.slate .seg label.on:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   .menu.sp .swatches .sw, .menu.sp.slate .swatches .sw { forced-color-adjust: none; box-shadow: inset 0 0 0 1px CanvasText; }
   .menu.sp .swatches .sw.on, .menu.sp.slate .swatches .sw.on { box-shadow: inset 0 0 0 1px CanvasText, 0 0 0 2px Canvas, 0 0 0 4px Highlight; }

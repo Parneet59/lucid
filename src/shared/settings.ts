@@ -34,20 +34,23 @@ export interface SiteRule {
 export type SaveScope = 'page' | 'site' | 'everywhere';
 
 // Reading guide: turned on per tab; these options are remembered.
-// Two styles: a Line ruler (a tinted band across the text) or a Focus guide
-// (a clear band with the text around it dimmed). The rest is fine-tuning.
-export type GuideStyle = 'ruler' | 'focus';
+// Two modes, each with its own size: a Tinted line (a strip of color over the line)
+// or a Focus window (a clear area with everything else dimmed).
+export type GuideStyle = 'ruler' | 'focus'; // Tinted line | Focus window
 export interface RulerSettings {
   style: GuideStyle;
   mode: 'follow' | 'fixed'; // follow the pointer, or stay put while you scroll
-  height: number;           // band height, px
-  position: number;         // fixed band center, % of window height
-  color: TintColor;         // Line ruler tint
-  opacity: number;          // Line ruler: tint strength, %
-  dimness: number;          // Focus guide: how dark the rest gets, %
-  span: 'line' | 'words';   // the whole line, or a short window of a few words
-  width: number;            // 'words' band width, px
+  position: number;         // fixed guide's center, % of window height
+  lineWidth: number;        // Tinted line, px; at RULER_LIMITS.width.max it spans the window
+  lineHeight: number;
+  focusWidth: number;       // Focus window, px; the same maximum
+  focusHeight: number;
+  color: GuideColor;        // Tinted line
+  customColor?: `#${string}`; // the last color picked with "Any color", so it comes back
+  opacity: number;          // Tinted line: tint strength, %
+  dimness: number;          // Focus window: how dark the rest gets, %
 }
+export type GuideColor = TintColor | `#${string}`;
 
 // Shared highlighter colors (Line ruler and highlights). RGB, used with alpha.
 export type TintColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
@@ -61,21 +64,31 @@ export const TINTS: { id: TintColor; name: string; rgb: string }[] = [
 export const isTint = (c: unknown): c is TintColor => TINTS.some((t) => t.id === c);
 export const tintRgb = (c: string | undefined) => (TINTS.find((t) => t.id === c) ?? TINTS[0]).rgb;
 
+// A whole color code, #rrggbb. (Here rather than in colors.ts, which reads this file.)
+export function isHex(v: unknown): v is `#${string}` {
+  return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+}
+
+// The guide's color as "r, g, b": one of the shared tints, or any color the reader picked.
+export const guideRgb = (c: GuideColor) => (isHex(c) ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(', ') : tintRgb(c));
+
 export const RULER_LIMITS = {
   height: { min: 16, max: 240, step: 4 },
   position: { min: 10, max: 90, step: 1 },
   opacity: { min: 10, max: 100, step: 5 },
   dimness: { min: 10, max: 100, step: 5 },
-  width: { min: 80, max: 640, step: 10 },
+  width: { min: 80, max: 1000, step: 10 }, // the maximum is "Full": edge to edge
 } as const;
 
+// Both modes start at Full width and about one line high (user, 2026-12-23).
 export const DEFAULT_RULER: RulerSettings = {
-  style: 'ruler', mode: 'follow', height: 56, position: 40, color: 'yellow', opacity: 55, dimness: 70, span: 'line', width: 260,
+  style: 'ruler', mode: 'follow', position: 40, lineWidth: 1000, lineHeight: 32, focusWidth: 1000, focusHeight: 32, color: 'yellow', opacity: 55, dimness: 70,
 };
 
 // Older versions had a line/word style plus separate dim and color options.
-// Dimming (or a word pill that dimmed) becomes the Focus guide; the rest a Line ruler.
-type OldRuler = Omit<Partial<RulerSettings>, 'style' | 'color' | 'span'> & { style?: string; dim?: boolean; color?: string; span?: string; wordWidth?: number };
+// Dimming (or a word pill that dimmed) becomes the Focus window; the rest a Tinted line.
+// Later versions had one height, and a width only for a "few words" span; the whole line is now Full width.
+type OldRuler = Omit<Partial<RulerSettings>, 'style' | 'color'> & { style?: string; dim?: boolean; color?: string; span?: string; width?: number; height?: number; wordWidth?: number };
 export function normalizeRuler(r: OldRuler | undefined): RulerSettings {
   const d = DEFAULT_RULER;
   const num = (v: unknown, fb: number, lim: { min: number; max: number }) =>
@@ -83,17 +96,20 @@ export function normalizeRuler(r: OldRuler | undefined): RulerSettings {
   const style: GuideStyle = r?.style === 'focus' || (r?.style !== 'ruler' && !!r?.dim) ? 'focus' : 'ruler';
   // With "no color", the old opacity slider set how dark the dimming was.
   const oldDim = r?.dim && r?.color === 'none' ? r.opacity : undefined;
+  const words = r?.span === 'words' || (r?.span === undefined && r?.style === 'word');
+  const oldWidth = words ? r?.width ?? r?.wordWidth : r?.span === 'line' ? RULER_LIMITS.width.max : undefined;
   return {
     style,
     mode: r?.mode === 'fixed' ? 'fixed' : 'follow',
-    height: num(r?.height, d.height, RULER_LIMITS.height),
     position: num(r?.position, d.position, RULER_LIMITS.position),
-    color: isTint(r?.color) ? r!.color as TintColor : d.color,
+    lineWidth: num(r?.lineWidth ?? (style === 'ruler' ? oldWidth : undefined), d.lineWidth, RULER_LIMITS.width),
+    lineHeight: num(r?.lineHeight ?? r?.height, d.lineHeight, RULER_LIMITS.height),
+    focusWidth: num(r?.focusWidth ?? (style === 'focus' ? oldWidth : undefined), d.focusWidth, RULER_LIMITS.width),
+    focusHeight: num(r?.focusHeight ?? r?.height, d.focusHeight, RULER_LIMITS.height),
+    color: isTint(r?.color) || isHex(r?.color) ? r!.color as GuideColor : d.color,
+    ...(isHex(r?.customColor) ? { customColor: r!.customColor } : {}),
     opacity: num(r?.color === 'none' ? undefined : r?.opacity, d.opacity, RULER_LIMITS.opacity),
     dimness: num(r?.dimness ?? oldDim, d.dimness, RULER_LIMITS.dimness),
-    // The old word pill becomes the few-words guide.
-    span: r?.span === 'words' || (r?.span === undefined && r?.style === 'word') ? 'words' : 'line',
-    width: num(r?.width ?? r?.wordWidth, d.width, RULER_LIMITS.width),
   };
 }
 
@@ -190,10 +206,10 @@ export const BUILT_IN_PRESETS: Preset[] = [
   { id: 'large', name: 'Large print', builtIn: true, typography: { ...base, fontSize: 26, lineHeight: 1.75, theme: 'sepia' } },
 ];
 
-// The Focus preset was removed (the Reading guide's Focus guide does that job).
+// The Focus preset was removed (the Reading guide's Focus window does that job).
 // Anything that pointed at it, or saved exactly its settings, falls back to the default.
 // Paragraph focus (dim every paragraph but one) went with it: anyone who had it
-// on gets the Reading guide's Focus guide style instead.
+// on gets the Reading guide's Focus window instead.
 type OldTypography = Partial<Typography> & { focus?: boolean };
 const REMOVED_PRESETS: Record<string, OldTypography> = {
   focus: { ...base, font: 'hyperlegible', fontSize: 21, lineHeight: 1.75, width: 640, focus: true },
@@ -252,10 +268,12 @@ export function updateSettings(fn: (s: Settings) => void): Promise<Settings> {
   return run;
 }
 
-export function onSettingsChanged(cb: (s: Settings) => void): void {
-  chrome.storage.onChanged.addListener((changes, area) => {
+export function onSettingsChanged(cb: (s: Settings) => void): () => void {
+  const l = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
     if (area === 'local' && changes[KEY]) cb(normalize(changes[KEY].newValue as Partial<Settings> | undefined));
-  });
+  };
+  chrome.storage.onChanged.addListener(l);
+  return () => chrome.storage.onChanged.removeListener(l);
 }
 
 // Always keep built-ins present and current, keep user presets, fix bad ids.
@@ -267,7 +285,7 @@ function normalize(stored: Partial<Settings> | undefined): Settings {
   const rules = Object.values(stored?.siteRules ?? {});
   const oldTypos: (OldTypography | undefined)[] = [stored?.defaultTypography, ...Object.values(stored?.pageTypography ?? {}), ...rules.map((r) => r.typography), ...user.map((p) => p.typography)];
   const keep = (t: OldTypography | undefined) => !!t && !isRemovedPreset({ ...base, ...t });
-  // Paragraph focus was on somewhere (by a saved choice or the old preset): use the Focus guide.
+  // Paragraph focus was on somewhere (by a saved choice or the old preset): use the Focus window.
   const hadFocus = oldTypos.some((t) => t?.focus) || stored?.defaultPresetId === 'focus'
     || rules.some((r) => r.presetId === 'focus');
   const ruler = normalizeRuler(stored?.ruler as OldRuler | undefined);

@@ -106,7 +106,7 @@ const g = await P((r) => {
   const li = r.querySelector('.lucid-hl-list > li'); const lcs = getComputedStyle(li);
   return { top: p.top, bottom: Math.round(innerHeight - p.bottom), left: p.left, shadow: cs.boxShadow, radius: cs.borderRadius,
     liBg: lcs.backgroundImage, liRadius: lcs.borderRadius, bar: lcs.backgroundSize || lcs.backgroundImage,
-    icons: [...li.querySelectorAll('.lucid-hl-actions button')].map((b) => `${b.title}:${!!b.querySelector('svg')}`),
+    icons: [...li.querySelectorAll('.lucid-hl-actions button')].map((b) => `${b.title || b.textContent}:${!!b.querySelector('svg')}`),
     tabs: [...r.querySelectorAll('.tabs button')].map((b) => [b.textContent, b.getBoundingClientRect().height]),
     note: li.querySelector('.lucid-hl-note-text')?.textContent };
 });
@@ -136,11 +136,11 @@ const box = await R((r) => { const s = r.querySelector('.lucid-side'), b = s.get
   return { open: !s.hidden, left: b.left, top: b.top, bottom: innerHeight - b.bottom, w: b.width, radius: cs.borderTopRightRadius, shadow: cs.boxShadow, bg: cs.backgroundColor, page: getComputedStyle(r.querySelector('.lucid-scroller')).backgroundColor,
     tab: s.querySelector('[role=tab].on')?.dataset.tab, ind: s.querySelector('.lucid-side-ind').style.width }; });
 check(box.open && box.tab === 'contents', 'popup Outline opens the reader panel on Outline');
-check(box.left === 0 && box.top === 0 && box.bottom === 0 && box.w === 300, `flush from the top, full height, 300 wide (${JSON.stringify(box)})`);
+check(box.left === 0 && box.top === 52 && box.bottom === 0 && box.w === 300, `from under the header to the bottom, 300 wide (${JSON.stringify(box)})`);
 check(box.radius === '0px' && box.shadow !== 'none' && box.bg === 'rgb(255, 255, 255)', `no radius, soft shadow, white on a light theme (user, 2026-12-22) (${box.bg} on ${box.page})`);
 check(box.ind && box.ind !== '0px', 'underline sits under the open tab');
 const bar = await pg.evaluate(() => { const d = document.getElementById('lucid-dock-host')?.shadowRoot?.querySelector('.dock.rail'); return d ? Math.round(d.getBoundingClientRect().left) : -1; });
-check(bar === 300, `the header bar starts beside the panel (${bar})`);
+check(bar === 0, `the header bar spans the window above the panel (${bar})`);
 check((await colLeft()) === before, `floats: the article doesn't move (${before})`);
 await pg.mouse.move(900, 400); await wait(pg, 200);
 await pg.screenshot({ path: path.join(out, '3-reader-side-outline.png') });
@@ -155,7 +155,7 @@ await R((r) => r.querySelector('.lucid-side [data-tab="highlights"]').click()); 
 await pg.screenshot({ path: path.join(out, '4-reader-side-push-mid.png') });
 await wait(pg, 400);
 await pg.screenshot({ path: path.join(out, '4-reader-side-highlights.png') });
-const hl = await R((r) => ({ tab: r.querySelector('.lucid-side [data-tab="highlights"]').textContent, acts: [...r.querySelectorAll('.lucid-side .lucid-hl-actions button')].map((b) => b.title).slice(0, 2).join(',') }));
+const hl = await R((r) => ({ tab: r.querySelector('.lucid-side [data-tab="highlights"]').textContent, acts: [...r.querySelectorAll('.lucid-side .lucid-hl-actions button')].map((b) => b.title || b.textContent).slice(0, 2).join(',') }));
 check(hl.acts === 'Add note,Delete highlight' || hl.acts === 'Edit note,Delete highlight', `highlights have the icon actions (${hl.tab}; ${hl.acts})`);
 await pg.keyboard.press('Escape'); await wait(pg, 300);
 check(await R((r) => r.querySelector('.lucid-side').hidden), 'Esc closes the panel (reader stays open)');
@@ -165,7 +165,7 @@ check(!(await R((r) => r.querySelector('.lucid-side').hidden)), 'M opens it agai
 await R((r) => r.querySelector('.lucid-side-close').click()); await wait(pg, 300);
 check(await R((r) => r.querySelector('.lucid-side').hidden), '× closes it');
 const bar2 = await pg.evaluate(() => Math.round(document.getElementById('lucid-dock-host').shadowRoot.querySelector('.dock.rail').getBoundingClientRect().left));
-check(bar2 === 0, `closed: the header bar spans the window again (${bar2})`);
+check(bar2 === 0, `closed: the header bar hasn't moved (${bar2})`);
 await send({ type: 'lucid:close' }); await wait(pg, 500);
 check(errors.length === 0, `no errors (${errors.join(' | ')})`);
 await ctx.close(); server.close();

@@ -35,7 +35,7 @@ try {
   let leaked = '';
   for (let i = 0; i < 45; i++) { await page.keyboard.press('Tab'); if (await page.evaluate(() => document.body.contains(document.activeElement) && document.activeElement !== document.body)) leaked = await focus(); }
   check(!leaked, `Tab never lands on the hidden page (${leaked})`);
-  for (const [key, name] of [['aa', 'Appearance'], ['settings', 'Reading settings']]) {
+  for (const [key, name] of [['aa', 'Appearance']]) {
     const b = dock.locator(`[data-dock="${key}"]`), panel = reader.locator(`[role=dialog][aria-label="${name}"]`);
     await b.focus(); await page.keyboard.press('Enter'); await wait(350);
     check((await focus()).endsWith(name), `${name}: focus moves into the panel (${await focus()})`);
@@ -99,7 +99,6 @@ try {
   const custom = [{ id: 'c1', name: 'Dusk', bg: '#223344', fg: '#eeeeee', accent: '#88aaff' }, { id: 'c2', name: 'Two', bg: '#ffffff', fg: '#111111', accent: '#4f46e5' }];
   const key = await sw.evaluate(async (c) => { await chrome.storage.local.set({ appearance: { theme: 'c1', custom: c } }); return Object.keys(await chrome.storage.local.get(null)).join(); }, custom);
   await send({ type: 'lucid:open' }); await dock.locator('[data-dock="aa"]').click(); await wait(400);
-  await reader.locator('[data-k="colors"]').click(); await wait(400);
   await reader.locator('[data-k="delete-theme"]').click(); await wait(600);
   const del = await stored('appearance');
   await undo.click(); await wait(600);
@@ -109,6 +108,7 @@ try {
 
   // 3, 4c, 5. Settings
   const o = await ctx.newPage(); await o.goto(`chrome-extension://${id}/options.html`); await o.waitForTimeout(900);
+  await o.click('nav.side [data-pane="privacy"]');
   await o.evaluate(() => { document.querySelector('#pane-privacy details').open = true; });
   await o.locator('[data-clear="all"]').dblclick(); await o.waitForTimeout(300);
   const open = await o.evaluate(() => ({ title: document.querySelector('dialog[open] h2')?.textContent, onDelete: document.activeElement.matches('dialog .danger') }));
@@ -130,6 +130,7 @@ try {
   await sw.evaluate(() => chrome.storage.local.set({ voice: { voice: 'openai:nova', rate: 1, highlight: 'word' } }));
   await o.evaluate(() => new Promise((res) => { const q = indexedDB.open('lucid-secrets', 1); q.onsuccess = () => { const t = q.result.transaction('keys', 'readwrite'); t.objectStore('keys').put('voice-5678', 'tts:openai'); t.oncomplete = () => { q.result.close(); res(); }; }; }));
   await o.reload(); await o.waitForTimeout(900);
+  await o.click('nav.side [data-pane="voice"]');
   const rm = o.locator('.tts-key[data-provider="openai"] .tts-remove');
   await rm.focus(); await o.keyboard.press('Enter'); await o.waitForTimeout(600);
   const vGone = [await secret('tts:openai'), (await stored('voice')).voice, await o.evaluate(() => document.activeElement.className)];
@@ -138,6 +139,7 @@ try {
   // The same question in Lucid's settings window on the page, in dark mode.
   await page.emulateMedia({ colorScheme: 'dark' }); await page.bringToFront(); await send({ type: 'lucid:settings' }); await wait(1500);
   const f = page.frames().find((x) => x.url().includes('options.html'));
+  await f.click('nav.side [data-pane="privacy"]'); await wait(200);
   await f.evaluate(() => { document.querySelector('#pane-privacy details').open = true; });
   await f.locator('[data-clear="all"]').click(); await wait(300);
   await page.screenshot({ path: path.join(out, 'confirm-embed-dark.png') });

@@ -1,6 +1,6 @@
 # Real-site test list
 
-Load the build, open each page, press Alt+Shift+R, and check the items below.
+Load the build, open each page, press Alt+Shift+V, and check the items below.
 Note anything that breaks in the project thread with the URL.
 
 | # | Kind | Example page |

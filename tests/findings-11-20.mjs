@@ -49,6 +49,7 @@ try {
   check(await o.evaluate(() => !document.getElementById('key').hasAttribute('aria-invalid')), 'typing in the field clears the mark');
   await o.locator('#key').screenshot({ path: path.join(out, 'key.png') }).catch(() => {});
   // 15
+  await o.click('nav.side [data-pane="a11y"]');
   const box = o.locator('#a-letters');
   check(await box.isChecked(), `"${await o.locator('label[for=a-letters]').textContent()}" is in Accessibility, on by default`);
   await box.click({ force: true }); await o.waitForTimeout(300);
@@ -92,7 +93,7 @@ try {
   };
   // Pixels: the band's middle against the page just above it, read from a canvas.
   const contrastOf = (buf) => page.evaluate(async (b64) => { const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const px = (y) => [...g.getImageData(2, y, 1, 1).data].slice(0, 3); return [px(Math.round(img.height / 2)), px(2)]; }, buf.toString('base64'));
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler = { ...settings.ruler, style: 'line', span: 'line', mode: 'fixed', position: 50, height: 56, opacity: 55, color: 'yellow' }; await chrome.storage.local.set({ settings }); });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.ruler = { ...settings.ruler, style: 'ruler', lineWidth: 1000, mode: 'fixed', position: 50, lineHeight: 56, opacity: 55, color: 'yellow' }; await chrome.storage.local.set({ settings }); });
   const ratios = {};
   for (const t of ['light', 'dark']) { const [inBand, page_] = await contrastOf(await band(t)); ratios[t] = ratio(`rgb(${inBand})`, `rgb(${page_})`); }
   check(ratios.dark >= 1.4, `on Dark the band now stands out (${ratios.dark}:1 against the page; Light ${ratios.light}:1)`);

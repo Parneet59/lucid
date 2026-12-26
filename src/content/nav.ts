@@ -59,9 +59,10 @@ export class ArticleMap {
 
   update(): void {
     const s = this.scroller;
+    const out = (el: Element) => !!el.closest('.lucid-removed'); // a section taken out (remove.ts) leaves the outline too
     const max = Math.max(1, s.scrollHeight - s.clientHeight);
-    const pct = Math.min(100, Math.round((s.scrollTop / max) * 100));
-    (this.progress.firstChild as HTMLElement).style.width = `${pct}%`;
+    const share = Math.min(100, (s.scrollTop / max) * 100), pct = Math.round(share);
+    (this.progress.firstChild as HTMLElement).style.width = `${share.toFixed(2)}%`; // to the pixel, so it grows evenly
     const pctEl = this.el.querySelector('.lucid-map-pct');
     const left = Math.ceil(this.minutes * (1 - pct / 100));
     if (pctEl) pctEl.textContent = this.minutes && pct < 100 && pct > 0 ? `${pct}% · ${left} min left` : `${pct}% read`;
@@ -71,7 +72,7 @@ export class ArticleMap {
     // Current section = last heading above the top third of the screen.
     const line = s.getBoundingClientRect().top + s.clientHeight / 3;
     let current = 0;
-    this.headings.forEach((hd, i) => { if (hd.getBoundingClientRect().top <= line) current = i + 1; });
+    this.headings.forEach((hd, i) => { const gone = out(hd); this.items[i + 1].hidden = gone; if (!gone && hd.getBoundingClientRect().top <= line) current = i + 1; });
     this.items.forEach((li, i) => li.classList.toggle('on', i === current));
   }
 }
@@ -198,17 +199,18 @@ export class ResumeTracker {
 
   private async save(): Promise<void> {
     const s = this.scroller;
-    if (!s.isConnected || !this.blocks.length) return;
+    const blocks = this.blocks.filter((b) => !b.closest('.lucid-removed'));
+    if (!s.isConnected || !blocks.length) return;
     const line = s.getBoundingClientRect().top + 56;
     let block = 0;
-    for (let i = 0; i < this.blocks.length; i++) {
-      if (this.blocks[i].getBoundingClientRect().bottom > line) { block = i; break; }
+    for (let i = 0; i < blocks.length; i++) {
+      if (blocks[i].getBoundingClientRect().bottom > line) { block = i; break; }
     }
-    const r = this.blocks[block].getBoundingClientRect();
+    const r = blocks[block].getBoundingClientRect();
     const offset = r.height ? Math.max(0, Math.min(1, (line - r.top) / r.height)) : 0;
     const max = Math.max(1, s.scrollHeight - s.clientHeight);
     const pct = Math.round((s.scrollTop / max) * 100);
 
-    await savePosition({ block, offset, pct, at: Date.now(), text: snippet(this.blocks[block]) }, this.key);
+    await savePosition({ block: this.blocks.indexOf(blocks[block]), offset, pct, at: Date.now(), text: snippet(blocks[block]) }, this.key);
   }
 }

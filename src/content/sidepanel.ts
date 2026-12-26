@@ -1,5 +1,5 @@
 import { h, iconNode } from './dom';
-import { reducedMotion, scrollBehavior } from './motion';
+import { EASE, GLIDE, glideList, reducedMotion, scrollBehavior } from './motion';
 import type { ArticleMap } from './nav';
 import type { Highlights } from './highlights';
 import { highlightList } from './hllist';
@@ -7,6 +7,7 @@ import { highlightList } from './hllist';
 // Below this width the panel can't sit beside the text (matches the CSS): it always floats there.
 const NARROW = 1000;
 import { ICONS } from './icons';
+import { beforeShow } from './events';
 
 const OPEN_KEY = 'sideOpen';
 // Floats over the article, or pushes it aside: one choice for every article (articles all look alike here,
@@ -16,7 +17,7 @@ type Mode = 'push' | 'overlay';
 type Tab = 'contents' | 'highlights';
 
 // "Outline & notes" in reading view: the article outline and this article's
-// highlights and notes. Shown or hidden from Reading settings → Show outline
+// highlights and notes. Shown or hidden from Appearance → Show outline
 // (off by default, remembered), the header's Highlights button or the M key.
 // Same look as the original page's panel (pagepanel.ts): full height under the
 // header, flush with the left edge, text tabs with a sliding underline.
@@ -34,7 +35,7 @@ export class SidePanel {
   private mode: Mode = 'overlay';
   private modeBtn: HTMLElement;
 
-  constructor(private scroller: HTMLElement, private map: ArticleMap, private highlights: Highlights, private onToggle: () => void) {
+  constructor(private scroller: HTMLElement, private map: ArticleMap, private highlights: Highlights, private title: string, private onToggle: () => void) {
     map.el.hidden = false;
     this.tabBtns = h('div', { class: 'lucid-side-btns' });
     new ResizeObserver(() => this.placeInd(false)).observe(this.tabBtns); // the font may arrive after the first paint
@@ -77,7 +78,7 @@ export class SidePanel {
     this.layout(() => {
       this.el.hidden = force === undefined ? !this.el.hidden : !force;
     }, !quiet);
-    this.handle.hidden = true; // shown or hidden from Reading settings → Show outline (or M)
+    this.handle.hidden = true; // shown or hidden from Appearance → Show outline (or M)
     this.shown = this.isOpen() ? this.tab : null;
     if (this.isOpen()) requestAnimationFrame(() => { this.map.update(); this.placeInd(false); });
     if (remember) void chrome.storage.local.set({ [OPEN_KEY]: this.isOpen() });
@@ -93,6 +94,7 @@ export class SidePanel {
 
   // Applies a change to the panel. When that moves the article, the line being read keeps its
   // height on screen (a narrower column rewraps) and the column glides to its new place.
+  private gliding = 0;
   private layout(change: () => void, glide = true): void {
     const main = this.scroller.querySelector<HTMLElement>('.lucid-main');
     const top = this.scroller.getBoundingClientRect().top + 64;
@@ -101,9 +103,13 @@ export class SidePanel {
       : undefined;
     const before = at?.getBoundingClientRect();
     const x = main?.querySelector('.lucid-article')?.getBoundingClientRect().left ?? 0;
+    if (glide && !reducedMotion()) {
+      this.scroller.classList.add('lucid-side-gliding');
+      window.clearTimeout(this.gliding);
+      this.gliding = window.setTimeout(() => this.scroller.classList.remove('lucid-side-gliding'), 340);
+    }
     change();
     this.scroller.classList.toggle('lucid-side-open', this.isOpen());
-    this.scroller.classList.toggle('lucid-side-beside', this.isOpen());
     this.scroller.classList.toggle('lucid-side-push', this.isOpen() && this.mode === 'push');
     if (at && before) {
       // The same share of the paragraph stays above the line, so a rewrapped one doesn't jump.
@@ -113,7 +119,7 @@ export class SidePanel {
       if (Math.abs(now.top - want) > 1) this.scroller.scrollTop += now.top - want;
     }
     const dx = x - (main?.querySelector('.lucid-article')?.getBoundingClientRect().left ?? 0);
-    if (glide && dx && !reducedMotion()) main?.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.22,.61,.36,1)' });
+    if (glide && dx && !reducedMotion()) main?.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 320, easing: GLIDE });
   }
 
   show(tab: Tab, remember = true): void {
@@ -151,17 +157,20 @@ export class SidePanel {
       const moves = !reducedMotion();
       this.content.animate(moves
         ? [{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: 'none' }]
-        : [{ opacity: 0 }, { opacity: 1 }], { duration: moves ? 260 : 150, easing: 'cubic-bezier(.22,.61,.36,1)' });
+        : [{ opacity: 0 }, { opacity: 1 }], { duration: moves ? 280 : 150, easing: moves ? GLIDE : EASE });
       this.content.scrollTop = 0;
     }
-    this.content.replaceChildren(this.tab === 'contents'
+    const fill = () => this.content.replaceChildren(this.tab === 'contents'
       ? this.map.el
-      : highlightList(this.highlights, (id) => this.jump(id), 'No highlights yet. Select text and press Highlight (h). Click a highlight to add a note.'));
+      : highlightList(this.highlights, (id) => this.jump(id), 'No highlights yet. Select text and press Highlight (h). Click a highlight to add a note.', () => this.title));
+    if (from === 'highlights' && this.tab === 'highlights') glideList(() => [...this.content.querySelectorAll<HTMLElement>('[data-hl-item]')], (el) => el.dataset.hlItem, fill);
+    else fill();
   }
 
   private jump(id: string): void {
     const mark = this.highlights.marks(id)[0];
     if (!mark) return;
+    beforeShow(mark);
     const top = mark.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop - this.scroller.clientHeight / 3;
     this.scroller.scrollTo({ top, behavior: scrollBehavior() });
     mark.classList.add('lucid-hl-flash');

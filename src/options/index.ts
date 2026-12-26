@@ -1,14 +1,18 @@
+import { reveal } from './reveal';
 import { initVoices } from './voices';
 import { initReading } from './reading';
+import { initGuide } from './guide';
 import { initInstructions } from './instructions';
 import { initSites } from './sites';
 import { initPrivacy, initForgetKeys } from './privacy';
 import { initAiTools } from './aitools';
+import { initShortcuts } from './shortcuts';
 import { enhanceSelect } from './listbox';
 import { LANGUAGES, PROVIDERS, baseUrlOf, insecureUrl, builtInAiName, loadExplainConfig, loadTranslateTo, originPattern, saveTranslateTo, providerInfo, saveExplainConfig, type ExplainConfig, type ProviderId } from '../shared/explain';
 import { maskKey } from '../shared/secrets';
 import { requestOrigins } from './permissions';
 import { setStatus, setStatusParts, setStatusUndo } from './status';
+import { ph } from '../shared/hugeicons';
 import type { Tone } from '../shared/tone';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -32,8 +36,8 @@ function status(text: string, ok: boolean | Tone = true): void {
 function fillProvider(provider: ProviderId, cfg?: ExplainConfig | null): void {
   const info = providerInfo(provider);
   $('provider-note').textContent = info.note;
-  $('base-row').hidden = provider !== 'custom';
-  $('key-row').hidden = info.key === 'none';
+  reveal($('base-row'), provider === 'custom');
+  reveal($('key-row'), info.key !== 'none');
   $('key-get').hidden = !info.keyUrl;
   keyInput.placeholder = info.keyHint;
   // A saved key is never put back in the field: only its last four characters show.
@@ -256,45 +260,43 @@ async function initLang(): Promise<void> {
   sel.addEventListener('change', () => void saveTranslateTo(sel.value));
 }
 
-// All sections on one page, one below the other. The side nav jumps to a
-// section and marks the one you're reading as you scroll.
-function initNav(): () => void {
+const TAB_ICONS: Record<string, string> = { ai: 'sparkle', voice: 'speaker-high', a11y: 'person-arms-spread', sites: 'globe', privacy: 'shield-check', shortcuts: 'keyboard', about: 'info' };
+
+// The tabs: one shows at a time. Up and Down move between them, as Tab goes on into the chosen one.
+function initTabs(): void {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('nav.side [data-pane]')];
-  const paneOf = (id: string) => document.getElementById(`pane-${id}`);
-  const mark = (id: string) => {
-    for (const b of buttons) { const on = b.dataset.pane === id; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'location' : 'false'); }
+  const thumb = document.querySelector<HTMLElement>('.tabs .thumb')!;
+  const place = () => {
+    const on = buttons.find((b) => b.classList.contains('on'));
+    if (on) thumb.style.transform = `translateY(${on.offsetTop}px)`;
   };
-  let jumping = 0;
-  const jump = (id: string, smooth = true) => {
-    const p = paneOf(id);
-    if (!p) return;
-    mark(id);
-    // Don't let the scroll spy flicker through the sections on the way.
-    window.clearTimeout(jumping);
-    jumping = window.setTimeout(() => { jumping = 0; }, 700);
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    p.scrollIntoView({ block: 'start', behavior: smooth && !reduce ? 'smooth' : 'auto' });
-  };
-  for (const b of buttons) b.addEventListener('click', () => jump(b.dataset.pane!));
-  const spy = () => {
-    if (jumping) return;
-    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-    let current = buttons[0]?.dataset.pane ?? '';
+  const choose = (id: string) => {
     for (const b of buttons) {
-      const p = paneOf(b.dataset.pane!);
-      if (p && p.getBoundingClientRect().top <= 80) current = b.dataset.pane!;
+      const on = b.dataset.pane === id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      document.getElementById(`pane-${b.dataset.pane}`)!.hidden = !on;
     }
-    if (atEnd && window.scrollY > 0) current = buttons[buttons.length - 1].dataset.pane!;
-    mark(current);
+    place();
   };
-  window.addEventListener('scroll', spy, { passive: true });
+  for (const b of buttons) {
+    b.insertAdjacentHTML('afterbegin', ph(TAB_ICONS[b.dataset.pane!], 20)); // fixed markup
+    b.addEventListener('click', () => choose(b.dataset.pane!));
+    b.addEventListener('keydown', (e) => {
+      const seen = buttons.filter((x) => !x.hidden), i = seen.indexOf(b);
+      const to = { ArrowDown: seen[(i + 1) % seen.length], ArrowUp: seen[(i - 1 + seen.length) % seen.length], Home: seen[0], End: seen[seen.length - 1] }[e.key];
+      if (!to) return;
+      e.preventDefault();
+      to.focus();
+      choose(to.dataset.pane!);
+    });
+  }
+  new ResizeObserver(place).observe(thumb.parentElement!);
   const v = document.getElementById('version');
   if (v) v.textContent = chrome.runtime.getManifest().version;
-  // The first jump (?pane=) waits until the sections are filled in.
-  return () => {
-    const start = new URLSearchParams(location.search).get('pane');
-    if (start && buttons.some((b) => b.dataset.pane === start)) jump(start, false); else spy();
-  };
+  const start = new URLSearchParams(location.search).get('pane');
+  choose(buttons.some((b) => b.dataset.pane === start) ? start! : 'ai');
 }
 
 // Embedded in the dock (options.html?embed=1#token): only when Lucid opened it.
@@ -311,14 +313,12 @@ async function main(): Promise<void> {
       return;
     }
   }
-  const firstJump = initNav();
+  initTabs();
   initPrivacy();
+  void initShortcuts();
   initForgetKeys();
-  // Fill every section first, so a jump to one (?pane=) lands where it ends up.
   // (Voices can be slow to load: don't hold the page for more than a moment.)
-  await Promise.race([Promise.allSettled([init(), initAiTools(), initLang(), initVoices(), initReading(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);
-  firstJump();
-  document.getElementById('shortcut-edit')?.addEventListener('click', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+  await Promise.race([Promise.allSettled([init(), initAiTools(), initLang(), initVoices(), initReading(), initGuide(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);
   if (document.documentElement.classList.contains('embed')) watchTyped();
 }
 

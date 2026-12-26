@@ -1,3 +1,4 @@
+import { reveal } from './reveal';
 import { maskKey } from '../shared/secrets';
 import {
   HIGHLIGHTS, RATES, TTS_INFO, TTS_ORIGINS, OPENAI_VOICES, bestGroup, bestVoice, getBrowserVoices, loadTtsKeys, loadVoiceSettings,
@@ -52,16 +53,18 @@ async function fillVoices(): Promise<void> {
   const [voices, keys, settings] = await Promise.all([voicesP, loadTtsKeys(), loadVoiceSettings()]);
   providerSel.value = provider;
   for (const box of document.querySelectorAll<HTMLElement>('.tts-key')) {
-    box.hidden = box.dataset.provider !== provider;
+    reveal(box, box.dataset.provider === provider);
     // Remove only once there's a saved key to remove.
     (box.querySelector('.tts-remove') as HTMLElement).hidden = !keys[box.dataset.provider as TtsProvider];
   }
+  // One switch for both voice keys: there while a key can be entered, or one is saved.
+  reveal($('voice-forget'), provider !== 'browser' || !!keys.openai || !!keys.elevenlabs);
   const row = $('voice-row');
 
   if (provider !== 'browser') {
     const list = keys[provider] ? await premiumVoices(provider) : null;
-    row.hidden = !list;
-    ($('preview').closest('.setting') as HTMLElement).hidden = !list; // nothing to sample until there's a key
+    reveal(row, !!list);
+    reveal($('preview').closest('.setting') as HTMLElement, !!list); // nothing to sample until there's a key
     if (!list) { voiceSel.replaceChildren(); return; }
     voiceSel.replaceChildren(...list.map(([value, text]) => new Option(text, value)));
     if (providerOf(settings.voice) === provider && list.some(([v]) => v === settings.voice)) voiceSel.value = settings.voice;
@@ -73,8 +76,8 @@ async function fillVoices(): Promise<void> {
     return;
   }
 
-  row.hidden = false;
-  ($('preview').closest('.setting') as HTMLElement).hidden = false;
+  reveal(row, true);
+  reveal($('preview').closest('.setting') as HTMLElement, true);
   const best = bestVoice(voices, lang);
   const groups: HTMLElement[] = [new Option(best ? `Automatic (${best.name})` : 'Automatic (best available)', '')];
   const top = bestGroup(voices, lang);
@@ -143,7 +146,7 @@ export async function initVoices(): Promise<void> {
   rateSel.replaceChildren(...RATES.map((r) => new Option(`${r}×`, String(r))));
   rateSel.value = String(RATES.includes(settings.rate) ? settings.rate : 1);
   rateSel.addEventListener('change', () => void saveVoiceSettings({ rate: Number(rateSel.value) }));
-  // The same choice as reading view's Reading settings → Voice highlighting.
+  // The same choice as in the read-aloud player's ⋯ menu.
   const hl = $<HTMLSelectElement>('v-highlight');
   hl.replaceChildren(...HIGHLIGHTS.map(([id, name, hint]) => { const o = new Option(name, id); o.title = hint; return o; }));
   hl.value = settings.highlight;
@@ -152,7 +155,7 @@ export async function initVoices(): Promise<void> {
     if (area !== 'local' || !c.voice) return;
     void loadVoiceSettings().then((v) => {
       hl.value = v.highlight; rateSel.value = String(v.rate);
-      // A voice picked elsewhere (reading view's Reading settings) brings its provider along.
+      // A voice picked elsewhere (the player's ⋯ menu) brings its provider along.
       if (providerOf(v.voice) !== provider && (v.voice || provider !== 'browser') && voiceSel.value !== v.voice) { provider = providerOf(v.voice); void fillVoices(); return; }
       if (voiceSel.value !== v.voice && [...voiceSel.options].some((o) => o.value === v.voice)) voiceSel.value = v.voice;
     });

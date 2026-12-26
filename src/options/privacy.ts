@@ -1,4 +1,4 @@
-import { clearSecrets, forgetOnClose, setForgetOnClose } from '../shared/secrets';
+import { clearSecrets, forgetOnClose, setForgetOnClose, type KeyGroup } from '../shared/secrets';
 import { DEFAULT_SETTINGS, updateSettings } from '../shared/settings';
 import { setDockEverywhere, ALL_SITES } from '../shared/autoopen';
 import { setStatus } from './status';
@@ -43,16 +43,18 @@ const WHAT: Record<string, { ask: [title: string, text: string, action: string];
   },
 };
 
-// Forget keys when Chrome closes (AI provider card, beside the key field): keys then live only in memory for this session.
+// Forget the AI key, or the voice keys, when Chrome closes (each by its key fields): they then live only in memory for this session.
 export function initForgetKeys(): void {
-  const forget = document.getElementById('p-forget') as HTMLInputElement | null;
-  const st = document.getElementById('status') as HTMLDivElement | null;
-  if (!forget) return;
-  void forgetOnClose().then((on) => { forget.checked = on; });
-  forget.addEventListener('change', async () => {
-    await setForgetOnClose(forget.checked);
-    if (st) setStatus(st, forget.checked ? 'Keys will be forgotten when Chrome closes.' : 'Keys will be remembered on this device.', 'ok');
-  });
+  const wire = (id: string, statusId: string, group: KeyGroup, what: string) => {
+    const box = document.getElementById(id) as HTMLInputElement;
+    void forgetOnClose(group).then((on) => { box.checked = on; });
+    box.addEventListener('change', async () => {
+      await setForgetOnClose(group, box.checked);
+      setStatus(document.getElementById(statusId) as HTMLDivElement, `${what} will be ${box.checked ? 'forgotten when Chrome closes' : 'remembered on this device'}.`, 'ok');
+    });
+  };
+  wire('p-forget', 'status', 'ai', 'Your AI key');
+  wire('v-forget', 'tts-status', 'voice', 'Your voice keys');
 }
 
 export function initPrivacy(): void {

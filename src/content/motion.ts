@@ -57,3 +57,49 @@ export function startMotion(): void {
   onSettingsChanged((s) => { choice = s.motion; syncAll(); });
   query?.addEventListener?.('change', syncAll);
 }
+
+// One feel for everything that moves: a quick start and a long, soft landing. EASE is for fades
+// and small moves, GLIDE for panels and parts that travel further.
+export const EASE = 'cubic-bezier(.22,.61,.36,1)';
+export const GLIDE = 'cubic-bezier(.32,.72,0,1)';
+
+// Changes what's inside `el` and lets its height glide from the old to the new, so what's below
+// moves along instead of jumping. A change on top of a running one carries on from where it is.
+const heights = new WeakMap<HTMLElement, Animation>();
+export function glideHeight(el: HTMLElement, change: () => void, ms = 260): void {
+  if (reducedMotion() || !el.isConnected || document.visibilityState !== 'visible') { change(); return; }
+  const from = el.getBoundingClientRect().height;
+  heights.get(el)?.cancel();
+  change();
+  const to = el.getBoundingClientRect().height;
+  if (!from || Math.abs(to - from) < 1) return;
+  const box = getComputedStyle(el).boxSizing === 'border-box' ? 0 : to - parseFloat(getComputedStyle(el).height);
+  const anim = el.animate([{ height: `${from - box}px`, overflow: 'clip' }, { height: `${to - box}px`, overflow: 'clip' }], { duration: ms, easing: GLIDE });
+  heights.set(el, anim);
+}
+
+// Changes a list and lets the items that stay glide to their new places; new ones fade in.
+export function glideList(items: () => HTMLElement[], key: (el: HTMLElement) => string | undefined, change: () => void): void {
+  const was = new Map(items().map((el) => [key(el), el.getBoundingClientRect().top]));
+  change();
+  if (!was.size) return;
+  const moves = !reducedMotion();
+  for (const el of items()) {
+    const top = was.get(key(el));
+    if (top === undefined) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: moves ? 260 : 150, easing: EASE }); continue; }
+    const dy = top - el.getBoundingClientRect().top;
+    if (moves && Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 280, easing: GLIDE });
+  }
+}
+
+// Fades an element out, then removes it. It can't be clicked, focused or found by its id meanwhile.
+export function leave(el: HTMLElement, done?: () => void): void {
+  let gone = false;
+  const end = () => { if (gone) return; gone = true; el.remove(); done?.(); };
+  if (!el.isConnected || document.visibilityState !== 'visible') { end(); return; }
+  el.removeAttribute('id');
+  el.inert = true;
+  el.style.pointerEvents = 'none';
+  el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 150, easing: 'ease-out', fill: 'forwards' }).onfinish = end;
+  window.setTimeout(end, 250); // a window behind another draws no frames
+}

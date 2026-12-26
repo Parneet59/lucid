@@ -1,5 +1,5 @@
 // The read-aloud player's ⋯ menu (user, 2026-12-22): voice, highlighting and your own voice key,
-// in Reader View's header player and the web page's player. Reading settings no longer has them.
+// in Reader View's header player and the web page's player. Appearance doesn't have them.
 import { chromium } from 'playwright'; import path from 'node:path'; import http from 'node:http';
 import { readFileSync, writeFileSync, mkdtempSync, cpSync, mkdirSync } from 'node:fs'; import { tmpdir } from 'node:os';
 const out = process.argv[2] || 'test-results/voice-menu'; mkdirSync(out, { recursive: true });
@@ -65,11 +65,10 @@ for (const scheme of ['light', 'dark']) {
   check(!!opt && /options\.html\?pane=voice/.test(opt.url()), `${scheme} the key button opens voice settings (${opt?.url()})`);
   await opt?.close(); await page.bringToFront();
   check(await menuIn(R).count() === 0, `${scheme} and closes the menu`);
-  // Reading settings: no Read aloud section any more.
-  await R.locator('.lucid-reading-settings').evaluate(() => {}).catch(() => {});
-  await D.locator('[data-dock="settings"]').click().catch(() => {}); await wait(500);
-  const rsText = await R.locator('.lucid-reading-settings').textContent().catch(() => '');
-  check(rsText.length > 0 && !/Voice highlighting|Read aloud/.test(rsText), `${scheme} Reading settings no longer lists Voice or Voice highlighting`);
+  // Appearance: no Read aloud section.
+  await D.locator('[data-dock="aa"]').click().catch(() => {}); await wait(500);
+  const rsText = await R.locator('.lucid-appearance').textContent().catch(() => '');
+  check(rsText.length > 0 && !/Voice highlighting|Read aloud/.test(rsText), `${scheme} Appearance doesn't list Voice or Voice highlighting`);
   await page.keyboard.press('Escape'); await wait(200);
   await send({ type: 'lucid:close' }); await wait(500);
 

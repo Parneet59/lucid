@@ -68,7 +68,8 @@ for (const mode of ['normal', 'reduce']) {
   await opt.emulateMedia({ reducedMotion: mode === 'reduce' ? 'reduce' : 'no-preference' });
   for (const q of ['', '?embed=1']) {
     await opt.goto(`${ext}/options.html${q}`); await wait(opt, 700);
-    for (const id of ['s-everywhere', 'p-remember']) {
+    for (const [id, tab] of [['s-everywhere', 'sites'], ['p-remember', 'privacy']]) {
+      await opt.click(`nav.side [data-pane="${tab}"]`); await wait(opt, 300);
       if (await opt.evaluate((id) => !!document.getElementById(id)?.offsetParent, id)) await glide(opt, null, `#${id}`, `#${id}::after`, `Settings${q ? ' window' : ' page'} ${id}`);
     }
   }
@@ -88,21 +89,21 @@ for (const mode of ['normal', 'reduce']) {
   await send({ type: 'lucid:dock', on: true }); await wait(page, 900);
   await D((r) => r.querySelector('.dot').click()); await wait(page, 300);
   await D((r) => r.querySelector('[data-dock="ruler"]').closest('.tool').querySelector('[data-more]').click()); await wait(page, 500);
-  for (const id of ['lg-show', 'lg-dim', 'lg-follow']) await glide(page, 'lucid-dock-host', `[data-ctl="${id}"] .z-switch`, `[data-ctl="${id}"] .z-thumb`, `Dock guide ${id}`);
+  for (const id of ['lg-show', 'lg-follow']) await glide(page, 'lucid-dock-host', `[data-ctl="${id}"] .z-switch`, `[data-ctl="${id}"] .z-thumb`, `Dock guide ${id}`);
   await page.keyboard.press('Escape'); await wait(page, 300);
   await D((r) => r.querySelector('.dot').click()); await wait(page, 300);
 
-  // Reading view: header guide panel, Reading settings
+  // Reading view: header guide panel, Appearance's Content
   await send({ type: 'lucid:open' }); await wait(page, 900);
   await D((r) => r.querySelector('[data-dock="ruler"]').click()); await wait(page, 500);
-  for (const id of ['lg-show', 'lg-dim', 'lg-follow']) {
-    if (id !== 'lg-show' && !(await D((r) => !!r.querySelector('[data-ctl="lg-dim"]')))) { await D((r) => r.querySelector('[data-dock="ruler"]').click()); await wait(page, 500); }
+  for (const id of ['lg-show', 'lg-follow']) {
+    if (id !== 'lg-show' && !(await D((r) => !!r.querySelector('[data-ctl="lg-follow"]')))) { await D((r) => r.querySelector('[data-dock="ruler"]').click()); await wait(page, 500); }
     await glide(page, 'lucid-dock-host', `[data-ctl="${id}"] .z-switch`, `[data-ctl="${id}"] .z-thumb`, `Header guide ${id}`);
   }
   await page.keyboard.press('Escape'); await wait(page, 300);
-  await D((r) => r.querySelector('[data-dock="settings"]').click()); await wait(page, 500);
-  for (const k of ['outline', 'images', 'videos', 'links', 'underline', 'motion']) {
-    await glide(page, 'lucid-reader-host', `[data-k="${k}"]`, `[data-k="${k}"]::after`, `Reading settings ${k}`);
+  await D((r) => r.querySelector('[data-dock="aa"]').click()); await wait(page, 500);
+  for (const k of ['outline', 'images', 'videos']) {
+    await glide(page, 'lucid-reader-host', `[data-k="${k}"]`, `[data-k="${k}"]::after`, `Content ${k}`);
   }
   await page.close();
 }

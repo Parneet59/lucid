@@ -19,6 +19,4 @@ console.log('open:', await op());
 await page.keyboard.press('Escape');
 await page.waitForTimeout(60); console.log('60ms after Esc:', await op());
 await page.waitForTimeout(250); console.log('310ms after Esc:', await op());
-await dockQ('[data-dock="settings"]'); await page.waitForTimeout(20);
-console.log('reading settings 20ms after open:', await page.evaluate(() => { const p = document.getElementById('lucid-reader-host').shadowRoot.querySelector('.lucid-panel:not(.lucid-appearance):not([hidden])'); return p ? (+getComputedStyle(p).opacity).toFixed(2) : 'none'; }));
 await ctx.close(); server.close();

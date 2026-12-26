@@ -14,7 +14,6 @@ export const ICONS = {
   text: ph('text-t'),
   outline: ph('list-bullets'),
   settings: ph('gear-six'),
-  external: ph('arrow-square-out'),
   fullScreen: ph('full-screen'),
   exitFullScreen: ph('exit-full-screen'),
   sidebar: ph('sidebar-simple'),
@@ -58,6 +57,7 @@ export const ICONS = {
   chevronRight: chevron('right'),
   back: chevron('left'),
   copy: ph('copy'),
+  download: ph('download-simple'),
   sound: ph('speaker-high'),
   stopSq: ph('stop'),
   listen: ph('speaker-high'),
@@ -67,7 +67,9 @@ export const ICONS = {
   prev: ph('skip-back'),
   next: ph('skip-forward'),
   restart: ph('arrow-counter-clockwise'),
+  broom: ph('broom'), // Remove distractions
   spark: ph('sparkle'),
   trash: ph('trash'),
+  print: ph('printer'),
   notePencil: ph('note-pencil'),
 };
