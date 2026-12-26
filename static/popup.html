@@ -30,7 +30,7 @@
     .lockup { display: inline-flex; align-items: baseline; gap: .22em; font-weight: 700; letter-spacing: -.035em; line-height: 1; }
     .lockup svg { display: block; height: .932em; width: auto; flex: none; }
     header .lockup { font-size: 18px; flex: 1; }
-    .icon { all: unset; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); cursor: pointer; }
+    .icon { all: unset; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 13px; corner-shape: squircle; color: var(--muted); cursor: pointer; }
     .icon:hover { background: var(--accent-soft); color: var(--fg); }
     .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     .icon svg { width: 20px; height: 20px; }
@@ -43,20 +43,20 @@
     /* Header tooltips: under the button, right edge lined up, calm fade after a short wait. */
     header .icon { position: relative; }
     header .icon[data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: 0; z-index: 5;
-      white-space: nowrap; font: 500 12px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; padding: 7px 8px; border-radius: 6px;
+      white-space: nowrap; font: 500 12px/1 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; padding: 7px 8px; border-radius: 13px; corner-shape: squircle;
       background: #1e293b; color: #fff; opacity: 0; translate: 0 -2px; pointer-events: none;
       transition: opacity 150ms cubic-bezier(.22,.61,.36,1), translate 150ms cubic-bezier(.22,.61,.36,1); }
     header .icon[data-tip]:hover::after, header .icon[data-tip]:focus-visible::after { opacity: 1; translate: 0 0; transition-delay: 400ms; }
     /* Reader View card (user's reference, 2026-12-15): icon tile, title and subtext, then one full-width button. */
-    .rv { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--rv-line); }
+    .rv { margin-top: 16px; padding: 16px; border-radius: 18px; corner-shape: squircle; background: var(--accent-soft); border: 1px solid var(--rv-line); }
     .rv.off { background: var(--soft); border-color: var(--border-soft); }
     .rv .top { display: flex; align-items: center; gap: 12px; }
-    .tile { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--card); color: var(--accent); flex: none;
+    .tile { width: 40px; height: 40px; border-radius: 16px; corner-shape: squircle; display: grid; place-items: center; background: var(--card); color: var(--accent); flex: none;
       transition: background-color .22s cubic-bezier(.22,.61,.36,1), color .22s cubic-bezier(.22,.61,.36,1); }
     .tile svg { width: 22px; height: 22px; }
     /* Reader View is on: a green dot on the bottom right of the icon itself (not its tile; user, 2026-12-22), the same green as the dot on Lucid's toolbar icon (user, 2026-12-22). */
     .rv .tile { position: relative; }
-    .rv .tile::after { content: ""; position: absolute; right: 6px; bottom: 6px; width: 9px; height: 9px; border-radius: 50%;
+    .rv .tile::after { content: ""; position: absolute; right: 6px; bottom: 6px; width: 9px; height: 9px; border-radius: 50%; corner-shape: round;
       background: #15803d; box-shadow: 0 0 0 2px var(--card); opacity: 0; scale: .4;
       transition: opacity .2s cubic-bezier(.22,.61,.36,1), scale .26s cubic-bezier(.34,1.4,.64,1); }
     .rv.live .tile::after { opacity: 1; scale: 1; transition-delay: .12s; }
@@ -68,7 +68,7 @@
     .rv .retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
     .rv .retry[hidden] { display: none; }
     .rv .t span { color: var(--muted); font-size: 12.5px; line-height: 1.4; text-wrap: balance; } /* 12.5px, like the tool cards: the description fits on two lines */
-    .cta { all: unset; box-sizing: border-box; display: block; width: 100%; margin-top: 14px; text-align: center; height: 42px; line-height: 42px; border-radius: 10px;
+    .cta { all: unset; box-sizing: border-box; display: block; width: 100%; margin-top: 14px; text-align: center; height: 42px; line-height: 42px; border-radius: 16px; corner-shape: squircle;
       background: var(--accent); color: var(--accent-fg); font-weight: 600; cursor: pointer;
       transition: background-color .22s cubic-bezier(.22,.61,.36,1), color .22s cubic-bezier(.22,.61,.36,1), box-shadow .22s cubic-bezier(.22,.61,.36,1); }
     .cta:hover { background: var(--accent-hover); }
@@ -115,9 +115,9 @@
     body:not(.ready) .tools { transition: none; }
     /* One card per tool (user's pick, 2026-12-15). The border never changes color; a tool that's on tints its icon tile. */
     .sec { font-size: 12px; font-weight: 600; color: var(--faint); margin: 16px 0 0 2px; }
-    .fc { margin-top: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--border-soft); background: var(--card); box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+    .fc { margin-top: 8px; padding: 12px; border-radius: 18px; corner-shape: squircle; border: 1px solid var(--border-soft); background: var(--card); box-shadow: 0 1px 2px rgba(15,23,42,.04); }
     .fc .head { display: flex; align-items: center; gap: 12px; cursor: pointer; }
-    .fc .tile { width: 36px; height: 36px; border-radius: 9px; background: var(--soft); color: var(--muted); }
+    .fc .tile { width: 36px; height: 36px; border-radius: 16px; corner-shape: squircle; background: var(--soft); color: var(--muted); }
     .fc .tile svg { width: 20px; height: 20px; }
     .fc.on .tile { background: var(--accent-soft); color: var(--accent); }
     .fc .txt { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -131,7 +131,7 @@
     .more.open { grid-template-rows: 1fr; opacity: 1; }
     body:not(.ready) .more, body:not(.ready) .switch, body:not(.ready) .switch::after, body:not(.ready) .tile { transition: none; }
     .more > div { overflow: hidden; min-height: 0; }
-    .tray { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--tray); display: flex; flex-direction: column; gap: 10px; }
+    .tray { margin-top: 12px; padding: 12px; border-radius: 16px; corner-shape: squircle; background: var(--tray); display: flex; flex-direction: column; gap: 10px; }
     .kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; min-height: 28px; }
     .kv.col { flex-direction: column; align-items: stretch; gap: 6px; }
     .lbl { font-size: 12px; font-weight: 600; color: var(--faint); }
@@ -160,20 +160,20 @@
     .seg.solid button[aria-pressed="true"] { background: transparent; color: var(--accent-fg); }
     body:not(.ready) .seg.solid::before { transition: none; }
     @media (forced-colors: active) { .seg.solid::before { display: none; } .seg.solid button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
-    .seg { display: flex; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); }
-    .seg button { all: unset; flex: 1; text-align: center; font-size: 13px; font-weight: 500; height: 28px; line-height: 28px; border-radius: 6px; color: var(--muted); cursor: pointer;
+    .seg { display: flex; gap: 2px; padding: 2px; border-radius: 16px; corner-shape: squircle; border: 1px solid var(--border); background: var(--card); }
+    .seg button { all: unset; flex: 1; text-align: center; font-size: 13px; font-weight: 500; height: 28px; line-height: 28px; border-radius: 13px; corner-shape: squircle; color: var(--muted); cursor: pointer;
       transition: background-color .18s cubic-bezier(.22,.61,.36,1), color .18s cubic-bezier(.22,.61,.36,1); }
     .seg button:hover { color: var(--fg); }
     .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--chip-fg); }
     .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .dots { display: flex; gap: 8px; }
-    .dots button { all: unset; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); cursor: pointer; }
+    .dots button { all: unset; width: 20px; height: 20px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); cursor: pointer; }
     .dots button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
     .dots button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     input[type="range"] { width: 140px; margin: 0; accent-color: var(--accent); }
-    .switch { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; margin: 0; flex: none; border-radius: 999px; cursor: pointer;
+    .switch { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; margin: 0; flex: none; border-radius: 999px; corner-shape: round; cursor: pointer;
       background: var(--outline); position: relative; transition: background-color .22s cubic-bezier(.22,.61,.36,1); }
-    .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+    .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; corner-shape: round;
       background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.22,.61,.36,1); }
     .switch:checked { background: var(--accent); }
     .switch:checked::after { transform: translateX(16px); }

@@ -1,3 +1,4 @@
+import { initVoiceInput } from './voiceinput';
 import { reveal } from './reveal';
 import { initVoices } from './voices';
 import { initReading } from './reading';
@@ -113,8 +114,9 @@ async function allow(cfg: ExplainConfig): Promise<boolean> {
   if (!origin) return false;
   const ok = await requestOrigins([origin]);
   if (ok === true) return true;
+  if (ok === 'unsupported') void chrome.tabs.create({ url: chrome.runtime.getURL('options.html?pane=ai') });
   status(ok === 'unsupported'
-    ? 'Chrome needs your OK for Lucid to reach this service. Open settings in a tab (the arrow at the top) and save there.'
+    ? 'Chrome asks for this permission only in a full tab, so Lucid opened Settings there. Save the key there.'
     : 'Lucid needs permission to reach this service to use it.', false);
   return false;
 }
@@ -317,6 +319,7 @@ async function main(): Promise<void> {
   initPrivacy();
   void initShortcuts();
   initForgetKeys();
+  void initVoiceInput();
   // (Voices can be slow to load: don't hold the page for more than a moment.)
   await Promise.race([Promise.allSettled([init(), initAiTools(), initLang(), initVoices(), initReading(), initGuide(), initInstructions(), initSites()]), new Promise((r) => setTimeout(r, 1200))]);
   if (document.documentElement.classList.contains('embed')) watchTyped();

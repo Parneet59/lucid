@@ -10,14 +10,14 @@ import { h, iconNode } from './dom';
 export const RESUME_BAR_CSS = `
 .lucid-resume {
   display: flex; align-items: center; gap: 10px; box-sizing: border-box; max-width: 100%;
-  margin: 0 0 20px; padding: 6px 6px 6px 14px; border-radius: 8px; border: 0;
+  margin: 0 0 20px; padding: 6px 6px 6px 14px; border-radius: 16px; corner-shape: squircle; border: 0;
   /* A light tint of the accent (user, 2026-12-13), mixed with transparency so it sits on any theme's background. */
   font: 13px/1.4 var(--ui-font); color: var(--fg); background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .lucid-resume-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lucid-resume-q { color: var(--muted); margin-left: 6px; }
 .lucid-resume button {
-  flex: none; font: inherit; cursor: pointer; border: 0; background: transparent; border-radius: 6px;
+  flex: none; font: inherit; cursor: pointer; border: 0; background: transparent; border-radius: 13px; corner-shape: squircle;
 }
 .lucid-resume .lucid-resume-go { color: var(--accent); font-weight: 600; padding: 4px 8px; }
 .lucid-resume .lucid-resume-go:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }

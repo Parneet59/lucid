@@ -1,3 +1,4 @@
+import { isDictating } from './dictate';
 import {
   ELEVENLABS_MODEL, OPENAI_TTS_MODEL, TTS_INFO, TTS_ORIGINS, loadTtsKeys, parseVoice, type TtsProvider,
 } from '../shared/voices';
@@ -94,19 +95,30 @@ export async function elevenLabsVoices(): Promise<{ id: string; name: string; ca
 // ---------- offscreen player ----------
 
 let creating: Promise<void> | null = null;
+let closing = 0;
 
-async function ensureOffscreen(): Promise<void> {
+// The hidden page: plays premium voices here, and listens for voice input (dictate.ts).
+export async function ensureOffscreen(): Promise<void> {
+  clearTimeout(closing);
   const contexts = await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT] });
   if (contexts.length) return;
   creating ??= chrome.offscreen.createDocument({
     url: 'offscreen.html',
-    reasons: [chrome.offscreen.Reason.AUDIO_PLAYBACK],
-    justification: 'Plays read-aloud audio from premium voices.',
+    reasons: [chrome.offscreen.Reason.AUDIO_PLAYBACK, chrome.offscreen.Reason.USER_MEDIA],
+    justification: 'Plays read-aloud audio from premium voices, and turns a spoken question into text.',
   }).finally(() => { creating = null; });
   await creating;
 }
 
-const toOffscreen = (msg: Record<string, unknown>) => chrome.runtime.sendMessage({ target: 'lucid-offscreen', ...msg }).catch(() => {});
+// Nothing playing or listening: the hidden page goes, so nothing of Lucid's is left able to use the microphone.
+export function releaseOffscreen(): void {
+  clearTimeout(closing);
+  closing = setTimeout(() => {
+    if (!sessions.size && !isDictating()) void chrome.offscreen.closeDocument().catch(() => {}); // (already gone)
+  }, 2000) as unknown as number;
+}
+
+export const toOffscreen = (msg: Record<string, unknown>) => chrome.runtime.sendMessage({ target: 'lucid-offscreen', ...msg }).catch(() => {});
 
 // Ports from the reader: one per read-aloud session.
 type Listener = (e: { id: number; event: 'end' | 'error' | 'progress'; error?: string; t?: number }) => void;
@@ -122,6 +134,7 @@ export function handleTtsPort(port: chrome.runtime.Port): void {
     closed = true;
     sessions.delete(session);
     void toOffscreen({ type: 'stop', session });
+    releaseOffscreen();
   });
   port.onMessage.addListener(async (m: { type: string; id: number; voice: string; text: string; next?: string; rate: number }) => {
     if (m.type === 'stop') { void toOffscreen({ type: 'stop', session }); return; }

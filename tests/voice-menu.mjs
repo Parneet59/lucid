@@ -57,14 +57,15 @@ for (const scheme of ['light', 'dark']) {
   check(await menu.count() === 0 && await R.count() === 1, `${scheme} Esc closes the menu only (Reader View stays)`);
   await more.click(); await wait(300); await page.mouse.click(640, 500); await wait(300);
   check(await menu.count() === 0, `${scheme} a click outside closes it`);
-  // The key button opens Settings → Voice.
+  // The key button opens Settings → Voice over the page, not in a new tab (user, 2026-12-26).
   await D.locator('[data-dock="listen-more"]').click(); await wait(500);
-  const opened = ctx.waitForEvent('page', { timeout: 4000 }).catch(() => null);
-  await menuIn(R).locator('.vm-key').click();
-  const opt = await opened;
-  check(!!opt && /options\.html\?pane=voice/.test(opt.url()), `${scheme} the key button opens voice settings (${opt?.url()})`);
-  await opt?.close(); await page.bringToFront();
+  const tabs = ctx.pages().length;
+  await menuIn(R).locator('.vm-key').click(); await wait(1200);
+  const over = page.frames().find((f) => /options\.html\?embed=1&pane=voice/.test(f.url()));
+  check(!!over && ctx.pages().length === tabs, `${scheme} the key button opens voice settings over the page, with no new tab`);
   check(await menuIn(R).count() === 0, `${scheme} and closes the menu`);
+  await page.keyboard.press('Escape'); await wait(500);
+  check(!page.frames().some((f) => f.url().includes('options.html')) && await R.count() === 1, `${scheme} Esc closes Settings and keeps Reader View`);
   // Appearance: no Read aloud section.
   await D.locator('[data-dock="aa"]').click().catch(() => {}); await wait(500);
   const rsText = await R.locator('.lucid-appearance').textContent().catch(() => '');

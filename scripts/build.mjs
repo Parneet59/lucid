@@ -69,6 +69,7 @@ const options = {
     popup: 'src/popup/index.ts',
     options: 'src/options/index.ts',
     offscreen: 'src/offscreen/index.ts',
+    'voice-setup': 'src/voicesetup/index.ts',
   },
   outdir: 'dist',
   bundle: true,

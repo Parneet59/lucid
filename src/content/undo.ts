@@ -11,12 +11,12 @@ const SHOW_MS = 10000; // counts only while the pointer and the keyboard are els
 const CSS = `
 :host { all: initial; }
 .bar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); box-sizing: border-box; max-width: calc(100vw - 32px);
-  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 8px;
+  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 16px; corner-shape: squircle;
   background: #1e293b; color: #f8fafc; border: 1px solid #475569; box-shadow: 0 10px 30px rgba(0,0,0,.25);
   font: 500 13px/20px 'Lucid Inter', Inter, ui-sans-serif, system-ui, sans-serif; animation: in .2s cubic-bezier(.22,.61,.36,1); }
 @keyframes in { from { opacity: 0; translate: 0 3px; } to { opacity: 1; translate: none; } }
 .text { min-width: 0; overflow-wrap: anywhere; }
-button { all: unset; box-sizing: border-box; flex: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; color: #c7d2fe; font-weight: 600; }
+button { all: unset; box-sizing: border-box; flex: none; padding: 6px 10px; border-radius: 13px; corner-shape: squircle; cursor: pointer; color: #c7d2fe; font-weight: 600; }
 button:hover { background: rgba(255,255,255,.12); }
 button:focus-visible { outline: 2px solid #c7d2fe; outline-offset: -2px; }
 button.x { padding: 6px 8px; color: #f8fafc; font-weight: 500; }

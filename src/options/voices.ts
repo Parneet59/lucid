@@ -188,8 +188,9 @@ export async function initVoices(): Promise<void> {
       // Needs a click, so ask for the provider's host permission right here.
       const granted = await requestOrigins([TTS_ORIGINS[p]]);
       if (granted !== true) {
+        if (granted === 'unsupported') void chrome.tabs.create({ url: chrome.runtime.getURL('options.html?pane=voice') });
         return status(ttsStatus, granted === 'unsupported'
-          ? `Chrome needs you to allow access to ${TTS_INFO[p].label} from the full settings page (the open-in-tab button above).`
+          ? 'Chrome asks for this permission only in a full tab, so Lucid opened Settings there. Save the key there.'
           : `Permission declined, so Lucid can't reach ${TTS_INFO[p].label}.`, false);
       }
       await saveTtsKey(p, key);

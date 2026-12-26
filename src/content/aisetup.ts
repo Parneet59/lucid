@@ -6,6 +6,7 @@ import type { BuiltInState, SetupEvent, SetupRequest } from '../background/aiset
 import { browserName, builtInAiName } from '../shared/explain';
 import type { Tone, ToneIcon } from '../shared/tone';
 import { h } from './dom';
+import { openSettings } from './settingslink';
 import { toneIcon } from './msg';
 
 export interface AiStatus { ready: boolean; builtIn: BuiltInState; using?: string; onDevice?: boolean; aiKey?: string }
@@ -21,14 +22,15 @@ export function aiStatus(): Promise<AiStatus> {
   });
 }
 
-export const openSettings = () => void chrome.runtime.sendMessage({ type: 'lucid:openOptions' });
+// Settings from a link in a card: AI tools, over the page.
+export const openAi = (e: Event) => openSettings('ai', e.currentTarget as HTMLElement);
 
 // One status block: icon and bold title, at most one muted line, a Settings link.
 function block(state: string, tone: Tone, icon: ToneIcon, title: string, sub: string | null, link: string): HTMLElement {
   return h('div', { class: `lucid-ai-status lucid-tone-${tone}`, 'data-state': state, 'data-tone': tone, role: 'status' },
     h('p', { class: 'lucid-ai-title' }, toneIcon(icon), h('strong', {}, title)),
     ...(sub ? [h('p', { class: 'lucid-ai-sub' }, sub)] : []),
-    h('button', { type: 'button', class: 'lucid-ai-link', onclick: openSettings }, link));
+    h('button', { type: 'button', class: 'lucid-ai-link', onclick: openAi }, link));
 }
 
 // Which AI answered, said once: after the first answer from an AI, and again
@@ -45,7 +47,7 @@ export async function confirmAiOnce(card: HTMLElement, key: string | undefined, 
   const el = h('p', { class: 'lucid-ai-confirm lucid-tone-ok', 'data-tone': 'ok', role: 'status' },
     toneIcon('check'),
     h('span', {}, `Using ${name}${onDevice ? ' · on your device' : ''} · `),
-    h('button', { type: 'button', class: 'lucid-ai-link', onclick: openSettings }, 'Change'));
+    h('button', { type: 'button', class: 'lucid-ai-link', onclick: openAi }, 'Change'));
   card.append(el);
   window.setTimeout(() => {
     el.classList.add('lucid-gone');

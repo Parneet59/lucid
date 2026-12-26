@@ -215,7 +215,7 @@ await pp.close();
 pp = await openPopup(tab);
 await pp.click('label[for="guide"]'); await wait(pp, 400);
 const lookOn = await pp.evaluate(() => getComputedStyle(document.getElementById('c-guide')).borderTopColor);
-check(lookOn === look.border && look.radius === '12px', `cards keep the same border when on (${look.border} / ${lookOn})`);
+check(lookOn === look.border && look.radius === '18px', `cards keep the same border when on (${look.border} / ${lookOn})`);
 await pp.click('label[for="guide"]'); await wait(pg, 300);
 await pp.close();
 

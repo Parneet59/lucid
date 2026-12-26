@@ -9,7 +9,8 @@ import { h, iconNode } from './dom';
 import { msg, thinking } from './msg';
 import { ICONS } from './icons';
 import { createSpeaker, type Speaker } from './speaker';
-import { aiSetup, aiStatus, confirmAiOnce, openSettings, type AiStatus } from './aisetup';
+import { createMic, type Mic } from './dictate';
+import { aiSetup, aiStatus, confirmAiOnce, openAi, type AiStatus } from './aisetup';
 
 // The same icons as the selection toolbar's buttons.
 const CARD_ICON: Partial<Record<AiAction, string>> = {
@@ -126,19 +127,21 @@ export class AiChat {
     // Send, or Stop while an answer is coming in (like any chat app).
     const send = h('button', { type: 'submit', class: 'lucid-send', 'aria-label': 'Send', title: 'Send (Enter)' }, iconNode(ph('arrow-up', 16))) as HTMLButtonElement;
     this.sendBtn = send;
-    this.form = h('form', { class: 'lucid-ask-form' }, this.input, send) as HTMLFormElement;
+    this.mic = createMic(this.input, () => { this.stopListening(); this.hooks.beforeListen?.(); });
+    this.form = h('form', { class: 'lucid-ask-form' }, this.input, ...(this.mic ? [this.mic.button] : []), send) as HTMLFormElement;
     this.form.addEventListener('submit', (e) => {
       e.preventDefault();
       // While busy the button is Stop; Enter in the box doesn't stop anything.
       if (this.busy) { if ((e as SubmitEvent).submitter === this.sendBtn) this.stopGenerating(); return; }
       const q = this.input.value.trim();
       if (!q || this.busy) return;
+      this.mic?.cancel();
       this.input.value = '';
       this.followUp(q);
     });
     // The answer scrolls on its own; the header stays at the top and the question box at the bottom.
     this.body = h('div', { class: 'lucid-card-body' }, quote, this.thread, this.chips);
-    this.el = h('div', { class: 'lucid-explain-card lucid-chat-card', role: 'dialog', 'aria-label': label }, head, this.body, this.form);
+    this.el = h('div', { class: 'lucid-explain-card lucid-chat-card', role: 'dialog', 'aria-label': label }, head, this.body, this.form, ...(this.mic ? [this.mic.note] : []));
     this.el.dataset.action = action;
   }
 
@@ -153,6 +156,7 @@ export class AiChat {
   }
 
   private ai: AiStatus | null = null;
+  private mic: Mic | null = null;
 
   private begin(): void {
     if (this.seed.action === 'ask') { this.input.focus(); return; }
@@ -186,6 +190,7 @@ export class AiChat {
     this.cancel = null;
     if (this.busy) this.setBusy(false);
     this.stopListening();
+    this.mic?.cancel();
   }
 
   private restart(): void {
@@ -291,7 +296,7 @@ export class AiChat {
       // No AI ready: the short notice, then try again. A key that stopped working: Settings.
       void aiStatus().then(({ ready, builtIn }) => {
         if (ready) {
-          act(h('button', { type: 'button', class: 'lucid-link', onclick: openSettings }, 'Open Settings'));
+          act(h('button', { type: 'button', class: 'lucid-link', onclick: openAi }, 'Open Settings'));
           return;
         }
         answer.remove();

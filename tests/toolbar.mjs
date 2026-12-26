@@ -44,7 +44,7 @@ try {
     const cs = [...v.querySelectorAll('[stroke]')].map((p) => `${getComputedStyle(p).strokeWidth} ${getComputedStyle(p).vectorEffect}`);
     return { k: b.dataset.dock, size: +(Math.max(r - l, m - t) * k).toFixed(1), l: o.left + l * k, r: o.left + r * k, mid: b.getBoundingClientRect().left + 18, line: [...new Set(cs)].join() };
   }));
-  check((await dock.locator('.items > button, .player').evaluateAll((all) => [...new Set(all.map((b) => getComputedStyle(b).borderRadius))].join())) === '8px', 'the hover shape is a rounded square, like the player');
+  check((await dock.locator('.items > button, .player').evaluateAll((all) => [...new Set(all.map((b) => getComputedStyle(b).borderRadius))].join())) === '16px', 'the hover shape is a rounded square, like the player');
   const playerLine = await dock.locator('.player svg [stroke]').evaluateAll((all) => [...new Set(all.map((p) => getComputedStyle(p).strokeWidth))].join());
   const sizes = drawn.filter((d) => d.k !== 'hide').map((d) => d.size);
   check(Math.max(...sizes) - Math.min(...sizes) <= 1.2, `the icons are drawn the same size (${drawn.map((d) => `${d.k} ${d.size}`).join(', ')})`);

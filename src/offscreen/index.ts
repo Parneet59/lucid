@@ -1,3 +1,4 @@
+import './dictate';
 // Plays premium read-aloud clips sent by the service worker, one at a time.
 let audio: HTMLAudioElement | null = null;
 let current: { session: string; id: number } | null = null;

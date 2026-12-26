@@ -1,11 +1,11 @@
 
 # Lucid privacy policy
 
-Last updated: December 24, 2026
+Last updated: December 26, 2026
 
 Lucid is a Chrome extension made by Parneet Kaur Saini. In this policy, “we” means Parneet Kaur Saini and “you” means anyone who uses Lucid. It explains what Lucid keeps on your device, what it sends when you use certain tools, and the choices you have.
 
-Lucid has no account and no server of its own. It prepares articles on your device, and it sends text to another service only when you use an AI tool or an online voice.
+Lucid has no account and no server of its own. It prepares articles on your device, and it sends text to another service only when you use an AI tool or an online voice. Sound from your microphone leaves your device only if you agree to use your browser’s online speech service.
 
 ## Reading articles
 
@@ -17,7 +17,7 @@ Lucid does nothing on a page until you open it there or turn on one of its tools
 
 Lucid saves the following in Chrome on this device. It does not sync to your other devices, and we cannot see it.
 
-- **Settings:** your themes, text and presets, reading guide, voice and shortcut choices, AI instructions and languages, and the sites where Lucid opens by itself.
+- **Settings:** your themes, text and presets, reading guide, voice, voice input and shortcut choices, AI instructions and languages, and the sites where Lucid opens by itself.
 - **Highlights and notes:** the text you marked, your notes, and the address of the page they belong to.
 - **Reading places:** where you stopped in an article, with its address, for up to 300 articles.
 - **Article summaries:** the summaries you asked for, for up to 100 articles, so they do not have to be made again.
@@ -41,6 +41,18 @@ Some browser voices work on your device. Others are online voices, such as Chrom
 
 If you add a key for OpenAI or ElevenLabs and choose one of their voices, Lucid sends that company the text being read. When you have saved an ElevenLabs key, Lucid also asks ElevenLabs for your list of voices when it shows the voice choices. That request carries your key and no text.
 
+## Voice input
+
+You can speak a question in the AI chat instead of typing it. Voice input is off until you set it up. Lucid then uses your microphone only after you select the microphone button, and it stops when you finish speaking, select Stop or close the chat. The permission is for Lucid only. The website you are on does not get your microphone or the sound.
+
+**On your device:** where your browser can, it turns your speech into text on your computer, and the sound is not sent anywhere. The browser may download a language pack once.
+
+**Online:** if your browser cannot do this for your language, Lucid asks whether you want to use the browser’s online speech service instead. If you agree, the sound of what you say goes to the company that runs it, which is Google in Chrome and Microsoft in Edge. Lucid never switches to the online service without asking.
+
+Lucid does not record or save the sound, and we never receive it. The text appears in the question box. It goes to your AI service only when you send it, like a question you type.
+
+You can change the language or see which kind you use in **Settings → AI tools → Voice input**. To take back the microphone, open Lucid’s site settings in your browser.
+
 ## Your API keys
 
 Lucid keeps each key on your device and sends it only to the service it belongs to. Websites cannot read your keys, and neither can the parts of Lucid that run inside web pages.
@@ -59,6 +71,7 @@ These are the kinds of data Lucid handles, using the Chrome Web Store’s terms.
 - **Web history:** the addresses of pages with a highlight, a reading place, a summary or their own text settings, kept on your device. The address of an article goes to your AI service when you ask for its summary.
 - **Authentication information:** the API keys you add.
 - **User activity:** your reading places, kept on your device.
+- **Personal communications:** what you say to voice input and the questions you send in the AI chat. They are used only to answer you.
 
 Lucid uses this data only for the feature you are using. We do not receive it, so no one at Lucid can read it. We do not sell it, use it for advertising, or use it to decide credit or lending. We do not collect analytics, and Lucid does not track what you click or type.
 
@@ -66,7 +79,7 @@ Lucid’s use of information follows the [Chrome Web Store User Data Policy](htt
 
 ## Permissions
 
-Lucid works on the page where you open it. Chrome asks you before Lucid can start by itself on a site or reach a custom AI service. You can take that access back at any time in **Settings → Site access**.
+Lucid works on the page where you open it. It asks for the microphone only if you set up voice input. Chrome asks you before Lucid can start by itself on a site or reach a custom AI service. You can take that access back at any time in **Settings → Site access**.
 
 ## Your choices
 
