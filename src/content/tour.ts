@@ -4,10 +4,9 @@
 import { h, iconNode } from './dom';
 import { ICONS } from './icons';
 import { aiOn } from './aiswitch';
+import { POPUP_PORT, TOUR_KEY as KEY, tourWanted } from '../shared/tourseen';
 
-const KEY = 'tourSeen'; // Settings → About → Show the tips again sets it back
 const AFTER = 4000;     // on screen this long, it counts as seen even if the page is left without an answer
-const ARROW = 56;       // the arrow's length
 const GAP = 6;
 const WIDE = 240, SLIM = 208;  // the tip's width; slim beside the text
 
@@ -19,12 +18,31 @@ export interface TourView {
   body: HTMLElement;
 }
 
-// Drawn pointing up; turned for the text. The halo is the page's color, so it reads over words in a narrow window.
-const arrow = () => {
-  const box = h('div', { class: 'lucid-tour-arrow', 'aria-hidden': 'true' });
-  box.innerHTML = `<svg viewBox="0 0 44 ${ARROW}" width="44" height="${ARROW}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><g><path class="line halo" pathLength="1" d="M34 54C34 38 22 34 22 4"/><path class="head halo" d="M13 14 22 4l9 10"/><path class="line" pathLength="1" d="M34 54C34 38 22 34 22 4"/><path class="head" d="M13 14 22 4l9 10"/></g></svg>`; // fixed markup
+// One even line with a loop in it (user, 2026-12-26: "this kind of arrow instead of this crooked one"). Both start at the
+// card's edge below; `tip` is where the head ends and `from` where the line starts. The halo is the page's color, so it reads over words
+// in a narrow window.
+const ARROWS = {
+  up: { w: 62, h: 90, tip: [7.3, 7], from: [50.1, 83], head: 'M14.4 15.4 7.3 7 -0.3 14.9',
+    line: 'M50.1 83C43.7 80.7 37.7 77.2 33 72.4C28.2 67.4 25 60.8 26.2 54C27.4 47 33.3 41.7 40.4 41.8C47.5 41.9 53.4 47.4 54 54.4C54.7 61.5 50 67.8 43.1 69.6C36.4 71.4 29.6 68.5 24.6 63.8C19.6 59.1 16.1 53.1 13.5 46.8C10.8 40.6 9 34 7.9 27.3C6.9 20.6 6.7 13.8 7.3 7' },
+  left: { w: 91, h: 90, tip: [7, 7.3], from: [83.4, 83], head: 'M15 -0.3 7 7.3 15.3 14.4',
+    line: 'M83.4 83C83.7 74.8 82.7 66.6 80.2 58.7C77.7 50.8 73.5 43.2 66.4 39C59.1 34.5 49.5 35.2 43.9 41.7C38.3 48.3 39.1 58.2 45.7 63.8C52.3 69.4 62.1 68.4 67.8 61.9C73.3 55.5 73.1 46.3 69.5 38.7C66 31.2 60 25.2 53.4 20.3C46.7 15.4 39.3 11.8 31.4 9.6C23.4 7.3 15.2 6.5 7 7.3' },
+} as const;
+const arrow = (point: keyof typeof ARROWS) => {
+  const a = ARROWS[point], box = h('div', { class: `lucid-tour-arrow ${point}`, 'aria-hidden': 'true' });
+  box.innerHTML = `<svg viewBox="0 0 ${a.w} ${a.h}" width="${a.w}" height="${a.h}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><g><path class="line halo" pathLength="1" d="${a.line}"/><path class="head halo" d="${a.head}"/><path class="line" pathLength="1" d="${a.line}"/><path class="head" d="${a.head}"/></g></svg>`; // fixed markup
   return box;
 };
+
+// Lucid's popup draws over the page's top right corner, where the first tip goes (user, 2026-12-26), so the tips wait
+// until it's closed. The popup holds this connection for as long as it's open.
+let popups = 0;
+export function watchPopup(): void {
+  chrome.runtime.onConnect.addListener((port) => {
+    if (port.name !== POPUP_PORT) return;
+    popups++;
+    port.onDisconnect.addListener(() => { popups--; });
+  });
+}
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, Math.max(min, max)));
 
@@ -34,7 +52,7 @@ export class Tour {
   private target: HTMLElement | null = null;
   private seenTimer = 0;
   private readonly timer: number;
-  private readonly arrow = arrow();
+  private readonly arrows = { up: arrow('up'), left: arrow('left') };
   private readonly title = h('strong', {});
   private readonly text = h('p', {});
   private readonly count = h('span', { class: 'lucid-tour-count' });
@@ -42,13 +60,13 @@ export class Tour {
   private readonly card = h('div', { class: 'lucid-tour-card', role: 'group', 'aria-label': 'Tips for Reader View' },
     h('button', { type: 'button', class: 'lucid-tour-x', 'aria-label': 'Close the tips', title: 'Close (Esc)', onclick: () => this.end() }, iconNode(ICONS.close)),
     h('div', { role: 'status' }, this.title, this.text), h('div', { class: 'lucid-tour-foot' }, this.count, this.next));
-  private readonly el = h('div', { class: 'lucid-tour' }, this.card, this.arrow);
+  private readonly el = h('div', { class: 'lucid-tour' }, this.card, this.arrows.up, this.arrows.left);
   private readonly place = () => { if (this.shown) this.position(); };
   private toolsEl: HTMLElement | null = null;
   private readonly used = () => { if (this.step === 1 && this.shown) this.advance(); };
 
   // Only for someone who hasn't had them.
-  static async wanted(): Promise<boolean> { return (await chrome.storage.local.get(KEY))[KEY] !== true; }
+  static wanted = tourWanted;
   static onAgain(cb: () => void): () => void {
     const fn = (c: Record<string, chrome.storage.StorageChange>, area: string) => { if (area === 'local' && c[KEY]?.newValue === false) cb(); };
     chrome.storage.onChanged.addListener(fn);
@@ -95,6 +113,12 @@ export class Tour {
   }
 
   private tick(): void {
+    if (popups > 0) {
+      this.show(false);
+      // The first tip covered before it could be read doesn't count.
+      if (this.step === 1) { window.clearTimeout(this.seenTimer); this.seenTimer = 0; }
+      return;
+    }
     if (this.step === 2 && !aiOn()) { this.end(); return; }
     // The reader found the tools for selected text: nothing left to point at.
     if (this.view.selected()) { if (this.shown || this.step === 2) this.end(); return; }
@@ -147,28 +171,31 @@ export class Tour {
     this.el.style.setProperty('--tour', tone.getPropertyValue('--t-accent').trim() || '#4f46e5');
     this.el.style.setProperty('--on-tour', tone.getPropertyValue('--t-on-accent').trim() || '#ffffff');
     const width = this.view.scroller.clientWidth, w = Math.min(WIDE, width - 32);
+    const { up, left } = ARROWS, cardH = this.card.offsetHeight;
     const at = (e: HTMLElement, x: number, y: number) => { e.style.left = `${Math.round(x)}px`; e.style.top = `${Math.round(y)}px`; };
     if (this.step === 1) {
-      const x = bar.left + bar.width / 2, top = bar.bottom + 8 + GAP;
+      const x = bar.left + bar.width / 2 - up.tip[0], top = bar.bottom + 4;
       this.el.dataset.point = 'up';
-      at(this.arrow, x - 22, top);
-      at(this.card, clamp(x + 12 - w / 2, 16, width - 16 - w), top + ARROW + GAP);
+      at(this.arrows.up, x, top);
+      at(this.card, clamp(x + up.from[0] - w / 2, 16, width - 16 - w), top + up.h);
       return true;
     }
     const p = this.target = this.paragraph(bar.bottom);
     if (!p) { this.show(false); return false; }
     const r = p.getBoundingClientRect(), column = this.view.body.getBoundingClientRect();
-    const beside = column.right + GAP + ARROW + GAP;
-    if (beside + SLIM + 8 <= width) {
-      const y = r.top + Math.min(r.height, 60) / 2;
+    const beside = column.right + 28;
+    if (beside + SLIM + 8 <= width) { // the card in the margin, the arrow curving over from it to the text
+      const y = r.top + Math.min(r.height, 60) / 2, low = y - left.tip[1] + left.h;
+      const flip = low + cardH > window.innerHeight - 16; // no room below: the card goes above, the arrow upside down
       this.el.dataset.point = 'left';
-      at(this.arrow, column.right + GAP, y - 22);
-      at(this.card, beside, clamp(y + 12 - this.card.offsetHeight / 2, bar.bottom + 16, window.innerHeight - 16 - this.card.offsetHeight));
+      this.arrows.left.classList.toggle('flip', flip);
+      at(this.arrows.left, column.right + GAP, flip ? y - left.h + left.tip[1] : y - left.tip[1]);
+      at(this.card, beside, flip ? Math.max(bar.bottom + 8, y - left.h + left.tip[1] - cardH) : low);
     } else { // no room beside the text: under the paragraph, or its first lines when it's long
-      const y = (r.bottom < window.innerHeight - 240 ? r.bottom : r.top + 96) + GAP;
+      const y = Math.min((r.bottom < window.innerHeight - 280 ? r.bottom : r.top + 96) + GAP, window.innerHeight - 16 - cardH - up.h);
       this.el.dataset.point = 'up';
-      at(this.arrow, column.left + 40, y);
-      at(this.card, clamp(column.left, 16, width - 16 - w), Math.min(y + ARROW + GAP, window.innerHeight - 16 - this.card.offsetHeight));
+      at(this.arrows.up, column.left + 24, y);
+      at(this.card, clamp(column.left, 16, width - 16 - w), y + up.h);
     }
     return true;
   }
@@ -190,19 +217,20 @@ export const TOUR_CSS = `
 .lucid-tour-card .lucid-tour-x { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 13px; }
 .lucid-tour-card .lucid-tour-x:hover { background: color-mix(in srgb, var(--on-tour) 16%, transparent); }
 .lucid-tour-x svg { width: 16px; height: 16px; }
-.lucid-tour-arrow { position: absolute; width: 44px; height: ${ARROW}px; }
+.lucid-tour-arrow { position: absolute; }
+.lucid-tour[data-point="up"] .lucid-tour-arrow.left, .lucid-tour[data-point="left"] .lucid-tour-arrow.up { display: none; }
 .lucid-tour-arrow svg { display: block; overflow: visible; }
-/* Turned a quarter to the left around its own box, which is then as long as it was tall. */
-.lucid-tour[data-point="left"] .lucid-tour-arrow { width: ${ARROW}px; height: 44px; }
-.lucid-tour[data-point="left"] .lucid-tour-arrow svg { transform-origin: 0 0; transform: translateY(44px) rotate(-90deg); }
+.lucid-tour-arrow.flip svg { transform: scaleY(-1); }
 .lucid-tour-arrow .halo { stroke: var(--bg); stroke-width: 9; }
 .lucid-tour-arrow .line { stroke-dasharray: 1; }
-/* It draws itself, then nudges toward what it points at six times (under five seconds) and rests. */
-.lucid-tour.on .lucid-tour-arrow .line { animation: lucid-tour-draw .5s cubic-bezier(.22,.61,.36,1) both; }
-.lucid-tour.on .lucid-tour-arrow .head { animation: lucid-tour-in .2s ease .38s both; }
-.lucid-tour.on .lucid-tour-arrow g { animation: lucid-tour-nudge .7s ease-in-out .7s 6; }
+/* It draws itself around the loop, then nudges toward what it points at five times (about five seconds in all) and rests. */
+.lucid-tour.on .lucid-tour-arrow .line { animation: lucid-tour-draw .95s cubic-bezier(.45,.05,.35,1) .1s both; }
+.lucid-tour.on .lucid-tour-arrow .head { animation: lucid-tour-in .2s ease .9s both; }
+.lucid-tour.on .lucid-tour-arrow g { animation: lucid-tour-nudge .7s ease-in-out 1.3s 5; }
+.lucid-tour.on .lucid-tour-arrow.left g { animation-name: lucid-tour-nudge-x; }
 @keyframes lucid-tour-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes lucid-tour-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lucid-tour-nudge-x { 50% { transform: translateX(5px); } }
 @keyframes lucid-tour-nudge { 50% { transform: translateY(5px); } }
 @media print { .lucid-tour { display: none !important; } }
 `;

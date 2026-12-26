@@ -8,6 +8,7 @@ import { loadSettings, onSettingsChanged, updateSettings } from '../shared/setti
 import { startPageResume } from './pause';
 import { pageListenCtl, pageListenState, startPageTools, toggleListenOnPage } from './pagetools';
 import { startMotion } from './motion';
+import { watchPopup } from './tour';
 import { NO_ARTICLE, showNotice } from './undo';
 
 declare global {
@@ -32,6 +33,7 @@ export function install(): boolean {
   startPageResume();
   void startPageTools();
   startMotion();
+  watchPopup();
   chrome.runtime.onMessage.addListener((req: LucidRequest, _sender, sendResponse) => {
     handle(req).then(sendResponse);
     return true; // async response
